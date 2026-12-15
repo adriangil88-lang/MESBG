@@ -47,7 +47,7 @@ function accounting(ev){if(!prev||!SS)return;const bad=[];EVN++;if(DMG.has(ev.e)
   for(const m of SS.models){const p=prev.m.get(m.id);if(!p)continue;
     if(m.wounds<p.w&&!DMG.has(ev.e)&&!near)bad.push(m.name+' #'+m.id+' heridas '+p.w+'→'+m.wounds);
     if(p.a&&!m.alive&&!DMG.has(ev.e)&&!near)bad.push(m.name+' #'+m.id+' muere');
-    if(m.might>p.mi&&!((ev.e==='heroic'||ev.e==='bloodAndGlory')&&m.might-p.mi<=1)&&ev.e!=='turnStart'&&ev.e!=='turn'&&ev.e!=='priority'&&ev.e!=='priorityRoll')viol('ACC-MIGHT-UP',m.name+' Poder sube '+p.mi+'→'+m.might+' en '+ev.e);
+    if(m.might>p.mi&&!((ev.e==='heroic'||ev.e==='bloodAndGlory')&&m.might-p.mi<=1)&&!(ev.e==='challengeWon'&&m.might-p.mi<=3)&&ev.e!=='turnStart'&&ev.e!=='turn'&&ev.e!=='priority'&&ev.e!=='priorityRoll')viol('ACC-MIGHT-UP',m.name+' Poder sube '+p.mi+'→'+m.might+' en '+ev.e);
     if(m.fate>p.fa&&ev.e!=='turnStart'&&ev.e!=='turn'&&ev.e!=='priorityRoll'&&ev.e!=='priority')viol('ACC-FATE-UP',m.name+' Destino sube '+p.fa+'→'+m.fate+' en '+ev.e);
     if(m.will>p.wi&&['move','charge','fight','shoot','wound'].includes(ev.e))viol('ACC-WILL-UP',m.name+' Voluntad sube en '+ev.e)}
   for(const b of bad)viol('ACC-UNEXPLAINED',b+' (evento '+ev.e+') previos: '+RING.slice(0,-1).map(e=>JSON.stringify(e).slice(0,110)).join(' ; '))}
@@ -73,9 +73,26 @@ function fightContact(ev){if(ev.e!=='duel'||!Array.isArray(ev.fight)||!SS)return
   // al menos un par en contacto real de peana
   if(!ms.some(m=>ms.some(o=>o.side!==m.side&&gapOf(m,o)<=0.06)))viol('FIGHT-NOBASE','Duelo sin ningún contacto de peana entre bandos '+ms.map(m=>m.name).join('/'))}
 function casualtyCheck(ev){if(ev.e==='casualty'&&SS){const m=SS.models.find(x=>x.id===ev.id);if(m&&m.alive&&!m.returnable&&!m.fate)viol('CAS-ALIVE',m.name+' #'+m.id+' baja ('+ev.why+') pero sigue vivo tras el evento')}}
+// ---- Reglas evento a evento (recalculadas aquí a partir del texto del reglamento, sin usar el motor) ----
+const engaged=(m,S)=>S.models.some(o=>o.alive&&!o.riding&&o.side!==m.side&&!o.passenger&&gapOf(m,o)<=0.03);
+function perEvent(ev){if(!SS)return;const S=SS,M=id=>S.models.find(x=>x.id===id);
+  if((ev.e==='move'||ev.e==='charge')&&prev){const m=M(ev.id),p0=prev.m.get(ev.id);if(!m||!p0)return;
+    const d=Math.hypot(ev.to.x-p0.x,ev.to.y-p0.y);const mv=(m.P0&&m.P0.Mv)||0;
+    if(ev.len>2*mv+3.05&&!m.flying&&!ev.crushStop)viol('MV-LEN-MAX',m.name+' recorre '+ev.len+'" con Mv '+mv+' [01-p24]');
+    if(d>ev.len+0.03&&!RING.slice(-6,-1).some(e=>/^(mountStays|mountFlees|dismount|separate|thrownRider)$/.test(e.e)))viol('MV-STRAIGHT',m.name+' distancia '+d.toFixed(2)+' > recorrido '+ev.len);
+    if(ev.e==='charge'){const t=M(ev.target);if(!t)viol('CH-TARGET','carga a un objetivo inexistente');else{
+        if(t.side===m.side&&!m.ringOpp)viol('CH-FRIEND',m.name+' carga a un aliado');
+        const g=Math.hypot(ev.to.x-t.pos.x,ev.to.y-t.pos.y)-m.r-t.r;if(g>1.06&&t.alive)viol('CH-GAP',m.name+' acaba su carga a '+g.toFixed(2)+'" de '+t.name+' (contacto o 1" con arma arrojadiza) [01-p24]')}}}
+  if(ev.e==='strikeSet'){const a=M(ev.id),t=M(ev.target);if(a&&t){if(a.side===t.side&&!a.ringOpp)viol('STR-FRIEND',a.name+' golpea a un aliado');
+      if(ev.no>ev.A&&ev.A>=1)viol('STR-COUNT',a.name+' Golpe nº'+ev.no+' con A='+ev.A);
+      const exp=(t.prone||ev.tprone)?2:null;if(ev.n!==1&&ev.n!==2)viol('STR-N','n='+ev.n);if(exp===2&&ev.n!==2)viol('STR-PRONE',a.name+' contra '+t.name+' Tumbado debería hacer 2 Golpes, hace '+ev.n+' [01-p48]')}}
+  if(ev.e==='shootRoll'){const a=M(ev.id),t=M(ev.target);if(a&&t){if(a.side===t.side&&!a.ringOpp)viol('SHT-FRIEND',a.name+' dispara a un aliado');
+      if(gapOf(a,t)>48)viol('SHT-RANGE',a.name+' dispara a '+gapOf(a,t).toFixed(1)+'"');
+      const sh=a.P0&&a.P0.Sh;if(sh&&!ev.mightBonus&&ev.need<Math.min(sh,6)&&ev.need>=2&&!a.sr['Lethal Aim']&&!(a.sr&&Object.keys(a.sr).some(k=>/Aim|Sharp|Marksman|Deadly|Eye/i.test(k))))viol('SHT-NEED-LOW',a.name+' Disparo '+sh+'+ pero necesita '+ev.need+'+ ['+Object.keys(a.sr||{}).join(',')+']')}}
+}
 function onEvent(ev){RING.push(ev);if(RING.length>6)RING.shift();EVC[ev.e]=(EVC[ev.e]||0)+1;if(!SAMPLE[ev.e])SAMPLE[ev.e]=ev;
   try{statEvent(ev)}catch(x){viol('ORACLE2-ERR',ev.e+': '+x.message)}
-  try{structure(ev);fightContact(ev);casualtyCheck(ev)}catch(x){viol('ORACLE2-ERR',ev.e+': '+x.message)}
+  try{perEvent(ev);structure(ev);fightContact(ev);casualtyCheck(ev)}catch(x){viol('ORACLE2-ERR',ev.e+': '+x.message)}
   try{accounting(ev);invariants(ev)}catch(x){viol('ORACLE2-ERR',ev.e+': '+x.message)}
   if(SS)prev=snap(SS)}
 const DICE=[0,0,0,0,0,0,0];const die=d=>{if(d>=1&&d<=6)DICE[d]++};

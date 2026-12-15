@@ -522,7 +522,7 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenari
   if(!m.inert)o.push(...ABL.moveOptions(S,m));
   if(m.inert)return o; // [01-p62] no puede hacer nada más este turno
   if(m.cav&&!isEngaged(S,m))o.push({kind:'dismount'}); // [01-p61]
-  if(m.prone&&!isEngaged(S,m)){o.push({kind:'standUp'});if(!m.cav)o.push({kind:'crawl',dest:{x:m.pos.x+1,y:m.pos.y}})}
+  if(m.prone&&!isEngaged(S,m)){o.push({kind:'standUp'});if(!m.cav)for(const d of crawlDests(S,m))o.push({kind:'crawl',dest:d})}
   else if(!m.prone&&!m.stoodUp&&!isEngaged(S,m)&&!m.cav)o.push({kind:'lieDown'}); // [01-p58] la Caballería no se tumba ni gatea
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
   const A=m.moveAllow-m.moved;
@@ -675,6 +675,11 @@ function strikeAttack0(S,wm,tgt,n,itw){
     if(!wok&&part==='rider'&&tgt.sr&&tgt.sr['Riding Dagger']&&wm.hero&&wm.alive&&G.dist(wm.pos,tgt.pos)-wm.r-tgt.r<=0.05&&!wm._rdg){   // Sharku [02-p174]: Golpe de Fuerza 4 inmediato contra el Héroe que falla
       wm._rdg=true;try{S.emit({e:'ridingDagger',id:tgt.id,target:wm.id},'02-p174');if(rollToWound(S,4,defOf(wm,'rider',S),{by:tgt,victim:wm}))inflictWound(S,wm,'Riding Dagger',tgt,1)}finally{wm._rdg=false}}
     if(wok){const n=wmod.bane?Math.ceil(S.rng.d6()/2):wmod.wounds;S.emit({e:'strikeWounds',n},'01-p103');const club=!!(wm.sr&&wm.sr['Crushing Club']);const flail=!!(wm.sr&&wm.sr['Stone Flail']);const exec=(wm.sr&&wm.sr.Executioner&&S.lastWoundDie===6)||flail;const nn=club?(part==='mount'?n:Math.ceil(S.rng.d6()/2)*n):n;if(club)S.emit({e:'crushingClubWounds',n:nn},'doc10-p99');for(let i=0;i<nn&&tgt.alive;i++)hurt(S,tgt,part,'combate',wm,exec&&part!=='mount'?'d3':undefined);if(flail&&tgt.alive&&part!=='mount'&&!tgt.prone)knockProne(S,tgt);if(club&&tgt.alive&&part!=='mount'&&!tgt.prone){const q=S.rng.d6();S.emit({e:'crushingClub',id:tgt.id,dice:q},'doc10-p99');if(q>=3)knockProne(S,tgt)}}}}
+// [01-p33] Arrastrarse 1": en cualquier dirección, pero sin solaparse con otros modelos ni entrar en contacto de peana con enemigos (eso sería una carga) ni salir del tablero
+function crawlDests(S,m){const out=[],B=S.board;for(let k=0;k<8;k++){const a=k*Math.PI/4,p={x:m.pos.x+Math.cos(a),y:m.pos.y+Math.sin(a)};let ok=true;
+  for(const o of S.models){if(o===m||!o.alive||o.riding||o.passenger)continue;const g=Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-m.r;if(g<-0.001||(o.side!==m.side&&g<=0.03)){ok=false;break}}
+  if(ok&&!B&&(Math.abs(p.x)>24-m.r||Math.abs(p.y)>24-m.r))ok=false;if(ok)out.push(p)}
+  return out}
 // [01-p61 y p62] El jinete desmontado/arrojado se coloca en contacto de peana con la montura (no encima); si no hay hueco, se separan los modelos lo justo
 function placeApart(S,rider,mount){if(!rider||!mount||!rider.alive||!mount.alive)return;const need=rider.r+mount.r+0.001,B=S.board||{w:48,h:48};
   const foes=S.models.filter(o=>o.alive&&o.side!==rider.side&&!o.riding);let ax=0;if(foes.length){let bd=1e9,f=null;for(const o of foes){const d=Math.hypot(o.pos.x-mount.pos.x,o.pos.y-mount.pos.y);if(d<bd){bd=d;f=o}}ax=Math.atan2(mount.pos.y-f.pos.y,mount.pos.x-f.pos.x)}   // empieza por el lado opuesto al enemigo: nunca desmonta «hacia» el combate

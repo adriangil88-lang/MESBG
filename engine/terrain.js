@@ -47,7 +47,7 @@ function fallDamage(S,m,drop,hit){const H=m.height||1;if(m.cav&&m.mount){ // [01
 // [01-p33/34] Tumbado: gatear 1", levantarse cuesta la mitad del Movimiento
 function standUp(S,m){if(!m.prone)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=false;m.moved+=cost;m.stoodUp=true;S.emit({e:'standUp',id:m.id},'01-p34');return true}
 function lieDown(S,m){if(m.prone||m.stoodUp)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=true;m.moved+=cost;m.laidDown=true;S.emit({e:'lieDown',id:m.id},'01-p34');return true}
-function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y);if(L>1+1e-9||m.moved>0)return false;m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;S.emit({e:'crawl',id:m.id},'01-p33');return true}
+function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y);if(L>1+1e-9||m.moved>0)return false;if(S.models.some(o=>o!==m&&o.alive&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-dest.x,o.pos.y-dest.y)-o.r-m.r<-0.001))return false;m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;S.emit({e:'crawl',id:m.id},'01-p33');return true}
 // [01-p46..48 / FAQ 06-038-014] Hacer sitio: un amigo libre se aparta <=1" para dejar espacio; es opcional
 function makeWayCandidates(S,loser,cands){return cands}
 module.exports={difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};

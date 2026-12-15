@@ -129,3 +129,9 @@ Mutaciones comprobadas (el oráculo las detecta): Destino 3+, Valor 9+, tabla de
 **Falsos positivos del oráculo (documentados)**: Destino 3+ con Arkenstone o tras gastar Poder; Poder devuelto por Acción Heroica gratuita (Látigo, Marioneta) y Sangre y Gloria; disparo en fase de Movimiento con arma arrojadiza al cargar o Disparo Heroico; carga en la fase de Lucha por Combate Heroico o Embestida de Monstruo; Defensa Heroica (solo hiere un 6); eventos del motor emitidos un instante antes de aplicar el daño/recolocar.
 Resultado final: seeds 7, 8, 9, 10 × 384–400 partidas (25/25 ejércitos): 0 violaciones; χ² de dados 8,8 (crítico 25,7). Batería de tests + `stress` + `main_audit` (seed 1060): verdes. Test rápido: `test/oracle2.test.js`.
 No cubre aún: reglas por escenario (PV), 3D y habilidades concretas de héroes con efectos no registrados en eventos (las cubre `main_audit.js`).
+
+### Fase 24b · Reglas evento a evento en el segundo oráculo
+Se añadieron al segundo oráculo (independiente del motor) las comprobaciones por evento: recorrido ≤ 2×Mv y recta ≤ recorrido, carga a enemigo y acabando en contacto (o a 1" con arma arrojadiza), Golpes (nº, aliados, ×2 contra Tumbado), Disparo (enemigo, alcance, dificultad ≥ Disparo del modelo).
+Fallo real corregido: **arrastrarse** [01-p33] iba siempre 1" al este y podía solaparse con modelos o entrar en contacto con enemigos; ahora elige entre 8 direcciones válidas (`crawlDests`) y `crawl` rechaza el solape.
+Falsos positivos documentados: Poder ganado al vencer un Desafío (D3) y desfase de instantánea tras recolocar jinetes.
+Resultado: seeds 11–14 × 300 partidas, 0 violaciones; tests, stress y `main_audit` (seed 1070) verdes.
