@@ -1,0 +1,17 @@
+{"doc": "16", "idx": 1, "name": "Brand, King of Dale", "kw": ["Man", "Dale", "Infantry", "Hero", "Hero of Legend"], "Mv": 6, "F": "5/3+", "S": 4, "D": 7, "A": 3, "W": 3, "C": 5, "M": 3, "Wi": 3, "Fa": 1}
+{"doc": "16", "idx": 2, "name": "Bard II, Prince of Dale", "kw": ["Man", "Dale", "Infantry", "Hero", "Hero of Valour"], "Mv": 6, "F": "5/3+", "S": 4, "D": 7, "A": 3, "W": 2, "C": 6, "M": 3, "Wi": 2, "Fa": 2}
+{"doc": "16", "idx": 3, "name": "Knight of Dale", "kw": ["Man", "Dale", "Infantry", "Warrior"], "Mv": 6, "F": "4/4+", "S": 3, "D": 6, "A": 1, "W": 1, "C": 4, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "16", "idx": 4, "name": "Dain Ironfoot, King Under the Mountain", "kw": ["Dwarf", "Erebor", "Infantry", "Hero", "Hero of Legend"], "Mv": 5, "F": "6/4+", "S": 4, "D": 8, "A": 3, "W": 3, "C": 7, "M": 3, "Wi": 3, "Fa": 1}
+{"doc": "16", "idx": 5, "name": "Thorin III Stonehelm", "kw": ["Dwarf", "Erebor", "Infantry", "Hero", "Hero of Legend"], "Mv": 5, "F": "6/4+", "S": 4, "D": 8, "A": 3, "W": 2, "C": 6, "M": 3, "Wi": 3, "Fa": 3}
+{"doc": "16", "idx": 6, "name": "Orophin", "kw": ["Elf", "Lorien", "Infantry", "Hero", "Hero of Valour"], "Mv": 6, "F": "6/3+", "S": 4, "D": 6, "A": 3, "W": 2, "C": 6, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "16", "idx": 8, "name": "Grimbeorn", "kw": ["Man", "Beorning", "Infantry", "Hero", "Hero of Legend"], "Mv": 6, "F": "5/4+", "S": 5, "D": 5, "A": 3, "W": 3, "C": 6, "M": 3, "Wi": 3, "Fa": 3}
+{"doc": "16", "idx": 9, "name": "Grimbeorn the Bear", "kw": ["Bear", "Monster", "Infantry", "Hero", "Hero of Legend"], "Mv": 8, "F": "7/4+", "S": 8, "D": 8, "A": 3, "W": 3, "C": 6, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "16", "idx": 10, "name": "Beorning", "kw": ["Man", "Beorning", "Infantry", "Warrior"], "Mv": 6, "F": "5/4+", "S": 4, "D": 4, "A": 2, "W": 2, "C": 5, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "16", "idx": 11, "name": "The Dragon Emperor of Rhun", "kw": ["Man", "Easterling", "Infantry", "Hero", "Hero of Legend"], "Mv": 6, "F": "6/4+", "S": 4, "D": 7, "A": 3, "W": 3, "C": 6, "M": 3, "Wi": 3, "Fa": 3}
+{"doc": "16", "idx": 12, "name": "Royal Palanquin (crew model, A* printed)", "kw": ["Man", "Easterling", "Warrior"], "Mv": 6, "F": "4/4+", "S": 3, "D": 6, "A": 0, "W": 6, "C": 4, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "16", "idx": 13, "name": "Rutabi, General of the Dragon Legion", "kw": ["Man", "Easterling", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "6/4+", "S": 4, "D": 7, "A": 3, "W": 3, "C": 5, "M": 3, "Wi": 2, "Fa": 2}
+{"doc": "16", "idx": 14, "name": "Brorgir the Conjurer", "kw": ["Man", "Easterling", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "3/4+", "S": 3, "D": 5, "A": 1, "W": 2, "C": 4, "M": 2, "Wi": 5, "Fa": 2}
+{"doc": "16", "idx": 15, "name": "Dragon Cult Acolyte", "kw": ["Man", "Easterling", "Infantry", "Warrior"], "Mv": 6, "F": "4/4+", "S": 3, "D": 4, "A": 2, "W": 1, "C": 4, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "16", "idx": 16, "name": "Rhunish War Drake", "kw": ["Drake", "Infantry", "Warrior"], "Mv": 6, "F": "4/6+", "S": 4, "D": 5, "A": 2, "W": 2, "C": 4, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "16", "idx": 18, "name": "Razgush, War Leader of the North", "kw": ["Orc", "Mordor", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "5/4+", "S": 4, "D": 7, "A": 3, "W": 3, "C": 5, "M": 3, "Wi": 3, "Fa": 1}
+{"doc": "16", "idx": 19, "name": "Muzgur, Orc Shaman", "kw": ["Orc", "Mordor", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "4/4+", "S": 4, "D": 5, "A": 2, "W": 2, "C": 4, "M": 2, "Wi": 4, "Fa": 1}

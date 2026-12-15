@@ -1,0 +1,172 @@
+'use strict';
+// Poderes Mágicos [01-p94..p102]. install(H) recibe utilidades del motor para evitar dependencia circular.
+const G=require('./geom');
+function install(H){
+  const AB=require('./armybonus');
+  const {S_alive,enemies,mightBoost,inflictWound,rollToWound,hurt,hit3,engagedWith,isEngaged,thrownRider}=H;
+  const dist=G.dist;
+  // Definición de los poderes: tgt = 'enemy'|'friend'|'self'|'allEnemies'|'selfOrFriend3'; dur; range por defecto 12" (la ficha puede fijarlo)
+  const POW={
+    'Black Dart':{tgt:'enemy',dur:'instant'},'Banishment':{tgt:'enemy',dur:'instant',filter:x=>(x.kw&&x.kw.includes('Spirit'))||!!x.spiritTarget},'Chill Soul':{tgt:'enemy',dur:'instant'},'Flameburst':{tgt:'enemy',dur:'instant'},
+    'Sap Will':{tgt:'enemy',dur:'instant'},'Curse':{tgt:'enemy',dur:'instant'},'Drain Courage':{tgt:'enemy',dur:'instant'},'Wither':{tgt:'enemy',dur:'instant'},
+    'Call Winds':{tgt:'enemy',dur:'instant'},'Sorcerous Blast':{tgt:'enemy',dur:'instant'},'Paralyse':{tgt:'enemy',dur:'instant'},'Panic Steed':{tgt:'enemy',dur:'instant'},
+    'Immobilise/Transfix':{tgt:'enemy',dur:'temporary'},'Command/Compel':{tgt:'enemy',dur:'temporary'},
+    'Instill Fear':{tgt:'allEnemies',dur:'instant'},'Nature\'s Wrath':{tgt:'allEnemies',dur:'instant',range:6},
+    'Strengthen Will':{tgt:'friend',dur:'instant'},'Renew':{tgt:'friend',dur:'instant'},'Refreshing Song':{tgt:'friend',dur:'instant'},'Blessing of the Valar':{tgt:'friend',dur:'instant'},
+    'Bladewrath':{tgt:'friend',dur:'temporary'},'Enchanted Blades':{tgt:'friend',dur:'temporary'},'Shroud of Shadows':{tgt:'friend',dur:'temporary',filter:x=>!x.warBeast},
+    'Fortify Spirit':{tgt:'friend',dur:'exhaustion'},'Aura of Command':{tgt:'self',dur:'exhaustion'},'Aura of Dismay':{tgt:'self',dur:'exhaustion'},
+    'Blinding Light':{tgt:'self',dur:'temporary'},'Terrifying Aura':{tgt:'self',dur:'exhaustion'},'Wrath of Bruinen':{tgt:'allEnemies',dur:'instant',range:6},'Enrage Beast':{tgt:'friend',dur:'temporary',filter:x=>!x.cav&&x.kw&&(x.kw.includes('Warg')||x.kw.includes('Bat')||x.kw.includes('Spider'))},'Shatter':{tgt:'enemy',dur:'instant'},'Collapse Rocks':{tgt:'enemy',dur:'instant',filter:x=>false,rocky:true},'Your Staff Is Broken':{tgt:'enemy',dur:'instant',filter:x=>x.weapon&&x.weapon.kind==='staff'},'Tremor':{tgt:'enemy',dur:'instant'},'Fury':{tgt:'self',dur:'exhaustion'},'Protection of the Valar':{tgt:'selfOrFriend3',dur:'temporary'}};
+  const rangeOf=(c,pw,m)=>{const d=POW[pw.name];return (pw.range||d.range||12)+(c&&pw.name==='Aura of Command'?6:0)};
+  // Punto de Voluntad gratuito 1/turno: Staff of Power, Lady of Lothlórien, Shipwright's Power [doc10-p66], Wise Council (Elrond con Lindir a 6") [doc10-p66]
+  function freeWillSrc(S,m){if(!m.sr||m.ladyTurn===S.turn)return false;
+    if(m.sr['Lady of Lothlorien']||m.sr['Staff of Power']||m.sr["Shipwright's Power"]||m.sr['Wyrmtongue'])return true;
+    if(m.sr['Foresight of the Eldar']&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Wise Council']&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=6+1e-9))return true;return false}
+  const free=(m,S)=>(m.resistBonus||0)+((S&&m.sr&&m.sr['Blood of Numenor']&&!(m.sr['Resistant to Magic'])&&S.models.some(o=>o.alive&&o!==m&&o.side===m.side&&/^(Elendil|Isildur|Anarion|Anárion)/i.test(o.name||'')&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=6+1e-9))?1:0)+((m.sr&&(m.sr['Resistant to Magic']||m.sr['Helm of the Dragon Emperor']))?1:0)+((S&&!(m.sr&&m.sr['Resistant to Magic'])&&(m.kw||[]).includes('Eagle')&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Master of Birds']&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=12+1e-9))?1:0)   // Master of Birds [doc10-p79]: Águilas a 12" de Radagast son Resistentes a la Magia
+  +((S&&!(m.sr&&m.sr['Resistant to Magic'])&&(m.kw||[]).includes('Rivendell')&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Song to Elbereth']&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=6+1e-9))?1:0);   // Song to Elbereth [doc10-p66]: Rivendell a 6" de Lindir ganan Resistente a la Magia
+   // [01-p107]
+  // Prueba de Resistir [01-p96]: se gasta Voluntad antes de tirar; +dados gratis; 6 natural en Voluntad gastada la recupera
+  function resist(S,tgt,castRoll){const h=tgt.hero;const cfr=S.campfire&&/^(Bill|Bert|Tom) the Troll/i.test(tgt.name||'')&&Math.hypot(S.campfire.x-tgt.pos.x,S.campfire.y-tgt.pos.y)-tgt.r-(S.campfire.r||0.5)<=6+1e-9?1:0;   // Campfire [doc10-p125]: Resistente a la Magia a 6" de la Hoguera
+  const freeDice=cfr+free(tgt,S)+((tgt.fortify||(tgt.sr&&tgt.sr['Unbending Resolve']))?2:0)+((tgt.kw&&tgt.kw.includes('Spirit')&&S.models.some(o=>o.alive&&o.side===tgt.side&&o.sr&&o.sr['Pennant of the Dead']&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=3+1e-9&&!(tgt.sr&&tgt.sr['Resistant to Magic'])))?1:0);   // Pennant of the Dead [14-p87]
+    const gsR=h?require('./abilities').goodSortLend(S,tgt,'will'):()=>{};   // A Good Sort Really [doc10-p42]
+    const opts=[0];for(let i=1;i<=(h?tgt.will:0);i++)opts.push(i);
+    const spend=opts.length>1?S.decide('resistWill',{model:tgt,castRoll,S},opts):0;
+    tgt.will-=spend;if(spend>=1&&tgt.sr&&freeWillSrc(S,tgt)){tgt.ladyTurn=S.turn;tgt.will++;S.emit({e:'ladyOfLothlorien',id:tgt.id},'doc10-p86')}const n=spend+freeDice;let best=0,sixes=0;const dice=[];
+    for(let i=0;i<n;i++){const r=S.rng.d6();dice.push(r);if(r>best)best=r;if(r===6&&i<spend){tgt.will++;sixes++}}
+    gsR();
+    if(tgt.fortifyBonus&&n>0)best+=1;
+    if(n>0&&require('./armybonus').has(S,tgt,'whiteCouncilResist')&&S.models.some(o=>o!==tgt&&o.alive&&o.side===tgt.side&&o.army===tgt.army&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=6+1e-9)){best+=1;S.emit({e:'whiteCouncilResist',id:tgt.id},'doc10-p84')}   // «Are you in need of assistance?»: +1 a la tirada de Resistir con otro miembro del Consejo a 6"
+    if(n>0&&best<castRoll&&tgt.sr&&tgt.sr['Lord of the Istari']&&S.decide('istariReroll',{model:tgt,S},[true,false])){   // Señor de los Istari: repite un dado al Resistir
+      let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice)+(tgt.fortifyBonus?1:0);S.emit({e:'istariReroll',id:tgt.id,dice:dice.slice()},'doc10-p85')}
+    let ok=n>0&&best>=castRoll;
+    if(!ok&&tgt.hero&&n>0){const sp=mightBoost(S,tgt,'resistir',castRoll-best);if(sp){ok=true}}
+    S.emit({e:'resist',id:tgt.id,castRoll,spend,free:freeDice,dice,ok},'01-p96');
+    if(!ok&&tgt.sr&&tgt.sr.Steadfast){let r=S.rng.d6();if(r<2&&tgt.hero){const sp=mightBoost(S,tgt,'steadfast',2-r);if(sp)r+=sp}ok=r>=2;S.emit({e:'steadfast',id:tgt.id,dice:r,ok},'doc10-bofur')}   // Bofur: Steadfast, despues de Resistir
+    return ok}
+  const hasLOS=(S,a,b)=>require('./los').los(S,a,b);
+  // [01-p97] Collapse Rocks: solo sobre un modelo dentro de ruina, edificio de piedra/ladrillo, cueva, montón de rocas o terreno similar
+  const inRockTerrain=(S,x)=>(S.terrain||[]).some(f=>f.c&&/^(rocks|ruin|ruins|building|cave|rockpile|stone)$/.test(f.kind||'')&&Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<f.r+x.r);
+  function targetsFor(S,m,pw){const T=targetsFor0(S,m,pw);return T.filter(x=>!(x&&x.target&&x.target.sr&&(x.target.sr['River-daughter']||(x.target.sr['Tom is Master']&&x.target.side!==m.side)))).filter(t=>!(m.sr&&m.sr['Spider-kin']&&pw.name==='Shroud of Shadows'&&!((t.target&&t.target.kw)||[]).includes('Spider')))}
+  function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(false,pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
+    const en=enemies(S,m).filter(x=>!(x.shattered&&x.origSide==='good'&&m.side==='good'&&d.tgt==='enemy'&&d.dmg!==false)&&inR(x)&&!x.noMagic&&!x.invisible&&hasLOS(S,m,x));   // [01-p94] necesita Línea de Visión
+    const fr=S_alive(S,m.side).filter(x=>inR(x)&&x!==m&&(!d.filter||d.filter(x)));
+    if(d.rocky)return en.filter(x=>inRockTerrain(S,x)).map(t=>({pw,target:t}));
+    if(d.tgt==='enemy')return en.filter(x=>!d.filter||d.filter(x)).map(t=>({pw,target:t}));
+    if(d.tgt==='friend')return fr.concat(d.filter&&!d.filter(m)?[]:[m]).map(t=>({pw,target:t}));
+    if(d.tgt==='allEnemies')return en.length?[{pw,targets:en}]:[];
+    if(d.tgt==='selfOrFriend3')return [m,...fr.filter(x=>dist(m.pos,x.pos)-m.r-x.r<=3)].map(t=>({pw,target:t}));
+    return [{pw,target:m}]}
+  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!m.powers.some(p=>p.free&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
+    for(const pw of m.powers){if(pw.used||(m.will<=0&&!pw.free))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
+  const hit=(S,t,str,why)=>hit3(S,t,str);
+  const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&c.warBeast.chariot&&(c.warBeast.crew||[]).includes(x)):null;
+  const WBd=c=>require('./warbeast').driver(c);
+  function blast(S,tgt,from,d,note){
+    if(tgt.warBeast)return null;                                   // [01-p82] no se mueve ni cae
+    if(tgt.inHowdah){const r=S.rng.d6();S.emit({e:'howdahBlast',id:tgt.id,dice:r},'01-p82');if(r<=3)tgt.prone=true;else{tgt.prone=true;H.fallHit&&H.fallHit(S,tgt,3)}return null}   // 1-3 Tumbado en su sitio; 4+ cae de la Bestia y sufre daño de caída
+const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+    let travel=d,stop=null;for(const n of S.models){if(!n.alive||n===tgt||n===from)continue;const rx=n.pos.x-tgt.pos.x,ry=n.pos.y-tgt.pos.y,t=rx*ux+ry*uy;if(t<=0||t>d+n.r+tgt.r)continue;
+      if(Math.abs(rx*uy-ry*ux)<n.r+tgt.r&&t<travel+0){travel=Math.max(0,t-n.r-tgt.r-(note==='callwinds'?1:0));stop=n;}}
+    tgt.pos={x:tgt.pos.x+ux*travel,y:tgt.pos.y+uy*travel};H.knockProne(S,tgt);return stop}
+  // aplica el efecto; ch = canalizado (Acción Heroica Canalizar)
+  function effect(S,m,pw,tgts,roll,ch){const name=pw.name;
+    const free=tgts.filter(x=>!AB.entImmune(S,x,name));   // [02 Fangorn] Ents inmunes
+    if(free.length!==tgts.length){S.emit({e:'entImmune',power:name,ids:tgts.filter(x=>!free.includes(x)).map(x=>x.id)},'02-Fangorn');tgts=free}
+    const t=tgts[0];
+    if(!t&&!['Aura of Command','Aura of Dismay','Blinding Light','Fury','Terrifying Aura'].includes(name))return;
+    const wound=(x,n)=>{for(let i=0;i<n&&x.alive;i++)inflictWound(S,x,name,m)};
+    switch(name){
+      case 'Black Dart':{const part=t.cav?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';
+        if(rollToWound(S,9,part==='mount'?t.mount.P.D:t.P.D,{victim:{}})){const n=ch?Math.ceil(S.rng.d6()/2):1;if(part==='mount'){for(let i=0;i<n;i++)hurt(S,t,'mount',name)}else wound(t,n)}break}
+      case 'Chill Soul':wound(t,1);break;
+      case 'Banishment':{if(!(t.kw&&t.kw.includes('Spirit'))&&!(t.spiritTarget&&/^Galadriel/i.test(m.name)))break;   // [01-p96] 1 Herida (D3 Canalizada), como en combate; Galadriel puede apuntar al Guardián [doc10-p151]
+        const n=ch?Math.ceil(S.rng.d6()/2):1;const part=t.cav?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';if(part==='mount'){for(let i=0;i<n;i++)hurt(S,t,'mount',name)}else wound(t,n);break}
+      case 'Flameburst':if(ch)H.setAblaze(S,t);else if(rollToWound(S,6,t.P.D,{victim:t}))wound(t,1);break;
+      case 'Sap Will':{const n=ch?Math.ceil(S.rng.d6()):Math.ceil(S.rng.d6()/2);t.will=Math.max(0,t.will-n);break}
+      case 'Curse':t.fate=ch?0:Math.max(0,t.fate-1);break;
+      case 'Drain Courage':t.P.C=Math.max(1,t.P.C-(ch?Math.ceil(S.rng.d6()/2):1));t.P0.C=t.P.C;break;
+      case 'Wither':{const d=ch?Math.ceil(S.rng.d6()/2):1;t.P.S=Math.max(1,t.P.S-d);t.P0.S=t.P.S;break}
+      case 'Call Winds':{const d=ch?S.rng.d6()+S.rng.d6():S.rng.d6();blast(S,t,m,d,'callwinds');break}
+      case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);break}const stop=blast(S,t,m,d,'sb');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);if(stop&&stop.alive&&stop.P.S<=5){H.knockProne(S,stop);hit3(S,stop,ch?4:3)}break}
+      case 'Paralyse':t.prone=true;t.paralysed=true;break;
+      case 'Panic Steed':if(t.cav){t.mount.wounds=0;thrownRider(S,t,0)}break;
+      case 'Immobilise/Transfix':{const cz=chariotOf(S,t);   // El Carro y la Magia [02-p193]: solo afectar al Conductor frena al Carro
+        if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}
+        t.transfixed=true;t.transfixHalf=ch;if(cz&&WBd(cz)===t){cz.transfixed=true;cz.transfixHalf=ch;S.emit({e:'chariotFrozen',id:cz.id},'02-p193')}break}
+      case 'Command/Compel':if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}{const cz=chariotOf(S,t);if(cz&&WBd(cz)===t&&H.commandMove)H.commandMove(S,m,cz)}if(H.commandMove)H.commandMove(S,m,t);t.transfixed=true;t.transfixHalf=ch;if(!t.warBeast)t.compelled=true;break;   // [06-p41] las Bestias de Guerra no son obligadas a moverse por poderes
+      case 'Instill Fear':for(const x of tgts){if(!x.alive)continue;if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43] const d1=S.rng.d6(),d2=S.rng.d6();let tot=d1+d2+x.P.C;if(ch){const d3=S.rng.d6();tot=d1+d2+d3-Math.max(d1,d2,d3)+x.P.C}
+          const ok=tot>=10;S.emit({e:'courage',id:x.id,total:tot,pass:ok,why:'Infundir Miedo'},'01-p100');if(!ok){x.fled=true}}break;
+      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;H.knockProne(S,x);if(x.cav&&x.mount)thrownRider(S,x,1);else{if(ch)hit3(S,x,2)}}break;
+      case 'Strengthen Will':if(t.sr&&t.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(m.name))break;t.will+=ch?Math.ceil(S.rng.d6()/2):1;break;
+      case 'Renew':{t.wounds=Math.min(t.P0.W,t.wounds+(ch?Math.ceil(S.rng.d6()/2):1));break}
+      case 'Refreshing Song':{t.wounds=ch?t.P0.W:Math.min(t.P0.W,t.wounds+1);t.might=Math.min(t.P0.M||0,t.might+1);t.will=Math.min(t.P0.Wi||0,t.will+1);t.fate=Math.min(t.P0.Fa||0,t.fate+1);
+        t.transfixed=false;t.paralysed=false;break}
+      case 'Blessing of the Valar':t.fate=Math.min(t.P0.Fa||0,t.fate+(ch?Math.ceil(S.rng.d6()/2):1));break;
+      case 'Bladewrath':t.bladewrath=ch?10:6;break;
+      case 'Enchanted Blades':t.rrWound=true;break;
+      case 'Shroud of Shadows':t.invisible=true;break;
+      case 'Fortify Spirit':t.fortify=true;t.fortifyBonus=ch;m.fortifyOwner=m;break;
+      case 'Aura of Command':m.auraCommand=ch?12:6;break;
+      case 'Aura of Dismay':m.auraDismay=ch?12:6;break;
+      case 'Blinding Light':m.blinding=true;break;
+      case 'Fury':m.furyOn=true;if(m.sr&&m.sr['Master of the Dark Wild'])m.furyAny=['Bat','Spider','Warg'];if(m.sr&&m.sr['Spider-kin'])m.furyKw=['Spider'];break;   // Drûzhag [02-p157]: él y Bat/Spider/Warg; Ashrâk: Fury (Spider)
+      case 'Protection of the Valar':for(const x of tgts)x.noMagic=true;break
+      case 'Terrifying Aura':m.terrorAura=true;m.tAuraCh=!!ch;break;
+      case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;H.knockProne(S,x);if(x.cav&&x.mount)thrownRider(S,x,1);
+          const water=(S.terrain||[]).some(f=>f.kind==='water'&&Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<=f.r+x.r);hit3(S,x,ch?(water?9:3):(water?8:2))}break;
+      case 'Enrage Beast':{const n=ch?3:2;for(const k of ['F','A','S','C'])t.P[k]+=n;t.enraged=true;break}
+      case 'Collapse Rocks':{hit(S,t,5);if(ch){for(const o of S.models.filter(o=>o.alive&&o!==t&&Math.hypot(o.pos.x-t.pos.x,o.pos.y-t.pos.y)-o.r-t.r<=2+1e-9))hit(S,o,5)}break}
+      case 'Shatter':{const opts=[];if(t.weapon&&!t.weapon.unarmed&&!(t.sr&&t.sr['Metal Gauntlets']))opts.push('weapon');if(t.weapon&&t.weapon.shield)opts.push('shield');if(t.missile)opts.push('missile');if(t.banner)opts.push('banner');
+        if(opts.length){const k=opts.length>1?S.decide('shatterPick',{model:m,target:t,S},opts):opts[0];
+          if(k==='weapon')t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false,shield:t.weapon.shield});
+          else if(k==='shield'){t.weapon=Object.assign({},t.weapon,{shield:false});t.P.D=Math.max(1,t.P.D-1);t.P0.D=Math.max(1,t.P0.D-1)}
+          else if(k==='missile')t.missile=null;else if(k==='banner')t.banner=false}
+        if(ch)hit3(S,t,6);break}
+      case 'Your Staff Is Broken':if(!(t.sr&&(t.sr['Metal Gauntlets']||t.sr['Strangler'])))t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false});if(ch)hit3(S,t,7);break
+      case 'Tremor':for(const x of tgts){if(!x.alive)continue;H.knockProne(S,x);if(x.cav&&x.mount)thrownRider(S,x,1);hit3(S,x,6)}break}
+    S.emit({e:'powerEffect',id:m.id,power:name,target:t&&t.id},'01-p97')}
+  function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}
+  function cast0(S,m,ch,channelled){ // ch = opción elegida {pw,target|targets}
+    const pw=ch.pw;m.castThisTurn=true;const tg=ch.targets||[ch.target];
+    const opts=[];for(let i=1;i<=m.will;i++)opts.push(i);
+    const free=!!pw.free;if(free)pw.used=true;const spend=free?0:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1);m.will-=spend;   // [01-p95] cuántos puntos antes de tirarif(spend>=1&&m.sr&&freeWillSrc(S,m)){m.ladyTurn=S.turn;m.will++;S.emit({e:'ladyOfLothlorien',id:m.id},'doc10-p86')}   // La Dama de Lothlórien: un punto de Voluntad por turno gratis
+    if(S.scenarioHooks&&S.scenarioHooks.castCheck&&S.scenarioHooks.castCheck(S,m)){const r=S.rng.d6();S.emit({e:'staffRoll',id:m.id,dice:r},'doc10-p156');if(r<=2)return true}   // Radagast's Staff: con 1-2 el Poder no se lanza y la Voluntad se pierde
+    const necroFree=spend>=1&&/^The Necromancer of Dol Guldur/i.test(m.name||'')&&require('./armybonus').has(S,m,'necroFreeWill')?1:0;   // «His Spirit has lost none of its potency» [doc10-p108]: +1 punto de Voluntad gratis en la tirada
+    const dice=[];let best=0;for(let i=0;i<spend+necroFree;i++){const r=S.rng.d6();dice.push(r);best=Math.max(best,r)}
+    if(best<pw.cast&&m.sr&&m.sr['Lord of the Istari']&&dice.length&&S.decide('istariReroll',{model:m,pw,S},[true,false])){   // Señor de los Istari [doc10-p85]: repite un dado al Lanzar
+      let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'istariReroll',id:m.id,dice:dice.slice()},'doc10-p85')}
+    if(free){dice.push(6);best=6;S.emit({e:'circlet',id:m.id,power:pw.name},'doc10-p72')}   // Circlet of Kings: se lanza automáticamente contando como 6
+    if(best<pw.cast&&m.sr&&m.sr['Crown of Morgul']&&dice.length&&S.decide('crownReroll',{model:m,pw,S},[true,false])){let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'crownReroll',id:m.id,dice:dice.slice()},'02-p114')}   // Corona de Morgul: repite un dado de Lanzar
+    let ok=best>=pw.cast;
+    // Assault on Lothlorien — Dark Magics: repetir cualquier número de D6 de la tirada de Lanzamiento (decide el jugador) [16-p98]
+    if(!ok&&require('./armybonus').legionCastReroll(S,m)&&S.decide('darkMagics',{model:m,pw,dice:dice.slice(),S},[false,true])){
+      for(let i=0;i<dice.length;i++)if(dice[i]<pw.cast)dice[i]=S.rng.d6();best=Math.max(...dice);ok=best>=pw.cast;S.emit({e:'castReroll',id:m.id,dice:dice.slice(),ok},'16-dark-magics')}
+    if(!ok&&m.hero){const sp=mightBoost(S,m,'lanzar',pw.cast-best);if(sp){ok=true;best=pw.cast}}
+    S.emit({e:'cast',id:m.id,power:pw.name,cast:pw.cast,dice,ok,spend,targets:tg.map(x=>x.id)},'01-p95');
+    if(ok)for(const u of S.models)if(u.alive&&u!==m&&u.leechTurn===S.turn&&u.will<u.P0.Wi&&G.dist(u.pos,m.pos)-u.r-m.r<=6+1e-9){u.will++;S.emit({e:'arcanaLeechGain',id:u.id,from:m.id},'02-p142')}   // The Undying [02-p142]
+    if(m.sr&&m.sr['Sorcerous Adept']&&dice.includes(6)&&m.will<m.P0.Wi){m.will++;S.emit({e:'sorcerousAdept',id:m.id},'doc16-p74')}   // recupera 1 Voluntad (se aplica al lanzar, antes de resolver el efecto; el efecto no usa Voluntad)
+    if(m.sr&&m.sr['Powers of Nature']&&dice.includes(6)&&spend>0){m.will=Math.min(m.P0.Wi,m.will+spend);S.emit({e:'powersOfNature',id:m.id,back:spend},'02-p84')}   // la Voluntad gastada vuelve con un 6 natural
+    if(!ok)return false;
+    const d=POW[pw.name];
+    if(pw.name==='Tremor'){   // [01-p101] línea de D6" (2D6" canalizado) desde el objetivo, alejándose del lanzador; cualquier modelo afectado puede resistir [06-p2]
+      const t0=tg[0],L=channelled?S.rng.d6()+S.rng.d6():S.rng.d6(),dx=t0.pos.x-m.pos.x,dy=t0.pos.y-m.pos.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
+      let aff=[t0];for(const x of S.models){if(!x.alive||x===t0)continue;const rx=x.pos.x-t0.pos.x,ry=x.pos.y-t0.pos.y,t=rx*ux+ry*uy,pd=Math.abs(rx*uy-ry*ux);if(t>=-x.r&&t<=L+x.r&&pd<x.r)aff.push(x)}
+      const inFight=new Set(aff);for(const x of aff)for(const e of engagedWith(S,x))inFight.add(e);aff=[...inFight];   // los trabados en combate también
+      const rs=S.decide('whoResists',{S},aff);if(rs&&resist(S,rs,best))return false;
+      effect(S,m,pw,aff,best,channelled);return true}
+    if(d.tgt==='enemy'||d.tgt==='allEnemies'){ // [01-p96] un solo modelo resiste por todos
+      const rs=d.tgt==='enemy'?tg[0]:S.decide('whoResists',{S},tg);
+      if(rs&&resist(S,rs,best)){return false}}
+    effect(S,m,pw,tg,best,channelled);return true}
+  function castPhase(S,m){const o=castOptions(S,m);if(o.length<2)return false;
+    const ch=S.decide('castPower',{model:m,S},o);if(!ch)return false;return cast(S,m,ch,!!(m.hActs&&m.hActs.move==='channelling'||m.channelling))}
+  function endPhase(S){for(const m of S.models){m.castThisTurn=false;if(m.essBoost){m.P[m.essBoost]--;m.essBoost=null}if(m.mimSave){Object.assign(m.P,m.mimSave);m.mimSave=null}m.mhUsed=false;m.laUsed=false;
+    if(m.alive&&m.ablaze){if(H.rollToWound(S,5,m.P.D,{victim:m}))H.inflictWound(S,m,'fuego')}   // [01-p107]
+    // temporales terminan en la Fase Final [01-p96]
+    if(m.alive&&m.enraged){m.enraged=false;hit3(S,m,10)}   // [01-p98] Enfurecer a la Bestia: impacto F10 en la Fase Final
+    m.transfixed=false;m.compelled=false;m.bladewrath=0;m.rrWound=false;m.invisible=false;m.noMagic=false;m.blinding=false;
+    if(m.paralysed&&m.alive){const r=S.rng.d6();S.emit({e:'paralyseRecover',id:m.id,dice:r},'01-p100');let rr=r;if(rr<6&&m.hero){const sp=mightBoost(S,m,'recuperar de Parálisis',6-rr);if(sp)rr=6}if(rr===6)m.paralysed=false}   // [06-p2] se puede usar Poder
+    // Agotamiento: dura hasta que el lanzador llega a 0 de Voluntad o muere [01-p96]
+    if(m.will<=0||!m.alive){m.auraCommand=0;m.auraDismay=0;m.furyOn=false;m.terrorAura=false;m.tAuraCh=false}}
+    for(const m of S.models)if(!S.models.some(c=>c.alive&&c.fortifyOwner===c&&c.will>0&&c.side===m.side&&dist(c.pos,m.pos)<=12))m.fortify=false}
+  return {POW,castPhase,cast,castOptions,resist,endPhase,effect}}
+module.exports={install};

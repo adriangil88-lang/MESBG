@@ -1,0 +1,14 @@
+{
+ "facil": {
+  "weights": "weights_act1.json",
+  "temp": 1.5
+ },
+ "medio": {
+  "weights": "weights_act1.json",
+  "temp": 0.6
+ },
+ "dificil": {
+  "weights": "weights_act33.json",
+  "temp": 0.25
+ }
+}

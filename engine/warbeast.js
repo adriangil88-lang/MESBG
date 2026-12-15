@@ -1,0 +1,44 @@
+'use strict';
+// Bestias de Guerra [01-p81..p82]. m.warBeast={hits:N, crew:[models]}; el Comandante (crew[0]) es el conductor.
+const G=require('./geom');
+const isWB=m=>!!(m&&m.warBeast);
+const crewOf=m=>(m.warBeast.crew||[]).filter(c=>c.alive);
+const syncCrew=m=>{for(const c of crewOf(m))c.pos={x:m.pos.x,y:m.pos.y}};
+// ¿Tiene conductor? Si el Comandante muere, otro de la tripulación toma su lugar [01-p81]
+function driver(m){const c=crewOf(m);return (c[0]&&!c[0].paralysed)?c[0]:null}   // [06-p42] con el Comandante Paralizado la Bestia no puede moverse
+// Una "oleada" de impactos de la Bestia contra n; hace N impactos a la Fuerza de la Bestia; la Caballería sufre en jinete y montura
+function trampleHits(S,m,n,H){const N=m.warBeast.hits||1,SS=m.warBeast.str||m.P.S;
+  for(let i=0;i<N&&n.alive;i++){
+    if(n.cav&&n.mount){if(H.rollToWound(S,SS,n.mount.P.D,{victim:{}}))H.hurt(S,n,'mount','pisotón',m);if(n.alive&&H.rollToWound(S,SS,n.P.D,{victim:n}))H.inflictWound(S,n,'pisotón',m)}
+    else if(H.rollToWound(S,SS,n.P.D,{victim:n}))H.inflictWound(S,n,'pisotón',m)}
+  S.emit({e:'trampleHits',id:m.id,target:n.id,n:N},'01-p81')}
+// Pisotón: avanza en línea recta dist (<=Mv) en dirección ang ignorando ZC. Devuelve distancia recorrida.
+function trample(S,m,ang,H){
+  if(!driver(m)&&m.warBeast.crew&&m.warBeast.crew.length)return 0;
+  const T=H.TR;const Mv=m.moveAllow-m.moved;const ux=Math.cos(ang),uy=Math.sin(ang);
+  S.emit({e:'trample',id:m.id,ang},'01-p81');
+  const others=S.models.filter(n=>n.alive&&n!==m&&!crewOf(m).includes(n));
+  let t=0;const step=0.05;let used=0;
+  while(used<Mv-1e-9){
+    const nx=m.pos.x+ux*step,ny=m.pos.y+uy*step;
+    // obstáculos >2" o infranqueables detienen; terreno difícil: media velocidad
+    let blocked=false;for(const f of (S.terrain||[])){if(f.type==='obstacle'&&f.a&&f.h>2){const d=H.segSegHit(m.pos,{x:nx,y:ny},f.a,f.b);if(d){blocked=true;break}}}
+    if(blocked)break;
+    const diff=(S.terrain||[]).some(f=>f.type==='difficult'&&Math.hypot(nx-f.c.x,ny-f.c.y)<f.r+m.r);
+    const c=diff?step*2:step;if(used+c>Mv+1e-9)break;
+    // contacto
+    const hit=others.find(n=>Math.hypot(nx-n.pos.x,ny-n.pos.y)<m.r+n.r-1e-6&&Math.hypot(m.pos.x-n.pos.x,m.pos.y-n.pos.y)>=m.r+n.r-1e-6-0.0001*0);
+    if(hit){
+      if(hit.side===m.side&&!isWB(hit)){if(!S.decide('trampleFriend',{model:m,target:hit,S},[true,false]))break}   // [01-p81] aliado: pisar o parar
+      if(isWB(hit)){const A=m,B=hit;for(let i=0;i<3;i++){if(H.rollToWound(S,9,B.P.D,{victim:B}))H.inflictWound(S,B,'choque de Bestias',A);if(H.rollToWound(S,9,A.P.D,{victim:A}))H.inflictWound(S,A,'choque de Bestias',B)}
+        S.emit({e:'beastClash',a:A.id,b:B.id},'01-p81');break}
+      trampleHits(S,m,hit,H);
+      if(hit.alive)break;                // no muere: se detiene y combatirá (no cuenta como Carga)
+      others.splice(others.indexOf(hit),1);}
+    m.pos={x:nx,y:ny};used+=c;syncCrew(m)}
+  m.moved+=used;m.trampled=true;syncCrew(m);return used}
+// Resistencia: nada la derriba, hurla ni atrapa; nunca retrocede salvo ante otra Bestia
+const immovable=m=>isWB(m);
+// [06-p41] nunca se puede entrar en el Howdah de una Bestia enemiga
+const canEnterHowdah=(m,beast)=>isWB(beast)&&m.side===beast.side;
+module.exports={canEnterHowdah,isWB,crewOf,driver,trample,trampleHits,immovable,syncCrew};

@@ -1,0 +1,1353 @@
+[
+ {
+  "hero": "Samwise Gamgee",
+  "name": "Let him go or I'll have you, Longshanks!",
+  "page": 13,
+  "text": "Let him go or I'll have you, Longshanks! (ACTIVE): si Frodo está Engaged en Pelea a 6\", Sam puede declarar Heroic Combat sin gastar Might; si sale bien debe usar el siguiente movimiento para unirse a la pelea de Frodo, si no es posible, mover lo más cerca posible de Frodo",
+  "done": true
+ },
+ {
+  "hero": "Meriadoc Brandybuck",
+  "name": "\"For the Shire!\"",
+  "page": 14,
+  "text": "\"For the Shire!\" (ACTIVE): a 3\" de Boromir of Gondor, puede gastar el Might de Boromir como si fuera suyo",
+  "done": true
+ },
+ {
+  "hero": "Peregrin Took",
+  "name": "\"For the Shire!\"",
+  "page": 14,
+  "text": "\"For the Shire!\" (ACTIVE): a 3\" de Boromir of Gondor, puede gastar el Might de Boromir como si fuera suyo",
+  "done": true
+ },
+ {
+  "hero": "Boromir of Gondor",
+  "name": "Horn of Gondor",
+  "page": 16,
+  "text": "Horn of Gondor (ACTIVE): al inicio de una Pelea si está superado 2 a 1 o más, el combatiente enemigo con mayor Courage hace test de Courage; si lo pasa, pelea normal; si falla, Boromir gana automáticamente la pelea y puede golpear a sus enemigos",
+  "done": true
+ },
+ {
+  "hero": "Bill the Pony",
+  "name": "Official Meals",
+  "page": 18,
+  "text": "Official Meals (PASSIVE): los modelos Hobbit tratan a Bill como estandarte",
+  "done": true
+ },
+ {
+  "hero": "Bill the Pony",
+  "name": "Second Breakfast",
+  "page": 18,
+  "text": "Second Breakfast (PASSIVE): cada turno un miembro de la Fellowship que acabe su movimiento en contacto de peana con Bill puede intentar recuperar un punto de Might, Will o Fate gastado antes: D6, 5+ se restaura",
+  "done": true
+ },
+ {
+  "hero": "Bill the Pony",
+  "name": "Only a Pony",
+  "page": 18,
+  "text": "Only a Pony (PASSIVE): Bill nunca puede cargar; ningún otro modelo puede usar su Stand Fast!; sí puede beneficiarse del Stand Fast! de cualquier Hobbit amigo",
+  "done": true
+ },
+ {
+  "hero": "Smeagol",
+  "name": "Serve the Master of the Precious",
+  "page": 19,
+  "text": "Serve the Master of the Precious (PASSIVE): solo puede incluirse si Frodo está en el mismo ejército",
+  "done": true
+ },
+ {
+  "hero": "Frodo of the Nine Fingers",
+  "name": "It will never really Heal",
+  "page": 21,
+  "text": "It will never really Heal (PASSIVE): Frodo nunca puede cargar; en una Pelea no hace Strikes si su bando gana la pelea",
+  "done": true
+ },
+ {
+  "hero": "Frodo of the Nine Fingers",
+  "name": "Home is the Hero",
+  "page": 21,
+  "text": "Home is the Hero (PASSIVE): todos los Hobbit a 6\" de Frodo cuentan como en rango de estandarte",
+  "done": true
+ },
+ {
+  "hero": "Peregrin, Captain of the Shire",
+  "name": "Against all Odds",
+  "page": 22,
+  "text": "Against all Odds (ACTIVE): Pippin puede repetir Heridas fallidas al hacer Strikes contra modelos Monster o Hero",
+  "done": true
+ },
+ {
+  "hero": "Paladin Took",
+  "name": "To me Shire-folk!",
+  "page": 23,
+  "text": "To me Shire-folk! (ACTIVE): su Stand Fast! solo afecta a modelos Hobbit, pero tiene alcance 12\" en vez de 6\"",
+  "done": true
+ },
+ {
+  "hero": "Farmer Maggot",
+  "name": "Grip, Fang and Wolf",
+  "page": 23,
+  "text": "Grip, Fang and Wolf (PASSIVE): siempre acompañado por sus tres perros; son automáticamente los 3 primeros miembros de su warband; keywords Dog, Infantry, Warrior; usan el Courage de Maggot mientras viva y esté en el campo",
+  "done": true
+ },
+ {
+  "hero": "Lobelia Sackville-Baggins",
+  "name": "Furious Tirade",
+  "page": 24,
+  "text": "Furious Tirade (ACTIVE): ningún modelo Warrior de ningún jugador puede beneficiarse del Stand Fast! de un Hero a 6\" de Lobelia",
+  "done": true
+ },
+ {
+  "hero": "Lobelia Sackville-Baggins",
+  "name": "The Umbrella is not Mightier than the Sword",
+  "page": 24,
+  "text": "The Umbrella is not Mightier than the Sword (PASSIVE): si Lobelia gana un combate no hace Strikes",
+  "done": true
+ },
+ {
+  "hero": "Isildur",
+  "name": "Blood of Numenor",
+  "page": 34,
+  "text": "Blood of Numenor (PASSIVE): un modelo con esta regla gana Resistant to Magic mientras esté a 6\" de Elendil, Isildur o Anárion",
+  "done": true
+ },
+ {
+  "hero": "Captain of Numenor",
+  "name": "Blood of Numenor",
+  "page": 34,
+  "text": "Blood of Numenor (PASSIVE): un modelo con esta regla gana Resistant to Magic mientras esté a 6\" de Elendil, Isildur o Anárion",
+  "done": true
+ },
+ {
+  "hero": "Warrior of Numenor",
+  "name": "Blood of Numenor",
+  "page": 35,
+  "text": "Blood of Numenor (PASSIVE): gana Resistant to Magic a 6\" de Elendil, Isildur o Anárion",
+  "done": true
+ },
+ {
+  "hero": "Aragorn King Elessar",
+  "name": "Stand Men of the West!",
+  "page": 37,
+  "text": "Stand Men of the West! (PASSIVE): los modelos amigos a 6\" de Aragorn cuentan como en rango de un estandarte",
+  "done": true
+ },
+ {
+  "hero": "Elendil High King of Gondor and Arnor",
+  "name": "High King of Gondor and Arnor",
+  "page": 33,
+  "text": "High King of Gondor and Arnor (ACTIVE): el alcance de su Stand Fast! es 12\" en vez de 6\"",
+  "done": true
+ },
+ {
+  "hero": "Denethor Steward of Gondor",
+  "name": "Broken Mind",
+  "page": 39,
+  "text": "Broken Mind (ACTIVE): al inicio de cada turno, antes de tirar Prioridad, el jugador que lo controla hace un test de Courage por Denethor; si falla, Denethor es controlado por el rival hasta la fase End de ese turno; bajo control del oponente, modelos amigos no pueden apuntarle con disparos, Poderes Mágicos que causen daño, ni hacer Strikes si ganan contra él en pelea; si Boromir está en el mismo ejército, pasa automáticamente estos tests mientras Boromir viva; si Boromir muere, falla automáticamente el siguiente test",
+  "done": true
+ },
+ {
+  "hero": "Denethor Steward of Gondor",
+  "name": "\"The rule of Gondor is mine, and no other's!\"",
+  "page": 39,
+  "text": "\"The rule of Gondor is mine, and no other's!\" (PASSIVE): si la fuerza contiene a Denethor, debe ser el líder salvo que contenga a Aragorn, King Elessar",
+  "done": true
+ },
+ {
+  "hero": "Madril Captain of Ithilien",
+  "name": "Master of Ambush",
+  "page": 42,
+  "text": "Master of Ambush (PASSIVE): en Escenarios con refuerzos (regla Reinforcements) puede modificar la tirada de refuerzos de su warband en +1 o -1; si ya está en el tablero, todas las warbands de esta lista pueden modificar su tirada de refuerzos en +1 o -1; en Escenarios donde se tira para decidir en qué parte del tablero despliegan, puede modificar la tirada en +1 o -1",
+  "done": true
+ },
+ {
+  "hero": "Cirion Lieutenant of Amon Barad",
+  "name": "Boldest of the Bold",
+  "page": 43,
+  "text": "Boldest of the Bold (ACTIVE): al cargar a un enemigo que cause Terror recibe +2 a su Courage; además recibe +2 Courage cuando modelos con Blades of the Dead le hagan Strikes",
+  "done": true
+ },
+ {
+  "hero": "Knight of the White Tower",
+  "name": "The Bladelord's Skill",
+  "page": 43,
+  "text": "The Bladelord's Skill (ACTIVE): si saca un 6 natural en una tirada de Duelo, no aplica la penalización por usar arma a dos manos",
+  "done": true
+ },
+ {
+  "hero": "Osgiliath Veteran",
+  "name": "Loyal to the Captains",
+  "page": 47,
+  "text": "Loyal to the Captains (PASSIVE): a 6\" de Boromir o Faramir recibe +1 Fight (acumulable con otros bonos)",
+  "done": true
+ },
+ {
+  "hero": "Prince Imrahil of Dol Amroth",
+  "name": "The Lineage of Númenor",
+  "page": 51,
+  "text": "The range of Prince Imrahil's Stand Fast! is 12\" rather than 6\".",
+  "done": true
+ },
+ {
+  "hero": "Prince Imrahil of Dol Amroth",
+  "name": "*Dol Amroth for Gondor!",
+  "page": 51,
+  "text": "Captains of Dol Amroth, Knights of Dol Amroth and Men-at-arms of Dol Amroth within 12\" of Prince Imrahil count as being in range of a banner.",
+  "done": true
+ },
+ {
+  "hero": "Forlong the Fat",
+  "name": "*The Lord of Lossarnach",
+  "page": 51,
+  "text": "Axemen of Lossarnach within 6\" of Forlong the Fat must re-roll results of a 1 when rolling To Wound during the Fight phase.",
+  "done": true
+ },
+ {
+  "hero": "Angbor the Fearless",
+  "name": "Broadsword",
+  "page": 52,
+  "text": "Two-handed sword. If a model fighting with a broadsword scores a natural 6 in a Duel roll, they do not apply the penalty for using a two-handed weapon.",
+  "done": true
+ },
+ {
+  "hero": "Angbor the Fearless",
+  "name": "*Chief of Lamedon",
+  "page": 52,
+  "text": "Clansmen of Lamedon within 6\" of Angbor the Fearless gain the Fearless special rule.",
+  "done": true
+ },
+ {
+  "hero": "Duinhir",
+  "name": "Go for the Eyes!",
+  "page": 52,
+  "text": "When shooting, Duinhir can re-roll failed To Wound rolls. Additionally, when shooting at a Monster model, wounds caused by Duinhir's shooting attacks cause D3 wounds rather than 1.",
+  "done": true
+ },
+ {
+  "hero": "Duinhir",
+  "name": "*Lord of the Blackroot Vale",
+  "page": 52,
+  "text": "Blackroot Vale Archers within 6\" of Duinhir, that did not move during the Move phase, may re-roll 1s To Hit during the Shoot phase.",
+  "done": true
+ },
+ {
+  "hero": "Captain of Dol Amroth",
+  "name": "Pride of Dol Amroth",
+  "page": 53,
+  "text": "A model with this special rule that is within 3\" of Prince Imrahil of Dol Amroth adds +1 to their Fight value.",
+  "done": true
+ },
+ {
+  "hero": "Knight of Dol Amroth",
+  "name": "Pride of Dol Amroth",
+  "page": 53,
+  "text": "A model with this special rule that is within 3\" of Prince Imrahil of Dol Amroth adds +1 to their Fight value.",
+  "done": true
+ },
+ {
+  "hero": "Man-at-Arms of Dol Amroth",
+  "name": "Pride of Dol Amroth",
+  "page": 54,
+  "text": "A model with this special rule that is within 3\" of Prince Imrahil of Dol Amroth adds +1 to their Fight value.",
+  "done": true
+ },
+ {
+  "hero": "Axeman of Lossarnach",
+  "name": "Axe of Lossarnach",
+  "page": 54,
+  "text": "Can be used as either a spear or a two-handed axe (sharp pointed tip lets it fight as if with a spear when needed).",
+  "done": true
+ },
+ {
+  "hero": "Clansmen of Lamedon",
+  "name": "Broadsword",
+  "page": 55,
+  "text": "Two-handed sword. If a model fighting with a broadsword scores a natural 6 in a Duel roll, they do not apply the penalty for using a two-handed weapon.",
+  "done": true
+ },
+ {
+  "hero": "Clansmen of Lamedon",
+  "name": "The Honour of Lamedon",
+  "page": 55,
+  "text": "Clansmen of Lamedon within 6\" of Angbor the Fearless count as being in range of a banner.",
+  "done": true
+ },
+ {
+  "hero": "Blackroot Vale Archer",
+  "name": "Dead-eye Shot",
+  "page": 55,
+  "text": "When benefitting from a Heroic Shoot, this model may re-roll failed To Wound rolls when making shooting attacks.",
+  "done": true
+ },
+ {
+  "hero": "The King of the Dead",
+  "name": "The Dead and the Living",
+  "page": 57,
+  "text": "The King of the Dead has no power over the living and can only command those under the same curse as himself. Only Warriors and Riders of the Dead may use the King of the Dead's Stand Fast! or benefit from his Heroic Actions.",
+  "done": true
+ },
+ {
+  "hero": "Riders of the Dead",
+  "name": "Spectral Steed",
+  "page": 59,
+  "text": "This is a horse that is a Spirit model and has a Defence of 6.",
+  "done": true
+ },
+ {
+  "hero": "Arvedui Last King of Arnor",
+  "name": "The King in the North",
+  "page": 61,
+  "text": "Arvedui's Stand Fast! is 12\" rather than 6\".",
+  "done": true
+ },
+ {
+  "hero": "Malbeth the Seer",
+  "name": "Gift of Foresight",
+  "page": 61,
+  "text": "Every time a friendly Arnor model within 6\" of Malbeth suffers a Wound, roll a D6. On a 5+, the Wound has been prevented, exactly as if a point of Fate had been expended. If this roll is failed, Hero models may still use Fate points as normal.",
+  "done": true
+ },
+ {
+  "hero": "Theodred Heir of Rohan",
+  "name": "Reckless Charge",
+  "page": 66,
+  "text": "Théodred must Charge an enemy model if he is able to do so. Additionally, on a turn in which he Charges, Théodred may re-roll any failed To Wound rolls during the Fight phase.",
+  "done": true
+ },
+ {
+  "hero": "Eomer Marshal of the Riddermark",
+  "name": "The Price of Grief",
+  "page": 66,
+  "text": "If Théoden or Éowyn (or both) in the same force as Éomer are slain, for the remainder of the game Éomer adds +1 to all To Wound rolls during the Fight phase. Additionally, for the remainder of the game, Éomer must Charge if able to do so.",
+  "done": true
+ },
+ {
+  "hero": "Eowyn Shield Maiden of Rohan",
+  "name": "I Shall Kill You if You Touch Him",
+  "page": 67,
+  "text": "If Théoden is in your force and is slain, place a 25mm marker where he fell. Éowyn must move directly towards this marker during each of her Move phases if she is able to. Once Éowyn has moved within 3\" of this marker, she may not willingly move further than 3\" away from it for any reason for the remainder of the game. Additionally, whilst within 3\" of the marker Éowyn becomes Fearless and must re-roll any failed To Wound rolls. In addition, she also receives a bonus of +1 To Wound when making strikes against the model that slew Théoden.",
+  "done": true
+ },
+ {
+  "hero": "Erkenbrand Captain of Rohan",
+  "name": "The Horn of the Hammerhand",
+  "page": 68,
+  "text": "A war horn that adds +2 Courage rather than +1. This war horn only affects friendly Rohan models.",
+  "done": true
+ },
+ {
+  "hero": "Gamling Captain of Rohan",
+  "name": "Royal Standard of Rohan",
+  "page": 68,
+  "text": "This precious heirloom is a banner. Additionally, any Rohan Hero models within 3\" of the Royal Standard of Rohan at the start of any turn, and have no Might remaining, automatically add 1 point of Might to their store. This cannot take a Hero model's Might beyond its starting level. Gamling suffers no penalties for carrying the Royal Standard of Rohan.",
+  "done": true
+ },
+ {
+  "hero": "Eorl the Young",
+  "name": "Army restriction",
+  "page": 70,
+  "text": "If your force contains Eorl the Young and any other named Hero models from the Rohan army list then it will automatically lose its Army Bonus. Also, if your army includes Eorl, then every alliance will be Impossible Allies. One exception would be Minas Tirith, so long as the Minas Tirith force also includes no named Hero models.",
+  "done": true
+ },
+ {
+  "hero": "Eorl the Young",
+  "name": "*Legendary Hero",
+  "page": 70,
+  "text": "The first time each turn that Eorl the Young expends a point of Might, roll a D6. On a 4+, the point of Might is free and does not reduce Eorl's store of Might.",
+  "done": true
+ },
+ {
+  "hero": "King's Huntsman",
+  "name": "Master Archer",
+  "page": 70,
+  "text": "King's Huntsmen only fail In The Way rolls on the roll of a 1. Additionally, each time this model slays an enemy Hero or Monster model, restore the King's Huntsman's Might to its starting level.",
+  "done": true
+ },
+ {
+  "hero": "Son of Eorl",
+  "name": "Riders of Eorl",
+  "page": 73,
+  "text": "Whilst within 6\" of Eorl the Young, Sons of Eorl gain a bonus of +1 to their Attack value.",
+  "done": true
+ },
+ {
+  "hero": "Gil-galad High King of the Elves",
+  "name": "Army restriction",
+  "page": 77,
+  "text": "If your force contains Gil-galad and either Arwen, Elladan & Elrohir, Lindir or Bilbo, then it will automatically lose its Army Bonus. Additionally, the force will automatically be Impossible Allies with every other army list regardless of what the alliance would normally be.",
+  "done": true
+ },
+ {
+  "hero": "Elrond Master of Rivendell",
+  "name": "Army note",
+  "page": 78,
+  "text": "If your army contains Elrond, then Rivendell Knights do not count towards your Bow Limit.",
+  "done": true
+ },
+ {
+  "hero": "Cirdan",
+  "name": "*The Shipwright's Power",
+  "page": 82,
+  "text": "Círdan may spend a single point of Will each turn without reducing his own store of Will.",
+  "done": true
+ },
+ {
+  "hero": "High Elf Stormcaller",
+  "name": "Powers of Nature",
+  "page": 84,
+  "text": "If, when a Casting test is made, the Stormcaller rolls a natural 6 on one or more dice, then the Will points spent in casting the Magical Power are returned to the Stormcaller's store of Will upon completion of the effects of the Magical Power.",
+  "done": true
+ },
+ {
+  "hero": "Galadriel",
+  "name": "Mirror of Galadriel",
+  "page": 87,
+  "text": "The mirror is a Heavy Object with a Defence of 8 and 3 Wounds. It is deployed within 6\" of Galadriel at the start of the game. For Scenarios that require both armies to move onto the board, any models within Galadriel's warband may carry the mirror onto the board. During the End phase of each turn, one friendly Hero model within 6\" may restore their Fate to its starting value.",
+  "done": true
+ },
+ {
+  "hero": "Galadriel",
+  "name": "*The Lady of Lothlórien",
+  "page": 87,
+  "text": "Galadriel may expend a single point of Will each turn without reducing her own store.",
+  "done": true
+ },
+ {
+  "hero": "Rumil",
+  "name": "Swift Parry",
+  "page": 88,
+  "text": "Rúmil may force one enemy model in the same fight as him to re-roll a single D6 for the Duel roll. This must be done before any Might points are used.",
+  "done": true
+ },
+ {
+  "hero": "Haldir",
+  "name": "Allies 'til the End",
+  "page": 89,
+  "text": "Haldir is counted as being in range of a banner, and automatically passes all Courage tests, if he is within 12\" of either Aragorn or Théoden.",
+  "done": true
+ },
+ {
+  "hero": "Haldir",
+  "name": "One Final Blow",
+  "page": 89,
+  "text": "If Haldir is slain in close combat, he may immediately make one Strength 4 Strike on each enemy model that was Engaged with him in the fatal fight.",
+  "done": true
+ },
+ {
+  "hero": "Galadhrim Stormcaller",
+  "name": "Powers of Nature",
+  "page": 90,
+  "text": "If, when a Casting test is made, the Stormcaller rolls a natural 6 on one or more dice, then the Will points spent in casting the Magical Power are returned to the Stormcaller's store of Will upon completion of the effects of the Magical Power.",
+  "done": true
+ },
+ {
+  "hero": "Guard of the Galadhrim Court",
+  "name": "Caras Galadhon Fighting Style",
+  "page": 92,
+  "text": "In addition to the normal rules for pikes, the Guard of the Galadhrim Court may also use the rules for shielding. The usual restrictions for shielding still apply, chiefly that a Guard of the Galadhrim Court that is shielding cannot be supported by another model, not even by another Guard of the Galadhrim Court.",
+  "done": true
+ },
+ {
+  "hero": "Wood Elf Warrior",
+  "name": "Wood Elf spear",
+  "page": 92,
+  "text": "In addition to the normal rules for spears, a model armed with a Wood Elf spear may also parry, allowing the model to use the rules for Shielding.",
+  "done": true
+ },
+ {
+  "hero": "Treebeard",
+  "name": "Bludgeon",
+  "page": 95,
+  "text": "Select one enemy model in the Fight to be picked up by the Ent and become the bludgeon. If the model is a Cavalry model, the rider is picked up and immediately dismounted. This model cannot be a Monster. Select another model in the Fight for the Ent to hit with the bludgeon. Both the target and the bludgeon suffer one Strength 8 hit. If the target is slain, the Ent may pick another target and repeat the process again. This may be done repeatedly until either the Ent fails to slay a target, or there are no more eligible targets to choose. Should the bludgeon survive, they will be knocked Prone. Note that the Ent may keep using the bludgeon even if the bludgeon is slain.",
+  "done": true
+ },
+ {
+  "hero": "Ent",
+  "name": "Bludgeon",
+  "page": 96,
+  "text": "Elige un modelo enemigo en el combate para que el Ent lo coja y sea la maza (si es Cavalry, el jinete es desmontado de inmediato; no puede ser Monster). Elige otro modelo en el combate: objetivo y maza sufren cada uno un impacto de Fuerza 8. Si el objetivo muere, el Ent puede elegir otro objetivo y repetir, hasta que falle en matar o no haya objetivos elegibles. Si la maza sobrevive queda Prone. El Ent puede seguir usando la maza aunque esté muerta.",
+  "done": true
+ },
+ {
+  "hero": "Gwaihir",
+  "name": "Lord of the Eagles",
+  "page": 99,
+  "text": "Solo los modelos Eagle y Wizard pueden beneficiarse del Stand Fast! de Gwaihir o de sus Acciones Heroicas.",
+  "done": true
+ },
+ {
+  "hero": "Durin King of Khazad-Dum",
+  "name": "Durin's Axe",
+  "page": 101,
+  "text": "Hacha a dos manos Master-forged. Además, el portador puede repetir un único dado al hacer tiradas de Duelo.",
+  "done": true
+ },
+ {
+  "hero": "Durin King of Khazad-Dum",
+  "name": "The Ring of Durin",
+  "page": 101,
+  "text": "Una vez por partida, el portador puede repetir una única tirada de Prioridad.",
+  "done": true
+ },
+ {
+  "hero": "Durin King of Khazad-Dum",
+  "name": "The Crown of Kings",
+  "page": 101,
+  "text": "Si Durin sufre una herida, tira 1D6. Con 6 la herida se ignora, exactamente como si se hubiera gastado un punto de Destino.",
+  "done": true
+ },
+ {
+  "hero": "Durin King of Khazad-Dum",
+  "name": "The Horn of Zirakzigil",
+  "page": 101,
+  "text": "Es un cuerno de guerra (war horn). Además, otorga a Durin la regla especial Terror.",
+  "done": true
+ },
+ {
+  "hero": "Floi Stonehand",
+  "name": "Loremaster",
+  "page": 102,
+  "text": "Al inicio de su movimiento, Flói puede gastar un punto de Voluntad para anular una regla especial Activa o Pasiva enemiga, o los efectos de una pieza de equipo (excepto El Anillo Único), hasta el final del turno. Sin alcance, pero Flói debe tener Línea de Visión.",
+  "done": true
+ },
+ {
+  "hero": "Floi Stonehand",
+  "name": "The Living Lore",
+  "page": 102,
+  "text": "Cada vez que un modelo Moria Dwarf amigo mata a un Héroe o Monster enemigo, Flói recupera inmediatamente un punto de Voluntad gastado antes en la batalla.",
+  "done": true
+ },
+ {
+  "hero": "Balin the Dwarf King of Moria",
+  "name": "Durin's axe",
+  "page": 103,
+  "text": "Ver p97 (Durin): hacha a dos manos Master-forged; repetir un dado en tiradas de Duelo.",
+  "done": true
+ },
+ {
+  "hero": "King's Champion (140 pts con 2 Heralds)",
+  "name": "The Herald's Duty",
+  "page": 105,
+  "text": "Cuando dos Heraldos, o el King's Champion y un Heraldo, están en contacto de peana, reciben +1 a su Defensa. Si ambos Heraldos y el King's Champion están en contacto entre sí, todos reciben +2 a su Defensa.",
+  "done": true
+ },
+ {
+  "hero": "Herald (del King's Champion)",
+  "name": "The Herald's Duty",
+  "page": 105,
+  "text": "Cuando dos Heraldos, o el King's Champion y un Heraldo, están en contacto de peana, reciben +1 a su Defensa. Si ambos Heraldos y el King's Champion están en contacto entre sí, todos reciben +2 a su Defensa.",
+  "done": true
+ },
+ {
+  "hero": "Herald (del King's Champion)",
+  "name": "The Life Guard",
+  "page": 105,
+  "text": "Si el King's Champion es herido, cualquiera de los Heralds puede gastar sus propios puntos de Destino en su nombre mientras estén en contacto de peana. No pueden sufrir las Heridas en su lugar; solo usan sus puntos de Destino.",
+  "done": true
+ },
+ {
+  "hero": "Vault Warden Team - Iron Shield (25 pts con 1 Iron Shield y 1 Foe Spear)",
+  "name": "Iron Shield",
+  "page": 108,
+  "text": "Un modelo armado con Iron Shield no puede ser Barged ni Hurled y no le afecta el Ataque Brutal Rend.",
+  "done": true
+ },
+ {
+  "hero": "Vault Warden Team - Iron Shield (25 pts con 1 Iron Shield y 1 Foe Spear)",
+  "name": "Spear & Shield",
+  "page": 108,
+  "text": "Salvo que esté apoyado por un modelo con foe spear, un modelo con Iron Shield aplica un -1 a sus tiradas de Duelo, incluso al usar Shielding.",
+  "done": true
+ },
+ {
+  "hero": "Tom Bombadil",
+  "name": "Tom is Master",
+  "page": 112,
+  "text": "Trata todo terreno difícil como abierto y cuenta siempre como si hubiera sacado un 6 en cualquier prueba de Jump, Leap, Climb o Swim. No puede ser objetivo directo de Habilidades, Poderes Mágicos (incluidos los amigos; cuentan como Resistidos automáticamente) ni Disparos (los proyectiles que le impactan desaparecen). Ningún modelo puede entrar en su Zona de Control salvo que su jugador lo permita. Los modelos Hurled, Barged o forzados hacia Tom por cualquier otro medio se detienen a 1\" y no sufren efectos. Puede cargar como normal; su bando gana automáticamente cualquier Combate en que participe, pero ni Tom ni ningún modelo en ese mismo Combate puede hacer Golpes de ningún tipo. Tom y todos los modelos amigos a 3\" superan automáticamente las pruebas de Valor. Nunca puede llevar objetivos en Escenarios que lo requieran.",
+  "done": true
+ },
+ {
+  "hero": "Tom Bombadil",
+  "name": "Hey! Come Merry Dol!",
+  "page": 112,
+  "text": "Tom debe gastar un punto de Voluntad al final de cada turno en que haya participado en un Combate en la fase de Combate. Si queda a 0 de Voluntad, o no hay otros modelos amigos aparte de él y Goldberry, se marcha a su hogar: retirarlo como baja.",
+  "done": true
+ },
+ {
+  "hero": "The Dark Lord Sauron",
+  "name": "The Dark Lord",
+  "page": 117,
+  "text": "Si Sauron está en tu fuerza, debe ser tu líder.",
+  "done": true
+ },
+ {
+  "hero": "The Dark Lord Sauron",
+  "name": "Unstoppable!",
+  "page": 117,
+  "text": "En lugar de golpear con normalidad, Sauron puede hacer un impacto de Fuerza 8 contra cada modelo enemigo involucrado en el mismo combate, incluidos los apoyos de lanza y pica.",
+  "done": true
+ },
+ {
+  "hero": "The Dark Lord Sauron",
+  "name": "The Flames of Evil",
+  "page": 117,
+  "text": "Sauron hace un único Golpe contra un único modelo Infantry o Cavalry Enzarzado en el combate. Si es Cavalry, solo se ve afectado el jinete. Si el modelo es 'afortunado' y sobrevive aunque no sufriera Herida, el objetivo también queda Set Ablaze; esto además inflige un impacto de Fuerza 9 al pobre modelo que Sauron tiene ahora agarrado.",
+  "done": true
+ },
+ {
+  "hero": "The Witch-king of Angmar",
+  "name": "Crown of Morgul",
+  "page": 118,
+  "text": "Si el Witch-king tiene la Corona de Morgul, su Ataque pasa a 3. Además, mientras la lleve, puede elegir repetir un dado al hacer tiradas de Lanzar o Resistir.",
+  "done": true
+ },
+ {
+  "hero": "The Witch-king of Angmar",
+  "name": "Might/Will/Fate",
+  "page": 118,
+  "text": "Al comprarlo, se decide cuántos puntos de Might/Will/Fate tiene, hasta los máximos del perfil (Might 0-3, Will 10-20, Fate 0-3). En el mínimo empieza sin Might, sin Fate y con 10 de Will, y cuesta 70 pts. Cada punto extra de Might, Will o Fate cuesta 5 pts extra: con 3 Might, 3 Fate y 20 Will cuesta 150 pts, antes de mejoras.",
+  "done": true
+ },
+ {
+  "hero": "Ringwraith",
+  "name": "Might/Will/Fate",
+  "page": 119,
+  "text": "Un Ringwraith puede mejorar su Might, Will y Fate igual que el Witch-king (ver p114), hasta un máximo de 2/14/2 (perfil: Might 0-2, Will 7-14, Fate 0-2). Base 55 pts (0/7/0); máximo 110 pts.",
+  "done": true
+ },
+ {
+  "hero": "Shelob",
+  "name": "Caught in a Web",
+  "page": 120,
+  "text": "En lugar de golpear con normalidad, Shelob puede dirigir un único Golpe contra un modelo involucrado en el combate (no puede ser Monster). El modelo elegido sufre un impacto de Fuerza 7. Si el modelo es herido y la Herida no se evita con Destino, se trata como bajo el efecto del Poder Mágico Paralyse.",
+  "done": true
+ },
+ {
+  "hero": "Shelob",
+  "name": "Lone Hunter",
+  "page": 120,
+  "text": "Shelob nunca puede tomarse como parte de la warband de otro modelo.",
+  "done": true
+ },
+ {
+  "hero": "Orc Taskmaster",
+  "name": "Whip of the Masters",
+  "page": 121,
+  "text": "Cada vez que un Héroe amigo a 6\" del Taskmaster, de la misma lista de ejército (incluido el propio Taskmaster), intenta un Movimiento Heroico, Heroic March o Heroic Shoot, tira 1D6. Con 4+, puede declarar la Acción Heroica sin gastar Might.",
+  "done": true
+ },
+ {
+  "hero": "The Tainted",
+  "name": "Miasmatic Presence",
+  "page": 129,
+  "text": "Al inicio de la fase de Movimiento, antes de declarar Acciones Heroicas, The Tainted puede gastar un punto de Voluntad. Si lo hace, hasta el final del turno todos los modelos Warrior a 6\" de The Tainted no pueden beneficiarse de la regla Stand Fast! ni participar en Acciones Heroicas.",
+  "done": true
+ },
+ {
+  "hero": "The Tainted",
+  "name": "Seeping Decay",
+  "page": 129,
+  "text": "Al inicio de la fase de Combate, tira 1D6 por cada modelo no Spirit (amigo o enemigo) en contacto de peana con The Tainted; si es Cavalry, tira por la montura y por el jinete. Con un 6 sufren una Herida.",
+  "done": true
+ },
+ {
+  "hero": "The Dwimmerlaik",
+  "name": "Sap Fortitude",
+  "page": 130,
+  "text": "Cada vez que un Héroe a 6\" de The Dwimmerlaik gasta un punto de Might, Will o Fate, The Dwimmerlaik puede gastar un punto de Voluntad. Si lo hace, tira 1D6: con 4+ el Héroe enemigo debe gastar un punto adicional (del mismo tipo) o la acción se cancela y se pierden los puntos de Might, Will o Fate ya comprometidos. Un Héroe que quiera gastar varios puntos puede esperar a ver cómo le afecta la primera tirada antes de comprometer más. The Dwimmerlaik debe gastar un punto de Voluntad por cada punto que quiera afectar, aunque puede esperar a ver el efecto de su primer punto antes de decidir gastar otro.",
+  "done": true
+ },
+ {
+  "hero": "Gulavhar the Terror of Arnor",
+  "name": "Immortal Hunger",
+  "page": 131,
+  "text": "Gûlavhar recupera una Herida por cada modelo que mata en combate. Rend es el único Ataque Brutal con el que recupera Heridas de esta forma. Nunca puede superar 4 Heridas.",
+  "done": true
+ },
+ {
+  "hero": "Gulavhar the Terror of Arnor",
+  "name": "Strength of Body, Strength of Will",
+  "page": 131,
+  "text": "Los Ataques y el Valor de Gûlavhar son siempre iguales a sus Heridas restantes (A* y C* del perfil).",
+  "done": true
+ },
+ {
+  "hero": "Buhrdur Troll Chieftain",
+  "name": "Lead by Example",
+  "page": 131,
+  "text": "En un turno en que Buhrdûr mata a un Héroe o Monster enemigo en combate, todos los modelos Angmar Orc y Troll amigos a 6\" de él cuentan como estando en alcance de un estandarte.",
+  "done": true
+ },
+ {
+  "hero": "Wild Warg Chieftain",
+  "name": "Packlord",
+  "page": 134,
+  "text": "Solo los modelos Warg amigos pueden beneficiarse del Stand Fast! y de las Acciones Heroicas de un Wild Warg Chieftain.",
+  "done": true
+ },
+ {
+  "hero": "Cave Troll",
+  "name": "Troll Chain",
+  "page": 135,
+  "text": "Arma arrojadiza con alcance 3\" y Fuerza 5.",
+  "done": true
+ },
+ {
+  "hero": "Dead Marsh Spectre",
+  "name": "A Fell Light is in Them",
+  "page": 136,
+  "text": "En cualquier momento durante su movimiento, un Spectre puede elegir un único modelo enemigo a 12\" con Línea de Visión. Ese modelo debe superar una prueba de Valor o hacer un movimiento completo bajo el control del jugador del Spectre, incluso si ya se ha movido. Este movimiento no puede usarse para entrar en la Zona de Control de un modelo enemigo, ni realizar acciones que dañen directamente al objetivo (como saltar desde un acantilado). Tampoco puede usarse para hacer que el objetivo se desmonte o se tumbe. Los modelos afectados pueden moverse sin más ese turno y no pueden usar habilidades Activas durante el resto de la fase de Movimiento.",
+  "done": true
+ },
+ {
+  "hero": "Khamul the Easterling",
+  "name": "Essence Leech",
+  "page": 139,
+  "text": "Si Khamûl hace un Golpe contra un modelo enemigo que cause una Herida, recupera inmediatamente un punto de Voluntad gastado antes en la batalla por cada Herida causada (salvo que la Herida se salve con Destino o regla similar). No puede restaurar su Voluntad por encima de 12. Además, Khamûl puede gastar un único punto de Voluntad al inicio de la fase de Combate antes de declarar Acciones Heroicas para aumentar en 1 su Valor de Combate, Fuerza o Ataques durante el resto de esa fase. Si está montado, solo aumenta sus propias características, no las de su montura.",
+  "done": true
+ },
+ {
+  "hero": "The Knight of Umbar",
+  "name": "Armour of the Sundered Land",
+  "page": 143,
+  "text": "El Knight of Umbar solo pierde un punto de Voluntad por haber estado en un Combate si pierde un Combate durante la fase de Combate (por ejemplo, si no gana la tirada de Duelo para decidir qué bando hace los Golpes).",
+  "done": true
+ },
+ {
+  "hero": "The Knight of Umbar",
+  "name": "Combat Mimicry",
+  "page": 143,
+  "text": "En cualquier fase de Combate, antes de declarar Acciones Heroicas, el Knight of Umbar puede gastar un punto de Voluntad para activar esta habilidad. Puede elegir usar los valores de Combate, Fuerza y/o Ataques de su oponente en lugar de los suyos. No necesita adoptar todas las características; puede, por ejemplo, adoptar solo el valor de Combate.",
+  "done": true
+ },
+ {
+  "hero": "Shagrat Captain of Cirith Ungol",
+  "name": "Shield of Cirith Ungol",
+  "page": 146,
+  "text": "Es un escudo. Además, en un turno en que Shagrat carga, gana la bonificación de Knock to the Ground exactamente como si fuera un modelo Cavalry.",
+  "done": true
+ },
+ {
+  "hero": "Gorbag Orc Captain",
+  "name": "Orcish Brawler",
+  "page": 146,
+  "text": "Si Gorbag está en inferioridad numérica en un Combate, gana +1 a su valor de Combate y a sus Ataques. Los modelos que apoyan no cuentan en el Combate para determinar si un modelo está en inferioridad numérica.",
+  "done": true
+ },
+ {
+  "hero": "Kardush the Firecaller",
+  "name": "Heart of Darkness",
+  "page": 147,
+  "text": "Al inicio de cualquier fase de Prioridad, antes de tirar dados, Kardûsh puede drenar la fuerza vital de un modelo Orc amigo a 6\", que es retirado como baja. Kardûsh recupera inmediatamente D3 puntos de Voluntad. No puede superar su nivel inicial de Voluntad.",
+  "done": true
+ },
+ {
+  "hero": "Kardush the Firecaller",
+  "name": "Shadow Pawn",
+  "page": 147,
+  "text": "Al inicio de cualquier fase de Prioridad, antes de tirar dados, el jugador de Kardûsh puede retirarlo del tablero para que un único modelo Ringwraith amigo a 6\" recupere inmediatamente D6 puntos de Voluntad (como baja). No puede superar la Voluntad inicial del Ringwraith.",
+  "done": true
+ },
+ {
+  "hero": "Captain of the Black Guard",
+  "name": "For the Dark Lord!",
+  "page": 148,
+  "text": "Mientras haya al menos un modelo Ringwraith amigo en el campo de batalla, se trata el valor de Valor del Captain of the Black Guard como 6.",
+  "done": true
+ },
+ {
+  "hero": "Durburz the Goblin King of Moria",
+  "name": "Iron Fist",
+  "page": 156,
+  "text": "Durbûrz's Stand Fast! has a range of 12\".",
+  "done": true
+ },
+ {
+  "hero": "Groblog",
+  "name": "Mithril Crown",
+  "page": 156,
+  "text": "At the start of each Fight phase, before Heroic Actions are declared, roll a D6. On a 4+, all friendly Moria Goblin models within 3\" of Gróblog gain +1 Fight until the End phase of the turn.",
+  "done": true
+ },
+ {
+  "hero": "Druzhag the Beastcaller",
+  "name": "Master of the Dark Wild",
+  "page": 157,
+  "text": "Drûzhag may include Wild Wargs, Fell Wargs, Giant Spiders and Bat Swarms in his warband as if they were part of the same army list. This does not count as allying. Additionally, all friendly Bat, Warg and Spider models within 12\" of Drûzhag may use his Courage value instead of their own. Drûzhag's Fury Magical Power will affect himself and any model that is either a Bat, Spider or Warg model.",
+  "done": true
+ },
+ {
+  "hero": "Dragon",
+  "name": "Tough Hide",
+  "page": 161,
+  "text": "The Dragon increases its Wounds and Defence to 9, rather than 7.",
+  "done": true
+ },
+ {
+  "hero": "Dragon",
+  "name": "Wyrmtongue",
+  "page": 161,
+  "text": "A Dragon with this ability can spend a single Will point each turn without reducing its own store of Will, so long as the Will point is used to cast one of the following Magical Powers. The controlling player may still spend extra Will points to increase the number of dice in the usual way.",
+  "done": true
+ },
+ {
+  "hero": "Cave Drake",
+  "name": "Protect the Nest",
+  "page": 162,
+  "text": "At the start of the game, before any models have been deployed, the Cave Drake's controlling player may place a single 25mm Nest marker per Cave Drake anywhere on the board. Whilst within 3\" of a Nest marker, a Cave Drake gains the Fearless special rule.",
+  "done": true
+ },
+ {
+  "hero": "Cave Drake",
+  "name": "Gaping Maw",
+  "page": 162,
+  "text": "Instead of striking normally, the Cave Drake may select a single Man-sized (or smaller) model involved in the same fight to attempt to swallow whole. Roll a D6. On a 3+, the model is swallowed whole and is removed as a casualty. Fate rolls may be made against this Brutal Power Attack as if it has caused a Wound, but if a model fails to save this with Fate it will be slain.",
+  "done": true
+ },
+ {
+  "hero": "The Watcher in the Water",
+  "name": "From the Deep",
+  "page": 163,
+  "text": "The Watcher in the Water can never be part of another Hero model's warband. When you deploy your army, do not deploy the Watcher in the Water on the board - instead keep it to one side for later. During each Priority phase, after Priority has been rolled, announce if you would like the Watcher to arrive and if yes, roll a D6. On a 3+, the Watcher is ready to enter play. Once you have declared the Watcher is ready to enter, you must roll during each Priority phase thereafter until it is available. When the Watcher is ready to enter play, immediately place it anywhere on the battlefield - it can displace models. Move any displaced models the minimum distance possible so that they are 1\" away from the Watcher (or as close as this situation will allow). In this situation, players take it in turns to displace models, starting with the Watcher's controlling player. This may create some odd situations, but represents the Watcher bursting forth, scattering warriors both friend and foe alike. The Watcher cannot charge on the turn it arrives.",
+  "done": true
+ },
+ {
+  "hero": "The Watcher in the Water",
+  "name": "Tentacles",
+  "page": 163,
+  "text": "In the Shoot phase, the Watcher may make D6 shooting attacks. These have a range of 6\" and a Strength of 3, and never require In The Way rolls. Any model hit by a tentacle, but not slain, is immediately dragged into base contact with the Watcher by the shortest route possible, even over the heads of other models. Models moved in this way do not count as having charged. If there is no way to fit the model in base contact, it is not moved at all. The Watcher can still make these shooting attacks even if it is Engaged in combat.",
+  "done": true
+ },
+ {
+  "hero": "The Watcher in the Water",
+  "name": "Water Dweller",
+  "page": 163,
+  "text": "The Watcher is not slowed when entering a water feature. In fact, whilst within one, its Move value is doubled and it always counts as having rolled a 6 on the Swim chart. Additionally, if the Watcher charges whilst within a Water Feature, it gains the Monstrous Charge special rule.",
+  "done": true
+ },
+ {
+  "hero": "The Watcher in the Water",
+  "name": "Many Tentacles",
+  "page": 163,
+  "text": "When the Watcher is reduced to 3 or less Wounds remaining, its Attacks are also reduced to 3.",
+  "done": true
+ },
+ {
+  "hero": "The Watcher in the Water",
+  "name": "Dragged to the Depths",
+  "page": 163,
+  "text": "Instead of striking normally, if the Watcher in the Water is within a water feature it can select a single Man-sized or smaller model involved in the same fight, and then roll a D6. On a 3+, that model suffers a Wound (Fate rolls can be made as usual). If the Wound is not saved, the model is dragged to the depths and immediately slain. The Watcher is then removed from the board and its controlling player will start to roll for the Watcher to re-arrive as described in the From the Deep special rule on this page.",
+  "done": true
+ },
+ {
+  "hero": "Moria Goblin Drummers (75 pts por 2 + 1 Drum)",
+  "name": "Drums in the Deep",
+  "page": 165,
+  "text": "A Moria Goblin Drum takes up two spaces within a warband and counts as two models towards the warband. It is deployed in the same way as the rest of the army. For the Drum to be played, at least one Moria Goblin Drummer must have started the turn in base contact with the Drum, and also not be Engaged in a Fight. When the Drum is being played, it has the following effects: All Fights within 18\" of one or more Drums, that also include at least one friendly Moria Goblin model, may re-roll a single D6 for their Duel roll. Note that this is not cumulative with the effects of a banner. All friendly Moria Goblin models on the battlefield add 1 to their Courage value, and all enemy models suffer a -1 penalty to their Courage value. Note that this is not cumulative with other rules that confer similar modifiers. The Drum is a Heavy Object and as such is moved exactly like one. The Drum cannot be played in a turn in which it has moved.",
+  "done": true
+ },
+ {
+  "hero": "Moria Goblin Drummers (75 pts por 2 + 1 Drum)",
+  "name": "Destroying the Drum",
+  "page": 165,
+  "text": "The Drum can be shot at and struck normally, and has a Defence of 10 and 3 Wounds. If it is reduced to 0 wounds, it is destroyed and cannot be played anymore. The Drum has no Control Zone and any enemy model that spends a full turn in base contact with the Drum, without doing anything else (such as shooting, using a Magical Power or fighting in combat), may immediately destroy the Drum as described above.",
+  "done": true
+ },
+ {
+  "hero": "Moria Goblin Drummers (75 pts por 2 + 1 Drum)",
+  "name": "Take up the Drum",
+  "page": 165,
+  "text": "If either of the Drummers are slain, they may pass on their wargear to any other unengaged Moria Goblin Warrior within 1\" - immediately replace the model with the slain Drummer. Models that take up the Drummer's wargear will automatically drop any that they are carrying.",
+  "done": true
+ },
+ {
+  "hero": "Moria Blackshield Drummers (75 pts por 2 + 1 Drum)",
+  "name": "Run and Drum",
+  "page": 166,
+  "text": "The Drum is considered to be playing as long as the Drummer and the Drum Bearer are in base contact with each other.",
+  "done": true
+ },
+ {
+  "hero": "Moria Blackshield Drummers (75 pts por 2 + 1 Drum)",
+  "name": "Doom! Doom!",
+  "page": 166,
+  "text": "When the Drum is being played: All Fights within 12\" of one or more Drums, that also include at least one friendly Moria Goblin model, may re-roll a single D6 for their Duel roll. Note that this is not cumulative with the effects of a banner. All friendly Moria Goblin models on the battlefield add 1 to their Courage value, and all enemy models suffer a -1 penalty to their Courage value. Note that this is not cumulative with other rules that confer similar modifiers.",
+  "done": true
+ },
+ {
+  "hero": "Moria Blackshield Drummers (75 pts por 2 + 1 Drum)",
+  "name": "Take up the Drum",
+  "page": 166,
+  "text": "If either the Drummer or the Drum Bearer is slain, they may pass on their wargear to any other unengaged Moria Blackshield within 1\" - immediately replace the model with the slain Drummer or Drum Bearer. Models that take up the Drummer's wargear will automatically drop any that they are carrying.",
+  "done": true
+ },
+ {
+  "hero": "Warg Marauder - Moria Goblin (30 pts conj. con Warg)",
+  "name": "On the Hunt",
+  "page": 168,
+  "text": "A Warg Marauder can always fire an Orc bow shot for each Goblin with an Orc bow that is alive upon the back of the Warg, even if it has moved its full movement or is Engaged in a Fight.",
+  "done": true
+ },
+ {
+  "hero": "Warg Marauder - Moria Goblin (30 pts conj. con Warg)",
+  "name": "Lethal Union",
+  "page": 168,
+  "text": "Whilst the Goblins remain mounted upon the Warg, the entire model gains the Terror special rule and adds a bonus of +1 to its Courage value. Additionally, in combat a Warg Marauder may make an additional Attack for each Goblin after the first that is still mounted upon the Warg, so long as they did not shoot during the Shoot phase.",
+  "done": true
+ },
+ {
+  "hero": "Dweller in the Dark",
+  "name": "Murderous Power",
+  "page": 169,
+  "text": "Whenever a Dweller in the Dark slays an enemy model in combat, it regains a single Wound lost earlier in the battle. Rend is the only Brutal Power Attack that allows a Dweller to regain Wounds in this manner.",
+  "done": true
+ },
+ {
+  "hero": "Saruman",
+  "name": "The Palantír",
+  "page": 171,
+  "text": "Once per game the controlling player can use the Palantír to automatically win a Priority roll - the use of this special rule must be declared before any dice are rolled for Priority.",
+  "done": true
+ },
+ {
+  "hero": "Saruman",
+  "name": "Voice of Curunír",
+  "page": 171,
+  "text": "Saruman's Stand Fast! has a range of 12\" and, unlike other Hero models' Stand Fast! rolls, can affect other Hero models.",
+  "done": true
+ },
+ {
+  "hero": "Grima Wormtongue",
+  "name": "A Traitor Within",
+  "page": 172,
+  "text": "Gríma may be deployed in one of two ways, either as part of the Isengard force or as part of an enemy's warband. Gríma must be deployed in Saruman's warband if deployed as part of the Isengard force. Alternatively, before deployment begins, you may attach Gríma to an enemy warband. When this warband is deployed or moves onto the battlefield, you must immediately place Gríma afterwards as if he was a member of that warband. Gríma is always controlled by his controlling player and moves and fights when it is his controlling player's turn to do so as usual. If deployed as part of the enemy's army (but not as part of his own army), no enemy model can shoot at or strike blows against Gríma. Nor can they shoot if Gríma is in The Way of the shot. Enemy models are allowed to Charge Gríma and fight, but strike no blows if they win a Duel roll in order not to reveal his real allegiance. Note that Gríma can be targeted by Magical Powers - after all, it is Gandalf who roots out his wicked ways! This restriction ends if Saruman is slain, if Gríma voluntarily Charges an enemy model or if Gríma scores a Wound with his dagger (even if the Wound is avoided with Fate). Gríma can decide not to strike blows if he wins a Duel roll in order not to reveal his real allegiance. Once one of these conditions is met, the depth of Gríma's evil is revealed and he becomes an enemy who can be shot at and fought in the same way as any other enemy model.",
+  "done": true
+ },
+ {
+  "hero": "Grima Wormtongue",
+  "name": "Wormtongue",
+  "page": 172,
+  "text": "If an enemy Hero model is within 6\" of Gríma, 2 Might points must be expended to use Heroic Actions instead of 1.",
+  "done": true
+ },
+ {
+  "hero": "Lurtz",
+  "name": "Find the Halflings",
+  "page": 173,
+  "text": "Any warband led by Lurtz does not have to roll to determine when and where it arrives in Scenarios that require such a roll. Instead, Lurtz may choose the result.",
+  "done": true
+ },
+ {
+  "hero": "Ugluk",
+  "name": "Head Taker",
+  "page": 173,
+  "text": "Should Uglúk's force be broken, Uglúk can choose to kill a nearby model instead of taking a Courage test. Simply choose a friendly Warrior within 2\" of Uglúk and remove it as a casualty. Furthermore, in a turn that Uglúk does this, he will automatically pass his Courage test and his Stand Fast! has a range of 12\" and affects both Warrior and Hero models.",
+  "done": true
+ },
+ {
+  "hero": "Thrydan Wolfsbane",
+  "name": "Lord of Dunland",
+  "page": 175,
+  "text": "The range of Thrydan's Stand Fast! is 12\".",
+  "done": true
+ },
+ {
+  "hero": "Uruk-hai Berserker",
+  "name": "Berserker Blade",
+  "page": 180,
+  "text": "A Berserker blade is a hand-and-a-half sword. If an Uruk-hai Berserker wins a Duel roll while fighting with its Berserker blade as a two-handed weapon, it may either assign strikes as normal, or do one Strength 4 hit at +1 To Wound on every model Engaged in the fight or supporting the Berserker and in base contact (friend and foe).",
+  "done": true
+ },
+ {
+  "hero": "Uruk-hai Berserker",
+  "name": "Impervious to Bow-fire",
+  "page": 180,
+  "text": "Uruk-hai Berserkers count their Defence characteristic as 6 when an enemy model makes a shooting attack against them.",
+  "done": true
+ },
+ {
+  "hero": "Amdur Lord of Blades",
+  "name": "Durtûz",
+  "page": 185,
+  "text": "Durtûz is a Elven-made hand-and-a-half sword.",
+  "done": true
+ },
+ {
+  "hero": "Amdur Lord of Blades",
+  "name": "Herald of Victory",
+  "page": 185,
+  "text": "All Easterling models treat Amdûr as a banner. Should Amdûr kill the enemy Leader in combat, the range of this banner is increased to 6\".",
+  "done": true
+ },
+ {
+  "hero": "Amdur Lord of Blades",
+  "name": "The Lord of Blades",
+  "page": 185,
+  "text": "Whenever an enemy model in combat with Amdûr declares a Heroic Strike, Amdûr may immediately declare the same Heroic Action for free. If Amdûr has already declared any other kind of Heroic Action, he may change his choice, but he does not 'regain' any Might points he has expended.",
+  "done": true
+ },
+ {
+  "hero": "Easterling Dragon Knight",
+  "name": "Shield of Blades",
+  "page": 186,
+  "text": "Dragon Knights can use the Shielding rule whilst armed with two swords.",
+  "done": true
+ },
+ {
+  "hero": "Easterling Dragon Knight",
+  "name": "Knights of the Dragon Cult",
+  "page": 186,
+  "text": "Dragon Knights may only include Easterling models with the Black Dragon upgrade within their warbands.",
+  "done": true
+ },
+ {
+  "hero": "Easterling Kataphrakts",
+  "name": "The Gleaming Horde",
+  "page": 189,
+  "text": "This model gains the Shieldwall special rule while they remain mounted, even though they are not on foot. The +1 Defence bonus is applied to both rider and steed. Hero models with this special rule that do not have a shield will still benefit from this rule.",
+  "done": true
+ },
+ {
+  "hero": "Khandish King",
+  "name": "Commanding Presence",
+  "page": 191,
+  "text": "Friendly Khandish models within 6\" of a Khandish King count as being in range of a banner.",
+  "done": true
+ },
+ {
+  "hero": "Khandish Horseman",
+  "name": "Dismounted",
+  "page": 192,
+  "text": "If a Khandish Horseman is dismounted, they immediately drop either their bow or hand-and-a-half axe as chosen by the controlling player.",
+  "done": true
+ },
+ {
+  "hero": "Khandish Charioteer",
+  "name": "Defensive Bulwark",
+  "page": 193,
+  "text": "When an enemy model makes an In The Way roll to see if they hit either the rider or the mount, they will hit the Chariot on a 1-4 and the rider on a 5+. Additionally, when in combat, any model that wishes to Strike the Chariot must roll a D6. On a 1-4, the model must Strike the rider. On a 5+, they may Strike the rider.",
+  "done": true
+ },
+ {
+  "hero": "Khandish Charioteer",
+  "name": "The Chariot and Magic",
+  "page": 193,
+  "text": "Models with Magical Powers can use them on the Chariot, selecting either the Chariot itself or one of the crew members as the target. Magical Powers that affect multiple targets will automatically affect both the Chariot and its crew if in range of the model. Only by affecting the Driver will a Magical Power such as Transfix or Compel impede the Chariot's movement (thereby causing it to remain stationary or take a move as described by the Magical Power). Finally, Magical Powers such as Sorcerous Blast, Nature's Wrath and Call Winds will not move the Chariot or Knock it Prone, although they will still inflict any damage as detailed in the Magical Power's description.",
+  "done": true
+ },
+ {
+  "hero": "Khandish Charioteer",
+  "name": "Stable Platform",
+  "page": 193,
+  "text": "A model riding a Chariot can still fire a bow after moving its full distance.",
+  "done": true
+ },
+ {
+  "hero": "Khandish Charioteer",
+  "name": "Chariot Charge",
+  "page": 193,
+  "text": "A Khandish Chariot has the Monstrous Charge special rule. Additionally, a Khandish Chariot is an unusual model and moves in the following way: (1) At the start of its Move phase, the controlling player may pivot the Chariot up to 45°. When pivoting, the Chariot may touch models or terrain. In the case of models, move them out of the way by the shortest route possible. In the case of terrain, move the Chariot away just enough to complete its pivot. (2) The Chariot may then move up to 10\" in a straight line. After each full 3\" the Chariot has moved, it may pivot a further 45°. (3) Once the Chariot has pivoted to face its desired direction, move it forwards the desired amount in a straight line, ignoring enemy models' Control Zones. Any models the Chariot comes into contact with whilst moving (not pivoting) will suffer two Strength 4 hits. If the model is slain, the Chariot may continue with its movement. Cavalry models suffer two hits on both the rider and the mount. If the rider survives but the mount is slain, the rider is thrown and, after testing on the Thrown Rider chart, is placed in base contact with the Chariot. Might may not be used to affect the result of these hits. A Chariot that is affected by a Heroic March may still inflict these hits as normal. (4) If the model the Chariot charged survives, the Chariot will still gain the benefits of its Monstrous Charge special rule. (5) The Chariot may instead choose to forego its movement in order to pivot to face any direction. If a Chariot is moved by an enemy model, it may not pivot in this way. (6) A Khandish Chariot cannot jump obstacles that form a physical barrier, such as hedges, walls, fences or rocks. They may attempt to cross obstacles such as streams or gullies if they wish, but if a 1 is rolled, the rider is automatically thrown and the Chariot is destroyed.",
+  "done": true
+ },
+ {
+  "hero": "Suladan the Serpent Lord",
+  "name": "The Serpent Banner",
+  "page": 195,
+  "text": "This is a banner with a range of 6\". Additionally, Suladân never suffers the -1 penalty to his Duel rolls for carrying it.",
+  "done": true
+ },
+ {
+  "hero": "Suladan the Serpent Lord",
+  "name": "Ascendant",
+  "page": 195,
+  "text": "The range of Suladân's Stand Fast! is 12\" rather than 6\".",
+  "done": true
+ },
+ {
+  "hero": "The Golden King of Abrakhan",
+  "name": "The Golden Throne",
+  "page": 196,
+  "text": "This is a banner. However, it does not hinder the Golden King in any way. He does not suffer the -1 penalty for carrying it.",
+  "done": true
+ },
+ {
+  "hero": "The Golden King of Abrakhan",
+  "name": "Riches Beyond Renown",
+  "page": 196,
+  "text": "The Golden King may spend any number of Will points whenever an enemy Hero model takes a Courage test within 12\". The target model's Courage value is reduced by 1 for each point of Will the Golden King spends in this way. The Golden King may even wait for the Courage test to be rolled before choosing whether to expend any Will points. After the Golden King has reduced a target's Courage value, the target may still use Might or Will to alter their Courage test.",
+  "done": true
+ },
+ {
+  "hero": "Hasharin",
+  "name": "Preternatural Agility",
+  "page": 197,
+  "text": "A Hâsharin can never be Trapped whilst still standing.",
+  "done": true
+ },
+ {
+  "hero": "Mumak of Harad (beast)",
+  "name": "Awesome Presence",
+  "page": 198,
+  "text": "Friendly Haradrim and Mahûd models within 3\" of this model may re-roll a single D6 when making a Duel roll. This is cumulative with the effects of a banner, however, each D6 may only be re-rolled once.",
+  "done": true
+ },
+ {
+  "hero": "Haradrim Taskmaster",
+  "name": "Whip of the Masters",
+  "page": 200,
+  "text": "Each time a friendly Hero model within 6\" of the Taskmaster from the same army list, including the Taskmaster, attempts a Heroic Move, Heroic March or Heroic Shoot, roll a D6. On a 4+, they may call the declared Heroic Action without expending Might.",
+  "done": true
+ },
+ {
+  "hero": "Watcher of Karna",
+  "name": "Twin Blades",
+  "page": 202,
+  "text": "A Watcher of Kârna with twin blades increases their Attack characteristic to 2.",
+  "done": true
+ },
+ {
+  "hero": "Watcher of Karna",
+  "name": "Steely Nerve",
+  "page": 202,
+  "text": "Watchers of Kârna receive a bonus of +2 to any Courage test they must make for charging an enemy with the Terror special rule. Additionally, Watchers of Karna receive a bonus of +2 to their Courage when models with the Blades of the Dead special rule make Strikes against them.",
+  "done": true
+ },
+ {
+  "hero": "Dalamyr Fleetmaster of Umbar",
+  "name": "Smoke Bombs",
+  "page": 209,
+  "text": "These are a throwing weapon with Strength 1. Any model hit, but not slain, by these weapons must immediately expend a point of Will or be subjected to the effects of the Channelled version of the Transfix Magical Power. Should Dalamyr ever roll a 1 To Hit with his smoke bombs then his supply has run out and he cannot use them for the remainder of the game.",
+  "done": true
+ },
+ {
+  "hero": "Dalamyr Fleetmaster of Umbar",
+  "name": "Preternatural Agility",
+  "page": 209,
+  "text": "Dalamyr can never be Trapped whilst still standing.",
+  "done": true
+ },
+ {
+  "hero": "Corsair Bo'sun",
+  "name": "Commanding Bellow",
+  "page": 210,
+  "text": "Friendly Corsair models within 3\" of a Corsair Bo'sun count as being in range of a banner.",
+  "done": true
+ },
+ {
+  "hero": "Corsair Reaver",
+  "name": "Mindless Killers",
+  "page": 211,
+  "text": "A Reaver that starts its move at least 6\" away from a friendly Corsair Bo'sun must take a Courage test. If failed, it is driven into a bloodthirsty rampage and will Charge the nearest enemy model (if equal distance, controlling player chooses). If it cannot Charge an enemy, it Charges the nearest friendly model instead. A friendly model Charged by a Reaver may not move during the Move phase and must fight the Reaver in the Fight phase. If a Reaver fails the test and there are no models (friend or foe) it can Charge, it moves 6\" towards the closest enemy model instead. The controlling player may choose to have the Reaver automatically fail the test. While in the rampage, Reavers gain +1 To Wound and need not take Courage tests for charging Terror-causing models.",
+  "done": true
+ },
+ {
+  "hero": "Corsair Arbalester",
+  "name": "Pavise",
+  "page": 211,
+  "text": "Giant wooden shield gives the bearer +3 Defence so long as the bearer is not Engaged in combat with another model. The bearer may use the rules for shielding, but does not gain the +1 Defence bonus as they also carry a crossbow.",
+  "done": true
+ },
+ {
+  "hero": "Sharkey",
+  "name": "The Chief",
+  "page": 213,
+  "text": "Sharkey must always be the warband's Leader. Worm will always be the first follower in Sharkey's warband.",
+  "done": true
+ },
+ {
+  "hero": "Sharkey",
+  "name": "Whoever Strikes me shall be Accursed",
+  "page": 213,
+  "text": "After a model resolves Strikes against Sharkey, it must take a Courage test. If the test is failed, that model takes one Strength 4 hit.",
+  "done": true
+ },
+ {
+  "hero": "Worm",
+  "name": "Broken Loyalties",
+  "page": 213,
+  "text": "If Sharkey is reduced to 1 Wound and has no Fate remaining, Worm becomes an enemy model and must move towards and attack Sharkey if possible. If Sharkey is slain, Worm reverts to being a friendly model.",
+  "done": true
+ },
+ {
+  "hero": "Worm",
+  "name": "When he Sneaks",
+  "page": 213,
+  "text": "When making a Duel roll for a Fight where Worm is Engaged, check to see if any enemy models, except for those he is fighting, can see him. If only the model(s) Worm is fighting can see him, immediately increase his Fight value to 4 and his Attacks to 3 for the Duel roll and any Strikes that may follow.",
+  "done": true
+ },
+ {
+  "hero": "Ruffian",
+  "name": "At 'em Lads!",
+  "page": 214,
+  "text": "A Ruffian that is Engaged in a Fight that involves 1 or more Hobbit models gains a bonus of +1 to its Fight value. Additionally, instead of making Strikes, when a Ruffian wins a Fight against a Hobbit model, they may attempt to bind it in chains. Nominate one Hobbit model from the Fight and roll a D6 - if the score is higher than the target's Strength, the model is bound. Treat it as though it has been affected by the Paralyse Magical Power.",
+  "done": true
+ },
+ {
+  "hero": "Great Beast of Gorgoroth (beast)",
+  "name": "Battle Platform",
+  "page": 150,
+  "text": "Models within the Great Beasts' Howdah do not count towards your force's Bow Limit.",
+  "done": true
+ },
+ {
+  "hero": "Théoden, King of Rohan",
+  "name": "Herugrim",
+  "page": 65,
+  "text": "Herugrim is a sword. Additionally, Théoden may use the Feint Special Strike even if his Fight value is lower than his opponent's.",
+  "done": true
+ },
+ {
+  "hero": "Théoden, King of Rohan",
+  "name": "The Will of Men is Easily Corrupted",
+  "page": 65,
+  "text": "If Gríma Wormtongue is within 6\" of Théoden, King of Rohan, then Théoden is reduced to Fight value 3/4+ and 1 Attack. Additionally, he may not declare Heroic Actions and may not use Will points.",
+  "done": true
+ },
+ {
+  "hero": "Théoden, King of Rohan",
+  "name": "Forth, and Fear no Darkness",
+  "page": 65,
+  "text": "Théoden's Stand Fast! is 12\" rather than 6\".",
+  "done": true
+ },
+ {
+  "hero": "Erestor",
+  "name": "Noldorin Daggers",
+  "page": 80,
+  "text": "These are Elven-made daggers. Erestor may use these as Throwing weapons. Erestor may re-roll failed To Wound rolls when throwing his daggers or when making Strikes with them.",
+  "done": true
+ },
+ {
+  "hero": "Celeborn",
+  "name": "Lord of Lórien",
+  "page": 88,
+  "text": "Celeborn's Stand Fast! is 12\" rather than 6\".",
+  "done": true
+ },
+ {
+  "hero": "Mardin",
+  "name": "Torozûl",
+  "page": 102,
+  "text": "Es una Foe Spear con la regla Trollbane. Además, Mardin suma +1 al tirar para Herir contra modelos Monster.",
+  "done": true
+ },
+ {
+  "hero": "Shieldbearer",
+  "name": "In Defence of the King",
+  "page": 106,
+  "text": "Al inicio de la partida, designa un único Héroe Dwarf con el Heroic Tier más alto para proteger. Si ese Héroe está Enzarzado en un Combate a 3\" del Shieldbearer, éste puede declarar un Combate Heroico sin usar Might. Si tiene éxito, debe usar el siguiente movimiento para unirse al combate de su Héroe designado; si no es posible, debe moverse lo más cerca posible de él. Con más de un Shieldbearer pueden proteger a Héroes distintos; hay que indicar al oponente cuál protege a quién.",
+  "done": true
+ },
+ {
+  "hero": "Shieldbearer",
+  "name": "Lead by Example",
+  "page": 106,
+  "text": "Los modelos Dwarf amigos a 12\" de un Shieldbearer pueden repetir las pruebas de Valor falladas.",
+  "done": true
+ },
+ {
+  "hero": "Vault Warden Team - Foe Spear (25 pts con 1 Iron Shield y 1 Foe Spear)",
+  "name": "Foe Spear",
+  "page": 108,
+  "text": "Lanza que, al apoyar a un modelo con Iron Shield, recibe +1 al tirar para Herir contra Monsters.",
+  "done": true
+ },
+ {
+  "hero": "Shade",
+  "name": "Chill Aura",
+  "page": 132,
+  "text": "Al inicio de la fase de Combate, antes de declarar Acciones Heroicas, un Shade puede gastar un punto de Voluntad para activar esta habilidad. Cualquier modelo enemigo a 6\" de uno o más Shades sufre un -1 a su tirada de Duelo. Es acumulativo con otras penalizaciones similares, como empuñar un arma a dos manos.",
+  "done": true
+ },
+ {
+  "hero": "The Dark Marshal",
+  "name": "Rule Through Fear",
+  "page": 140,
+  "text": "Al inicio de la fase de Combate, antes de declarar Acciones Heroicas, The Dark Marshal puede gastar un punto de Voluntad. Si lo hace, todos los modelos Warrior amigos a 6\" de él cuentan como estando en alcance de un estandarte hasta la fase Final del turno.",
+  "done": true
+ },
+ {
+  "hero": "The Undying",
+  "name": "Arcana Leech",
+  "page": 142,
+  "text": "Al inicio de la fase de Movimiento, antes de declarar Acciones Heroicas, The Undying puede gastar un punto de Voluntad para activar esta habilidad. Hasta la fase Final de ese turno, recupera un punto de Voluntad por cada Poder Mágico lanzado con éxito por otro modelo a 6\".",
+  "done": true
+ },
+ {
+  "hero": "The Undying",
+  "name": "Eternal Willpower",
+  "page": 142,
+  "text": "The Undying puede gastar puntos de Voluntad de la misma manera que puntos de Destino.",
+  "done": true
+ },
+ {
+  "hero": "The Betrayer",
+  "name": "Master of Poisons",
+  "page": 144,
+  "text": "Al inicio de la fase de Movimiento, antes de declarar Acciones Heroicas, The Betrayer puede gastar un punto de Voluntad para activar esta habilidad. Hasta la fase Final del turno, los modelos amigos con la regla especial Poisoned Weapons a 6\" de The Betrayer pueden repetir todas las tiradas fallidas para Herir hechas con esas armas.",
+  "done": true
+ },
+ {
+  "hero": "The Balrog",
+  "name": "Fiery lash",
+  "page": 155,
+  "text": "Throwing weapon, range 8\" and Strength 7. A model hit by it and not slain is dragged directly towards and into base contact with the Balrog, even over intervening models or terrain. If the model cannot be placed where it should be placed, place it in base contact with the Balrog as close as possible to the position it should have been in. If for whatever reason the model cannot be placed anywhere in base contact, it is not moved at all.",
+  "done": true
+ },
+ {
+  "hero": "The Balrog",
+  "name": "Goblin Mastery",
+  "page": 155,
+  "text": "Friendly Moria Goblin models within 12\" of the Balrog automatically pass Courage tests.",
+  "done": true
+ },
+ {
+  "hero": "The Balrog",
+  "name": "Flame of Udûn",
+  "page": 155,
+  "text": "The Balrog is never considered unarmed. Any model that suffers a Wound from the Balrog's Strikes (even if subsequently saved by Fate) and not slain must roll a D6; on a 6 it suffers the Set Ablaze special rule. The Balrog is immune to any fire-based attacks or special rules, such as a Dragon's Breath Fire or the Set Ablaze special rule.",
+  "done": true
+ },
+ {
+  "hero": "The Balrog",
+  "name": "Demon of the Ancient World",
+  "page": 155,
+  "text": "The Balrog may call a Heroic Combat each turn without expending a point of Might. Special rules and Strikes that would slay the Balrog instantly (such as Drain Soul or a Morgul blade) only inflict half of the Balrog's starting Wounds rather than all of them.",
+  "done": true
+ },
+ {
+  "hero": "Ashrâk",
+  "name": "Death-touch",
+  "page": 158,
+  "text": "Any model that wounds, or is wounded by Ashrâk in a Fight must roll a D6. On a 4+, they suffer the effects of the Paralyse Magical Power.",
+  "done": true
+ },
+ {
+  "hero": "Ashrâk",
+  "name": "Poison Blood",
+  "page": 158,
+  "text": "Ashrâk may include Giant Spiders in his warband as if they were part of the same army list - this does not count as allying. Additionally, any Giant Spiders in your force may be upgraded to Venom-back spiders at the cost of +2 points a model. Venom-back spiders gain the Venom special rule.",
+  "done": true
+ },
+ {
+  "hero": "Ashrâk",
+  "name": "Spider-kin",
+  "page": 158,
+  "text": "Only Spider models may benefit from Ashrâk's Stand Fast! or Heroic Actions. Additionally, Ashrâk may only target Spider models with his Shroud of Shadows Magical Power.",
+  "done": true
+ },
+ {
+  "hero": "Sharku",
+  "name": "Riding Dagger",
+  "page": 174,
+  "text": "This is a dagger. Additionally, whenever an enemy Hero model in base contact resolves a Strike against Sharku and fails To Wound, immediately resolve one Strength 4 Strike against that model.",
+  "done": true
+ },
+ {
+  "hero": "Mumak of Far Harad (beast)",
+  "name": "Awesome Presence",
+  "page": 206,
+  "text": "Friendly Haradrim and Mahûd models within 3\" of this model may re-roll a single D6 when making a Duel roll. This is cumulative with the effects of a banner, however, each D6 may only be re-rolled once.",
+  "done": true
+ }
+]

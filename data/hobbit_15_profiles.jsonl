@@ -1,0 +1,12 @@
+{"doc": "15", "idx": 2, "name": "Aldor, Rohan Archer", "kw": ["Man", "Rohan", "Infantry", "Hero", "Independent Hero"], "Mv": 6, "F": "3/5+", "S": 3, "D": 4, "A": 1, "W": 1, "C": 4, "M": 1, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 3, "name": "Quickbeam", "kw": ["Ent", "Monster", "Infantry", "Hero", "Hero of Legend"], "Mv": 8, "F": "7/4+", "S": 8, "D": 8, "A": 3, "W": 3, "C": 6, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 4, "name": "Beechbone", "kw": ["Ent", "Monster", "Infantry", "Hero", "Hero of Legend"], "Mv": 6, "F": "8/4+", "S": 8, "D": 8, "A": 3, "W": 3, "C": 6, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 5, "name": "Snaga, Orc Captain", "kw": ["Orc", "Mordor", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "4/5+", "S": 4, "D": 5, "A": 2, "W": 2, "C": 3, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 6, "name": "Gorulf Ironskin", "kw": ["Man", "Dunlending", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "5/4+", "S": 5, "D": 5, "A": 3, "W": 2, "C": 4, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 7, "name": "Frida Tallspear", "kw": ["Woman", "Dunlending", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "5/4+", "S": 4, "D": 6, "A": 2, "W": 2, "C": 4, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 8, "name": "The Wild Man Oathmaker", "kw": ["Man", "Dunlending", "Isengard", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "4/4+", "S": 4, "D": 4, "A": 2, "W": 2, "C": 4, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "15", "idx": 9, "name": "Dunlending Huscarl", "kw": ["Man", "Dunlending", "Infantry", "Warrior"], "Mv": 6, "F": "3/4+", "S": 4, "D": 5, "A": 1, "W": 1, "C": 3, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "15", "idx": 10, "name": "Dunlending Horseman", "kw": ["Man", "Dunlending", "Cavalry", "Warrior"], "Mv": 6, "F": "3/4+", "S": 4, "D": 5, "A": 1, "W": 1, "C": 3, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "15", "idx": 11, "name": "Crebain of Dunland", "kw": ["Bird", "Infantry", "Warrior"], "Mv": 4, "F": "2/6+", "S": 2, "D": 3, "A": 2, "W": 4, "C": 3, "M": 0, "Wi": 0, "Fa": 0}
+{"doc": "15", "idx": 18, "name": "Helm Hammerhand", "kw": ["Man", "Rohan", "Infantry", "Hero", "Hero of Legend"], "Mv": 6, "F": "5/4+", "S": 5, "D": 7, "A": 3, "W": 3, "C": 6, "M": 3, "Wi": 3, "Fa": 1}
+{"doc": "15", "idx": 40, "name": "Haleth, son of Hama", "kw": ["Man", "Rohan", "Infantry", "Hero"], "Mv": 6, "F": "3/4+", "S": 3, "D": 4, "A": 1, "W": 2, "C": 5, "M": 1, "Wi": 1, "Fa": 2}
