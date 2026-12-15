@@ -435,7 +435,7 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
       if(!pick.alive||pick.transfixed||pick.paralysed||pick.fled){continue}
       const opts=moveOptions(S,pick);
       const act=S.decide('moveAction',{model:pick,S,controller:pick.ringOpp?other(pick.side):pick.side},pick.ringOpp?opts.filter(o=>o.kind==='stay'||o.kind==='move'||o.kind==='charge'):opts);   // [01-p91] el rival solo mueve/carga al Portador
-      applyMoveAction(S,pick,act);if(pick.carrying&&pick.moved>1e-9)pick.carrying.mv=1;OB.afterAction(S,pick);FT.afterMove(S,pick);if(pick.alive&&pick.sr&&pick.sr.Progeny)progenyStart(S,pick);   // Progeny: 'en cualquier momento de su Fase de Movimiento' [doc10-p115]: también tras mover
+      applyMoveAction(S,pick,act);if(pick.carrying&&!pick.carrying.heavy&&pick.moved>1e-9)pick.carrying.mv=1;OB.afterAction(S,pick);FT.afterMove(S,pick);if(pick.alive&&pick.sr&&pick.sr.Progeny)progenyStart(S,pick);   // Progeny: 'en cualquier momento de su Fase de Movimiento' [doc10-p115]: también tras mover
 
       MG.castPhase(S,pick);songPhase(S,pick);
     }
@@ -493,7 +493,7 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenari
     const mv=(m.moveAllow||0)-(m.moved||0),foot=FT.ladderFoot(l,m.pos);if(l.climbers.some(c=>c.alive&&c===m))continue;
     if(G.dist(m.pos,foot)+(l.h||4)<=mv+1e-9)o.push({kind:'climbLadder',ladder:l,foot});}
   if(m.sr&&m.sr['A Fell Light is in Them']&&m.fellTurn!==S.turn&&!isEngaged(S,m))for(const n of enemies(S,m))if(n.alive&&!n.inert&&!n.warBeast&&G.gap(m,n)<=12+1e-9&&hasLOS(S,m,n))o.push({kind:'fellLight',target:n});   // Dead Marsh Spectre [02-p56]
-  if(m.carrying&&m.carrying.mv>=1)return o;   // un Objeto Ligero solo se mueve una vez por Fase de Movimiento [01-p110]
+  if(m.carrying&&!m.carrying.heavy&&m.carrying.mv>=1)return o;   // un Objeto Ligero solo se mueve una vez por Fase de Movimiento [01-p110]
   
   if(m.warBeast&&m.warBeast.chariot){if(!isEngaged(S,m)&&!m.prone&&m.moveAllow-m.moved>0&&WB.driver(m)!==null)o.push(...CH.options(S,m));return o}   // [doc10-p33][02-p193] el Carro gira y avanza en línea recta
   if(m.warBeast){if(!isEngaged(S,m)&&!m.prone&&m.moveAllow-m.moved>0&&WB.driver(m)!==null){for(let i=0;i<8;i++)o.push({kind:'trample',ang:i*Math.PI/4});for(const n of enemies(S,m))o.push({kind:'trample',ang:Math.atan2(n.pos.y-m.pos.y,n.pos.x-m.pos.x),target:n.id})}return o}   // [01-p81] las Bestias solo pisotean
@@ -506,6 +506,7 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenari
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
   const A=m.moveAllow-m.moved;
   for(const f of [1,0.5,0.25])for(let i=0;i<8;i++){const a=2*Math.PI*i/8;o.push({kind:'move',dest:{x:m.pos.x+A*f*Math.cos(a),y:m.pos.y+A*f*Math.sin(a)}})}
+  if(m.carrying&&m.carrying.ladder||(S.rams||[]).some(r=>r.carriers.includes(m)))for(const d of FT.contactDests(S,m,A))o.push({kind:'move',dest:d});   // contacto con muro/puerta [01-p123][01-p124]
   if(m.mr){const h=m.mr.near; // "¡Conmigo!": debe acabar a 6" del Héroe [01-p70]
     return o.filter(a=>(a.kind==='stay')||(a.kind==='exitBoard'&&!!h.exited)||(a.kind!=='exitBoard'&&(m.mr.also||[]).every(o2=>!a.dest||Math.hypot(a.dest.x-o2.pos.x,a.dest.y-o2.pos.y)-m.r-o2.r<=6+1e-9)&&!(m.mr.noCharge&&a.kind==='charge')&&a.dest&&Math.hypot(a.dest.x-h.pos.x,a.dest.y-h.pos.y)-m.r-h.r<=6+1e-9&&a.kind!=='standUp'&&a.kind!=='lieDown'))}
   return o}
@@ -570,7 +571,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
           if(t.alive&&m.alive)tryMove(S,m,a.dest,{chargeTarget:t});   // si muere el objetivo, el cargador puede acabar donde quiera [01-p89]: se queda
           return}}}
     tryMove(S,m,a.dest,{chargeTarget:a.target});return}
-  tryMove(S,m,a.dest)}
+  {const r=tryMove(S,m,a.dest);if(r&&r.ok===false)S.emit({e:'moveDenied',id:m.id,why:r.why||'movimiento no permitido'},'01-p24')}}
 // ---- Valor ---- [01-p54..56]
 
 // impacto de caída F3 sobre el modelo o su montura [01-p32/p59]

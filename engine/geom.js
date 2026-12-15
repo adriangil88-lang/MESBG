@@ -17,11 +17,16 @@ function shortestPath(from,to,obstacles,margin=0){
   const L=Math.hypot(to.x-from.x,to.y-from.y);
   obstacles=obstacles.filter(o=>{const dx=to.x-from.x,dy=to.y-from.y,L2=dx*dx+dy*dy;let t=L2?((o.pos.x-from.x)*dx+(o.pos.y-from.y)*dy)/L2:0;t=Math.max(0,Math.min(1,t));return Math.hypot(from.x+t*dx-o.pos.x,from.y+t*dy-o.pos.y)<o.r+o.extra+margin+L*0.35+1});
   if(!obstacles.some(o=>segHitsCircle(from,to,o.pos,o.r+o.extra+margin)))return{length:L,path:[from,to]};
+  // memoria entre repeticiones deterministas de una partida (la interfaz repite la partida tras cada decisión humana)
+  const MM=(typeof globalThis!=='undefined')&&globalThis.__pathMemo;let mk;
+  if(MM){mk=from.x+','+from.y+','+to.x+','+to.y+','+margin+'|'+obstacles.map(o=>o.pos.x+','+o.pos.y+','+(o.r+o.extra)).join(';');const h=MM.get(mk);if(h!==undefined)return h}
+  const res=shortestPath0(from,to,obstacles,margin);if(MM){if(MM.size>150000)MM.clear();MM.set(mk,res)}return res}
+function shortestPath0(from,to,obstacles,margin){
   const pts=[from,to];const circ=obstacles.map(o=>({c:o.pos,r:o.r+o.extra+margin}));
   for(const o of circ){const R=o.r/Math.cos(Math.PI/8);for(let k=0;k<8;k++){const ang=(k+0.5)*Math.PI/4;pts.push({x:o.c.x+R*Math.cos(ang),y:o.c.y+R*Math.sin(ang)})}}
   const vis=(p,q)=>!circ.some(o=>segHitsCircle(p,q,o.c,o.r));
-  const n=pts.length,D=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);D[0]=0;
-  for(let it=0;it<n;it++){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&(u<0||D[i]<D[u]))u=i;if(u<0||D[u]===Infinity)break;done[u]=true;if(u===1)break;
+  const n=pts.length,H=pts.map(q=>Math.hypot(q.x-to.x,q.y-to.y)),D=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);D[0]=0;
+  for(let it=0;it<n;it++){let u=-1,fu=0;for(let i=0;i<n;i++)if(!done[i]&&D[i]<Infinity){const f=D[i]+H[i];if(u<0||f<fu){u=i;fu=f}}if(u<0||D[u]===Infinity)break;done[u]=true;if(u===1)break;
     for(let v=0;v<n;v++){if(done[v])continue;const w=Math.hypot(pts[u].x-pts[v].x,pts[u].y-pts[v].y);if(D[u]+w<D[v]&&vis(pts[u],pts[v])){D[v]=D[u]+w;prev[v]=u}}}
   if(D[1]===Infinity)return null;const path=[];for(let v=1;v!==-1;v=prev[v])path.unshift(pts[v]);return{length:D[1],path};
 }

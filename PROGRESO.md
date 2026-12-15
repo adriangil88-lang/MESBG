@@ -1212,3 +1212,11 @@ PRERREQUISITOS del motor: perfil/reglas Smaug (Breathe Fire, Immovable Object, U
 ## Revisión de torres (tras Lote 62)
 - `tower.js` implementa solo la Torre de Señales de Azog [doc10-p94]. El reglamento base (01) no contiene reglas de torres de asedio (el asedio acaba en 01-p124); no hay nada más que implementar. Motor de reglas de asedio completo respecto al texto disponible.
 - Estado: 0 habilidades pendientes, batería y stress OK. Pendiente de decisión del usuario: publicar artefacto, oráculo de reglas (auditoría frase a frase), más entrenamiento de la IA.
+
+## Lote 63 — Interfaz jugable (ui/)
+- Bundle único `ui/dist/mesbg.html` (carátula cozy, ajustes, tablero canvas, popups arrastrables, dados animados, apilamiento estilo Combat Commander, deshacer, modo espectador, guardado local, service worker con aviso «Hay una versión nueva»).
+- Decisiones humanas por *replay determinista*: el motor lanza `Pending`, la UI añade la elección y rejuega desde la semilla (memo de caminos en `geom.js`).
+- Asedio: popup «portadores» para asignar escalas (izq./der.) y ariete; el motor ofrece destinos de contacto con muro/puerta (`FT.contactDests`).
+- Corregido: el límite «objeto ligero se mueve una vez» bloqueaba al 2.º portador de escalas/ariete (ahora solo objetos no pesados).
+- Límite conocido: los eventos se informan tras ocurrir; la tabla previa con el número necesario aún no sale antes de cada tirada automática.
+- Los destinos ilegales se rechazan al aplicar (evento `moveDenied`).

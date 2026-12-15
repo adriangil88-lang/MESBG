@@ -40,8 +40,19 @@ function climb(S,m,l,d){const foot=ladderFoot(l,m.pos),cost=Math.hypot(m.pos.x-f
   m.pos={x:l.top.x,y:l.top.y};S.emit({e:'climbLadder',id:m.id,ladder:l.id,fight:!!def},'01-p123');
   if(def){l.climbers.push(m);m.onLadder=l;m.charged=true;m.barAtt=true;m.chargedAt=def.id}}   // si la escala se alzó este turno (Raise the Ladders!), ladderRide ya anula la barrera   // el defensor no tiene beneficio de barrera si la escala se acaba de alzar; si no, Combate a través de Barrera
 // Montaje de escenarios de asedio: puerta (rasgo de terreno que bloquea el paso y se puede atacar) y escalas/arietes iniciales
-function addGate(S,o){const f={type:'door',kind:'gate',a:o.a,b:o.b,h:o.h||4,gate:{D:o.D||10,W:o.W||3,owner:o.owner||'good'}};S.terrain=S.terrain||[];S.terrain.push(f);return f}
+function addGate(S,o){const f={type:'obstacle',kind:'gate',scalable:false,a:o.a,b:o.b,h:o.h||5,gate:{D:o.D||10,W:o.W||3,owner:o.owner||'good'}};S.terrain=S.terrain||[];S.terrain.push(f);return f}
 function addRam(S,carriers){S.rams=S.rams||[];const r={carriers};S.rams.push(r);return r}
+// Destinos de contacto para portadores: escala -> muro más cercano; ariete -> puerta enemiga, repartidos a lo largo de ella [01-p123][01-p124]
+function contactDests(S,m,A){const out=[];const o=m.carrying;const feats=S.terrain||[];
+  const near=(f,p)=>{const dx=f.b.x-f.a.x,dy=f.b.y-f.a.y,L2=dx*dx+dy*dy||1;let t=((p.x-f.a.x)*dx+(p.y-f.a.y)*dy)/L2;t=Math.max(0,Math.min(1,t));return{x:f.a.x+t*dx,y:f.a.y+t*dy,t}};
+  const place=(f,t)=>{const dx=f.b.x-f.a.x,dy=f.b.y-f.a.y,L=Math.hypot(dx,dy)||1;const cp={x:f.a.x+dx*t,y:f.a.y+dy*t};let nx=-dy/L,ny=dx/L;if((m.pos.x-cp.x)*nx+(m.pos.y-cp.y)*ny<0){nx=-nx;ny=-ny}
+    return{x:cp.x+nx*(m.r+0.03),y:cp.y+ny*(m.r+0.03)}};
+  const free=d=>S.models.every(n=>n===m||!n.alive||Math.hypot(n.pos.x-d.x,n.pos.y-d.y)>=n.r+m.r-1e-6);
+  const ok=d=>Math.hypot(d.x-m.pos.x,d.y-m.pos.y)<=A+1e-9&&Math.hypot(d.x-m.pos.x,d.y-m.pos.y)>0.05&&free(d);
+  if(o&&o.ladder&&!o.raised)for(const f of feats){if(!isWall(f))continue;const c=near(f,m.pos);const d=place(f,c.t);if(ok(d))out.push(d)}
+  for(const r of S.rams||[]){const cs=(r.carriers||[]).filter(c=>c.alive);const k=cs.indexOf(m);if(k<0)continue;
+    for(const f of gates(S)){if(f.gate.owner===m.side)continue;const d=place(f,(k+0.5)/cs.length);if(ok(d))out.push(d)}}
+  return out}
 function afterMove(S,m){const o=m.carrying;if(!o||!o.ladder||o.raised||!m.alive)return;
   const w=(S.terrain||[]).find(f=>isWall(f)&&segDist(m.pos,f)<=m.r+0.08);if(!w)return;
   raise(S,o,{x:m.pos.x,y:m.pos.y});o.top={x:m.pos.x,y:m.pos.y};o.wall=w;for(const c of (o.carriers||[m])){c.carrying=null}o.carriers=[];o.holder=null}   // alzada automáticamente en contacto con el muro [01-p123]
@@ -58,4 +69,4 @@ function ladderFall(S,l,loser,d){if(!l.climbers.includes(loser))return;const r=S
   for(const x of fall){l.climbers=l.climbers.filter(c=>c!==x);x.onLadder=null;d.fallDamage(S,x,l.h||4)}}
 // Objetivos-puerta para disparar: enemigas (no del dueño), a alcance, y arma de Fuerza >= 5 [01-p123]
 function gateTargets(S,m,w){if(!w||w.str<5)return[];return gates(S).filter(f=>f.gate.owner!==m.side&&segDist(m.pos,f)-m.r<=w.range+1e-9)}
-module.exports={addGate,addRam,ladderFoot,climb,togetherCarry,carryTogether,afterMove,gateTargets,gates,fightGates,shootGate,ramStrength,ramAttack,newLadder,raise,pushDown,ladderFall,wound};
+module.exports={contactDests,addGate,addRam,ladderFoot,climb,togetherCarry,carryTogether,afterMove,gateTargets,gates,fightGates,shootGate,ramStrength,ramAttack,newLadder,raise,pushDown,ladderFall,wound};

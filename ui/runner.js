@@ -1,0 +1,56 @@
+'use strict';
+// Ejecuta una partida de forma determinista y la "repite" desde el principio cada vez que el jugador humano decide.
+// El motor es síncrono: cuando necesita una decisión humana que aún no está en el registro, lanza Pending; la interfaz la muestra,
+// añade la respuesta (índice de opción) al registro y vuelve a ejecutar la partida desde cero con la misma semilla.
+const R=require('./roster');
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const sideOf=(S,kind,ctx)=>{const a=ctx.model||ctx.hero||ctx.brand||ctx.gothmog||ctx.oin||ctx.h||ctx.charge||ctx.engine||ctx.challenger;return a&&a.side?a.side:ctx.side?ctx.side:S.priority};
+class Pending{constructor(d){this.pending=true;Object.assign(this,d)}}
+const SCN={libre:null,asedio:null,domination:'domination',holdground:'holdground',capture:'capture'};
+const OBJ=id=>id==='holdground'?[{x:0,y:0}]:id==='capture'?[{x:0,y:-7,owner:null},{x:0,y:7,owner:null},{x:0,y:0,owner:null}]:id==='domination'?[{x:0,y:0},{x:-6,y:-9},{x:6,y:9}]:[];
+// colocación: filas enfrentadas; héroes al frente y centrados, modelos grandes con más separación
+function layout(side,models,xFront){const dir=side==='good'?1:-1;const ms=models.slice().sort((a,b)=>(b.hero?1:0)-(a.hero?1:0));
+  const perCol=Math.max(6,Math.ceil(Math.sqrt(ms.length*1.6)));let col=0,row=0,cy=0;const cols=[];
+  ms.forEach((m,i)=>{const c=Math.floor(i/perCol);(cols[c]=cols[c]||[]).push(m)});
+  cols.forEach((arr,c)=>{const sp=Math.max(1.25,...arr.map(m=>m.r*2+0.35));const x=-dir*0+ (side==='good'?-xFront:xFront)-dir*c*sp;
+    arr.forEach((m,k)=>{const y=(k-(arr.length-1)/2)*sp;m.pos={x,y}})})}
+// Asalto a la fortaleza (experimental): muro con puerta; atacantes al sur con escalas y ariete, defensores tras el muro
+function layoutV(models,yFront,dir){const ms=models.slice().sort((a,b)=>(b.hero?1:0)-(a.hero?1:0));const perRow=Math.max(8,Math.ceil(ms.length/4));
+  const rows=[];ms.forEach((m,i)=>{const r=Math.floor(i/perRow);(rows[r]=rows[r]||[]).push(m)});
+  rows.forEach((arr,r)=>{const sp=Math.max(1.25,...arr.map(m=>m.r*2+0.35));arr.forEach((m,k)=>{m.pos={x:(k-(arr.length-1)/2)*sp,y:yFront+dir*r*sp}})})}
+function siegeLayout(cfg,forces){const att=cfg.attacker||'evil',def=att==='evil'?'good':'evil';
+  layoutV(forces[att].models,-10,-1);layoutV(forces[def].models,2.2,1)}
+function siegeSetup(S,cfg,forces){const att=cfg.attacker||'evil',def=att==='evil'?'good':'evil',FT=S.__FT;
+  const W=(a,b)=>({type:'obstacle',kind:'wall',scalable:false,h:4,a,b});
+  S.terrain=(S.terrain||[]).concat([W({x:-20,y:0},{x:-2,y:0}),W({x:2,y:0},{x:20,y:0})]);FT.addGate(S,{a:{x:-2,y:0},b:{x:2,y:0},D:8,W:3,owner:def});
+  const inf=forces[att].models.filter(m=>!m.hero&&!m.cav&&!m.siege&&m.alive);const sg=cfg.siege||{};const used=new Set();
+  const pick=(n,x,ids)=>{let ms=(ids||[]).map(id=>S.models.find(m=>m.id===id)).filter(m=>m&&m.alive&&!used.has(m.id));
+    if(!ms.length)ms=inf.filter(m=>!used.has(m.id)).sort((a,b)=>Math.abs(a.pos.x-x)-Math.abs(b.pos.x-x)).slice(0,n);ms.forEach(m=>used.add(m.id));return ms};
+  const L=[-9,9];S.ladders=[];for(let i=0;i<2;i++){const ms=pick(2,L[i],(sg.ladders||[])[i]);if(!ms.length)continue;const l=FT.newLadder(S,{side:att,h:4,pos:{x:L[i],y:-8}});FT.carryTogether(S,l,ms)}
+  const rm=pick(4,0,sg.ram);if(rm.length)FT.addRam(S,rm);S.siegeInfo={attacker:att,defender:def}}
+function build(rt,cfg){
+  const forces={};for(const side of['good','evil']){const sp=cfg[side];
+    const f=R.assemble(rt,side,sp.army,sp.warbands);if(!f)throw new Error('Ejército no válido: '+sp.army);forces[side]=f;
+    for(const m of f.models)if(side==='evil')m.id+=1000;layout(side,f.models,cfg.front||9)}
+  const models=[...forces.good.models,...forces.evil.models];
+  const level=cfg.level||'medio',Policy=rt.Policy,lv=rt.levels[level],W=rt.weights[lv.weights];
+  if(cfg.scenario==='asedio')siegeLayout(cfg,forces);
+  const hs=cfg.human||null;const decs={};
+  for(const side of['good','evil']){if(side===hs)continue;const p=new Policy(JSON.parse(JSON.stringify(W)));p.temp=lv.temp;p.rng=mulberry(cfg.seed*977+(side==='good'?1:2));decs[side]=p.decider(side,null)}
+  let S,hi=0;const log=cfg.log||[];
+  const decider=(kind,ctx,o)=>{const side=sideOf(S,kind,ctx);
+    if(side===hs&&o.length>1){const i=hi++;if(i<log.length)return o[Math.min(log[i],o.length-1)];throw new Pending({kind,ctx,options:o,side,index:i})}
+    if(o.length===1)return o[0];const d=decs[side]||decs[hs==='good'?'evil':'good'];return d(kind,Object.assign({S},ctx),o)};
+  S=rt.E.createGame({seed:cfg.seed,models,turnLimit:cfg.turns||8,decider});
+  forces.good.install(S);forces.evil.install(S);
+  const sc=SCN[cfg.scenario||'libre'];
+  if(sc){S.scenario=sc;S.objectives=OBJ(sc).map(o=>Object.assign({},o));const SCm=rt.M.SC[sc];
+    for(const side of['good','evil']){const h=models.find(m=>m.side===side&&m.hero);if(h)h.leader=true}
+    if(SCm&&SCm.setup)SCm.setup(S)}
+  if(cfg.scenario==='asedio'){S.__FT=rt.E.FT;siegeSetup(S,cfg,forces)}
+  S.__forces=forces;return S}
+// Devuelve {S, pending|null, winner|null}
+function run(rt,cfg){const S=build(rt,cfg);
+  try{const w=rt.E.playGame(S);return{S,pending:null,winner:w}}
+  catch(e){if(e&&e.pending)return{S,pending:e,winner:null};throw e}}
+module.exports={run,build,Pending,sideOf,SCN,OBJ};
