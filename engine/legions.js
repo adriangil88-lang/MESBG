@@ -45,13 +45,18 @@ function adapt(r,u,l){const p=r.p;if(r.src==='armies'){const e=JSON.parse(JSON.s
   const options=[...Object.entries(u.opts||{}).map(([name,pts])=>({name,pts})),...gear.map(name=>({name,pts:0,base:true}))];
   return{pts:u.pts,kw,P,hero,tier,wargear:R?R.wargear:'',heroic:R?R.heroic.slice():[],options,sr:R?R.std.slice():[],abilities:R?R.rules.map(x=>({name:x.name,type:'',effect:x.text})):[],baseGear:gear,pendingRules:!R}}
 function register(l){A.registerArmy(l.name,alignOf(l));const keys={};
+  if(l.units.some(u=>/Demolition Team/i.test(u.name))){   // Equipo de Demolición [doc15-p182]: 2 Guerreros + 1 Berserker con antorcha + la Carga (objeto inanimado D7, 3 Heridas) por 80 pts en total
+    const du=l.units.find(u=>/Demolition Team/i.test(u.name)),pc=(du.pts||80)-(2*((l.units.find(u=>u.name==='Uruk-hai Warrior')||{}).pts||9)+((l.units.find(u=>u.name==='Uruk-hai Berserker')||{}).pts||15));
+    A.registerCat('Demolition charge (legion)',{pts:pc,kw:['Object'],P:{Mv:0,F:0,Sh:7,S:0,D:7,A:0,W:3,C:0,I:0,M:0,Wi:0,Fa:0},hero:false,tier:null,wargear:'',heroic:[],options:[],sr:[],abilities:[],baseGear:[],pendingRules:false});keys[du.name]='__team';keys.__charge='Demolition charge (legion)'}
   for(const u of l.units){const r=resolve(u.name);if(!r||r.src==='siege'){continue}const key=`${l.id}::${u.name}`;A.registerCat(key,adapt(r,u,l));keys[u.name]=key}
   // reindexar
   return keys}
 // spec: {legion, warbands:[{captain:{name,options}, followers:[{name,count,options}]}]}
 function assembleLegion(E,side,spec,M){const l=legion(spec.legion);if(!l)throw new Error('Legión desconocida: '+spec.legion);const keys=register(l);
   const fo=FREE_OPT[l.id];
-  const m=n=>{if(!keys[n.name])throw new Error(`${l.name}: unidad no disponible: ${n.name}`);const o=Object.assign({},n,{name:keys[n.name]});
+  const teamName=Object.keys(keys).find(n=>keys[n]==='__team');
+  if(teamName)spec=Object.assign({},spec,{warbands:spec.warbands.map(w=>Object.assign({},w,{followers:(w.followers||[]).flatMap(f=>f.name!==teamName?[f]:Array.from({length:f.count||1}).flatMap(()=>[{name:'Uruk-hai Warrior',count:2,team:'warrior'},{name:'Uruk-hai Berserker',count:1,team:'brand'},{name:'__charge',count:1,team:'charge'}]))}))});
+  const m=n=>{if(!keys[n.name]||keys[n.name]==='__team')throw new Error(`${l.name}: unidad no disponible: ${n.name}`);const o=Object.assign({},n,{name:keys[n.name]});
     if(fo&&fo.who.test(n.name)&&!(o.options||[]).includes(fo.opt))o.options=[...(o.options||[]),fo.opt];
     const ce=A.CAT[keys[n.name]];if(ce&&ce.baseGear&&ce.baseGear.length)o.options=[...ce.baseGear.filter(g=>!(o.options||[]).includes(g)),...(o.options||[])];return o};
   const sp={contingents:[{army:l.name,warbands:spec.warbands.map(w=>({captain:m(w.captain),followers:(w.followers||[]).map(m)}))}]};
@@ -59,6 +64,9 @@ function assembleLegion(E,side,spec,M){const l=legion(spec.legion);if(!l)throw n
   out.legion=l;out.grants=grants(l,out.models);
   // modelos en orden: por banda, capitán y luego seguidores (count)
   const ent=[];for(const w of spec.warbands){ent.push({e:w.captain,cap:true,w});for(const f of w.followers||[])for(let i=0;i<(f.count||1);i++)ent.push({e:f,cap:false,w})}
+  ent.forEach((x,i)=>{const mo=out.models[i];if(!mo||!x.e.team)return;
+    if(x.e.team==='brand')mo.brand=true;   // antorcha: no puede usar arma a dos manos [doc15-p182]
+    if(x.e.team==='charge'){mo.name='Carga de demolición';mo.charge={army:(out.models[i-1]||{}).army,dud:0,det:false};mo.inert=true;mo.r=1;mo.moveAllow=0;mo.P.Mv=0;mo.P0.Mv=0}});
   if(l.id==='host-of-the-dragon-emperor'){   // The Dragon Cults: Black Dragon gratis en bandas del Emperador o de Caballeros Dragón
     ent.forEach((x,i)=>{const mo=out.models[i];if(x.cap||!mo)return;const cn=x.w.captain.name;
       if(/Dragon Emperor|Dragon Knight/i.test(cn)&&/^Easterling (Warrior|Kataphrakt)/i.test(x.e.name)&&(x.e.options||[]).some(o=>/Black Dragon/i.test(o))){mo.pts-=2;out.points-=2;mo.blackDragonFree=true}})}

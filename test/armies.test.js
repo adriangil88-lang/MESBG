@@ -136,3 +136,11 @@ console.log('armies ok');
  const r2=A.assembleForce(E3,'good',{contingents:[{army:'Erebor Reclaimed',warbands:[{captain:{name:'Iron Hills Captain'},followers:[{name:'Iron Hills Dwarf',count:1}]}]}]});assert(r2.models[1].kw.includes('Iron Hills'))}
 console.log('Dragones Negros ok');
 })();
+// Regla del Uno [01-p132]: un personaje con nombre por identidad en toda la fuerza (todas sus versiones)
+{const b=(i,n,army)=>A.build(E,i,'good',n,0,0,{army});
+ const r=A.validateForce([{army:'Minas Tirith',warbands:[{captain:b(1,'Aragorn - Strider','Minas Tirith'),followers:[]}]},{army:'Rohan',warbands:[{captain:b(2,'Aragorn King Elessar','Rohan'),followers:[]}]}]);assert(r.errors.some(e=>/Regla del Uno/.test(e)));
+ const ok=A.validateForce([{army:'Minas Tirith',warbands:[{captain:b(1,'Aragorn - Strider','Minas Tirith'),followers:[]},{captain:b(3,'Boromir of Gondor','Minas Tirith'),followers:[]}]}]);assert(!ok.errors.some(e=>/Regla del Uno/.test(e)))}
+// Motores de asedio [01-p132]: uno por cada Héroe de Fortaleza o superior
+{const M=require('../engine/matched');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:3,C:5,M:0,Wi:0,Fa:0};
+ const h=(i,t)=>E.mkModel(i,'good','H'+i,P,0,0,{hero:true,tier:t});const eng=i=>{const e=E.mkModel(i,'good','Trebuchet',P,0,0,{});e.siege={large:true};e.engine=true;return e};
+ assert(M.validate([{captain:h(1,3),followers:[eng(2),eng(3)]}],{}).some(e=>/Motores de asedio/.test(e)));assert(!M.validate([{captain:h(1,3),followers:[eng(2)]}],{}).some(e=>/Motores de asedio/.test(e)))}

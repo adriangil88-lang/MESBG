@@ -1254,3 +1254,9 @@ PRERREQUISITOS del motor: perfil/reglas Smaug (Breathe Fire, Immovable Object, U
 
 ## Fase 25 · Segundo oráculo independiente
 `audit/second_oracle.js` (invariantes + contabilidad + tablas/estadística + estructura + determinismo). Corregidos 3 fallos reales (jinete desmontado encima de la montura, salida del tablero, montura muerta como separada). Detalle en `audit/RULESAUDIT.md` Fase 24. Sin publicar ni subir (pendiente de que lo pidas).
+
+## Fase 26 · Tercer oráculo independiente
+`audit/third_oracle.js`: fidelidad de datos (436 perfiles), cobertura de 258 reglas y 33 escenarios Monte Carlo contra probabilidades exactas. 0 violaciones; mutaciones detectadas. Sin cambios en el motor. Sin publicar (pendiente de que lo pidas).
+
+## Fase 26b — Legiones completas
+- Equipo de Demolición uruk-hai alineable en Assault upon Helm's Deep (engine/legions.js): 2 Guerreros + Berserker con antorcha + Carga. Eje D del 3.er oráculo: 204 unidades ensambladas, 0 violaciones. Corregido el falso hallazgo de los '63 perfiles no están en el motor' (los sirve legions.js). Pendiente: Publica.

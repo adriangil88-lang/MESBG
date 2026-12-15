@@ -12,11 +12,11 @@ function mkModel(id,side,name,prof,x,y,opts={}){
 function mkRider(id,side,name,prof,x,y,opts){const m=mkModel(id,side,name,prof,x,y,opts);
   if(m.mount){m.P.Mv=m.mount.P.Mv;m.P0.Mv=m.mount.P.Mv;m.moveAllow=m.mount.P.Mv;m.height=opts.height||1.5}return m}
 AB.bind({broken:(S,side)=>isBroken(S,side),gap:(p,q)=>G.dist(p.pos,q.pos)-p.r-q.r,engaged:(S,m)=>isEngaged(S,m)});
-function createGame({seed=1,models=[],decider,log=null,turnLimit=12,goodFirst=false}){
+function createGame({seed=1,models=[],decider,log=null,turnLimit=12,goodFirst=false,passengers=false,sentries=false}){
   const rng=makeRng(seed);
   const S={rng,models,turn:0,phase:null,priority:null,lastPriority:null,log:[],events:[],turnLimit,winner:null,
     start:{good:models.filter(m=>m.side==='good'&&!m.siege&&!m.charge&&!m.noCount).length,evil:models.filter(m=>m.side==='evil'&&!m.siege&&!m.charge&&!m.noCount).length},
-    casualties:{good:0,evil:0},decide:decider||((k,c,o)=>o[0]),goodFirst};
+    casualties:{good:0,evil:0},decide:decider||((k,c,o)=>o[0]),goodFirst,passengersOn:!!passengers,sentriesOn:!!sentries};
   // We Will Die For Saruman (Oathmaker) [15-p77]: los Wild Men del mismo ejército ganan la palabra clave Isengard
   for(const o of models)if(o.sr&&o.sr['We Will Die For Saruman'])for(const w of models)if(w.side===o.side&&w.army===o.army&&w.kw&&w.kw.includes('Wild Man')&&!w.kw.includes('Isengard'))w.kw=w.kw.concat('Isengard');
   // War Leader of the North (Razgush) [16-p80]: Capitanes Orcos, Guerreros Orcos y Jinetes de Huargo de su ejército ganan Odio (Elfo)
@@ -63,7 +63,7 @@ const woundPlus=(m,S)=>{const w=m.weapon;let p=0;
   if(w.unarmed&&!(m.sr&&(m.sr['War Aspect']||m.sr['Strangler'])))p-=1;                                                    // [01-p85] Galadriel nunca cuenta como desarmada [doc10-p86]
   if(m.sr&&m.sr['Scythe Gauntlets'])p+=1;   // Guanteletes de guadaña [doc10-p99]
   if(w.grip==='two'||(w.grip==='hh'&&!m.useOneHand))p+=1;                                // [01-p84] a dos manos +1 a Herir
-  if(w.lance&&m.cav&&m.charged&&!inDifficult(S,m)&&!m.noLance)p+=1; // [01-p87]
+  if(w.lance&&m.cav&&m.charged&&!inDifficult(S,m)&&!m.noLance&&!(S&&chargedBarrierDef(S,m)))p+=1; // [01-p87]
   return p};
 const ABL=require('./abilities');const SP=require('./special');const WB=require('./warbeast');const CH=require('./chariot');const RG={};
 // [01-p108] Postura de Combate: 4+ evita caer Derribado (también contra Vuelo Forzoso); separado de la montura igualmente
@@ -258,7 +258,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
   const cbPre=m.sr&&m.sr['Crushing Blow']?new Set(S.models.filter(x=>x!==m&&x.alive&&G.touching(m,x)).map(x=>x.id)):null;
   m.pos={x:dest.x,y:dest.y};m.moved+=cost;
   if(cbPre)crushingBlow(S,m,cbPre);   // [doc10-p102]
-  if(chargeTarget){m.chargedAt=chargeTarget.id;m.charged=true;if(!G.touching(m,chargeTarget)&&BR.defends(S,m,chargeTarget))m.barAtt=true}
+  if(chargeTarget){heavyCharged(S,chargeTarget);m.chargedAt=chargeTarget.id;m.charged=true;if(!G.touching(m,chargeTarget)&&BR.defends(S,m,chargeTarget))m.barAtt=true}
   S.emit({e:chargeTarget?'charge':'move',id:m.id,to:dest,len:+cost.toFixed(2),target:chargeTarget&&chargeTarget.id},'01-p24');
   return{ok:true,used:cost};
 }
@@ -301,7 +301,7 @@ function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];const o=[];if(!h
     else if(a==='shoot'){if(!eng){o.push({hero:h,act:a,call:false});if(!inv)o.push({hero:h,act:a,call:true})}}   // [01-p70] no si está trabado
     else if(a==='accuracy'){if(!eng){o.push({hero:h,act:a,call:false});if(!inv)o.push({hero:h,act:a,call:true})}} // [01-p72]
     else if(a==='combat'||a==='strike'||a==='defence'||a==='strength'){if(eng)o.push({hero:h,act:a})}
-    else if(a==='challenge'){if(!h.challenge)for(const e of engagedWith(S,h))if(e.hero&&e.tier>=h.tier&&!e.challenge)o.push({hero:h,act:a,foe:e})}} // [01-p74]
+    else if(a==='challenge'){if(!h.challenge)for(const e of touchEng(S,h))if(e.hero&&(e.tier==null?3:e.tier)<=(h.tier==null?3:h.tier)&&!e.challenge)o.push({hero:h,act:a,foe:e})}} // [01-p74] el rival debe ser de su mismo Rango Heroico o SUPERIOR (1 = Leyenda es el más alto)
   if(h.sr&&h.sr.Lumbering)return o.filter(x=>x.act!=='move');   // Bombur: no puede llamar Movimientos Heroicos [doc10]
   return o}
 // The Tainted — Miasmatic Presence [02-p129]: al inicio de la fase de Movimiento, antes de las Acciones Heroicas, gasta 1 de Voluntad; hasta el final del turno los Guerreros a 6" no usan ¡Mantened la posición! ni participan en Acciones Heroicas
@@ -390,6 +390,7 @@ function runHeroicMoves(S,decl){
   for(const d of list){const h=d.hero;if(!h.alive||d.cancel)continue;
     if(d.act==='resolve'){ // [01-p71] efecto inmediato; el Héroe no puede mover este turno
       for(const x of [h,...followersOf(S,h)])x.resistBonus=(x.resistBonus||0)+1;h.moveForgone=true;S.emit({e:'heroicResolve',id:h.id},'01-p71');continue}
+    if(!brokenTestModel(S,h))continue;   // [01-p55/p70] el Héroe prueba Valor al comienzo de su movimiento; si huye, su Movimiento Heroico se cancela
     const march=d.act==='march',bonus=h.cav||h.fly?5:3;if(march)h.marchDeclared=true;   // [06-p39] no puede cargar en la Fase de Movimiento ni forzado
     const start={pos:{...h.pos},r:h.r};const fol=d.call&&!d.cancel?followersOf(S,h):[];
     d.done=true;
@@ -398,6 +399,7 @@ function runHeroicMoves(S,decl){
     h.moveForgone=true;
     for(const f of fol){if(!h.alive&&!h.exited){f.moveForgone=true;continue}   // [06-p39] si el Héroe muere, los afectados no pueden terminar a 6" de él: no mueven
       if(!f.alive||f.moveForgone||f.moved>0||isEngaged(S,f))continue;
+      if(!brokenTestModel(S,f))continue;   // [01-p55] cada afectado prueba al comienzo de su movimiento
       const cunning=!!(f.sr&&f.sr['Cunning Mind']);if(cunning&&!S.decide('cunningMind',{model:f,S,hero:h},[true,false]))continue;   // Cunning Mind (Snaga) [doc15-p73]: puede no participar y actuar normal despues
       if(march)f.moveAllow=f.P.Mv+(f.cav||f.fly?5:3);
       const d2=list.find(x=>x.hero===f&&!x.done&&(x.act==='move'||x.act==='march'));if(d2&&d.act==='move'){d2.cancel=true;S.emit({e:'heroicCancelled',id:f.id},'06-p38')}   // [06-p38] su Movimiento Heroico se pierde; puede moverse con el primero o renunciar
@@ -436,7 +438,8 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
       x.moveAllow=x.P.Mv+((x.cav||(x.sr&&x.sr.Fly))?5:3);x.noCharge=true}S.emit({e:'warDrum',id:d.id},'01-p90')}}
   runHeroicMoves(S,decl0);
   for(const side of order){
-    syncPass(S);for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&p.riding&&!p.inert&&S.decide('mpDismount',{model:p,carrier:t,S},[false,true]))dismountPass(S,t,p,false);   // «Should they dismount...» [02-p95]
+    syncPass(S);for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&p.riding&&!p.cavRide&&!p.inert&&S.decide('mpDismount',{model:p,carrier:t,S},[false,true]))dismountPass(S,t,p,false);   // «Should they dismount...» [02-p95]
+    sentryPhase(S,side);
     const pending=alive(S,side).filter(m=>!(S.scenarioHooks&&S.scenarioHooks.cannotMove&&S.scenarioHooks.cannotMove(S,m))&&!m.moveForgone&&!m.inert&&!m.inHowdah&&!m.siege&&!m.charge);   // [01-p81] la tripulación se mueve con la Bestia
     // Fuerza rota: cada modelo prueba Valor al inicio de su movimiento [01-p55]
     brokenTests(S,side);
@@ -450,6 +453,7 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
       if(!choices.length)break;
       const pick=S.decide('selectMovingModel',{side,S,left:choices.length},[...choices,null]);
       if(!pick)break;pending.splice(pending.indexOf(pick),1);
+      if(!brokenTestModel(S,pick))continue;   // [01-p55] prueba de Fuerza Rota al comienzo de su Movimiento
       RG.ringStart(S,pick);
       MG.castPhase(S,pick);songPhase(S,pick); // [01-p94] un Poder por Fase de Movimiento: antes, durante o después de mover
       if(!pick.alive||pick.transfixed||pick.paralysed||pick.fled){continue}
@@ -459,12 +463,13 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
 
       MG.castPhase(S,pick);songPhase(S,pick);
     }
+    brokenFlush(S,side);
     for(const b of alive(S,side).filter(x=>x.howdahRappel&&x.warBeast&&x.moved>1e-9)){   // Rappelling Lines [02-p199]: tras mover la Bestia, los del Howdah pueden bajar (1 = cuerda rota, daño de caída; 2+ = a pie en contacto de peana)
       for(const c of CH.crew(b).slice()){if(!c.alive||!S.decide('rappel',{model:c,beast:b,S},[false,true]))continue;
         const q=S.rng.d6();S.emit({e:'rappel',id:c.id,dice:q},'02-p199');
         if(q===1){fallHit(S,c,3);if(!c.alive)continue}
         const ang=S.rng.d6()/6*Math.PI*2;b.warBeast.crew=b.warBeast.crew.filter(x=>x!==c);c.inHowdah=false;c.beastId=null;c.pos={x:b.pos.x+Math.cos(ang)*(b.r+c.r),y:b.pos.y+Math.sin(ang)*(b.r+c.r)}}}
-    for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&!p.riding&&!p.inert&&p.moved>1e-9&&!isEngaged(S,p)&&G.touching(p,t)&&S.decide('mpRemount',{model:p,carrier:t,S},[false,true])){p.riding=true;p.inHowdah=true;p.beastId=t.id;p.pos={x:t.pos.x,y:t.pos.y};S.emit({e:'passengerMount',id:p.id,on:t.id},'02-p95')}   // vuelven a montar al entrar en contacto de peana
+    for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&!p.riding&&!p.cavRide&&!p.inert&&p.moved>1e-9&&!isEngaged(S,p)&&G.touching(p,t)&&S.decide('mpRemount',{model:p,carrier:t,S},[false,true])){p.riding=true;p.inHowdah=true;p.beastId=t.id;p.pos={x:t.pos.x,y:t.pos.y};S.emit({e:'passengerMount',id:p.id,on:t.id},'02-p95')}   // vuelven a montar al entrar en contacto de peana
     secondBreakfast(S,side);
     if(S.scenario){const sc1=require('./matched').SC[S.scenario];if(sc1&&sc1.afterMove)sc1.afterMove(S,side)}   // [05-p25] fin de la Fase de Movimiento del bando
   }
@@ -494,9 +499,9 @@ function moveOptions(S,m){if(m.noActiveTurn===S.turn&&!m._nat){m._nat=true;try{r
   if(d>3+1e-9){const mv=o.filter(x=>x.kind==='move'&&x.dest);if(mv.length){mv.sort((u,v)=>Math.hypot(u.dest.x-mk.pos.x,u.dest.y-mk.pos.y)-Math.hypot(v.dest.x-mk.pos.x,v.dest.y-mk.pos.y));return [mv[0]]}}
   else return o.filter(x=>x.kind==='stay'||(x.kind==='move'&&x.dest&&Math.hypot(x.dest.x-mk.pos.x,x.dest.y-mk.pos.y)<=3+1e-9)||(x.kind!=='move'&&x.kind!=='charge'))}
    // [01-p110] Objeto Pesado: Movimiento máximo a la mitad y debe soltarlo antes de cargar
-  if(m.carrying&&m.carrying.heavy){if(!FT.togetherCarry(m.carrying))m.moveAllow=Math.min(m.moveAllow,m.P0.Mv/2);   // dos o más portadores se mueven sin penalización [01-p110]
+  if(m.carrying&&m.carrying.heavy&&!isMonster(m)){if(!FT.togetherCarry(m.carrying))m.moveAllow=Math.min(m.moveAllow,m.P0.Mv/2);   // dos o más portadores se mueven sin penalización [01-p110]
     return moveOptions0(S,m).filter(a=>a.kind!=='charge')}
-  const o=moveOptions0(S,m);
+  let o=moveOptions0(S,m);if(m.sentry&&!S.alarm)o=o.filter(x=>x.kind!=='charge');   // [01-p112] los Centinelas no cargan
   if(m.fieryOn&&m.alive){const ch=o.filter(x=>x.kind==='charge');if(ch.length)return ch}   // Genio Vivo (Dáin) [doc10-p27]: tras matar, debe cargar si puede
   if(m.betrayed&&m.betrayed.alive){const ch=o.filter(x=>x.kind==='charge'&&x.target===m.betrayed);if(ch.length)return ch;   // Worm [02-p213]: debe moverse hacia Sharkey y atacarlo si puede
     const T=m.betrayed,mv=o.filter(x=>x.kind==='move'&&x.dest);if(mv.length){mv.sort((u,v)=>Math.hypot(u.dest.x-T.pos.x,u.dest.y-T.pos.y)-Math.hypot(v.dest.x-T.pos.x,v.dest.y-T.pos.y));return [mv[0]]}}
@@ -522,7 +527,9 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenari
   if(!m.inert)o.push(...ABL.moveOptions(S,m));
   if(m.inert)return o; // [01-p62] no puede hacer nada más este turno
   if(m.cav&&!isEngaged(S,m))o.push({kind:'dismount'}); // [01-p61]
-  if(m.prone&&!isEngaged(S,m)){o.push({kind:'standUp'});if(!m.cav)for(const d of crawlDests(S,m))o.push({kind:'crawl',dest:d})}
+  o.push(...passOptions(S,m));   // [01-p112] Pasajeros: montar / desmontar
+  if(!m.prone&&!isEngaged(S,m)&&!m.cav)for(const t of S.models)if(t.alive&&t.prone&&t!==m&&!t.riding&&!t.passenger&&!(t.sr&&t.sr['Tom is Master'])&&proneJumpSpot(S,m,t))o.push({kind:'jumpProne',target:t});   // [01-p34]
+  if(m.prone&&!isEngaged(S,m)){if(!m.laidDown)o.push({kind:'standUp'});if(!m.cav)for(const d of crawlDests(S,m))o.push({kind:'crawl',dest:d})}
   else if(!m.prone&&!m.stoodUp&&!isEngaged(S,m)&&!m.cav)o.push({kind:'lieDown'}); // [01-p58] la Caballería no se tumba ni gatea
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
   const A=m.moveAllow-m.moved;
@@ -561,6 +568,8 @@ function secondBreakfast(S,side){const bills=S.models.filter(b=>b.alive&&b.side=
     const k=ks.length>1?S.decide('breakfastKind',{who,S},ks):ks[0];if(!S.decide('breakfastTry',{who,bill:b,S},[true,false]))continue;
     b.breakfastTurn=S.turn;const d=S.rng.d6();S.emit({e:'secondBreakfast',id:who.id,bill:b.id,res:k,dice:d},'02-p18');if(d>=5)who[k]++}}
 function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
+  if(a.kind==='passMount'){passMountUp(S,a.cav,a.pass);return}
+  if(a.kind==='passDismount'){const p=a.pass;if(p&&p.alive&&p.riding){dismountPass(S,m,p,false);p.moved=p.moveAllow=Math.max(p.moved||0,p.moveAllow||0);const o=moveOptions(S,m).filter(x=>x.kind!=='passDismount'||x.pass!==p);const b=S.decide('moveAction',{model:m,S,afterPassDismount:true},o);if(b&&b.kind!=='stay')applyMoveAction(S,m,b)}return}
   if(a.kind==='fellLight'){const t=a.target;m.fellTurn=S.turn;S.emit({e:'fellLight',id:m.id,target:t.id},'02-p56');   // A Fell Light is in Them: Valor o movimiento completo controlado por el Spectre
     if(courageTest(S,t,'A Fell Light is in Them')){return}
     const sv={moveAllow:t.moveAllow,moved:t.moved,mr:t.mr,noCharge:t.noCharge,marchDeclared:t.marchDeclared,cmd:t.cmdMove};t.mr=null;t.noCharge=true;t.marchDeclared=false;t.moveAllow=t.P0.Mv;t.moved=0;t.cmdMove=true;
@@ -578,7 +587,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
   if(a.kind==='chariotPivot'){m.face=a.ang;m.moved=m.moveAllow;S.emit({e:'chariotPivot',id:m.id,ang:a.ang},'doc10-p33');return}   // renuncia a su avance para girar en cualquier dirección
   if(a.kind==='trample'&&a.chariot){chariotMove(S,m,a);return}
   if(a.kind==='trample'){WB.trample(S,m,a.ang,{rollToWound,hurt,inflictWound,TR,segSegHit:(p,q,A,B)=>TR.segIntersect(p,q,A,B)});return}
-  if(a.kind==='standUp'){TR.standUp(S,m);return}if(a.kind==='lieDown'){TR.lieDown(S,m);return}if(a.kind==='crawl'){TR.crawl(S,m,a.dest);return}
+  if(a.kind==='jumpProne'){jumpProne(S,m,a.target);return}if(a.kind==='standUp'){TR.standUp(S,m);return}if(a.kind==='lieDown'){TR.lieDown(S,m);return}if(a.kind==='crawl'){TR.crawl(S,m,a.dest);return}
   if(a.kind==='charge'&&m.traitorHidden)revealTraitor(S,m,'carga');
   if(a.kind==='charge'){ // [01-p108] Terror: antes de mover, prueba de Valor; si falla no se mueve en todo el turno
     const t=a.target;if(t&&t.invisible&&!m.ringOpp){const pen=-Math.floor(Math.max(0,G.gap(m,t)));if(!courageTest(S,m,'cargar contra invisible',pen,true)){(m.noChgInv=m.noChgInv||new Set()).add(t.id);S.emit({e:'invisibleChargeFail',id:m.id},'06-p41');return}}   // [06-p41] solo no lo localiza: sigue su turno, pero no puede volver a intentar cargarlo   // [01-p91] -1 por cada 1"
@@ -596,39 +605,81 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
 // ---- Valor ---- [01-p54..56]
 
 // impacto de caída F3 sobre el modelo o su montura [01-p32/p59]
-function fallHit(S,m,str,part){if(part==='mount'){hurt(S,m,'mount','caída');return}if(rollToWound(S,str,m.P.D,{victim:m}))inflictWound(S,m,'caída')}
+function fallHit(S,m,str,part){if(part==='mount'){hurt(S,m,'mount','caída');return}if(part==='thrown'){if(m.alive&&m.cav)thrownRider(S,m);return}if(rollToWound(S,str,m.P.D,{victim:m}))inflictWound(S,m,'caída')}
 // ---- Caballería ---- [01-p58..p63]
 const isMonster=m=>!!m.monster||(m.kw||[]).includes('Monster');   // [01-p76] los Monstruos se identifican por su palabra clave
 function inDifficult(S,m){if(m.sr&&m.sr['Hunt Master']&&m.cav)return false;return (S.terrain||[]).some(f=>f.type==='difficult'&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r)}
 // [01-p60] Montura separada: Valor inmediato; los caballos/ponis (C o A = 0) huyen sin tirar; si pasa, se sustituye por montura sin jinete
-function separatedMount(S,m){const u=m.mount;if(!u||u.wounds<=0)return;   // una montura ya muerta (herida en el mismo Golpeo que mató al jinete) no queda como Montura Separada
+// [01-p53 Caballería y Puntos de Ruptura] Un modelo de Caballería cuenta como baja cuando han muerto un jinete y una montura, aunque no sean del mismo modelo: bajas = min(jinetes, monturas)
+function cavTally(S,side,kind){S.cavT=S.cavT||{good:{r:0,m:0,c:0},evil:{r:0,m:0,c:0}};const t=S.cavT[side];t[kind]++;const n=Math.min(t.r,t.m);if(n>t.c){S.casualties[side]+=n-t.c;t.c=n}}
+function mountLost(S,side,u){if(!u||u.lost)return;u.lost=true;cavTally(S,side,'m')}
+function separatedMount(S,m){const u=m.mount;if(!u)return;if(u.wounds<=0){mountLost(S,m.side,u);return}   // una montura ya muerta (herida en el mismo Golpeo que mató al jinete) no queda como Montura Separada
   const auto=!u.P.C||!u.P.A;let stays=false;
   if(!auto){const d1=S.rng.d6(),d2=S.rng.d6();stays=d1+d2+u.P.C>=10;S.emit({e:'courage',id:m.id,mount:true,dice:[d1,d2],C:u.P.C,total:d1+d2+u.P.C,pass:stays,why:'montura separada'},'01-p60')}
-  else S.emit({e:'mountFlees',id:m.id,auto:true},'01-p60');
+  else{S.emit({e:'mountFlees',id:m.id,auto:true},'01-p60');mountLost(S,m.side,u)}
   if(u.hero&&u.name==='The White Warg'){stays=true;S.emit({e:'ragingBeast',id:m.id},'doc10-p95')}   // Raging Beast: pasa automáticamente su prueba de Valor para quedarse
   if(stays){const P=Object.assign({},u.P);const n=mkModel(S.models.length+1000+(S.spawn=(S.spawn||0)+1),m.side,u.name,P,m.pos.x,m.pos.y,{});n.sepMount=true;n.moveAllow=0;if(u.hero&&u.name==='The White Warg'){n.hero=true;n.kw=['Warg','Infantry','Hero'];n.sr=Object.assign({},n.sr,{'Fell Sight':true,Terror:true,'Raging Beast':true});const st=m.dstore;n.might=st?st.wg.might:u.P.M;n.will=st?st.wg.will:u.P.Wi;n.fate=st?st.wg.fate:u.P.Fa}   // Unión Mortal se rompe: cada uno conserva su reserva
 n.base=m.base;n.r=m.r;n.wounds=u.wounds;S.models.push(n);S.emit({e:'mountStays',id:n.id},'01-p60')}
-  else S.emit({e:'mountFlees',id:m.id},'01-p60')}
+  else{S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u)}}
 // [01-p62] Tabla de Jinete Arrojado
-function dismountedDrop(S,m){if(!(m.sr&&m.sr['Khandish Dismounted']))return;   // Khandish Horseman [02-p192]: desmontado suelta el arco o el hacha de mano y media (a elección)
+function toInfantry(m){const k=(m.kw||[]).filter(x=>x!=='Cavalry');if(!k.includes('Infantry'))k.push('Infantry');m.kw=k}   // [01-p18] desmontado: pierde Caballería y pasa a Infantería
+function dismountedDrop(S,m){toInfantry(m);if(!(m.sr&&m.sr['Khandish Dismounted']))return;   // Khandish Horseman [02-p192]: desmontado suelta el arco o el hacha de mano y media (a elección)
   const o=[];if(m.missile)o.push('bow');if(m.weapon&&m.weapon.grip==='hh')o.push('axe');if(!o.length)return;const c=o.length>1?S.decide('dismountDrop',{model:m,S},o):o[0];
   if(c==='bow')m.missile=null;else m.weapon=Object.assign({},m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'dismountDrop',id:m.id,dropped:c},'02-p192')}
 // Merry & Pippin sobre Treebeard [02-p95] (Pasajeros [01-p112]): no son objetivo ni luchan; disparan Lanzar Piedras con su F y alcance sin -1; pueden desmontar y volver a montar
+// [01-p112] PASAJEROS (Juego Narrativo): un modelo monta tras un Jinete en contacto de peana con una prueba de Saltar
+const passFree=(S,p)=>p.alive&&!p.riding&&!p.cav&&!p.warBeast&&!p.siege&&!p.charge&&!p.prone&&!p.inert&&!p.passengers&&!p.cavRide&&!isEngaged(S,p);
+function passOptions(S,m){const o=[];if(!m.alive||m.riding)return o;
+  if(m.cav&&m.passengers&&m.passengers.some(p=>p.alive&&p.riding&&p.cavRide)){for(const p of m.passengers)if(p.alive&&p.riding&&p.cavRide)o.push({kind:'passDismount',pass:p});return o}   // desmontar en cualquier punto del movimiento
+  if(!S.passengersOn)return o;   // [01-p112] las reglas de Pasajeros no se usan normalmente en Juego Igualado: solo si el Escenario/los jugadores las activan
+  if(m.cav&&!m.prone&&!isEngaged(S,m)&&!m.passengers){for(const p of S.models)if(p!==m&&p.side===m.side&&passFree(S,p)&&G.touching(p,m))o.push({kind:'passMount',cav:m,pass:p})}
+  else if(!m.cav&&passFree(S,m)){for(const c of S.models)if(c!==m&&c.alive&&c.side===m.side&&c.cav&&!c.prone&&!c.inert&&!c.passengers&&!isEngaged(S,c)&&G.touching(m,c))o.push({kind:'passMount',cav:c,pass:m})}
+  return o}
+function passMountUp(S,c,p){const t=TR.moveTest(S,p,'jump');S.emit({e:'passengerMount',id:p.id,cav:c.id,res:t.res},'01-p112');
+  if(t.res==='fail'){p.moved=p.moveAllow=Math.max(p.moved||0,p.moveAllow||0);c.moved=c.moveAllow=Math.max(c.moved||0,c.moveAllow||0);return false}   // 1: no monta y ninguno mueve más
+  const pm=p.moved||0;p.riding=true;p.inHowdah=true;p.cavRide=true;p.beastId=c.id;p.pos={x:c.pos.x,y:c.pos.y};c.passengers=[p];
+  if(t.res==='bound'){c.moveAllow=Math.max(c.moved||0,c.moveAllow-pm)}   // 6: la montura sigue, descontando lo que movió el pasajero
+  else c.moved=c.moveAllow=Math.max(c.moved||0,c.moveAllow||0);                 // 2-5: ninguno mueve más
+  p.moved=p.moveAllow=Math.max(p.moved||0,p.moveAllow||0);return true}
+// [01-p112] CENTINELAS (Escenarios): antes de su Movimiento se tira en la tabla; mientras no se dé la alarma no cargan ni disparan
+function sentryPhase(S,side){if(S.alarm)return;
+  for(const m of S.models){if(!m.alive||m.side!==side||!m.sentry||m.inert||m.moveForgone)continue;
+    const r=S.rng.d6();S.emit({e:'sentryRoll',id:m.id,dice:r},'01-p112');
+    if(r===6)continue;
+    m.moveForgone=true;if(r===1)continue;   // 1: busca por los alrededores, no se mueve
+    const owner=r>=4,dist=owner?3:m.moveAllow/2,by=owner?m.side:(m.side==='good'?'evil':'good');   // 2-3: el rival lo mueve hasta la mitad de su Mv; 4-5: su jugador hasta 3"
+    const ang=S.decide('sentryMove',{model:m,S,by,dist},[null,...[0,1,2,3,4,5,6,7].map(i=>i*Math.PI/4)]);
+    if(ang!==null&&ang!==undefined){const A={x:m.pos.x,y:m.pos.y};m.moved=0;const sv=m.moveAllow;m.moveAllow=dist;tryMove(S,m,{x:A.x+Math.cos(ang)*dist,y:A.y+Math.sin(ang)*dist});m.moveAllow=sv}
+    m.moved=m.moveAllow}}
+function sentryAlarm(S){if(S.alarm)return;for(const m of S.models){if(!m.alive||!m.sentry||isEngaged(S,m))continue;
+    for(const n of S.models)if(n.alive&&n.side!==m.side&&!n.riding&&G.dist(m.pos,n.pos)-m.r-n.r<=3+1e-9&&hasLOS(S,m,n)){S.alarm=true;S.emit({e:'alarmRaised',id:m.id,by:n.id},'01-p112');for(const q of S.models)q.sentry=false;return}}}
 function syncPass(S){for(const t of S.models)if(t.passengers)for(const p of t.passengers)if(p.riding&&p.alive)p.pos={x:t.pos.x,y:t.pos.y}}
 function passengerThrown(S,p){const r=S.rng.d6();S.emit({e:'thrownRider',id:p.id,dice:r,passenger:true},'01-p112');if(r===6)return;p.inert=true;p.thrownInert=true;if(r===1){p.prone=true;if(rollToWound(S,3,p.P.D,{victim:p}))inflictWound(S,p,'Jinete Arrojado')}}
 function dismountPass(S,t,p,thrown){const a=S.rng.d6()/6*Math.PI*2;p.riding=false;p.inHowdah=false;p.beastId=null;p.pos={x:t.pos.x+Math.cos(a)*(t.r+p.r),y:t.pos.y+Math.sin(a)*(t.r+p.r)};S.emit({e:'passengerDismount',id:p.id,from:t.id,thrown:!!thrown},'02-p95');if(thrown)passengerThrown(S,p)}
 function releasePassengers(S,t){for(const p of t.passengers||[])if(p.alive&&p.riding)dismountPass(S,t,p,true)}   // «Si el jinete es muerto, el pasajero es lanzado» [01-p112]
-function thrownRider(S,m,forced){const r=forced||S.rng.d6();S.emit({e:'thrownRider',id:m.id,dice:r},'01-p62');
-  const mountAlive=m.mount&&m.mount.wounds>0;const mc=m.mount;
+function thrownRider(S,m,forced){if(m.passengers)releasePassengers(S,m);let r=forced||S.rng.d6();
+  if(!forced&&r<6&&m.sr&&m.sr['Expert Rider']&&S.decide('rerollMove',{model:m,kind:'thrown',S},[false,true])){S.emit({e:'rerollMove',id:m.id,kind:'thrown'},'01-p105');r=S.rng.d6()}   // [01-p105] Jinete Experto repite la prueba de Jinete Arrojado
+  if(!forced&&m.hero&&r<6){let sp=mightBoost(S,m,'jinete arrojado',6-r);if(sp)r=6;else if(r===1){sp=mightBoost(S,m,'jinete arrojado',1);if(sp)r=2}}   // [01-p68] Poder en la prueba de Jinete Arrojado
+  S.emit({e:'thrownRider',id:m.id,dice:r},'01-p62');
+  const mountAlive=m.mount&&m.mount.wounds>0;const mc=m.mount;if(m.mount&&!mountAlive)mountLost(S,m.side,m.mount);m.hadMount=true;
   m.cav=false;m.cavalry=false;m.P.Mv=m.riderMv;m.P0.Mv=m.riderMv;m.moveAllow=Math.min(m.moveAllow,m.riderMv);dismountedDrop(S,m);
   if(r===6){/* Salta a la acción: se sustituye por Infantería sin más penalización */}
   else{m.inert=true;m.thrownInert=true;   // [01-p62] «no puede hacer nada más» (mover, disparar, Golpear, Poderes): el Duelo no está en la lista; con 1 «lucha como un modelo Tumbado»
     if(r===1){m.prone=true;for(let i=0;i<1&&m.alive;i++){if(rollToWound(S,3,m.P.D,{victim:m}))inflictWound(S,m,'Jinete Arrojado')}}} // 1 impacto de F3
   if(mountAlive){m.mount=mc;S.emit({e:'separate',id:m.id},'01-p60');const keep=m.mount;m.mount=keep;const nb=S.models.length;separatedMount(S,m);m.mount=null;placeApart(S,m,S.models.slice(nb).find(x=>x.sepMount))}else m.mount=null}
 // golpe sobre jinete o montura
+// Destino de una montura con Heroic profile propio [01-p76]: de uno en uno, 4+, el Poder de la montura puede modificar la tirada
+function mountInit(u){if(u.fate==null){u.fate=(u.P&&u.P.Fa)||0;u.will=(u.P&&u.P.Wi)||0;u.might=(u.P&&u.P.M)||0}return u}
+function mountFate(S,tgt){const u=mountInit(tgt.mount);
+  while(u.fate>0){const go=S.decide('useMountFate',{model:tgt,S},[false,true]);if(!go)return false;
+    u.fate--;let r=S.rng.d6(),ok=r>=4;
+    if(!ok&&u.might>0&&4-r<=u.might){const k=S.decide('useMight',{model:tgt,kind:'destino de la montura',deficit:4-r,S},[0,4-r]);if(k>0){u.might-=k;ok=true;S.emit({e:'might',id:tgt.id,kind:'destino de la montura',spent:k,left:u.might,mount:true},'01-p67')}}
+    S.emit({e:'fate',id:tgt.id,dice:r,ok,left:u.fate,mount:true},'01-p76');if(ok)return true}
+  return false}
 function hurt(S,tgt,part,why,by,n){
   if(part==='mount'&&tgt.mount){const u=tgt.mount;
     if(tgt.sr&&tgt.sr['Horse Lord']&&tgt.hero&&tgt.fate>0&&S.decide('horseLordFate',{model:tgt,S},[false,true])){tgt.fate--;const r=S.rng.d6();S.emit({e:'horseLord',id:tgt.id,dice:r,ok:r>=4},'01-p106');if(r>=4)return}   // [01-p106] Señor de Caballos: Destino propio por la montura
+    if(mountFate(S,tgt))return;   // [01-p76] una montura con Destino propio (Shadowfax, el Huargo Blanco…) puede gastarlo contra la Herida
     u.wounds--;S.emit({e:'mountWound',id:tgt.id,left:u.wounds},'01-p63');
     if(u.wounds<=0){if(S.deferThrown)S.deferThrown.add(tgt);else thrownRider(S,tgt)}return}
   inflictWound(S,tgt,why,by,n);
@@ -659,6 +710,8 @@ function strikeAttack0(S,wm,tgt,n,itw){
   if(tgt.shattered&&tgt.origSide==='good'&&wm.side==='good')return;   // Thráin [doc10-p89]: los modelos Buenos no pueden hacer Golpes contra él si fracasó
   const part=tgt.cav&&tgt.mount?S.decide('cavPart',{model:wm,target:tgt,S},['rider','mount']):'rider';
   for(let k=0;k<n&&tgt.alive;k++){
+  {const cp=(tgt.passengers||[]).find(q=>q.alive&&q.riding&&q.cavRide);   // [01-p112] los Golpes en combate pueden dirigirse al jinete o al pasajero, a elección del atacante
+   if(cp&&part==='rider'&&!tgt._psk&&S.decide('strikePassenger',{model:wm,S,target:tgt},[false,true])){tgt._psk=true;try{strikeAttack(S,wm,cp,1,itw)}finally{tgt._psk=false}continue}}
     if(tgt.warBeast&&tgt.warBeast.chariot&&CH.crew(tgt).length&&!tgt._csk){const need=tgt.warBeast.crewHit||4,r=S.rng.d6();S.emit({e:'chariotStrike',id:tgt.id,dice:r,crew:r>=need},'doc10-p33');
       if(r>=need){const cs=CH.crew(tgt);let c=cs.length>1?S.decide('strikeCrew',{model:wm,S,target:tgt},cs):cs[0];
         if(need>4)c=S.decide('strikeCrew',{model:wm,S,target:tgt},[cs[0],null]);   // Khand [02-p193]: con 5+ PUEDE golpear al jinete (a elección); si no, el Carro
@@ -690,11 +743,39 @@ function placeApart(S,rider,mount){if(!rider||!mount||!rider.alive||!mount.alive
     if(!best||ov<best.ov-1e-9)best={p,ov};if(ov===0)break}
   if(best)rider.pos=best.p}
 // [01-p61] Desmontar: automático; el jinete conserva el movimiento restante; la montura queda separada
-function dismount(S,m){if(!m.cav||isEngaged(S,m))return false;
-  const u=m.mount;m.cav=false;m.cavalry=false;m.P.Mv=m.riderMv;m.P0.Mv=m.riderMv;m.moveAllow=m.riderMv;dismountedDrop(S,m);
+function dismount(S,m){if(!m.cav||isEngaged(S,m))return false;if(m.passengers)releasePassengers(S,m);
+  const u=m.mount;m.hadMount=true;m.cav=false;m.cavalry=false;m.P.Mv=m.riderMv;m.P0.Mv=m.riderMv;m.moveAllow=m.riderMv;dismountedDrop(S,m);
   S.emit({e:'dismount',id:m.id},'01-p61');const nb=S.models.length;separatedMount(S,Object.assign({},m,{mount:u}));m.mount=null;placeApart(S,m,S.models.slice(nb).find(x=>x.sepMount));return true}
 // [01-p63] Carga de caballería: Ataque extra y Derribar si solo ha cargado y toca Infantería
-function cavBonus(S,m){if(ABL.readiedStance(S,m))return false;   // Frida: la Caballería no gana Ataque extra ni Derribar [doc15-p76]
+// [01-p53 Luchar a través de Barreras] La Caballería no recibe sus bonos de carga (Ataque extra, Derribar, lanza) al cargar a un modelo que defiende una Barrera contra ella
+function chargedBarrierDef(S,m){if(!m.charged||m.chargedAt==null||!(S.terrain&&S.terrain.some(BR.isBarrier)))return false;const t=S.models.find(x=>x.id===m.chargedAt);return !!(t&&t.alive&&BR.defends(S,m,t))}
+// [01-p111] Objeto Pesado: si el portador es cargado, el objeto se deja en contacto con él; con dos portadores y solo uno cargado, el otro toma posesión única al instante
+// [01-p34] Saltar sobre un Tumbado: se acerca sin contacto, prueba de Saltar; 2-6 lo cruza (como un Obstáculo); un 1 contra un enemigo Tumbado obliga a cargarle (con bonos de carga)
+function proneJumpSpot(S,m,t){const dx=t.pos.x-m.pos.x,dy=t.pos.y-m.pos.y,D=Math.hypot(dx,dy);if(D<1e-9)return null;const ux=dx/D,uy=dy/D,g=m.r+t.r+0.02;
+  const A=m.moveAllow-m.moved,approach=Math.max(0,D-g);if(approach>A+1e-9)return null;
+  const land={x:t.pos.x+ux*g,y:t.pos.y+uy*g},B=S.board||{w:48,h:48};
+  const inB=S.board?(land.x>=m.r&&land.x<=B.w-m.r&&land.y>=m.r&&land.y<=B.h-m.r):(Math.abs(land.x)<=24-m.r&&Math.abs(land.y)<=24-m.r);if(!inB)return null;
+  const free=q=>!S.models.some(o=>o!==m&&o.alive&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-q.x,o.pos.y-q.y)<o.r+m.r-1e-6);
+  const bef={x:t.pos.x-ux*g,y:t.pos.y-uy*g},tch={x:t.pos.x-ux*(m.r+t.r),y:t.pos.y-uy*(m.r+t.r)};
+  if(!free(land)||!free(bef)||!free(tch))return null;
+  if(S.terrain&&S.terrain.some(f=>f.type==='obstacle'&&f.a&&f.b&&!f.gate&&(TR.segIntersect(m.pos,land,f.a,f.b))))return null;
+  if(enemies(S,m).some(n=>n!==t&&hasCZ(S,n)&&G.inCZ({pos:land,r:m.r},n)))return null;
+  return{land,before:{x:t.pos.x-ux*g,y:t.pos.y-uy*g},approach,total:D+g,ux,uy}}
+function jumpProne(S,m,t){const sp=proneJumpSpot(S,m,t);if(!sp)return false;
+  const r=TR.moveTest(S,m,'jump');m.jumped=true;
+  if(r.res==='fail'||r.res==='fall'){
+    if(m.cav){const q=S.rng.d6();S.emit({e:'cavThrowCheck',dice:q},'01-p59');if(q===1)thrownRider(S,m,1)}
+    if(t.side!==m.side&&m.alive){m.pos={x:t.pos.x-sp.ux*(m.r+t.r),y:t.pos.y-sp.uy*(m.r+t.r)};m.moved=m.moveAllow;m.chargedAt=t.id;m.charged=true;S.emit({e:'jumpProneCharge',id:m.id,target:t.id},'01-p34')}
+    else{m.pos=sp.before;m.moved=m.moveAllow;S.emit({e:'moveFailed',id:m.id},'01-p29')}
+    return true}
+  m.pos=sp.land;S.emit({e:'jumpProne',id:m.id,over:t.id,res:r.res},'01-p34');
+  if(r.res==='ok')m.moved=m.moveAllow;else m.moved=Math.min(m.moveAllow,m.moved+sp.total);
+  return true}
+function heavyCharged(S,t){const o=t.carrying;if(!o||!o.heavy||S.spec)return;
+  const rest=(o.carriers||[]).filter(c=>c.alive&&c!==t&&c.carrying===o);
+  if(rest.length){o.carriers=rest;t.carrying=null;o.holder=rest[0];S.emit({e:'carrierCharged',id:t.id,obj:o.id,taken:rest[0].id},'01-p111')}
+  else{OB.drop(S,t,o);S.emit({e:'carrierCharged',id:t.id,obj:o.id,dropped:true},'01-p111')}}
+function cavBonus(S,m){if(chargedBarrierDef(S,m))return false;if(ABL.readiedStance(S,m))return false;   // Frida: la Caballería no gana Ataque extra ni Derribar [doc15-p76]
   if(m.sr&&m.sr['Monstrous Charge']&&m.charged&&!m.pony&&!(m.cav&&inDifficult(S,m)))return engagedWith(S,m).length>0;   // [01-p107] Carga Monstruosa: también contra Caballería/Monstruos
   if(!m.cav||!m.charged||m.pony||inDifficult(S,m))return false;
   const e=engagedWith(S,m);return e.length>0&&e.every(n=>!n.cav)} // [01-p78] un Monstruo Infantería sí da Ataque extra; solo se libra del Derribar
@@ -705,7 +786,8 @@ function lineHits(S,from,dirx,diry,len,skip){ // modelos atravesados por el segm
     const rx=n.pos.x-from.x,ry=n.pos.y-from.y,t=rx*dirx+ry*diry;if(t<0||t>len+n.r)continue;
     const d=Math.abs(rx*diry-ry*dirx);if(d<n.r+0.49)out.push({n,t})}
   return out.sort((a,b)=>a.t-b.t)}
-function hit3(S,x,str){if(x.cav&&x.mount){hurt(S,x,'rider','impacto');if(x.alive&&x.cav)hurt(S,x,'mount','impacto')}
+function hit3(S,x,str){if(x.cav&&x.mount){if(rollToWound(S,str,defOf(x,'rider',S),{victim:x}))hurt(S,x,'rider','impacto');   // [01-p80] el impacto se tira para Herir contra jinete Y montura, cada uno con su Defensa
+    if(x.alive&&x.cav&&x.mount&&rollToWound(S,str,defOf(x,'mount',S),{victim:{}}))hurt(S,x,'mount','impacto')}
   else if(rollToWound(S,str,x.P.D,{victim:x}))inflictWound(S,x,'impacto')} // [01-p80] Caballería: en jinete y montura
 // [01-p79] LANZAR
 function hurl(S,mon,tg){if(tg.warBeast||(tg.sr&&tg.sr['Iron Shield']))return;   // [01-p82] no se puede Arrojar a una Bestia
@@ -713,16 +795,20 @@ function hurl(S,mon,tg){if(tg.warBeast||(tg.sr&&tg.sr['Iron Shield']))return;   
   const d3=Math.ceil(S.rng.d6()/2),diff=((mon.sr&&Object.keys(mon.sr).some(k=>k.startsWith('Metal Gauntlets')))?10:mon.P.S)-tg.P.S,dist=d3+diff;   // Metal Gauntlets [doc10-p100]: fuerza 10 para la distancia del Arrojar
   S.emit({e:'hurl',id:mon.id,target:tg.id,d3,dist},'01-p79');
   const dx=tg.pos.x-mon.pos.x,dy=tg.pos.y-mon.pos.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
-  let travel=dist;const hits=lineHits(S,tg.pos,ux,uy,dist,[tg,mon]);const passed=[];let blocked=null;
-  for(const h of hits){if(h.n.sr&&h.n.sr['River-daughter']){travel=Math.max(0,h.t-h.n.r-tg.r-1);break}   // Goldberry [02-p113]: el Arrojado se detiene a 1" de ella y ella no sufre efectos
-    if(h.n.P.S>=6){blocked=h;travel=Math.max(0,h.t-h.n.r-tg.r);break}passed.push(h.n)}
+  let travel=dist;let hits=lineHits(S,tg.pos,ux,uy,dist,[tg,mon]);const passed=[];let blocked=null;
+  // [01-p79/80] se detiene al tocar un árbol, muro u otro Obstáculo: sufre un impacto F6 y termina el movimiento
+  let terrStop=false;{const end={x:tg.pos.x+ux*(dist+tg.r),y:tg.pos.y+uy*(dist+tg.r)};let best=null;
+    for(const f of (S.terrain||[])){if(f.type!=='obstacle'||!f.a||!f.b||f.gate)continue;const x=TR.segIntersect(tg.pos,end,f.a,f.b);if(x){const t=x.t*(dist+tg.r);if(best===null||t<best)best=t}}
+    if(best!==null&&best-tg.r<dist){travel=Math.max(0,best-tg.r-0.02);terrStop=true;hits=hits.filter(h=>h.t<=best)}}
+  for(const h of hits){if(h.n.sr&&h.n.sr['River-daughter']){travel=Math.max(0,h.t-h.n.r-tg.r-1);terrStop=false;break}   // Goldberry [02-p113]: el Arrojado se detiene a 1" de ella y ella no sufre efectos
+    if(h.n.P.S>=6){blocked=h;travel=Math.max(0,h.t-h.n.r-tg.r);terrStop=false;break}passed.push(h.n)}
   const cx=tg.pos.x+ux*travel,cy=tg.pos.y+uy*travel;
   // modelos recorridos: 1 impacto F3 y Tumbados; si están en combate, todos los trabados con F<=5 igual
   const victims=new Set();for(const n of passed){victims.add(n);for(const e of engagedWith(S,n))if(e.P.S<=5&&e!==tg&&e!==mon)victims.add(e)}
   for(const n of victims){if(!n.alive)continue;hit3(S,n,3);if(n.alive)knockProne(S,n)}
   for(let i=0;i<passed.length&&tg.alive;i++)hit3(S,tg,3);
   if(blocked){if(tg.alive)hit3(S,tg,6);if(blocked.n.alive&&blocked.n.P.D)hit3(S,blocked.n,6)}
-  else if(tg.alive)hit3(S,tg,6);
+  else if(tg.alive)hit3(S,tg,6);   // (contra Obstáculo: solo el Arrojado sufre el F6)
   if(tg.alive){tg.pos={x:cx,y:cy};knockProne(S,tg)}
   S.emit({e:'hurled',id:tg.id,to:tg.pos},'01-p80')}
 // [01-p79] EMPUJAR: todos retroceden 3" y el Monstruo avanza D6"
@@ -784,6 +870,7 @@ function findSupport(S,fight){
 // Se presta el punto necesario a Bilbo y lo no usado vuelve a Dori.
 const goodSortPartner=(S,m)=>{if(!m.hero||!/Bilbo Baggins, Master Burglar/i.test(m.name||''))return null;
   return S.models.find(d=>d.alive&&d.side===m.side&&d.sr&&d.sr['A Good Sort Really']&&G.dist(d.pos,m.pos)-d.r-m.r<=3+1e-9)||null};
+TR.exports_.might=(S,m,kind,d)=>mightBoost(S,m,kind,d);
 function mightBoost(S,m,kind,deficit){const gp=goodSortPartner(S,m);let br=0;if(gp&&m.might<deficit){br=Math.min(gp.might,deficit-m.might);m.might+=br;gp.might-=br;S.emit({e:'goodSort',id:m.id,from:gp.id,res:'might',n:br},'doc10-p42')}
   const k=mightBoost0(S,m,kind,deficit);if(br){const back=Math.min(br,m.might);m.might-=back;gp.might+=back}return k}
 // The Dwimmerlaik — Sap Fortitude [02-p130]: cuando un Héroe enemigo a 6" gasta Poder/Destino, puede gastar 1 Voluntad por punto; D6 4+: el Héroe gasta un punto extra del mismo tipo o la acción se cancela (los puntos ya gastados se pierden). Devuelve -1 si se cancela, o los puntos extra ya descontados.
@@ -831,29 +918,32 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
 function isBroken(S,side){ // [01-p55] punto de ruptura = mitad de los modelos iniciales; rota si bajas > punto
   const ov=AB.brokenOverride(S,side);if(ov){if(ov.never)return false;if(ov.always)return true;if(ov.fraction)return S.casualties[side]>=ov.fraction*S.start[side]-1e-9}   // [02] Bonus de ejército
   const bp=S.start[side]/2;return S.casualties[side]>bp}
-function brokenTests(S,side){
+function brokenTests(S,side){   // [01-p55] prepara las pruebas por Fuerza Rota; cada modelo prueba AL COMIENZO de SU movimiento (brokenTestModel) y los que no se mueven, al final de la fase (brokenFlush)
+  S.brkSide=S.brkSide||{};if(S.brkSide[side]!==undefined)return;S.brkSide[side]=null;
   if(!(S.brkAtTurn?S.brkAtTurn[side]:isBroken(S,side)))return;   // [01-p55] «al comienzo de cualquier turno»: las bajas del propio turno no cuentan hasta el siguiente
   const list=alive(S,side).filter(m=>!isEngaged(S,m)&&!m.paralysed);   // [06-p42] Paralizado no prueba Valor ni da ¡Aguantad!
-  const heroes=list.filter(m=>m.hero),warriors=list.filter(m=>!m.hero);
+  const heroes=list.filter(m=>m.hero);
   const passedHero=[];
   const az=alive(S,side).find(h=>h.hero&&/^Azog\b/i.test(String(h.name||'').split('::').pop())),yz=alive(S,side).find(h=>/^Yazneg\b/i.test(String(h.name||'').split('::').pop()));
   let azGlobal=null;
   {const ug=heroes.find(h=>h.alive&&h.sr&&h.sr['Head Taker']);   // Head Taker [02-p173]: en vez de la prueba, mata a un Guerrero amigo a ≤2"
     if(ug){const vic=alive(S,side).filter(x=>!x.hero&&x!==ug&&G.gap(ug,x)<=2+1e-9);
       if(vic.length&&S.decide('headTaker',{model:ug,S},[false,true])){const v=vic.length>1?S.decide('headTakerVictim',{model:ug,S},vic):vic[0];S.emit({e:'headTaker',id:ug.id,victim:v.id},'02-p173');removeModel(S,v,'Head Taker');ug.headTaker=S.turn;passedHero.push(ug)}}}
-
   if(az&&yz&&G.gap(az,yz)<=1e-6+0.02&&S.decide('priceOfFailure',{model:yz,az,S},[false,true])){   // El precio del fracaso [doc10-p107]
     S.emit({e:'priceOfFailure',id:yz.id,az:az.id},'doc10-p107');removeModel(S,yz,'El precio del fracaso');S.pof=S.pof||{};S.pof[side]=az;azGlobal=az;passedHero.push(az)}
-  const sf=(w,h)=>h.alive&&h!==w&&!(h.sr&&h.sr['Spider-kin']&&!(w.kw||[]).includes('Spider'))&&(h===azGlobal||(((h.sr&&h.sr["Durin's Heir"]&&(w.kw||[]).includes('Dwarf'))||hasLOS(S,h,w))&&AB.standFast(S,w,h,G.gap(w,h))));   // Azog con El precio del fracaso: ¡Aguantad! en todo el campo   // [01-p56] Héroe visible que ya pasó su prueba; rango y restricciones propias [02]
-  for(const h of heroes){if(!h.alive)continue;
-    if(h===azGlobal)continue;
-    if(h.headTaker===S.turn)continue;
-    if(passedHero.some(p=>sf(h,p))){S.emit({e:'standFast',id:h.id},'02-habilidad');continue}   // solo los Héroes que una habilidad permite (Saruman, Gil-galad)
-    if(courageTest(S,h,'fuerza rota'))passedHero.push(h);else removeModel(S,h,'huye (fuerza rota)')}
-  for(const w of warriors){if(!w.alive)continue;
-    if(passedHero.some(h=>sf(w,h))){S.emit({e:'standFast',id:w.id},'01-p56');continue}
-    if(!courageTest(S,w,'fuerza rota'))removeModel(S,w,'huye (fuerza rota)')}
-}
+  const sf=(w,h)=>h.alive&&h!==w&&!(h.sr&&h.sr['Spider-kin']&&!(w.kw||[]).includes('Spider'))&&(h===azGlobal||(((h.sr&&h.sr["Durin's Heir"]&&(w.kw||[]).includes('Dwarf'))||hasLOS(S,h,w))&&AB.standFast(S,w,h,G.gap(w,h))));   // [01-p56] Héroe visible que ya pasó su prueba Y YA SE HA MOVIDO
+  const todo=new Set(list.filter(m=>m.alive&&m!==azGlobal&&m.headTaker!==S.turn));
+  S.brkSide[side]={side,todo,passedHero,sf}}
+function brokenTestModel(S,m){   // devuelve false si el modelo huye
+  brokenTests(S,m.side);const B=S.brkSide[m.side];if(!B||!B.todo.has(m))return m.alive;B.todo.delete(m);if(!m.alive)return false;
+  if(isEngaged(S,m)||m.paralysed)return true;   // [01-p55] los Trabados no prueban
+  if(m.hero){
+    if(B.passedHero.some(p=>B.sf(m,p))){S.emit({e:'standFast',id:m.id},'02-habilidad');return true}   // solo los Héroes que una habilidad permite (Saruman, Gil-galad)
+    if(courageTest(S,m,'fuerza rota')){B.passedHero.push(m);return true}removeModel(S,m,'huye (fuerza rota)');return false}
+  if(B.passedHero.some(h=>B.sf(m,h))){S.emit({e:'standFast',id:m.id},'01-p56');return true}
+  if(!courageTest(S,m,'fuerza rota')){removeModel(S,m,'huye (fuerza rota)');return false}return true}
+function brokenFlush(S,side){const B=S.brkSide&&S.brkSide[side];if(!B)return;   // los que no se han movido prueban al final: Héroes primero, para que ¡Aguantad! pueda valer
+  for(const m of [...B.todo].sort((a,b)=>(b.hero?1:0)-(a.hero?1:0)))brokenTestModel(S,m);S.brkSide[side]=null}
 // Movimiento del Carro en tramos rectos con giros de 45º [doc10-p33][02-p193]
 function chariotMove(S,m,a){const L=CH.LEG(m),H={rollToWound,hurt,inflictWound,TR,segSegHit:(p,q,A,B)=>TR.segIntersect(p,q,A,B)},sv=m.moveAllow,k=a.angs.length;let total=0;
   for(let i=0;i<k;i++){m.face=a.angs[i];const len=i<k-1?L.len:L.last(k);m.moveAllow=m.moved+len;const u=WB.trample(S,m,a.angs[i],H);total+=u;
@@ -868,7 +958,10 @@ function removeModel(S,m,why){if(!m.alive)return;if(/^Saruman/i.test(m.name||'')
 if(/^(Sigrid|Tilda)\b/i.test(m.name||'')){for(const b of S.models.filter(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Something to Fight for'])){b.rageOn=true;b.rageQ=b.rageQ||[];if(m._lastBy&&m._lastBy.alive&&m._lastBy.side!==m.side)b.rageQ.push(m._lastBy);b.rageTarget=b.rageQ.filter(k=>k.alive).sort((u,v)=>G.dist(b.pos,u.pos)-G.dist(b.pos,v.pos))[0]||null;S.emit({e:'somethingToFightFor',id:b.id,killer:m._lastBy&&m._lastBy.id},'doc10-p50')}}   // Bard [doc10-p50]: se enfurece; Valor automático y debe cargar al asesino
 if(m.passengers)releasePassengers(S,m);const bn=m.banner&&!m.hero;if(m.carrying){const o=m.carrying;m.carrying=null;o.holder=null;o.pos={x:m.pos.x,y:m.pos.y}}m.alive=false;if(m.warBeast&&m.warBeast.chariot&&!m.warBeast.dying){m.warBeast.dying=true;for(const c of (m.warBeast.crew||[]))if(c.alive){if(m.warBeast.chariot==='khandish'){c.inHowdah=false;c.pos={x:m.pos.x,y:m.pos.y}}else removeModel(S,c,'carro destruido')}}   // Carro destruido: la tripulación se pierde [doc10-p33]
   const urX=!!(m.sr&&m.sr['Unholy Resurrection']&&!m.banished&&!m.noRes);   // Resurrección Impía [doc10-p110]: no cuenta como baja mientras el marcador esté en juego
-  if(!m.broodling&&!urX&&!m.noCount)S.casualties[m.side]++;
+  if(!m.broodling&&!urX&&!m.noCount){const rider=!m.sepMount&&!m.isMount&&(m.hadMount||(m.cav&&m.mount));
+    if(m.sepMount)cavTally(S,m.side,'m');
+    else if(rider){cavTally(S,m.side,'r');if(/^huye/.test(why||'')&&m.mount)mountLost(S,m.side,m.mount)}
+    else S.casualties[m.side]++}
   if(urX){m.urPen=!!(S.inCast||(m._lastBy&&m._lastBy.weapon&&m._lastBy.weapon.elven&&(why==='combate'||!why)));m.urMarker={x:m.pos.x,y:m.pos.y};S.ur=S.ur||[];if(!S.ur.includes(m))S.ur.push(m);S.emit({e:'urMarker',id:m.id,at:m.urMarker,pen:m.urPen},'doc10-p110')}
   const T2=S.tally=S.tally||{good:0,evil:0},opp=m.side==='good'?'evil':'good';if(m.hero&&m.fate>0)T2[opp]+=m.fate;   // Héroe retirado con Destino sin gastar: +1 por punto
   if(!m.isMount)T2[opp]+=Math.max(0,m.wounds);   // [06-p4] cualquier baja suma las Heridas que le quedaban (huir, pisoteo, caída...); las monturas solo si se las mata
@@ -894,7 +987,7 @@ function rollToWound(S,str,def,ctx){ctx=ctx||{};
     if(by&&by.stoicWound&&!hd&&r+k+plus0<need){by.stoicWound=false;S.emit({e:'rerollFail',why:'Stoic Fighter'},'doc16-p54');r=S.rng.d6()}
     const plus=plus0;let ok=r+k+plus>=need;S.lastWoundDie=r;   // dado natural (Executioner)
     if(!ok&&canM){const d=need-r-k-plus;const sp=mightBoost(S,by,'herir',d);if(sp){k+=sp;ok=r+k+plus>=need}}
-    S.emit({e:'wound',str,def,target:t,dice:[r],ok,mightBonus:k,need,plus,idx:i,cap:ctx.cap||0},'01-p41');if(!ok)return false}
+    S.emit({e:'wound',str,def,target:t,dice:[r],ok,mightBonus:k,need,plus,idx:i,cap:ctx.cap||0,heroicDefence:hd||undefined},'01-p41');if(!ok)return false}
   return true}
 // [01-p76] Destino: 4+ anula la Herida; de uno en uno; Poder puede alterar cada tirada de Destino
 function fateSave(S,m){
@@ -958,7 +1051,9 @@ function setAblaze(S,m){if(m.ablaze||(m.sr&&m.sr['Flame of Udûn']))return;   //
     // [06-p42] ya ardiendo no se vuelve a prender
   if(rollToWound(S,9,m.P.D,{victim:m}))inflictWound(S,m,'fuego');if(m.alive){m.ablaze=true;S.emit({e:'ablaze',id:m.id},'01-p107')}}
 // ---- Disparo ---- [01-p36..p42]
-function canShoot(S,m){if(m.noShootTurn===S.turn&&S.phase==='shoot')return false;if(m.sr&&m.sr['Breathe Fire']){const fr=m.desolatorTurn!==S.turn&&m.sr['Desolator of the North'];if(!m.missile)m.missile='Breathe Fire';if(m.will<=0&&!fr&&m.missile==='Breathe Fire')return false}   // [doc10-p129] gasta 1 de Voluntad (Desolador: 1 gratis por turno)
+function canShoot(S,m){if(m.sentry&&!S.alarm)return false;   // [01-p112] el Centinela no ve al enemigo hasta que salta la alarma
+  if(m.cavRide&&m.riding)return false;   // [01-p112] un Pasajero no puede disparar ni luchar
+  if(m.noShootTurn===S.turn&&S.phase==='shoot')return false;if(m.sr&&m.sr['Breathe Fire']){const fr=m.desolatorTurn!==S.turn&&m.sr['Desolator of the North'];if(!m.missile)m.missile='Breathe Fire';if(m.will<=0&&!fr&&m.missile==='Breathe Fire')return false}   // [doc10-p129] gasta 1 de Voluntad (Desolador: 1 gratis por turno)
   if(m.sr&&m.sr['Goblin Projectile']&&(!m.missile||m.missile==='Goblin Projectile')){   // Goblin Projectile [doc10-p119]: Goblin amigo en contacto de peana, ninguno Trabado
     const g=!isEngaged(S,m)&&S.models.find(o=>o.alive&&o!==m&&o.side===m.side&&(o.kw||[]).includes('Goblin')&&G.gap(m,o)<=0.05&&!isEngaged(S,o));
     if(g){m.missile='Goblin Projectile';m.projGob=g}else{if(m.missile==='Goblin Projectile')m.missile=null;m.projGob=null}}
@@ -987,6 +1082,7 @@ function breatheFire(S,m,center){const hit=S.models.filter(x=>x.alive&&x!==m&&(x
     if(x.alive&&!x.ablaze){x.ablaze=true;S.emit({e:'ablaze',id:x.id},'01-p107')}}}
 function shootTargets(S,m){if(!canShoot(S,m))return[];const w=T.MISSILE[m.missile];
   return enemies(S,m).filter(n=>!(n.traitorHidden)&&!modelsInWay(S,m,n).some(x=>x.traitorHidden&&x.side!==m.side)&&!(n.sr&&(n.sr['Tom is Master']||n.sr['River-daughter']))&&!(m.boltMode&&!CH.inArc(S,m,n))&&!(n.shattered&&n.origSide==='good'&&m.side==='good')&&hasLOS(S,m,n)&&!(S.whirl&&S.whirl.length&&w.str<=6&&SG.whirlNear(S,m.pos,n.pos,n))&&G.gap(m,n)<=w.range+AB.volleyRange(S,m,w)+1e-9&&(!S.darkNight||S.isLit(n)||(m.sr&&m.sr['Cave Dweller'])||G.gap(m,n)<=12+1e-9))}   // [06-p4] iluminados y Morador de las Cuevas no tienen el límite de 12"
+const segSegT=(p,q,a,b)=>{const d=(q.x-p.x)*(b.y-a.y)-(q.y-p.y)*(b.x-a.x);if(Math.abs(d)<1e-12)return null;const t=((a.x-p.x)*(b.y-a.y)-(a.y-p.y)*(b.x-a.x))/d,u=((a.x-p.x)*(q.y-p.y)-(a.y-p.y)*(q.x-p.x))/d;return(t>=0&&t<=1&&u>=0&&u<=1)?t:null};
 function modelsInWay(S,m,t){const out=[];for(const n of S.models){if(!n.alive||n===m||n===t)continue;if(m.boltMode&&n.id===m.chariotCrew)continue;if(n.riding||(m.riding&&n.id===m.beastId))continue;
   if(G.segHitsCircle(m.pos,t.pos,n.pos,n.r)){ // [01-p39] amigo en contacto de peana de igual o menor tamaño no estorba
     if(n.side===m.side&&G.touching(m,n)&&n.r<=m.r+1e-9&&!isEngaged(S,n))continue;
@@ -1032,7 +1128,16 @@ function shoot1(S,m,t){
   if(m.sr&&m.sr['Deadeye']&&r===6&&!w.web){let dp='rider';if(t.cav&&t.mount){const q=S.rng.d6();dp=q<=3?'mount':'rider';S.emit({e:'cavHit',id:t.id,dice:q,part:dp},'01-p61')}
     S.emit({e:'deadeye',id:m.id,target:t.id},'doc10-p14');hurt(S,t,dp,'disparo',m,1);return{ok:true,hit:true,victim:t}}
   let victim=t;
-  for(const n of (w.tentacle?[]:way)){ // [01-p38] In The Way por cada modelo estorbando, el más cercano primero
+  // [01-p38/39] Terreno que atraviesa el disparo: una prueba En medio por cada obstáculo (5+ fortificación, 4+ muro/roca, 3+ valla frágil); en contacto de peana con él, se ignora al disparar
+  const terrWay=(w.tentacle||m.sureShot||!S.terrain)?[]:S.terrain.filter(f=>f.type==='obstacle'&&f.a&&f.b&&!f.gate).map(f=>({f,t:segSegT(m.pos,t.pos,f.a,f.b)})).filter(o=>o.t!==null&&BR.segDist(m.pos,o.f)>m.r+0.05).map(o=>({f:o.f,d:o.t*G.dist(m.pos,t.pos)}));
+  const items=[...(w.tentacle?[]:way).map(n=>({n,d:G.dist(n.pos,m.pos)})),...terrWay.map(o=>({f:o.f,d:o.d}))].sort((a,b)=>a.d-b.d);
+  for(const it of items){ // [01-p38] In The Way por cada obstáculo, el más cercano al tirador primero
+    if(it.f){let q=S.rng.d6();const need=BR.itw(it.f);let pass=q>=need,mb=0;
+      if(!pass&&(m.rerollITW||ABL.shootItwRr(S,m))){q=S.rng.d6();pass=q>=need;S.emit({e:'inTheWayReroll',terrain:true,dice:q,pass},'01-p72')}
+      if(!pass&&m.hero){const sp=mightBoost(S,m,'enmedio',need-q);if(sp){pass=true;mb=sp}}
+      S.emit({e:'inTheWay',terrain:it.f.kind||'wall',dice:q,pass,need,mightBonus:mb},'01-p38');
+      if(!pass)return{ok:true,hit:false,blockedByTerrain:true};continue}
+    const n=it.n;
     let q=S.rng.d6();let pass=q>=T.INTHEWAY.model,mb=0;
     if(!pass&&(m.rerollITW||ABL.shootItwRr(S,m))){q=S.rng.d6();pass=q>=T.INTHEWAY.model;S.emit({e:'inTheWayReroll',id:n.id,dice:q,pass},'01-p72')} // Puntería Heroica
     if(!pass&&m.hero){const sp=mightBoost(S,m,'enmedio',T.INTHEWAY.model-q);if(sp){pass=true;mb=sp}}
@@ -1040,8 +1145,10 @@ function shoot1(S,m,t){
     if(!pass){victim=n;break}}
   if(victim===t&&tEng.length&&!m.boltMode&&!m.sureShot&&!w.tentacle){ // [01-p40] disparo a combate: 1-3 golpea al amigo más cercano al tirador
     const q=S.rng.d6();S.emit({e:'inTheWayCombat',dice:q},'01-p40');
-    if(q<=3){const mates=tEng.length?[t,...enemies(S,tEng[0]).filter(x=>G.touching(x,tEng[0])&&x!==t)]:[t];
-      mates.sort((a,b)=>G.dist(a.pos,m.pos)-G.dist(b.pos,m.pos));victim=mates[0]}}
+    if(q<=3){   // [01-p40] 1-3: el modelo AMIGO (del tirador) más cercano al tirador, de entre los que están en ese mismo Combate
+      const fight=new Set([t]),qu=[t];while(qu.length){const c=qu.pop();for(const x of engagedWith(S,c))if(!fight.has(x)){fight.add(x);qu.push(x)}}
+      const mates=[...fight].filter(x=>x.alive&&x.side===m.side&&x!==m);
+      if(mates.length){mates.sort((a,b)=>G.dist(a.pos,m.pos)-G.dist(b.pos,m.pos));victim=mates[0]}}}
   if(victim.warBeast&&victim.warBeast.chariot&&CH.crew(victim).length){const q=S.rng.d6();S.emit({e:'chariotInTheWay',id:victim.id,dice:q,crew:q>=5},'doc10-p33');   // En medio: 1-4 el Carro, 5-6 el tripulante más cercano al tirador [doc10-p33]
     if(q>=5){const cs=CH.crew(victim).sort((u,v)=>G.dist(u.pos,m.pos)-G.dist(v.pos,m.pos));victim=cs[0]}}
   if(w.fire){breatheFire(S,m,victim);return{ok:true,hit:true,victim}}
@@ -1053,6 +1160,8 @@ function shoot1(S,m,t){
     return{ok:true,hit:true,victim:v}}
   if(w.proj)knockProne(S,victim);   // Goblin Projectile: derriba automáticamente a cualquier modelo al que impacte
   let part='rider';if(victim.cav&&victim.mount){if(m.sureShot){part=S.decide('deadlyShotPart',{model:m,target:victim,S},['rider','mount'])}else{const q=S.rng.d6();part=q<=3?'mount':'rider';S.emit({e:'cavHit',id:victim.id,dice:q,part},'01-p61')}} // [01-p61] 1-3 montura, 4-6 jinete
+  {const cp=(part==='rider'&&victim.passengers)?victim.passengers.find(q=>q.alive&&q.riding&&q.cavRide):null;   // [01-p112] un disparo que alcanzaría al jinete puede alcanzar al pasajero: 1-3 pasajero, 4-6 jinete
+   if(cp){const q=S.rng.d6();S.emit({e:'passengerHit',id:victim.id,dice:q,pass:q<=3},'01-p112');if(q<=3)victim=cp}}
   if(rollToWound(S,w.str,(victim.sr&&victim.sr['Impervious to Bow-fire'])?6:defOf(victim,part,S),{by:m,rrAll:ABL.shootWoundRr(S,m)||!!(m.sr&&(m.sr['Go for the Eyes!']||m.sr['Noldorin Daggers']||(m.hsNow&&m.sr['Dead-eye Shot']))),rr1:!!(m.poisonedMissile||w.poisoned)||!!(S.scenarioHooks&&S.scenarioHooks.shootRr1&&S.scenarioHooks.shootRr1(S,m)),victim:part==='mount'?{}:victim,plus:S.darkNight&&!(victim.sr&&victim.sr['Cave Dweller'])?1:0})){const dbl=r===6&&S.scenarioHooks&&S.scenarioHooks.flamingArrow&&S.scenarioHooks.flamingArrow(S,m,victim);const ms=r===6&&victim.sr&&victim.sr['Missing Scale']&&!S.noMissingScale;if(ms)S.emit({e:'missingScale',id:victim.id,wounds:w.str},'doc10-p129');hurt(S,victim,part,'disparo',m,ms?w.str:(dbl?2:((m.sr&&m.sr['Go for the Eyes!']&&isMonster(victim))?Math.ceil(S.rng.d6()/2):1)));if(part!=='mount'&&victim.alive&&/^Hunter Orc/i.test(m.name)&&S.models.some(x=>x.side===m.side&&/^Bolg\b/i.test(x.name)))victim.morgul=true;   // Flechas ardientes [02-p230]: con 6 al impactar a un Ent, 2 Heridas (antes del Destino)
   }   // [06-p4] contra Morador de las Cuevas no hay +1
   if(w.lash&&victim.alive&&!victim.warBeast)dragToBase(S,m,victim);   // Fiery lash / Tentáculos: el impactado que sigue vivo es arrastrado a contacto de peana
@@ -1188,17 +1297,20 @@ function duelRoll(S,fight){
 function backCands(S,m,from,dist){const cands=[];
   for(let i=0;i<16;i++){const a=2*Math.PI*i/16;const d={x:m.pos.x+dist*Math.cos(a),y:m.pos.y+dist*Math.sin(a)};
     if(Math.hypot(d.x-from.pos.x,d.y-from.pos.y)<=Math.hypot(m.pos.x-from.pos.x,m.pos.y-from.pos.y)+1e-9)continue;
+    if((S.terrain||[]).some(f=>f.type==='obstacle'&&f.a&&f.b&&!f.gate&&TR.segIntersect&&TR.segIntersect(m.pos,d,f.a,f.b)))continue;   // [01-p45] Retroceder no sirve para cruzar Obstáculos
     let ok=true;if(S.board&&(d.x-m.r<-1e-9||d.y-m.r<-1e-9||d.x+m.r>S.board.w+1e-9||d.y+m.r>S.board.h+1e-9))continue;   // [06-p37] no se retrocede fuera del tablero
     for(const n of S.models){if(!n.alive||n===m)continue;const dd=Math.hypot(d.x-n.pos.x,d.y-n.pos.y);
       if(dd<m.r+n.r-1e-6){ok=false;break}if(n.side!==m.side&&dd<m.r+n.r+0.02){ok=false;break}}
     if(ok)cands.push(d)}
   return cands}
 // [01-p47 + FAQ 06-038-014] Hacer sitio: un amigo libre se aparta <=1" lo mínimo para que el derrotado pueda retroceder; OPCIONAL; solo uno
+// [01-p47] Hacer sitio no cruza Obstáculos ni sale del tablero
+const wayStepOk=(S,f,nd)=>!(S.terrain||[]).some(t=>t.type==='obstacle'&&t.a&&t.b&&!t.gate&&TR.segIntersect(f.pos,nd,t.a,t.b))&&!(S.board&&(nd.x-f.r<-1e-9||nd.y-f.r<-1e-9||nd.x+f.r>S.board.w+1e-9||nd.y+f.r>S.board.h+1e-9));
 function makeWayOptions(S,m,from){const opts=[];
   for(const f of alive(S,m.side)){if(f===m||isEngaged(S,f)||G.dist(f.pos,m.pos)>f.r+m.r+1.5)continue;
     let best=null;
     for(const dist of [0.25,0.5,0.75,1])for(let i=0;i<16&&!best;i++){const a=2*Math.PI*i/16;const nd={x:f.pos.x+dist*Math.cos(a),y:f.pos.y+dist*Math.sin(a)};
-      let ok=true;for(const n of S.models){if(!n.alive||n===f)continue;const dd=Math.hypot(nd.x-n.pos.x,nd.y-n.pos.y);
+      let ok=wayStepOk(S,f,nd);for(const n of S.models){if(!n.alive||n===f)continue;const dd=Math.hypot(nd.x-n.pos.x,nd.y-n.pos.y);
         if(dd<f.r+n.r-1e-6||(n.side!==f.side&&dd<f.r+n.r+0.02)){ok=false;break}}
       if(!ok)continue;const old=f.pos;f.pos=nd;const can=backCands(S,m,from,1).length>0;f.pos=old;
       if(can)best={model:f,dest:nd}}
@@ -1209,7 +1321,7 @@ function makeWayOptions(S,m,from){const opts=[];
 function makeWayPairs(S,m,from){if(!(m.sr&&m.sr.Phalanx)||m.cav)return[];const out=[];
   for(const f of alive(S,m.side)){if(f===m||!(f.sr&&f.sr.Phalanx)||isEngaged(S,f)||G.dist(f.pos,m.pos)>f.r+m.r+1.5)continue;
     for(const dist of [0.25,0.5,0.75,1])for(let i=0;i<16;i++){const a=2*Math.PI*i/16;const nd={x:f.pos.x+dist*Math.cos(a),y:f.pos.y+dist*Math.sin(a)};
-      let ok=true;for(const n of S.models){if(!n.alive||n===f)continue;const dd=Math.hypot(nd.x-n.pos.x,nd.y-n.pos.y);if(dd<f.r+n.r-1e-6||(n.side!==f.side&&dd<f.r+n.r+0.02)){ok=false;break}}
+      let ok=wayStepOk(S,f,nd);for(const n of S.models){if(!n.alive||n===f)continue;const dd=Math.hypot(nd.x-n.pos.x,nd.y-n.pos.y);if(dd<f.r+n.r-1e-6||(n.side!==f.side&&dd<f.r+n.r+0.02)){ok=false;break}}
       if(!ok)continue;const old=f.pos;f.pos=nd;
       const second=makeWayOptions(S,m,from).find(o=>o.model!==f&&o.model.sr&&o.model.sr.Phalanx);f.pos=old;
       if(second)out.push({first:{model:f,dest:nd},second})}}
@@ -1381,7 +1493,7 @@ function resolveFightX(S,fight){
       for(const l of losers.filter(x=>x.alive))hit3(S,l,8);S.emit({e:'unstoppable',id:wm.id},'02-habilidad');wm.brutalDone=true}
     if(wm.alive&&!wm.inert&&wm.sr&&wm.sr.Bludgeon&&!wm.brutalDone){const live=losers.filter(x=>x.alive);const cand=live.filter(x=>!isMonster(x));   // Ent: usa a un enemigo como maza (F8 a objetivo y a la maza)
       if(cand.length&&live.length>1&&S.decide('bludgeon',{model:wm,S},[true,false])){const bl=S.decide('strikeTarget',{model:wm,S},cand);S.emit({e:'bludgeon',id:wm.id,club:bl.id},'02-habilidad');
-        if(bl.cav&&bl.mount)bl.cav=false;   // el jinete es desmontado
+        if(bl.cav&&bl.mount){bl.cav=false;bl.hadMount=true;toInfantry(bl)}   // el jinete es desmontado
         for(let g=0;g<20;g++){const tg=live.filter(x=>x.alive&&x!==bl);if(!tg.length)break;const t=S.decide('strikeTarget',{model:wm,S},tg);hit3(S,t,8);if(bl.alive)hit3(S,bl,8);if(t.alive)break}
         if(bl.alive)knockProne(S,bl);wm.brutalDone=true}}
     if(wm.alive&&!wm.inert&&wm.sr&&wm.sr['Dragged to the Depths']&&!wm.brutalDone&&ABL.draggedToDepths(S,wm,losers,fateSave,removeModel))wm.brutalDone=true;
@@ -1394,7 +1506,7 @@ function resolveFightX(S,fight){
   for(const wm of winners){if(!wm.alive||wm.inert||wm.brutalDone||(wm.sr&&wm.sr['It will never really Heal'])||(wm.shielding&&!(wm.sr&&wm.sr['The Oakenshield']))||(replaced&&replaced.has(wm)))continue; // [01-p92] el que se cubre y gana no golpea
     if(wm.shielding){const live=losers.filter(l=>l.alive);if(!live.length)continue;   // The Oakenshield [doc10-p21]: si se cubre con él y gana, un solo Golpe a su Fuerza sin bonos de armas
       const tg=S.decide('strikeTarget',{model:wm,S},live),w0=wm.weapon;wm.weapon=Object.assign({},w0,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'oakenshield',id:wm.id,target:tg.id},'doc10-p21');strikeAttack(S,wm,tg,(trapped.has(tg)||tg.prone)?2:1,0);wm.weapon=w0;continue}
-    if(wm.prone){wm.prone=false;S.emit({e:'standUp',id:wm.id},'01-p46');continue} // el caído que gana solo se levanta
+    if(wm.prone){if(S.decide('standOnWin',{model:wm,S},[true,false])){wm.prone=false;S.emit({e:'standUp',id:wm.id},'01-p46')}continue} // el caído que gana solo se levanta
     if(wm.sstrike==='bash'||wm.sstrike==='stun'||wm.sstrike==='whirl'){const live=losers.filter(l=>l.alive);if(!live.length)continue;
       if(wm.sstrike==='whirl'){for(const l of live)if(l.alive)strikeAttack(S,wm,l,1,0);continue} // [01-p88] 1 Golpe contra cada enemigo
       const tgt=S.decide('strikeTarget',{model:wm,S},live);
@@ -1467,7 +1579,7 @@ function fightPhaseX(S){SG.startFight(S);
   // [01-p108] Voluntad del Mal: pierde 1 Voluntad al final de la Fase de Combate si luchó; a 0 es desterrado
   for(const m of S.models){if(m.alive&&m.fought&&m.sr&&m.sr['Will of Evil']&&!(m.sr['Armour of the Sundered Land']&&m.lostTurn!==S.turn)){const ring=false;if(!ring){m.will=Math.max(0,m.will-1);S.emit({e:'willOfEvil',id:m.id,will:m.will},'01-p108');if(m.will<=0)removeModel(S,m,'desterrado (Voluntad del Mal)')}}}
 }
-function endPhase(S){S.phase='end';DR.endTurn(S);mirrorEnd(S);for(const t of S.models.filter(x=>x.alive&&x.sr&&x.sr['Hey! Come Merry Dol!'])){   // Tom Bombadil [02-p112]: gasta 1 Voluntad si luchó; a 0 Voluntad, o sin otros amigos aparte de Goldberry, se marcha
+function endPhase(S){S.phase='end';sentryAlarm(S);DR.endTurn(S);mirrorEnd(S);for(const t of S.models.filter(x=>x.alive&&x.sr&&x.sr['Hey! Come Merry Dol!'])){   // Tom Bombadil [02-p112]: gasta 1 Voluntad si luchó; a 0 Voluntad, o sin otros amigos aparte de Goldberry, se marcha
     const others=S.models.some(x=>x.alive&&x.side===t.side&&x!==t&&!/^Goldberry/i.test(x.name||''));
     if(t.fought)t.will=Math.max(0,t.will-1);if(!others||(t.fought&&t.will<=0)){S.emit({e:'tomLeaves',id:t.id},'02-p112');removeModel(S,t,'Tom se marcha a casa')}}
   for(const g of S.models.filter(x=>x.alive&&x.sr&&x.sr['River-daughter'])){   // Goldberry [02-p113]: -1 Voluntad si luchó; a 0 Voluntad o sin otros amigos aparte de ella y Tom, se marcha
@@ -1475,7 +1587,7 @@ function endPhase(S){S.phase='end';DR.endTurn(S);mirrorEnd(S);for(const t of S.m
     if(g.fought)g.will=Math.max(0,g.will-1);if(!others||(g.fought&&g.will<=0)){S.emit({e:'goldberryLeaves',id:g.id},'02-p113');removeModel(S,g,'Goldberry vuelve a casa')}}
   for(const m of S.models)if(m.brokenMind&&m.shattered){m.side=m.origSide;m.shattered=false;m.brokenMind=false}   // Denethor recupera el control en la fase Final [02-p39]
   ABL.loremasterEnd(S);ABL.combatSynergy(S);SG.endTurn(S);AB.legionEndTurn(S);if(S.scenario){const sc0=require('./matched').SC[S.scenario];if(sc0&&sc0.preEnd)sc0.preEnd(S)}MG.endPhase(S);if(S.scenario){const sc=require('./matched').SC[S.scenario];if(sc&&sc.endPhase)sc.endPhase(S)}require('./ring').endTurn(S);require('./ring').endTurn(S);
-  for(const m of S.models){m.moved=0;m.noCharge=false;m.moveAllow=m.P0.Mv;m.P=Object.assign({},m.P0);m.heroicDefence=false;m.fPlus=0;m.joinAlly=null;m.fPlusFrom=null;m.fttl=false;m.extraA=m.extraA0||0;m.rerollITW=false;m.shotDone=false;m.moveForgone=false;m.mr=null;m.hcMoved=false;m.noChgInv=null;m.marchDeclared=false;m.fought=false;m.gateDone=false;m.hActs={};m.resistBonus=0;m.inert=false;m.thrownInert=false;m.ponyOK=false;m.extraA=0;m.brutalUsed=false;m.brutalDone=false;m.fired=false;m.supportedTurn=false;if(m.stunned&&m.stunUntil<=S.turn)m.stunned=false;m.moveAllow=m.P.Mv}}
+  for(const m of S.models){m.stoodUp=false;m.laidDown=false;m.crawled=false;m.moved=0;m.noCharge=false;m.moveAllow=m.P0.Mv;m.P=Object.assign({},m.P0);m.heroicDefence=false;m.fPlus=0;m.joinAlly=null;m.fPlusFrom=null;m.fttl=false;m.extraA=m.extraA0||0;m.rerollITW=false;m.shotDone=false;m.moveForgone=false;m.mr=null;m.hcMoved=false;m.noChgInv=null;m.marchDeclared=false;m.fought=false;m.gateDone=false;m.hActs={};m.resistBonus=0;m.inert=false;m.thrownInert=false;m.ponyOK=false;m.extraA=0;m.brutalUsed=false;m.brutalDone=false;m.fired=false;m.supportedTurn=false;if(m.stunned&&m.stunUntil<=S.turn)m.stunned=false;m.moveAllow=m.P.Mv}}
 const ambN=(S,side)=>((S.ambush||{})[side]||[]).reduce((n,w)=>n+w.models.length,0);   // Mercenary Ambush: la banda en reserva sigue en la partida [doc10-p97]
 const urN=(S,side)=>(S.ur||[]).filter(x=>!x.alive&&!x.banished&&x.side===side).length;
 function checkEnd(S){const g=alive(S,'good').length+ambN(S,'good')+urN(S,'good')+ABL.watcherN(S,'good'),e=alive(S,'evil').length+ambN(S,'evil')+urN(S,'evil')+ABL.watcherN(S,'evil');
@@ -1534,7 +1646,7 @@ function scribeEnd(S){for(const sc of S.models.filter(x=>x.alive&&x.sr&&x.sr['Al
     for(let i=0;i<n;i++){let g;try{g=AR.build({mkModel},_bid++,sc.side,'Goblin Warrior',0,0,{army:sc.army,warband:sc.warband})}catch(e){break}
       S.models.push(g);S.start[sc.side]=(S.start[sc.side]||0)+1;SC.enter?SC.enter(S,g,edge):0;placed++}
     S.emit({e:'scribeSummon',id:sc.id,placed,edge},'doc10-p120')}}
-function playTurn(S){S.brkAtTurn={good:isBroken(S,'good'),evil:isBroken(S,'evil')};   // [01-p55] Rota se determina al comienzo del turno
+function playTurn(S){S.brkSide={};S.brkAtTurn={good:isBroken(S,'good'),evil:isBroken(S,'evil')};   // [01-p55] Rota se determina al comienzo del turno
   if(!S.preciousDone){S.preciousDone=true;for(const g of S.models)if(g.alive&&g.sr&&g.sr['The Precious']&&!S.models.some(x=>x!==g&&x.alive&&x.ring)){g.ring=true;S.emit({e:'thePrecious',id:g.id,start:true},'doc10-p121')}}
   for(const m of S.models)if(m.sr&&m.sr['Weapon Choice']&&!m.wChosen){m.wChosen=true;const c=S.decide('gundabadTrollWeapon',{S,model:m},['Crushing Club','Scythe Gauntlets']);m.sr[c]=true;S.emit({e:'trollWeapon',id:m.id,weapon:c},'doc10-p99')}
 if(!S.campDone){S.campDone=true;for(const sd of ['good','evil']){const tr=S.models.filter(x=>x.alive&&x.side===sd&&/^(Bill|Bert|Tom) the Troll/i.test(x.name||'')&&AB.has(S,x,'trollsCampfire'));if(!tr.length||S.campfire)continue;   // Hoguera gratis (Trolls) [doc10-p125-126]: se coloca tras el despliegue, fuera de la zona enemiga
@@ -1553,6 +1665,6 @@ function playGame(S){while(!S.winner){playTurn(S);checkEnd(S)}return S.winner}
 const SG=require('./siege').install({mkModel:(...a)=>mkModel(...a),removeModel:(...a)=>removeModel(...a),isEngaged:(S,m)=>isEngaged(S,m),engagedWith:(S,m)=>engagedWith(S,m),hasLOS:(S,a,b)=>hasLOS(S,a,b),modelsInWay:(...a)=>modelsInWay(...a),knockProne:(...a)=>knockProne(...a),rollToWound:(...a)=>rollToWound(...a),hurt:(...a)=>hurt(...a),inflictWound:(...a)=>inflictWound(...a),fateSave:(...a)=>fateSave(...a),mightBoost:(...a)=>mightBoost(...a),courageTest:(...a)=>courageTest(...a),thrownRider:(...a)=>thrownRider(...a),hit3:(...a)=>hit3(...a),segSegHit:(p,q,A,B)=>TR.segIntersect(p,q,A,B)});
 const TW=require('./tower').install({mkModel:(...a)=>mkModel(...a)});   // Torre de Señales de Azog [doc10-p94]
 const OB=require('./objects').install({isEngaged:(S,m)=>isEngaged(S,m)});
-const MG=require('./magic').install({fallHit:(S,m,str)=>fallHit(S,m,str),knockProne,get setAblaze(){return setAblaze},S_alive:alive,enemies,mightBoost,inflictWound,rollToWound,hurt,hit3,engagedWith,isEngaged,thrownRider,get commandMove(){return commandMove}});
+const MG=require('./magic').install({mountInit:(...a)=>mountInit(...a),fallHit:(S,m,str)=>fallHit(S,m,str),knockProne,get setAblaze(){return setAblaze},S_alive:alive,enemies,mightBoost,inflictWound,rollToWound,hurt,hit3,engagedWith,isEngaged,thrownRider,get commandMove(){return commandMove}});
 RG.ringStart=(S,m)=>require('./ring').ringStart(S,m,{courageTest,mightBoost});RG.fightSetup=(S,f)=>require('./ring').fightSetup(S,f);
-module.exports={FT,FTD,marauderLossT:(...a)=>marauderLoss(...a),attachTraitorT:(...a)=>attachTraitor(...a),borrowedCT:(...a)=>borrowedC(...a),secondBreakfastT:(...a)=>secondBreakfast(...a),fateSaveFullT:(...a)=>fateSave(...a),defOfT:(...a)=>defOf(...a),dismountT:(...a)=>dismount(...a),mgT:()=>MG,wormCheckT:(...a)=>wormCheck(...a),brokenTestsT:(...a)=>brokenTests(...a),mirrorEndT:(...a)=>mirrorEnd(...a),mirrorInitT:(...a)=>mirrorInit(...a),reaversT:(...a)=>reavers(...a),moveOptionsT:(...a)=>moveOptions(...a),resolveFightT:(...a)=>resolveFight(...a),heroicOptionsT:(...a)=>heroicOptions(...a),woundPlusT:(...a)=>woundPlus(...a),engagedWithT:(...a)=>engagedWith(...a),shootT:(...a)=>shoot(...a),shootTargetsT:(...a)=>shootTargets(...a),applyMoveActionT:(...a)=>applyMoveAction(...a),fxT:fx,brokenTestsT:brokenTests,removeT:(S,m,w)=>removeModel(S,m,w),fateSaveT:(S,m)=>fateSave0(S,m),playTurnT:S=>playTurn(S),priorityT:S=>priorityPhaseX(S),tryMoveT:(S,m,d,o)=>tryMove(S,m,d,o),strikeAttackT:(S,w,t,n,i)=>strikeAttack(S,w,t,n,i),TW:()=>TW,hurtT:(S,t,p,w,b,n)=>hurt(S,t,p,w,b,n),fightPhaseT:S=>fightPhase(S),shootT:(S,m,t)=>shoot(S,m,t),knockProneT:(S,m)=>knockProne(S,m),madrigalSafeT:madrigalSafe,checkEndT:checkEnd,SGT:()=>SG,courageTestT:courageTest,hurlT:hurl,songPhaseT:songPhase,findSupportT:findSupport,tryMoveT:tryMove,removeModelT:removeModel,progenyStartT:progenyStart,mightBoostT:mightBoost,duelModT:duelMod,heroicOptionsT:(S,h,ph)=>heroicOptions(S,h,ph),scoutsStartT:S=>scoutsStart(S),wouldBeTrapped,runHeroicMovesT:(S,d)=>runHeroicMoves(S,d),brutalOptionsT:(S,m,l)=>brutalOptions(S,m,l),brutalT:(S,m,l,c)=>brutal(S,m,l,c),isEngaged,freeShoot,inflictWound,rollToWound,AB,SG,commandMove,moveGroup,OB,WB,mightBoost,knockProne,setAblaze,applyMoveAction,SP,MG,TR,mkModel,createGame,alive,enemies,priorityPhase,movePhase,shootPhase,fightPhase,endPhase,playTurn,playGame,tryMove,legalCharges,moveOptions,shoot,shootTargets,rollToWound,courageTest,isBroken,isEngaged,engagedWith,hasCZ,checkEnd,removeModel,inflictWound,modelsInWay,canShoot,applyMoveAction,duelRoll,resolveFight,buildFights,heroicDeclare,mkRider,fx,dismount,thrownRider,separatedMount,cavBonus,hurt,strikeAttack,fallHit,hurl,barge,brutal,brutalOptions};
+module.exports={mvPhaseSentryT:sentryPhase,mountInit,mountFateT:(...a)=>mountFate(...a),hurlT:(...a)=>hurl(...a),hit3:(...a)=>hit3(...a),heavyCharged:(...a)=>heavyCharged(...a),cavBonus:(...a)=>cavBonus(...a),FT,FTD,marauderLossT:(...a)=>marauderLoss(...a),attachTraitorT:(...a)=>attachTraitor(...a),borrowedCT:(...a)=>borrowedC(...a),secondBreakfastT:(...a)=>secondBreakfast(...a),fateSaveFullT:(...a)=>fateSave(...a),defOfT:(...a)=>defOf(...a),dismountT:(...a)=>dismount(...a),mgT:()=>MG,wormCheckT:(...a)=>wormCheck(...a),brokenTestsT:(...a)=>brokenTests(...a),mirrorEndT:(...a)=>mirrorEnd(...a),mirrorInitT:(...a)=>mirrorInit(...a),reaversT:(...a)=>reavers(...a),moveOptionsT:(...a)=>moveOptions(...a),resolveFightT:(...a)=>resolveFight(...a),heroicOptionsT:(...a)=>heroicOptions(...a),woundPlusT:(...a)=>woundPlus(...a),engagedWithT:(...a)=>engagedWith(...a),shootT:(...a)=>shoot(...a),shootTargetsT:(...a)=>shootTargets(...a),applyMoveActionT:(...a)=>applyMoveAction(...a),fxT:fx,brokenTestsT:brokenTests,removeT:(S,m,w)=>removeModel(S,m,w),fateSaveT:(S,m)=>fateSave0(S,m),playTurnT:S=>playTurn(S),priorityT:S=>priorityPhaseX(S),tryMoveT:(S,m,d,o)=>tryMove(S,m,d,o),strikeAttackT:(S,w,t,n,i)=>strikeAttack(S,w,t,n,i),TW:()=>TW,hurtT:(S,t,p,w,b,n)=>hurt(S,t,p,w,b,n),fightPhaseT:S=>fightPhase(S),shootT:(S,m,t)=>shoot(S,m,t),knockProneT:(S,m)=>knockProne(S,m),madrigalSafeT:madrigalSafe,checkEndT:checkEnd,SGT:()=>SG,courageTestT:courageTest,hurlT:hurl,songPhaseT:songPhase,findSupportT:findSupport,tryMoveT:tryMove,removeModelT:removeModel,progenyStartT:progenyStart,mightBoostT:mightBoost,duelModT:duelMod,heroicOptionsT:(S,h,ph)=>heroicOptions(S,h,ph),scoutsStartT:S=>scoutsStart(S),wouldBeTrapped,runHeroicMovesT:(S,d)=>runHeroicMoves(S,d),brutalOptionsT:(S,m,l)=>brutalOptions(S,m,l),brutalT:(S,m,l,c)=>brutal(S,m,l,c),isEngaged,freeShoot,inflictWound,rollToWound,AB,SG,commandMove,moveGroup,OB,WB,mightBoost,knockProne,setAblaze,applyMoveAction,SP,MG,TR,mkModel,createGame,alive,enemies,priorityPhase,movePhase,shootPhase,fightPhase,endPhase,playTurn,playGame,tryMove,legalCharges,moveOptions,shoot,shootTargets,rollToWound,courageTest,isBroken,isEngaged,engagedWith,hasCZ,checkEnd,removeModel,inflictWound,modelsInWay,canShoot,applyMoveAction,duelRoll,resolveFight,buildFights,heroicDeclare,mkRider,fx,dismount,thrownRider,separatedMount,cavBonus,hurt,strikeAttack,fallHit,hurl,barge,brutal,brutalOptions};

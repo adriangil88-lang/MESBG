@@ -135,3 +135,16 @@ Se añadieron al segundo oráculo (independiente del motor) las comprobaciones p
 Fallo real corregido: **arrastrarse** [01-p33] iba siempre 1" al este y podía solaparse con modelos o entrar en contacto con enemigos; ahora elige entre 8 direcciones válidas (`crawlDests`) y `crawl` rechaza el solape.
 Falsos positivos documentados: Poder ganado al vencer un Desafío (D3) y desfase de instantánea tras recolocar jinetes.
 Resultado: seeds 11–14 × 300 partidas, 0 violaciones; tests, stress y `main_audit` (seed 1070) verdes.
+
+## Fase 25 · Tercer oráculo independiente (`audit/third_oracle.js`)
+Distinto de los dos anteriores (que auditan partidas libres): este audita **por tres ejes sin partidas**.
+- **A · Fidelidad de datos**: 436 perfiles del motor (Mv, Pelea, Disparo, F, D, A, H, V, P, Vol, D, puntos, palabras clave) contra el libro de ejércitos y los perfiles Hobbit. 0 discrepancias reales. Excepciones documentadas: Khamul (Dol Guldur) 3 Ataques por Furia Rhûnish [doc10-p111]; línea mal leída «Braga, Captain of the Guard» del doc 11 (su texto, p.41, coincide con el motor); rangos «0-3», «10-20» y «?» (Tom Bombadil, Nazgûl variables).
+- **B · Cobertura de reglas**: 258 reglas especiales, habilidades, acciones heroicas y poderes distintos del libro. Todas están referenciadas en el motor (26 por expresión regular/otro nombre, comprobadas a mano: Aguantad firmes de 12", restricciones de beneficiarios de Gwaihir, Wild Warg Chieftain y Rey de los Muertos, Feudos, Honra de Lamedon, Tambores, Carro…).
+- **C · Monte Carlo controlado**: 33 escenarios mínimos (Duelos 1v1 con distintos Ataques/Pelea, tabla de herir S×D, Disparo Sh2–Sh6 + herida con arco F2, Destino con 1–3 puntos) resueltos por el motor miles de veces y comparados con probabilidades **exactas** calculadas aquí; z ≤ 4,5. Seeds 1–5, N hasta 5000: 0 violaciones.
+Mutaciones detectadas: tabla de herir alterada, Destino 3+, Duelo invertido.
+Corrección: los 63 perfiles de los archivos suplementarios (Ingold, Irolas, Hurin el Alto, Elfhelm, Deorwine, Guritz, Zagdush, Quickbeam…) SÍ están en el motor: se sirven desde las Legendary Legions (`engine/legions.js`, `unresolved()` = []). Un informe anterior afirmó lo contrario por error.
+Test rápido: `test/oracle3.test.js`.
+
+
+### Fase 26 — eje D del 3.er oráculo (Legiones)
+Cada unidad de cada Legión se ensambla de verdad con `assembleLegion` y su perfil se compara con el libro: 204 unidades, 0 fallos. Excepciones documentadas: Mv de caballería (velocidad de montura) y Mv 8 de Uglúk/Capitán/Tambor de Uglúk's Scouts (regla de legión "Their Pace has Quickened"). Hallazgo real corregido: el Equipo de Demolición uruk-hai [doc15-p182] no se podía alinear en Asalto a Cuernavilla; ahora se monta como 2 Guerreros + Berserker con antorcha + Carga de demolición (D7, 3 Heridas), 80 pts.

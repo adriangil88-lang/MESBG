@@ -21,17 +21,18 @@ function unitsOf(rt,army){
 function toSpec(army,warbands){return{contingents:[{army,warbands:warbands.map(w=>({captain:{name:w.captain},followers:Object.entries(w.followers||{}).filter(([,n])=>n>0).map(([name,count])=>({name,count}))}))}]}}
 function assemble(rt,side,army,warbands){try{return rt.AR.assembleForce(rt.E,side,toSpec(army,warbands))}catch(e){return null}}
 const ok=f=>f&&f.validation&&f.validation.errors.length===0;
+const MM=require('../engine/matched'),partnerOf=n=>{const p=MM.PAIRS.find(q=>q[0]===n);return p?{[p[1]]:1}:{}},isSecond=n=>MM.PAIRS.some(q=>q[1]===n);   // [01-p131] Héroes en pareja: el primero es capitán y trae al segundo
 function autoBuild(rt,side,army,budget,rnd){
   rnd=rnd||Math.random;const U=unitsOf(rt,army);const heroes=U.filter(u=>u.hero).sort((a,b)=>(a.tier||9)-(b.tier||9));
   const troops=U.filter(u=>!u.hero&&u.pts>0);let wbs=null,force=null;
-  const cands=heroes.filter(h=>h.pts<=budget);if(!cands.length)return null;
-  for(let t=0;t<12&&!wbs;t++){const cap=cands[Math.floor(rnd()*Math.min(cands.length,4))];const tw=[{captain:cap.name,followers:{}}];const f=assemble(rt,side,army,tw);if(ok(f)){wbs=tw;force=f}}
+  const cands=heroes.filter(h=>h.pts<=budget&&!isSecond(h.name));if(!cands.length)return null;
+  for(let t=0;t<12&&!wbs;t++){const cap=cands[Math.floor(rnd()*Math.min(cands.length,4))];const tw=[{captain:cap.name,followers:partnerOf(cap.name)}];const f=assemble(rt,side,army,tw);if(ok(f)){wbs=tw;force=f}}
   if(!wbs)return null;
   let fails=0;
   while(force.points<budget&&fails<40){
-    const room=budget-force.points;const pool=troops.filter(u=>u.pts<=room);const hpool=heroes.filter(h=>h.pts<=room&&!wbs.some(w=>w.captain===h.name));
+    const room=budget-force.points;const pool=troops.filter(u=>u.pts<=room);const hpool=heroes.filter(h=>h.pts<=room&&!isSecond(h.name)&&!wbs.some(w=>w.captain===h.name));
     let tryW=wbs.map(w=>({captain:w.captain,followers:Object.assign({},w.followers)}));
-    if(hpool.length&&(rnd()<0.12||!pool.length))tryW.push({captain:hpool[Math.floor(rnd()*hpool.length)].name,followers:{}});
+    if(hpool.length&&(rnd()<0.12||!pool.length))(()=>{const hn=hpool[Math.floor(rnd()*hpool.length)].name;tryW.push({captain:hn,followers:partnerOf(hn)})})();
     else if(pool.length){const u=pool[Math.floor(rnd()*pool.length)];const w=tryW[Math.floor(rnd()*tryW.length)];w.followers[u.name]=(w.followers[u.name]||0)+1}
     else break;
     const f=assemble(rt,side,army,tryW);if(ok(f)&&f.points<=budget){wbs=tryW;force=f;fails=0}else fails++}

@@ -50,6 +50,7 @@ function featurize(kind,S,ctx,o,idx,n){
     case 'strikeTarget':return fStrike(S,ctx.model,o);
     case 'fightOrder':return fFight(S,o);
     case 'useMight':{const m=ctx.model;const v=o>0?1:0;const f=[1,v,v*o/3,v*m.might/3,v*(m.hero?1:0)];for(const k of MK)f.push(v&&ctx.kind===k?1:0);f.push(v*ctx.deficit/3);return f}
+    case 'useMountFate':{const m=ctx.model,u=m.mount||{},v=o?1:0;return[1,v,v*(u.fate||0)/3,v*(u.wounds||0)/4,v*(u.might||0)/3]}
     case 'useFate':{const m=ctx.model,v=o?1:0;return[1,v,v*m.fate/3,v*m.wounds/4,v*m.might/3]}
     case 'courageBoost':{if(!o)return[1,0,0,0,0];const m=ctx.model;return[0,1,o.will/3,o.might/3,m.might/3]}
     case 'mightDuel':{if(!o)return[1,0,0,0];return[0,1,o.k/3,o.h.might/3]}

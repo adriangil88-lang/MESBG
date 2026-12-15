@@ -241,6 +241,19 @@ function applyArmyBonus(models,army,force){const k=Object.keys(BONUS).find(x=>no
 function registerCat(key,e){CAT[key]=e;INDEX.set(norm(key),key)}
 const EXTRA=new Map();   // listas registradas fuera de la matriz (Legendary Legions): sin alianzas ni Bonus [14-p100]
 function registerArmy(name,align){EXTRA.set(norm(name),align)}
+// Wanderers in the Wild [02-p110-112]: no figura en la Matriz de Aliados; cada perfil indica sus aliados. Tom y Goldberry: Convenientes con todo el Bien. Mûrin y Drár: Históricos con Minas Tirith si está Cirion; Convenientes con la lista; Imposibles con el resto
+registerArmy('Wanderers in the Wild','good');
+const WW=norm('Wanderers in the Wild'),MD_CONV=['The Fellowship','The Shire','The Rangers','Minas Tirith','The Fiefdoms','The Dead of Dunharrow','Rohan','Wildmen of Druadan','Rivendell','Lothlorien','Fangorn','The Misty Mountains','Garrison of Dale','Halls of Thranduil',"Radagast's Alliance",'The White Council'].map(norm);
+function wanderersLevel(contingents){const rank={historical:3,convenient:2,impossible:1};let low='historical';const names=cs=>cs.flatMap(c=>c.warbands.flatMap(w=>[w.captain,...(w.followers||[])])).filter(Boolean).map(m=>m.name||'');
+  const wc=contingents.filter(c=>norm(c.army)===WW),oth=contingents.filter(c=>norm(c.army)!==WW);if(!wc.length||!oth.length)return null;
+  const wn=names(wc),tom=wn.some(n=>/^(Tom Bombadil|Goldberry)/i.test(n)),md=wn.some(n=>/^M[uú]rin|^Dr[aá]r/i.test(n));const cirion=names(oth).some(n=>/^Cirion/i.test(n));
+  const lw=l=>{if(rank[l]<rank[low])low=l};
+  for(const o of oth){const k=norm(o.army);let l='impossible';
+    if(tom&&!md)l='convenient';
+    else{let lm=MD_CONV.includes(k)?'convenient':'impossible';if(k===norm('Minas Tirith')&&cirion)lm='historical';if(tom){lm=rank[lm]>2?'convenient':lm;l=rank[lm]<2?lm:'convenient'}else l=lm}
+    lw(l)}
+  const others=oth.map(o=>o.army);if(new Set(others.map(norm)).size>1){const l2=forceLevel(others);if(l2===null)return null;lw(l2==='same'?'historical':l2)}
+  return low}
 function alignmentOf(army){if(EXTRA.has(norm(army)))return EXTRA.get(norm(army));const f=mx=>Object.keys(mx).some(k=>norm(k)===norm(army));return f(ALL.matrix_good)?'good':f(ALL.matrix_evil)?'evil':null}
 // Valida una fuerza completa: contingents=[{army,warbands:[{captain,followers}]}] [02-p240-241; 01-p131-134]
 // Opciones de validación por Bonus de ejército (solo si el contingente lo conserva) [02 Bonus de ejército de cada lista]
@@ -286,7 +299,7 @@ function validateForce(contingents,M){M=M||require('./matched');const err=[];
   if(!contingents.length)return['La fuerza no tiene contingentes'];
   const al=new Set(contingents.map(c=>alignmentOf(c.army)));if(al.has(null))err.push('Ejército desconocido en la matriz de alianzas');
   if(al.size>1)err.push('Una fuerza no puede contener modelos Buenos y Malvados [02-p240]');
-  const armies=contingents.map(c=>c.army);let lvl=forceLevel(armies);if(lvl===null)err.push('Alianza no definida en la matriz');
+  const armies=contingents.map(c=>c.army);let lvl=forceLevel(armies);{const wl=wanderersLevel(contingents);if(wl)lvl=wl}if(lvl===null)err.push('Alianza no definida en la matriz');
   {const nm=contingents.flatMap(c=>c.warbands.flatMap(w=>[w.captain,...(w.followers||[])])).filter(Boolean).map(m=>m.name||'');   // [16-p54/p61]
    const u=[...new Set(armies.map(norm))];if(u.length>1&&(u.includes(norm('Garrison of Dale'))||u.includes(norm('Erebor Reclaimed')))){
      const rank={historical:3,convenient:2,impossible:1,same:3};let low=null;for(let i=0;i<u.length;i++)for(let j=i+1;j<u.length;j++){
@@ -307,7 +320,16 @@ function validateForce(contingents,M){M=M||require('./matched');const err=[];
     if(c.warbands.some(w=>[w.captain,...(w.followers||[])].filter(Boolean).some(m=>/^Elrond,? Master of Rivendell/i.test(m.name||'')))){const pe=vo.bowExempt;vo.bowExempt=m=>/^Rivendell Knight/i.test(m.name||'')||(pe&&pe(m))}
     for(const e of M.validate(c.warbands,vo))err.push(`${c.army}: ${e}`)}   // el Límite de arcos se calcula por contingente aliado [02-p241]
   const heroes=[];for(const c of contingents)for(const w of c.warbands){if(w.captain&&w.captain.hero)heroes.push(w.captain)}
+  if(heroes.length&&heroes.every(h=>h.tier!=null&&h.tier>3))err.push('Los Héroes Menores e Independientes no pueden ser el líder del ejército: hace falta un Héroe de Fortaleza o superior [01-p133]');
   const top=Math.min(...heroes.map(h=>h.tier||9));let leaders=heroes.filter(h=>(h.tier||9)===top);
+  {// La Regla del Uno [01-p132]: solo un personaje con nombre por identidad (todas sus versiones) y solo un objeto con nombre igual en toda la fuerza
+   const ONE=[/^Aragorn/,/^Gandalf/,/^Legolas/,/^Gimli/,/^Frodo/,/^Samwise/,/^Meriadoc/,/^Peregrin/,/^Boromir/,/^Theoden/,/^Elrond/,/^Galadriel/,/^Celeborn/,/^Saruman/,/^The Dark Lord Sauron/,/^(The )?Witch-?king/,/^Khamul/,/^Thorin(?! III)/,/^(Kili|Fili|Balin|Dwalin|Bifur|Bofur|Bombur|Ori|Nori|Dori|Oin|Gloin)\b/,/^Bilbo/,/^Bard(?! II)\b/,/^Dain/,/^Thranduil/,/^Azog/,/^Bolg/,/^Beorn/,/^Tauriel/,/^(Smeagol|Gollum)/,/^Radagast/,/^Denethor/,/^Eomer/,/^Eowyn/,/^Isildur/,/^Elendil/,/^Gil-?galad/,/^Glorfindel/,/^Arwen/,/^Haldir/,/^Treebeard/,/^Gwaihir/,/^Tom Bombadil/,/^Lurtz/,/^Ugluk/,/^Grima/,/^The Mouth of Sauron/,/^Smaug/,/^Shelob/,/^Murin/,/^Thror\b/,/^Thrain/,/^Girion/,/^Grimbeorn/,/^Durin/,/^Thrydan/,/^Mauhur/,/^Vrasku/,/^Sharkey/,/^Sharku/,/^Ashrak/,/^Gildor/,/^Cirdan/,/^Rumil/,/^Orophin/,/^Erestor/,/^Lindir/];
+   const norm2=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^The (?=Witch)/,'');
+   const all=contingents.flatMap(c=>c.warbands.flatMap(w=>[w.captain,...(w.followers||[])])).filter(Boolean);
+   const seen=new Map();for(const m of all){if(!m.hero)continue;const n=norm2(m.name);const i=ONE.findIndex(r=>r.test(n));if(i<0)continue;
+     if(seen.has(i)&&seen.get(i)!==m)err.push(`Regla del Uno: ${m.name} y ${seen.get(i).name} son el mismo personaje [01-p132]`);else seen.set(i,m)}
+   const gear=new Map();for(const m of all){const g=m.weaponName;if(!g||!/^(Orcrist|Glamdring|Sting|Narsil|Anduril|Herugrim|Guthwine|Anglachel|Ringil|Aeglos|Gurthang|Anguirel)\b/i.test(g))continue;
+     const k=g.toLowerCase().match(/^\w+/)[0];if(gear.has(k)&&gear.get(k)!==m)err.push(`Regla del Uno: ${g} solo puede llevarse una vez en el ejército [01-p132]`);else gear.set(k,m)}}
   {const hasN=re=>heroes.filter(h=>re.test(h.name||''));   // Líder obligatorio: Sauron [02-p117], Denethor salvo con Aragorn Rey Elessar [02-p39]
    const forced=hasN(/^The Dark Lord Sauron/i).concat(hasN(/^Denethor/i).filter(()=>!heroes.some(h=>/^Aragorn,? King Elessar|^Aragorn King Elessar/i.test(h.name||''))));
    if(forced.length)leaders=forced}
@@ -546,7 +568,7 @@ fix('Smaug',['Ancient Evil','Fearless','Fly','Resistant to Magic','Terror','Immo
   for(const [n,h] of Object.entries(HEROIC_FIX))if(CAT[n]&&!(CAT[n].heroic||[]).length)CAT[n].heroic=h.slice();
   fix('Thorin Oakenshield King Under the Mountain',['A Score to Settle','Ancestral Fury']);if(CAT['Young Thorin Oakenshield'])CAT['Young Thorin Oakenshield'].heroic=['Heroic Strike','Heroic Strength','Heroic Defence','Heroic Challenge'];   // [doc10-p37][doc10-p21]
   if(CAT['Tauriel']){CAT['Tauriel'].wargear=['Armour, Elven-made daggers and Elven cloak.'];CAT['Tauriel'].heroic=['Heroic Accuracy','Heroic Strike'];fix('Tauriel',['Woodland Creature','Stalk Unseen','Blade Mistress','Vengeful Fury'])}   // [doc10-p74]
-  if(CAT['Murin']){CAT['Murin'].wargear=['Dwarf armour','shield','sword (Kalazâl)'];CAT['Murin'].heroic=['Heroic Strike'];CAT['Murin'].pts=CAT['Murin'].pts||70}   // OCR corrupto: Múrin [doc10-p28]: armadura, escudo y Kalazâl (espada)
+  if(CAT['Murin']){CAT['Murin'].wargear=['Dwarf armour','shield','sword (Kalazâl)'];CAT['Murin'].heroic=['Heroic Strike'];CAT['Murin'].pts=140;if(CAT['Drar'])CAT['Drar'].pts=0}   // [02-p111] 140 puntos por los dos   // OCR corrupto: Múrin [doc10-p28]: armadura, escudo y Kalazâl (espada)
   if(CAT['Iron Hills Dwarf']){const d=CAT['Iron Hills Dwarf'];d.sr=['Shieldwall'];d.options=[{name:'May swap shield for mattock',pts:0},{name:'May swap shield for crossbow',pts:1},{name:'Spear',pts:1},{name:'Banner',pts:25}]}   // [doc10-p29]
   if(CAT['Iron Hills Captain']){const d=CAT['Iron Hills Captain'];d.options=[{name:'May swap war spear for mattock',pts:0},{name:'War goat',pts:10}]}
   if(CAT['Iron Hills Goat Rider']){const d=CAT['Iron Hills Goat Rider'];d.wargear=['Heavy armour','sword','war spear','war goat'];d.sr=['Devastating Charge'];d.baseGear=['War goat'];d.options=[{name:'War goat',pts:0},{name:'May swap war spear for mattock',pts:0},{name:'Banner',pts:25}]}   // [doc10-p30]

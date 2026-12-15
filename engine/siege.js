@@ -45,6 +45,7 @@ function fire(S,e,t){
   if(!targets(S,e).includes(t))return{ok:false};
   if(sg(e).str>=7&&whirlNear(S,e.pos,t.pos,t)){const q=S.rng.d6();S.emit({e:'whirlies',id:e.id,target:t.id,dice:q,prevented:q>=5},'doc10-p31');if(q>=5){e.fired=true;return{ok:true,hit:false,prevented:true}}}
   const vet=vetOf(S,e);let need=toHitNeed(S,e);const troll=operative(S,e).some(c=>c.siegeTroll);   // Troll de tripulación [01-p120]: repite Impactar y Dispersión
+  if(S.darkNight&&G.gap(e,t)>12+1e-9&&!(S.isLit&&S.isLit(t)))need=6;   // La Oscuridad de la Noche [05-p17]: las Máquinas pueden apuntar a más de 12" pero solo impactan con 6
   if(sg(e).heads&&!isSiegeTarget(t)&&S.decide('severedHeads',{engine:e,target:t,S},[false,true]))return severedHeads(S,e,t,need,vet);
   if(sg(e).rapid)return rapidFire(S,e,t,need,vet);
   const ba=sg(e).blackArrow&&!sg(e).blackArrowUsed&&crewOf(S,e).find(c=>c.alive&&c.sr&&c.sr['The Black Arrow'])&&S.decide('blackArrow',{engine:e,S},[false,true]);   // Bard [doc10-p49]: una vez por partida

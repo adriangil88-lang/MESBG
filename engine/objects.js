@@ -8,7 +8,8 @@ function install(H){
   const posOf=o=>o.holder&&o.holder.alive?o.holder.pos:o.pos;
   // [01-p110] recoger: moviéndose a contacto de peana; la Caballería debe desmontar salvo Jinete Experto
   function canPick(S,m,o){return m.alive&&!(m.sr&&m.sr['River-daughter'])&&!o.holder&&!o.destroyed&&!m.carrying&&(o.ko?G.dist(m.pos,o.model.pos)<=m.r+o.model.r+0.02:touch(m,o.pos))&&(!m.cav||(m.sr&&m.sr['Expert Rider'])&&!o.heavy)&&!m.prone}
-  function pickUp(S,m,o){o.holder=m;m.carrying=o;S.emit({e:'pickUp',id:m.id,obj:o.id},'01-p110')}
+  function pickUp(S,m,o){if(o.ko&&o.model&&o.model.P)o.heavy=o.model.P.D>m.P.S/2;   // [01-p111] modelo: Ligero si su Defensa ≤ ½ Fuerza del portador; si no, Pesado
+  o.holder=m;m.carrying=o;S.emit({e:'pickUp',id:m.id,obj:o.id},'01-p110')}
   // [01-p110] pasar: contacto de peana, ninguno trabado, una vez por Fase de Movimiento; ni voluntaria ni involuntariamente estando trabado
   function canPass(S,from,to,o){return o.holder===from&&!o.noDrop&&(o.ps||0)<1&&from.alive&&to.alive&&from.side===to.side&&!to.carrying&&G.dist(from.pos,to.pos)<=from.r+to.r+0.02&&!H.isEngaged(S,from)&&!H.isEngaged(S,to)&&(!to.cav||(to.sr&&to.sr['Expert Rider']))}
   function pass(S,from,to,o){o.holder=to;to.carrying=o;from.carrying=null;o.ps=(o.ps||0)+1;S.emit({e:'passObject',from:from.id,to:to.id},'01-p110')}

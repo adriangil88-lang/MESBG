@@ -28,10 +28,12 @@ function install(H){
   function resist(S,tgt,castRoll){const h=tgt.hero;const cfr=S.campfire&&/^(Bill|Bert|Tom) the Troll/i.test(tgt.name||'')&&Math.hypot(S.campfire.x-tgt.pos.x,S.campfire.y-tgt.pos.y)-tgt.r-(S.campfire.r||0.5)<=6+1e-9?1:0;   // Campfire [doc10-p125]: Resistente a la Magia a 6" de la Hoguera
   const freeDice=cfr+free(tgt,S)+((tgt.fortify||(tgt.sr&&tgt.sr['Unbending Resolve']))?2:0)+((tgt.kw&&tgt.kw.includes('Spirit')&&S.models.some(o=>o.alive&&o.side===tgt.side&&o.sr&&o.sr['Pennant of the Dead']&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=3+1e-9&&!(tgt.sr&&tgt.sr['Resistant to Magic'])))?1:0);   // Pennant of the Dead [14-p87]
     const gsR=h?require('./abilities').goodSortLend(S,tgt,'will'):()=>{};   // A Good Sort Really [doc10-p42]
-    const opts=[0];for(let i=1;i<=(h?tgt.will:0);i++)opts.push(i);
+    const mu=tgt.cav&&tgt.mount?H.mountInit(tgt.mount):null;const mw=mu?mu.will||0:0;   // [01-p64] jinete o montura pueden gastar Voluntad para resistir (la reserva se reparte: primero el jinete)
+    const opts=[0];for(let i=1;i<=((h?tgt.will:0)+mw);i++)opts.push(i);
     const spend=opts.length>1?S.decide('resistWill',{model:tgt,castRoll,S},opts):0;
-    tgt.will-=spend;if(spend>=1&&tgt.sr&&freeWillSrc(S,tgt)){tgt.ladyTurn=S.turn;tgt.will++;S.emit({e:'ladyOfLothlorien',id:tgt.id},'doc10-p86')}const n=spend+freeDice;let best=0,sixes=0;const dice=[];
-    for(let i=0;i<n;i++){const r=S.rng.d6();dice.push(r);if(r>best)best=r;if(r===6&&i<spend){tgt.will++;sixes++}}
+    let fromMount=0;if(spend>0){const own=h?tgt.will:0;fromMount=Math.max(0,spend-own);if(fromMount>0)mu.will-=fromMount}
+    tgt.will-=spend-fromMount;if(spend>=1&&tgt.sr&&freeWillSrc(S,tgt)){tgt.ladyTurn=S.turn;tgt.will++;S.emit({e:'ladyOfLothlorien',id:tgt.id},'doc10-p86')}const n=spend+freeDice;let best=0,sixes=0;const dice=[];
+    for(let i=0;i<n;i++){const r=S.rng.d6();dice.push(r);if(r>best)best=r;if(r===6&&i<spend){if(i<spend-fromMount)tgt.will++;else mu.will++;sixes++}}
     gsR();
     if(tgt.fortifyBonus&&n>0)best+=1;
     if(n>0&&require('./armybonus').has(S,tgt,'whiteCouncilResist')&&S.models.some(o=>o!==tgt&&o.alive&&o.side===tgt.side&&o.army===tgt.army&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=6+1e-9)){best+=1;S.emit({e:'whiteCouncilResist',id:tgt.id},'doc10-p84')}   // «Are you in need of assistance?»: +1 a la tirada de Resistir con otro miembro del Consejo a 6"
@@ -77,17 +79,18 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
     switch(name){
       case 'Black Dart':{const part=t.cav?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';
         if(rollToWound(S,9,part==='mount'?t.mount.P.D:t.P.D,{victim:{}})){const n=ch?Math.ceil(S.rng.d6()/2):1;if(part==='mount'){for(let i=0;i<n;i++)hurt(S,t,'mount',name)}else wound(t,n)}break}
-      case 'Chill Soul':wound(t,1);break;
+      case 'Chill Soul':{const part=t.cav&&t.mount?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';if(part==='mount')hurt(S,t,'mount',name);else wound(t,1);break}   // [01-p98] contra Caballería el atacante elige jinete o montura
       case 'Banishment':{if(!(t.kw&&t.kw.includes('Spirit'))&&!(t.spiritTarget&&/^Galadriel/i.test(m.name)))break;   // [01-p96] 1 Herida (D3 Canalizada), como en combate; Galadriel puede apuntar al Guardián [doc10-p151]
         const n=ch?Math.ceil(S.rng.d6()/2):1;const part=t.cav?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';if(part==='mount'){for(let i=0;i<n;i++)hurt(S,t,'mount',name)}else wound(t,n);break}
       case 'Flameburst':if(ch)H.setAblaze(S,t);else if(rollToWound(S,6,t.P.D,{victim:t}))wound(t,1);break;
       case 'Sap Will':{const n=ch?Math.ceil(S.rng.d6()):Math.ceil(S.rng.d6()/2);t.will=Math.max(0,t.will-n);break}
-      case 'Curse':t.fate=ch?0:Math.max(0,t.fate-1);break;
-      case 'Drain Courage':t.P.C=Math.max(1,t.P.C-(ch?Math.ceil(S.rng.d6()/2):1));t.P0.C=t.P.C;break;
+      case 'Curse':{const u=t.cav&&t.mount&&((t.mount.P.Fa||0)>0)?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.fate=ch?0:Math.max(0,u.fate-1);else t.fate=ch?0:Math.max(0,t.fate-1);break}   // [01-p97] jinete o montura a elección del lanzador
+      case 'Drain Courage':{const d=ch?Math.ceil(S.rng.d6()/2):1,part=t.cav&&t.mount?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';   // [01-p98] contra Caballería el lanzador elige jinete o montura
+        if(part==='mount'){t.mount.P=Object.assign({},t.mount.P,{C:Math.max(1,(t.mount.P.C||1)-d)})}else{t.P.C=Math.max(1,t.P.C-d);t.P0.C=t.P.C}break}
       case 'Wither':{const d=ch?Math.ceil(S.rng.d6()/2):1;t.P.S=Math.max(1,t.P.S-d);t.P0.S=t.P.S;break}
       case 'Call Winds':{const d=ch?S.rng.d6()+S.rng.d6():S.rng.d6();blast(S,t,m,d,'callwinds');break}
       case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);break}const stop=blast(S,t,m,d,'sb');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);if(stop&&stop.alive&&stop.P.S<=5){H.knockProne(S,stop);hit3(S,stop,ch?4:3)}break}
-      case 'Paralyse':t.prone=true;t.paralysed=true;break;
+      case 'Paralyse':t.prone=true;t.paralysed=true;if(ch)t.paraCh=true;break;
       case 'Panic Steed':if(t.cav){t.mount.wounds=0;thrownRider(S,t,0)}break;
       case 'Immobilise/Transfix':{const cz=chariotOf(S,t);   // El Carro y la Magia [02-p193]: solo afectar al Conductor frena al Carro
         if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}
@@ -96,12 +99,14 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
       case 'Instill Fear':for(const x of tgts){if(!x.alive)continue;if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43]
           const d1=S.rng.d6(),d2=S.rng.d6();let tot=d1+d2+x.P.C;if(ch){const d3=S.rng.d6();tot=d1+d2+d3-Math.max(d1,d2,d3)+x.P.C}
           const ok=tot>=10;S.emit({e:'courage',id:x.id,total:tot,pass:ok,why:'Infundir Miedo'},'01-p100');if(!ok){x.fled=true}}break;
-      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);else{if(ch)hit3(S,x,2)}}break;
-      case 'Strengthen Will':if(t.sr&&t.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(m.name))break;t.will+=ch?Math.ceil(S.rng.d6()/2):1;break;
+      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;const cavx=!!(x.cav&&x.mount);const nb=S.models.length;H.knockProne(S,x);   // [01-p100] Caballería: «Derribado» automático (lo aplica knockProne); jinete y montura quedan Tumbados
+     const grp=[x];if(cavx){const sm=S.models.slice(nb).find(q=>q.sepMount&&q.alive);if(sm){sm.prone=true;grp.push(sm)}}
+     if(ch)for(const q of grp)if(q.alive)hit3(S,q,2)}break;   // [01-p100] Canalizado: un impacto F2 a todos tras caer Tumbados (también Caballería, ya desmontada)
+      case 'Strengthen Will':if(t.sr&&t.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(m.name))break;{const n=ch?Math.ceil(S.rng.d6()/2):1,u=t.cav&&t.mount?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.will+=n;else t.will+=n}break;
       case 'Renew':{t.wounds=Math.min(t.P0.W,t.wounds+(ch?Math.ceil(S.rng.d6()/2):1));break}
       case 'Refreshing Song':{t.wounds=ch?t.P0.W:Math.min(t.P0.W,t.wounds+1);t.might=Math.min(t.P0.M||0,t.might+1);t.will=Math.min(t.P0.Wi||0,t.will+1);t.fate=Math.min(t.P0.Fa||0,t.fate+1);
         t.transfixed=false;t.paralysed=false;break}
-      case 'Blessing of the Valar':t.fate=Math.min(t.P0.Fa||0,t.fate+(ch?Math.ceil(S.rng.d6()/2):1));break;
+      case 'Blessing of the Valar':{const n=ch?Math.ceil(S.rng.d6()/2):1,u=t.cav&&t.mount&&((t.mount.P.Fa||0)>0)?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.fate=Math.min(u.P.Fa||0,u.fate+n);else t.fate=Math.min(t.P0.Fa||0,t.fate+n);break}   // [01-p96] contra Caballería el lanzador elige jinete o montura
       case 'Bladewrath':t.bladewrath=ch?10:6;break;
       case 'Enchanted Blades':t.rrWound=true;break;
       case 'Shroud of Shadows':t.invisible=true;break;
@@ -162,11 +167,15 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
   function castPhase(S,m){const o=castOptions(S,m);if(o.length<2)return false;
     const ch=S.decide('castPower',{model:m,S},o);if(!ch)return false;return cast(S,m,ch,!!(m.hActs&&m.hActs.move==='channelling'||m.channelling))}
   function endPhase(S){for(const m of S.models){m.castThisTurn=false;if(m.essBoost){m.P[m.essBoost]--;m.essBoost=null}if(m.mimSave){Object.assign(m.P,m.mimSave);m.mimSave=null}m.mhUsed=false;m.laUsed=false;
+    if(m.alive&&m.ablaze&&(S.terrain||[]).some(f=>f.kind==='water'&&f.c&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<=f.r+1e-9)){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'agua'},'01-p107')}   // entrar en un elemento de agua apaga el fuego
     if(m.alive&&m.ablaze){if(H.rollToWound(S,5,m.P.D,{victim:m}))H.inflictWound(S,m,'fuego')}   // [01-p107]
     // temporales terminan en la Fase Final [01-p96]
     if(m.alive&&m.enraged){m.enraged=false;hit3(S,m,10)}   // [01-p98] Enfurecer a la Bestia: impacto F10 en la Fase Final
     m.transfixed=false;m.compelled=false;m.bladewrath=0;m.rrWound=false;m.invisible=false;m.noMagic=false;m.blinding=false;
-    if(m.paralysed&&m.alive){const r=S.rng.d6();S.emit({e:'paralyseRecover',id:m.id,dice:r},'01-p100');let rr=r;if(rr<6&&m.hero){const sp=mightBoost(S,m,'recuperar de Parálisis',6-rr);if(sp)rr=6}if(rr===6)m.paralysed=false}   // [06-p2] se puede usar Poder
+    if(m.paralysed&&m.alive){   // [01-p100] 1 dado + 1 por cada amigo en contacto que pasó la Fase de Lucha sin hacer nada más (no Trabado ni luchó; disparar en la Fase de Disparo no cuenta: «pasar la Fase de Lucha sin hacer nada más»)
+      const helpers=S.models.filter(x=>x.alive&&x!==m&&x.side===m.side&&!x.paralysed&&G.touching(x,m)&&!isEngaged(S,x)&&!x.fought).length;
+      const ds=[];for(let i=0;i<1+helpers;i++)ds.push(S.rng.d6());const r=Math.max(...ds);S.emit({e:'paralyseRecover',id:m.id,dice:r,all:ds},'01-p100');let rr=r;if(rr<6&&m.hero){const sp=mightBoost(S,m,'recuperar de Parálisis',6-rr);if(sp)rr=6}
+      if(rr===6){m.paralysed=false;m.paraCh=false}else if(m.paraCh)hit3(S,m,5)}   // Canalizado: un impacto F5 al final de cada turno que siga Paralizado   // [06-p2] se puede usar Poder
     // Agotamiento: dura hasta que el lanzador llega a 0 de Voluntad o muere [01-p96]
     if(m.will<=0||!m.alive){m.auraCommand=0;m.auraDismay=0;m.furyOn=false;m.terrorAura=false;m.tAuraCh=false}}
     for(const m of S.models)if(!S.models.some(c=>c.alive&&c.fortifyOwner===c&&c.will>0&&c.side===m.side&&dist(c.pos,m.pos)<=12))m.fortify=false}

@@ -29,6 +29,7 @@ function obstacleKind(m,f){const H=m.height||1;
   if(f.h<=H+1e-9)return'jump';        // hasta su propia altura: prueba de Saltar [01-p29]
   return f.scalable===false?'impassable':'climb'} // [01-p31] mayor: Trepar (si es escalable)
 // Resolución de una prueba de movimiento especial. Devuelve {res,roll}
+const exports_={might:null};
 function moveTest(S,m,kind){let r=S.rng.d6();let res;const sr=m.sr||{};
   if(sr['Venerable']&&kind!==undefined){const r2=S.rng.d6();S.emit({e:'venerable',id:m.id,dice:[r,r2]},'doc16-p60');r=Math.min(r,r2)}   // Dain: Jump/Leap/Climb, dos dados y el menor
   if(sr['Lumbering']&&(kind==='jump'||kind==='climb')&&r===6){S.emit({e:'lumbering',id:m.id},'doc10-bombur');r=S.rng.d6()}   // Bombur: repite 6 en Jump/Climb
@@ -37,17 +38,28 @@ function moveTest(S,m,kind){let r=S.rng.d6();let res;const sr=m.sr||{};
   res=rt(r);
   const canRe=sr['Mountain Dweller']||(sr['Expert Rider']&&m.cav&&kind==='jump');            // [01-p105,p107] repetir
   if(canRe&&(res==='fail'||res==='fall')&&S.decide('rerollMove',{model:m,kind,S},[false,true])){S.emit({e:'rerollMove',id:m.id,kind},'01-p107');r=S.rng.d6();res=rt(r)}
+  if(m.hero&&(res==='fail'||res==='fall')&&r<6&&exports_.might){const sp=exports_.might(S,m,'prueba de '+kind,1);if(sp){r=Math.min(6,r+sp);res=rt(r)}}   // [01-p68] Poder en pruebas de Saltar/Trepar
   S.emit({e:kind+'Test',id:m.id,dice:r,res},kind==='jump'?'01-p29':kind==='leap'?'01-p30':'01-p31');return{res,roll:r}}
 // [01-p32] caída: derribado; si cae más que su altura, 1 impacto F3 + 1 más por cada 1" extra
 function fallDamage(S,m,drop,hit){const H=m.height||1;if(m.cav&&m.mount){ // [01-p59] la montura recibe los impactos de F3
-    if(drop<=H+1e-9)return 0;const hits=1+Math.floor(drop-H+1e-9);for(let i=0;i<hits;i++)hit(S,m,3,'mount');return hits}
+    if(drop<=H+1e-9)return 0;const hits=1+Math.floor(drop-H+1e-9);
+    const own=!S.deferThrown;if(own)S.deferThrown=new Set();
+    for(let i=0;i<hits&&m.alive&&m.mount&&m.mount.wounds>0;i++)hit(S,m,3,'mount');
+    if(own){const dt=S.deferThrown;S.deferThrown=null;
+      if(dt.has(m)&&m.alive){   // [01-p59] si la montura muere, el jinete sufre el mismo número de impactos de F3 y después hace una prueba de Jinete Arrojado
+        for(let i=0;i<hits&&m.alive;i++)hit(S,m,3);
+        if(m.alive)hit(S,m,0,'thrown')}}
+    return hits}
   m.prone=true;S.emit({e:'fall',id:m.id,drop},'01-p32');
   if(drop<=H+1e-9){S.emit({e:'fallDmg',id:m.id,drop,H,done:0,died:false},'01-p32');return 0}const hits=1+Math.floor(drop-H+1e-9);
   let done=0;for(let i=0;i<hits&&m.alive;i++){hit(S,m,3);done++}S.emit({e:'fallDmg',id:m.id,drop,H,done,died:!m.alive},'01-p32');return hits}
 // [01-p33/34] Tumbado: gatear 1", levantarse cuesta la mitad del Movimiento
-function standUp(S,m){if(!m.prone)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=false;m.moved+=cost;m.stoodUp=true;S.emit({e:'standUp',id:m.id},'01-p34');return true}
+function standUp(S,m){if(!m.prone||m.laidDown)return false;   // [01-p34] no puede tumbarse y levantarse en la misma fase
+  const cost=m.P.Mv/2;if(m.crawled){m.prone=false;m.stoodUp=true;S.emit({e:'standUp',id:m.id,afterCrawl:true},'01-p33');return true}   // [01-p33/34] tras gatear, lo único que puede hacer es levantarse
+  if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=false;m.moved+=cost;m.stoodUp=true;S.emit({e:'standUp',id:m.id},'01-p34');return true}
 function lieDown(S,m){if(m.prone||m.stoodUp)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=true;m.moved+=cost;m.laidDown=true;S.emit({e:'lieDown',id:m.id},'01-p34');return true}
-function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y);if(L>1+1e-9||m.moved>0)return false;if(S.models.some(o=>o!==m&&o.alive&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-dest.x,o.pos.y-dest.y)-o.r-m.r<-0.001))return false;m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;S.emit({e:'crawl',id:m.id},'01-p33');return true}
+function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y);if(L>1+1e-9||m.moved>0)return false;if(S.models.some(o=>o!==m&&o.alive&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-dest.x,o.pos.y-dest.y)-o.r-m.r<-0.001))return false;if(m.ablaze){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'gatear'},'01-p107')}   // [01-p107] tumbarse y gatear 1" apaga el fuego
+  m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;m.crawled=true;S.emit({e:'crawl',id:m.id},'01-p33');return true}
 // [01-p46..48 / FAQ 06-038-014] Hacer sitio: un amigo libre se aparta <=1" para dejar espacio; es opcional
 function makeWayCandidates(S,loser,cands){return cands}
-module.exports={difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};
+module.exports={exports_,difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};

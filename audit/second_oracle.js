@@ -24,7 +24,7 @@ function invariants(ev){const S=SS;if(!S)return;const B=S.board||{w:48,h:48};
   const al=S.models.filter(m=>m.alive&&!m.riding&&!m.inert0);
   for(const m of S.models){
     if(!isFinite(m.pos.x)||!isFinite(m.pos.y))viol('INV-NAN',m.name+' posición no finita tras '+ev.e);
-    if(m.alive){const W=(m.P0&&m.P0.W)||m.P.W;if(m.wounds<=0)viol('INV-WOUNDS-ALIVE',m.name+' #'+m.id+' '+JSON.stringify({sep:m.sepMount,hero:m.hero,P:m.P&&m.P.W,P0:m.P0&&m.P0.W})+' vivo con '+m.wounds+' heridas restantes tras '+ev.e+' previos '+RING.slice(-4).map(e=>JSON.stringify(e).slice(0,100)).join(' ; '));
+    if(m.alive){const W=(m.P0&&m.P0.W)||m.P.W;if(m.wounds<=0&&!(m.sr&&(m.sr['Tom is Master']||m.sr['River-daughter'])))viol('INV-WOUNDS-ALIVE',m.name+' #'+m.id+' '+JSON.stringify({sep:m.sepMount,hero:m.hero,P:m.P&&m.P.W,P0:m.P0&&m.P0.W})+' vivo con '+m.wounds+' heridas restantes tras '+ev.e+' previos '+RING.slice(-4).map(e=>JSON.stringify(e).slice(0,100)).join(' ; '));
       if(m.wounds>W+(m.extraWounds||0)&&!m.passenger)viol('INV-WOUNDS-OVER',m.name+' #'+m.id+' '+m.wounds+'>'+W+' tras '+ev.e);
       if(m.might<0||m.will<0||m.fate<0)viol('INV-POINTS-NEG',m.name+' M/W/F '+m.might+'/'+m.will+'/'+m.fate);
       if(m.P0){if(m.might>m.P0.M&&!m.mightBonus)viol('INV-MIGHT-MAX',m.name+' Poder '+m.might+'>'+m.P0.M);if(m.fate>m.P0.F+(m.fateBonus||0))viol('INV-FATE-MAX',m.name+' Destino '+m.fate+'>'+m.P0.F)}
@@ -47,7 +47,7 @@ function accounting(ev){if(!prev||!SS)return;const bad=[];EVN++;if(DMG.has(ev.e)
   for(const m of SS.models){const p=prev.m.get(m.id);if(!p)continue;
     if(m.wounds<p.w&&!DMG.has(ev.e)&&!near)bad.push(m.name+' #'+m.id+' heridas '+p.w+'→'+m.wounds);
     if(p.a&&!m.alive&&!DMG.has(ev.e)&&!near)bad.push(m.name+' #'+m.id+' muere');
-    if(m.might>p.mi&&!((ev.e==='heroic'||ev.e==='bloodAndGlory')&&m.might-p.mi<=1)&&!(ev.e==='challengeWon'&&m.might-p.mi<=3)&&ev.e!=='turnStart'&&ev.e!=='turn'&&ev.e!=='priority'&&ev.e!=='priorityRoll')viol('ACC-MIGHT-UP',m.name+' Poder sube '+p.mi+'→'+m.might+' en '+ev.e);
+    if(m.might>p.mi&&!((ev.e==='heroic'||ev.e==='bloodAndGlory')&&m.might-p.mi<=1)&&!(ev.e==='challengeWon'&&m.might-p.mi<=3)&&ev.e!=='powerEffect'&&ev.e!=='turnStart'&&ev.e!=='turn'&&ev.e!=='priority'&&ev.e!=='priorityRoll')viol('ACC-MIGHT-UP',m.name+' Poder sube '+p.mi+'→'+m.might+' en '+ev.e);
     if(m.fate>p.fa&&ev.e!=='turnStart'&&ev.e!=='turn'&&ev.e!=='priorityRoll'&&ev.e!=='priority')viol('ACC-FATE-UP',m.name+' Destino sube '+p.fa+'→'+m.fate+' en '+ev.e);
     if(m.will>p.wi&&['move','charge','fight','shoot','wound'].includes(ev.e))viol('ACC-WILL-UP',m.name+' Voluntad sube en '+ev.e)}
   for(const b of bad)viol('ACC-UNEXPLAINED',b+' (evento '+ev.e+') previos: '+RING.slice(0,-1).map(e=>JSON.stringify(e).slice(0,110)).join(' ; '))}

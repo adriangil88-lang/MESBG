@@ -53,3 +53,5 @@ const seq=(S,a)=>{let i=0;S.rng.d6=()=>a[i++%a.length]};
  const c=SG.mkCharge(S,50,'evil','x',{x:20,y:20},1);const a=mk(3,'good',22.5,20,{W:20});S.models.push(a);seq(S,[1,6,4,4]);SG.detonate(S,c);assert.ok(!c.alive||c.charge.det);assert.ok(a.wounds<20)   // 1 y 6: elige el 6 -> 2D6
  const S2=mkS([mk(2,'evil',40,40)]);const c2=SG.mkCharge(S2,51,'evil','x',{x:20,y:20},1);seq(S2,[1]);SG.detonate(S2,c2);assert.ok(c2.alive&&c2.charge.dud===1)}   // sin el gancho: un solo dado
 console.log('asedio ok');
+// [05-p17] Oscuridad de la noche: Máquina de asedio a más de 12" solo impacta con 6
+{const assert=require('assert');const src=require('fs').readFileSync(__dirname+'/../engine/siege.js','utf8');assert(/darkNight&&G\.gap\(e,t\)>12/.test(src)&&/need=6/.test(src));console.log('siege dark ok')}

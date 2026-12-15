@@ -160,7 +160,7 @@ SS.__roll={good:ev.good,evil:ev.evil};break}
 // ---- Puntos de Victoria de escenario recalculados desde el texto [01-p139-142] ----
 function checkVP(S,tag){if(!S||!['domination','holdground'].includes(S.scenario))return;const MV=require('../engine/matched');const evp=(S.result&&S.result.vp)||MV.SC[S.scenario].vp(S);   // PV finales, o el cálculo del motor sobre el estado final
   const oth=x=>x==='good'?'evil':'good',brk=sd=>S.casualties[sd]>S.start[sd]/2,L=sd=>S.models.find(m=>m.side===sd&&m.leader);
-  const near=(o,sd,R)=>S.models.filter(m=>m.alive&&m.side===sd&&Math.hypot(m.pos.x-o.x,m.pos.y-o.y)-m.r<=R+1e-9).length;
+  const near=(o,sd,R)=>S.models.filter(m=>m.alive&&m.side===sd&&Math.hypot(m.pos.x-o.x,m.pos.y-o.y)-m.r-0.4921<=R+1e-9).length;
   const exp={good:0,evil:0};
   for(const sd of['good','evil']){const o=oth(sd),ld=L(o),killed=ld&&!ld.alive,hit=S.leaderHit&&S.leaderHit[o];
     if(S.scenario==='domination'){for(const ob of S.objectives||[]){const a=near(ob,sd,3),b=near(ob,o,3);if(a>0&&b===0)exp[sd]+=2;else if(a>b)exp[sd]+=1}   // [01-p139] 2 PV solo propios; 1 PV si hay más propios

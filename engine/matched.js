@@ -1,6 +1,8 @@
 'use strict';
 // Partida Igualada: bandas, Tiers, Líder, Puntos de Victoria y Escenarios [01-p130..p141; 05 Guía de Partida Igualada (prevalece)]
 const G=require('./geom');
+// Héroes que se compran en pareja [01-p131]: el jugador elige cuál es el capitán y el otro es su seguidor aunque sea Héroe. El primero paga ambos (Elladan y Elrohir 160 los dos; Mûrin y Drár 140 los dos)
+const PAIRS=[['Elladan','Elrohir'],['Murin','Drar']];const pairOf=(a,b)=>PAIRS.some(p=>p.includes(a)&&p.includes(b)&&a!==b);
 const FOLLOWERS={1:18,2:15,3:12,4:6,5:0};          // [01-p133]
 const other=s=>s==='good'?'evil':'good';
 // Valida un ejército: [{captain:Model, followers:[Model]}]. Devuelve lista de errores.
@@ -15,11 +17,15 @@ function validate(warbands,opts){opts=opts||{};const err=[];
       if(warbands.length>1)err.push('Thorin\'s Company: siempre es una única banda [doc10-p8]');
       all.push(...ms);continue}
     const max=(opts.maxFollowers&&opts.maxFollowers(w))||FOLLOWERS[w.captain.tier==null?3:w.captain.tier];if(w.followers.length>max)err.push(`${w.captain.name}: máximo ${max} seguidores por su Tier [01-p133]`);
-    for(const f of w.followers){if(f.hero&&!(w.captain.tier<5&&f.tier===5)&&!w.pair)err.push(`${f.name}: solo un Héroe por banda (capitán), salvo Independientes [01-p131/133]`)}
+    for(const f of w.followers){if(f.hero&&!(w.captain.tier<5&&f.tier===5)&&!w.pair&&!pairOf(w.captain.name,f.name))err.push(`${f.name}: solo un Héroe por banda (capitán), salvo Independientes [01-p131/133]`)}
     all.push(w.captain,...w.followers)}
+  for(const pr of PAIRS){const wbs=warbands.filter(w=>[w.captain,...(w.followers||[])].filter(Boolean).some(m=>pr.includes(m.name)));
+    for(const w of wbs){const ns=[w.captain,...(w.followers||[])].filter(Boolean).map(m=>m.name);if(!pr.every(n=>ns.includes(n)))err.push(`${pr[0]} y ${pr[1]} se compran juntos en la misma banda: uno es el capitán y el otro su seguidor [01-p131]`)}}
   if(opts.check)err.push(...opts.check(warbands));
   const warriors=all.filter(m=>!m.hero&&!m.noBowLimit&&!wbEx.has(m)&&!(opts.bowExempt&&opts.bowExempt(m))),bows=warriors.filter(m=>m.missile&&/bow/i.test(m.missile)).length;
   const lim=Math.ceil(warriors.length*(opts.bowFrac||1/3)-1e-9);if(bows>lim)err.push(`Límite de arcos: ${bows} > ${lim} [01-p132]`);   // un tercio, redondeando arriba
+  {const eng=all.filter(m=>m.siege&&m.engine!==false&&!m.siegeOf).length;   // [01-p132] un Motor de asedio por cada Héroe de Fortaleza o superior (el Veterano/Ingeniero del propio motor no cuenta)
+   const hs=all.filter(m=>m.hero&&!m.siegeOf&&!m.veteran&&!m.captain&&m.tier!=null&&m.tier<=3).length;if(eng>hs)err.push(`Motores de asedio: ${eng} > ${hs} Héroes de Fortaleza o superior [01-p132]`)}
   const names=all.filter(m=>m.named).map(m=>m.name);if(new Set(names).size!==names.length)err.push('Regla del Uno: solo un personaje con nombre repetido [01-p132]');
   const heroes=all.filter(m=>m.hero);if(!heroes.length&&!opts.noLeaderOk)err.push('El ejército necesita un líder [01-p134]');
   return err}
@@ -40,7 +46,8 @@ const leaderOf=(S,side)=>S.models.find(m=>m.side===side&&m.leader);
 const banners=(S,side)=>S.models.filter(m=>m.alive&&m.side===side&&m.banner).length;
 // ---- Escenarios ----
 const SC={};
-const inRange=(S,o,side)=>S.models.filter(m=>m.alive&&m.side===side&&G.dist(m.pos,o)-m.r<=3+1e-9).length;
+const OBJ_R=0.4921;   // [01-p17][01-p130] marcadores de Objetivo de 25 mm: se mide al borde más cercano del marcador
+const inRange=(S,o,side)=>S.models.filter(m=>m.alive&&m.side===side&&G.dist(m.pos,o)-m.r-OBJ_R<=3+1e-9).length;
 // Escenario 1 – Dominación [05-p12]
 SC.domination={name:'Dominación',turnEnd:S=>quarter(S,'good')||quarter(S,'evil'),
   vp(S){const v={good:0,evil:0};
@@ -57,7 +64,7 @@ SC.todeath={name:'¡A muerte!',turnEnd:S=>quarter(S,'good')||quarter(S,'evil'),
       const b=banners(S,s),bo=banners(S,o);if(b>0)v[s]+=bo===0?2:1;
       if(quarter(S,o))v[s]+=2}
     return v}};
-const within=(S,o,side,R)=>S.models.filter(m=>m.alive&&m.side===side&&G.dist(m.pos,o)-m.r<=R+1e-9).length;
+const within=(S,o,side,R)=>S.models.filter(m=>m.alive&&m.side===side&&G.dist(m.pos,o)-m.r-OBJ_R<=R+1e-9).length;
 // bloque común del líder y Ruptura con valores (herido, muerto, rota, rota y sin romper)
 function leaderBroken(S,v,lh,lk,bk,bkU){for(const s of ['good','evil']){const o=other(s),L=leaderOf(S,o);
   if(L&&!L.alive)v[s]+=lk;else if(S.leaderHit&&S.leaderHit[o])v[s]+=lh;
@@ -129,7 +136,7 @@ SC.contest={name:'Contienda de campeones',turnEnd:S=>quarter(S,'good')||quarter(
     return v}};
 // Escenario 9 – Capturar y controlar [05-p20]. S.objectives=[{x,y,owner:null|side}] ; se actualiza en la Fase Final
 SC.capture={name:'Capturar y controlar',turnEnd:S=>false,endsAfterBroken:true,
-  endPhase(S){for(const o of S.objectives||[]){const g=S.models.some(m=>m.alive&&m.side==='good'&&G.dist(m.pos,o)<=m.r+0.02),e=S.models.some(m=>m.alive&&m.side==='evil'&&G.dist(m.pos,o)<=m.r+0.02);
+  endPhase(S){for(const o of S.objectives||[]){const g=S.models.some(m=>m.alive&&m.side==='good'&&G.dist(m.pos,o)<=m.r+OBJ_R+0.02),e=S.models.some(m=>m.alive&&m.side==='evil'&&G.dist(m.pos,o)<=m.r+OBJ_R+0.02);
       if(g&&e)o.owner=null;else if(g)o.owner='good';else if(e)o.owner='evil'}},
   vp(S){const v={good:0,evil:0};for(const o of S.objectives||[])if(o.owner)v[o.owner]+=2;
     for(const s of ['good','evil']){const o=other(s),L=leaderOf(S,o);if((L&&!L.alive)||(S.leaderHit&&S.leaderHit[o]))v[s]+=1;if(broken(S,o))v[s]+=1}return v}};
@@ -277,4 +284,4 @@ function deploy(S,warbands,depth){const W=(S.board&&S.board.w)||48;let a,b;
 function winner(S){const sc=SC[S.scenario];if(!sc)return null;const v=sc.vp(S);
   const side=v.good>v.evil?'good':v.evil>v.good?'evil':'draw';
   return {side,vp:v,crushing:side!=='draw'&&v[side]>=2*v[other(side)]}}   // [01-p137] el doble o más = Victoria Aplastante
-module.exports={deploy,deployZone,zoneOfPublic:(S,p)=>zoneOf(S,p),reserveN,maelstrom,onKill,ownHalf,offBoard,validate,pickLeader,broken,quarter,leaderOf,banners,SC,winner,FOLLOWERS};
+module.exports={PAIRS,pairOf,deploy,deployZone,zoneOfPublic:(S,p)=>zoneOf(S,p),reserveN,maelstrom,onKill,ownHalf,offBoard,validate,pickLeader,broken,quarter,leaderOf,banners,SC,winner,FOLLOWERS};
