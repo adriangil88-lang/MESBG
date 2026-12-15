@@ -19,3 +19,8 @@ const inf=(id,side,x,y,o)=>E.mkModel(id,side,'i'+id,P(o||{}),x,y,{});
 {const m=mon(2,'evil',0,0,{S:6,W:3,D:5}),c=E.mkRider(1,'good','c',P({S:4,F:6}),0.984,0,{mount:{kind:'horse',P:{Mv:10,F:2,S:3,D:4,A:0,W:1,C:0}}});c.charged=true;
  assert.strictEqual(E.cavBonus({terrain:[],models:[m,c]},c),true);console.log('Ataque extra vs Monstruo ok')}
 console.log('monstruos ok');
+// Lanzar [01-p79-80]: el Arrojado sufre 1 impacto F3 por modelo atravesado + 1 F6 al final; los atravesados sufren 1 F3 y quedan Tumbados
+{const b=mon(1,'good',0,0,{S:8,D:5,W:6}),o=inf(2,'evil',1,0,{S:4,D:1,W:10}),A=inf(3,'evil',3,0,{S:4,D:1,W:10}),B=inf(4,'evil',5,0,{S:4,D:1,W:10});
+ const S=E.createGame({seed:1,models:[b,o,A,B],decider:(k,c,x)=>x[0]});seqRng(S,[3,6,6,6,6,6,6,6,6,6,6,6,6]);E.hurl(S,b,o);
+ assert.strictEqual(S.events.find(e=>e.e==='hurl').dist,6);assert.strictEqual(o.wounds,10-3,'2 impactos F3 + 1 F6');assert.strictEqual(A.wounds,9);assert.strictEqual(B.wounds,9);
+ assert(o.prone&&A.prone&&B.prone,'todos Tumbados');console.log('Lanzar: impactos exactos ok')}

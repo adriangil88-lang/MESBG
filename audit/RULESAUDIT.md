@@ -1,0 +1,114 @@
+# Oráculo de reglas MESBG (auditoría frase a frase)
+Ejecutar: `node audit/main_audit.js <partidas Hobbit> <semilla>` (env `RUNS=n` partidas del runner con 25 ejércitos, `NORUN=1` sin runner, `DUMP=1` muestra eventos, `TRACE=id`).
+Independiente del motor: recalcula desde el texto del reglamento (rulesapp/rules_manual.txt) lo que debía ocurrir y compara con los eventos.
+
+## Cubierto (bloques)
+- TAB-WOUND / WND-TABLE / WND-NEED / WND-RESULT / WND-IMPOSSIBLE [01-p41]: Tabla de Herir (100 casillas por fórmula independiente), dado + Might + bonos ≥ número requerido.
+- PRI-WIN [01-p22]: mayor tirada; empate → quien no tuvo Prioridad (excepto Previsión).
+- DUEL-RANGE/WIN [01-p44-45]: mejor dado, desempate por Pelea.
+- COU-SUM / COU-PASS [01-p53]: 2D6 + Valor ≥ 10.
+- SHT-HIT / SHT-RANGE / SHT-MOVEHALF [01-p37, p40, p88]: 6 siempre impacta, alcance de arcos, mover ≤ mitad.
+- MOV-LEN / MOV-MAX / MOV-OVERLAP / CHG-CONTACT / CZ-ENTER [01-p23-26]: recorrido, solapes, carga acaba en contacto, no entrar en ZC sin cargar (Trabado/Tumbado/Invisible no tienen ZC).
+- JLC-TABLE [01-p29-31] Saltar/Salto de hueco/Trepar; BACK-DIST/BACK-MOVED [01-p45]; CRAWL-DIST [01-p33]; FATE-4 [01-p76]; INV-WOUNDS/INV-RES/INV-POS (invariantes de estado).
+- Mutaciones probadas: Valor ≥11 → COU-PASS; invertir ganador del Duelo → DUEL-WIN.
+
+## Corregido por la auditoría
+- Las pruebas de carga del motor emitían eventos fantasma (ahora `S.spec`).
+- Eventos `wound`, `shootRoll`, `courage` no llevaban los datos de modificadores (Might, bonos, Valor prestado): añadidos.
+- Se dejó de aplicar el límite «objeto ligero mueve una vez» a objetos pesados con varios portadores.
+
+- Fase 2: corregido Infundir Miedo (Instill Fear) que se rompía con ReferenceError porque un comentario se tragaba el código de las tiradas (magic.js).
+
+- Fase 3: STK-* (un Golpe por Ataque, x2 contra Atrapado/Tumbado [01-p46-48], sin golpear aliados, Tumbado ganador no golpea), MIGHT-*, FATE con Might. Corregido: tras un Empujón (Bash) el objetivo Tumbado ahora cuenta como Atrapado (Golpes x2) en el mismo combate.
+- Fase 4: ITW-* En el Camino [01-p38] (el motor ahora informa umbral y Might), DUEL-TIE desempate 1-3 Malvados / 4-6 Buenos [01-p45] (mutación detectada), BACK-CONTACT [01-p45].
+- Fase 5: SHT-INTO-COMBAT/ENGAGED/PRONE/FRIEND [01-p37, p40]; CAST-*/RES-* Lanzar y Resistir [01-p95-96] (eventos con Might). El informe imprime la cobertura de eventos comprobados.
+- Limitación: las partidas del oráculo no tienen terreno ni muchos Héroes, así que Saltar/Trepar/Might tienen poca o ninguna cobertura real; falta añadir escenarios con terreno (siguiente fase).
+- Fase 6: partidas con terreno (muros bajos/altos, roca, bosques; `NOTERRAIN=1` lo desactiva). MOV-LEN detectó un fallo real: tras sacar 6 en Saltar/Trepar el motor colocaba al modelo en el destino completo aunque superase su Movimiento (teletransporte de hasta 15"). Corregido: se recorta el destino a su Movimiento restante [01-p29]; una carga que no llega con su Movimiento es ilegal.
+- Fase 7: MOV-DIFFICULT (terreno difícil cuenta doble [01-p26]; cubierto además por test/terrain.test.js) y TERROR-NOTEST (cargar a un modelo con Terror exige antes superar Valor [01-p108]). Sin violaciones.
+- Fase 8: DUEL-DICE-COUNT (un dado por Ataque, el motor informa los participantes), BRK-NOTBROKEN/BRK-ENGAGED Fuerza Rota [01-p55-56]. Descartado FIGHT-MEMBERS: esta edición usa Emparejamiento [01-p27], un modelo puede tocar enemigos de otro Combate.
+- AVISO de uso: con terreno las partidas del runner son lentas; si el `timeout` mata el proceso el informe sale parcial (aviso INTERRUMPIDO). Usar RUNS=3 y timeout >= 560 s, con salida a fichero. Las ejecuciones de las fases 6-8 que acabaron sin salida no cuentan como limpias; se repitieron (b171, b181).
+
+## Pendiente de auditar (siguientes fases)
+terreno difícil, Hacerse a un lado, número de Golpes (Ataques, Trabado ×2), combate múltiple y Apoyo, barreras, Disparo contra combate, En el Camino, Héroes (Might/Will/Fate), Magia, Monstruos, Caballería, Terror, Fuerza rota y victoria, escenarios, habilidades de héroes/ejércitos (por doc).
+
+## Fase 9 (barreras, caídas)
+- Nuevos bloques: FALL-HITS/FALL-H/FALL-PRONE [01-p32] (impactos F3 = 1 + 1" extra sobre su altura; Tumbado), BAR-ITW/BAR-ITW-DEF [01-p49] (el atacante que vence sobre una barrera hace «En medio» en cada Golpe; el defensor no).
+- Bug real corregido: tras un 6 en Saltar/Trepar con movimiento insuficiente el destino se recortaba sin contar el terreno difícil doble [01-p26] (MOV-DIFFICULT). Ahora el recorte usa el coste real.
+- Ejecución limpia: RUNS=3 sem. 977 (0 violaciones, sin INTERRUMPIDO); tests y estrés 6/6 verdes.
+- PENDIENTE GRANDE: el Salto de hueco (Leap, p30) NO existe en el motor: el mapa no modela huecos/abismos (leapTest=0). Requiere terreno «hueco» + prueba de Salto + caída.
+- Siguen sin cubrir: escenarios y victoria, Caballería/Monstruos, habilidades por héroe/ejército, Poder, Terror.
+
+## Fase 10 (Salto de hueco)
+- El motor ya tenía 'gap'; el mapa de auditoría no lo generaba. Ahora sí (2 huecos): leapTest cobertura 12-23.
+- Corregido: el hueco debe caber en el Movimiento máximo (LEAP-REACH), se gasta su ancho, aterriza al otro lado (antes quedaba pegado al borde) y al caer sufre daño según la profundidad [01-p30-32].
+- Nuevos bloques LEAP-WIDTH (≤2×altura) y LEAP-REACH. Dos ejecuciones completas (sem. 977 y 978): 0 violaciones.
+
+## Fase 11 (Poder, Destino)
+- El Poder tenía cobertura 0: la IA gastaba todo en Acciones Heroicas antes de poder impulsar tiradas. El oráculo ahora reserva Poder (decider) → might=9-24 eventos, 0 violaciones (MIGHT-SPENT/LEFT/MAX).
+- Falso positivo del oráculo corregido: Arkenstone da Destino con 3+ [doc10-p19].
+- Ejecución completa sem. 991: 0 violaciones, sin INTERRUMPIDO; tests y estrés verdes.
+- Sin cubrir aún: escenarios y victoria, Caballería/Monstruos, habilidades por héroe/ejército, Terror.
+
+## Fase 12 (Puntos de Victoria de escenarios)
+- BUG REAL corregido (engine/matched.js, leaderBroken): al estar Roto el enemigo, los PV por tener la propia fuerza sin romper estaban invertidos (daba 3 PV con la propia Rota y 1 con la propia entera). Afectaba a los escenarios que usan el bloque común (Mantener el terreno, Señores de la batalla, Reconocimiento, Aferrar, Reliquia, Niebla, Campamento, etc.). Regla: 1 PV; 3 PV (o el valor de cada escenario) si la propia no está Rota. Test de regresión: test/vp.test.js.
+- Oráculo: VP-DOMINATION y VP-HOLDGROUND recalculan los PV (objetivos a 3"/6", 3/5/7, líder herido/muerto, Rotura) desde el texto. Cobertura vp=2 en partidas completas (los escenarios acaban casi siempre por límite de turnos).
+- Sin verificar aún los PV de escenarios 4-12 y los de los libros de ejército (usan el mismo bloque, ya corregido), Caballería/Monstruos, Terror, habilidades por héroe/ejército.
+
+## Fase 13 (PV escenarios 4-12)
+- Leídos frase a frase los PV de los escenarios 4-12 contra engine/matched.js. Otros dos bugs reales corregidos: Combate a la luz de la luna (Rota enemiga: 3 PV; 5 si la propia no está Rota — estaba invertido) y Contienda de campeones (1 PV; 2 si la propia no está Rota — invertido). Niebla, Campamento, Reliquia, Señores, Reconocimiento, Aferrar y Capturar estaban bien tras el arreglo de la fase 12.
+- test/vp.test.js: tabla de PV por Rotura de los 12 escenarios. Ejecución completa sem. 997: 0 violaciones.
+- Pendiente: Caballería/Monstruos, Terror, habilidades por héroe/ejército; escenarios de libros de ejército (13-18) y condiciones de fin.
+
+## Fase 14 (Caballería, Terror)
+- Leídas p58-62 frase a frase. Bug real corregido: un modelo de Caballería derribado (Bash, Barge, hechizos, etc.) debía sufrir automáticamente «Derribado» de la tabla del Jinete Arrojado [01-p60]; solo ocurría en 3 hechizos. Ahora lo hace knockProne centralmente (y los hechizos no lo duplican). Test en cavalry.test.js.
+- Ya correctos: x4 en terreno difícil, sin bonos de carga en terreno difícil, mejor característica jinete/montura, montura separada (Valor; automática si A o C =0), fallo de Salto/Salto de hueco → D6 (1 = Jinete Arrojado).
+- Oráculo: MOV-DIFFICULT-CAV (x4), TERROR-FAILMOVE (tras fallar Terror no se carga ese turno); cobertura terrorFail=2 (EVILARMY='Mordor|Angmar|Moria'). 0 violaciones, sin INTERRUMPIDO.
+- Nuevas variables: GOODARMY/EVILARMY (regex) para forzar ejércitos.
+- Pendiente: Monstruos (p76+), habilidades por héroe/ejército, libros de ejército 13-18.
+
+## Fase 15 (Monstruos: Lanzar, Empujar, Bestias de guerra)
+- Leídas p79-82. Lanzar (D3 + diferencia de Fuerza, F3 por modelo atravesado, F6 final, bloqueo por Fuerza ≥6 u obstáculo), Empujar (retroceso 3", D6") e Inamovible/Fuerza Irresistible de las Bestias de guerra coinciden con el motor. Nuevo test exacto de impactos del Lanzar (monster.test.js).
+- Oráculo: HURL-D3/HURL-DIST/HURL-STR y BARGE-D6 (cobertura 0: ningún ejército con monstruos eligió Poder Brutal en las partidas; la IA los usa poco con estos ejércitos). Pendiente: forzar Poder Brutal en el decider.
+
+## Fase 16 (Monstruos reales, Rota al inicio de turno)
+- BUG GRAVE corregido: isMonster solo miraba m.monster, que ningún ejército real fijaba (solo los tests). Trolls, Fell Beasts, etc. NUNCA usaban Poder Brutal (Desgarrar, Arrojar, Empujar…) ni los hooks de Monstruo. Ahora isMonster también reconoce la palabra clave 'Monster'. Cobertura tras el arreglo: brutal=76, hurl=48, barge=14 en 40 partidas, 0 violaciones.
+- Bestias de guerra: ya no usan Poder Brutal salvo los de su perfil [01-p81] (oráculo BRUTAL-WARBEAST).
+- Rota: ahora se decide AL COMIENZO DEL TURNO [01-p55] (S.brkAtTurn); antes las bajas durante la Fase de Movimiento del rival forzaban pruebas el mismo turno.
+- Oráculo: Empujar permite retroceso de 3" (BACK-DIST/BACK-MOVED). Ambigüedad documentada [01-p62]: modelos inertes (Jinete Arrojado) no tiran dados en el Duelo.
+- Pendiente: habilidades por héroe/ejército y escenarios de libros 13-18.
+
+## Fase 17 (flags de tests vs ejércitos reales; habilidades sin conectar)
+- audit/flags.js: ensambla los 25+25 ejércitos y valida invariantes palabra clave→bandera (Hero/Cavalry/War Beast/Siege/mount). Resultado: solo el Carro Khandish (tripulación con 'Cavalry' sin m.cav: esperado). Tras el fallo de isMonster no hay más flags de tests sin fijar.
+- audit/unimpl.js: habilidades del catálogo cuyo nombre no aparece en el motor (39 nombres). La mayoría están implementadas por otro nombre (Mantened firmes 12" por regex, Tough Hide→opción, Doom! Doom!→drums.js, Carro…). REALES sin conectar y corregidas: Armas Envenenadas de Serpent Guard/Serpent Rider/Suladân (Poisoned Spear/War Spear/Sword → repetir 1s al herir [01-p107]) y Nervios de acero de los Watchers of Kârna (+2 Valor al cargar contra Terror; +2 Valor frente a Espadas de los Muertos [02-p202]). Test: test/abil17.test.js.
+- Pendiente de revisar a mano: Stable Platform, Battle Platform (Howdah fuera del límite de arcos), Defensive Bulwark (texto del catálogo ambiguo: «1-4 debe golpear al jinete»), escenarios de libros 13-18, habilidades por héroe frase a frase.
+
+## Fase 18
+- Implementado: Pall of Darkness (Señor de las Sombras: 1 Voluntad al inicio del Movimiento; disparos contra él o a 6" solo impactan con 6 hasta la fase Final) y The Lord of the Rings (Sauron: 1 Voluntad gratis por turno, `freeWillSrc`). Test en `test/abil17.test.js`.
+- Bug real: Crushing Blow (Troll) atravesaba modelos ya en contacto → solape de peanas. Ahora el movimiento normal decide.
+- Oráculo: `courageBoost` (Valor superado con Voluntad) cuenta como prueba pasada ante Terror.
+- Pendiente: Merry y Pippin sobre Treebeard; Stable/Battle Platform; Defensive Bulwark; escenarios libros 13–18.
+
+## Fase 19
+- Implementado: opción Merry & Pippin de Treebeard (Lanzar Piedras 8" F1 aun tras mover, sin -1; pasajeros no son objetivo). Pendiente: desmontar/volver a montar.
+- Pendiente: Stable/Battle Platform, Defensive Bulwark, héroes uno a uno, escenarios libros 13–18.
+
+## Fase 20
+- Stable Platform (Carro Khandish): el jinete dispara el arco tras mover entero (canShoot). Test en abil17.
+- Verificados sin cambios: Battle Platform (noBowLimit en Howdah), Defensive Bulwark (En medio 5+ jinete, Golpear 5+: `crewHit`/`chariotInTheWay`).
+- Pendiente: héroes uno a uno contra catálogo, escenarios libros 13–18, desmontar Merry y Pippin.
+
+## Fase 21
+- Escenarios 13–18 [05-p25..p30] releídos frase a frase contra `engine/matched.js` (VP, fin de partida, tabla Maelstrom 1–6): sin discrepancias.
+- Habilidades de `audit/unimpl.js` con nombre propio (Théoden, Gwaihir, Durburz, Suladân, Thrydan, Imrahil, Arvedui, Celeborn, Rey de los Muertos, Wild Warg Chieftain): implementadas en `armybonus.js` tabla `SF` (rango/beneficiarios de Stand Fast!). Sin cambios.
+- Pendiente: Merry y Pippin desmontar; revisión héroe a héroe del resto del catálogo (cobertura parcial por oráculo).
+
+## Fase 22 (cierre de esta tanda)
+- Verificadas contra su texto del catálogo y ya implementadas (sin cambios): Voice of Curunír, The Palantír, Whoever Strikes me shall be Accursed, The Ring of Durin, The Honour of Lamedon, Destroying the Drum / Doom! Doom! (drums.js), Chariot Charge / The Chariot and Magic, Stand Fast! de héroes.
+- Limitaciones conocidas: Merry y Pippin no pueden desmontar; Tambor destruido/perdido no se puede recoger (el reglamento tampoco lo permite); popup previo a acciones automáticas y tablas antes de tirar no completos en la UI; Dados de duelo de modelos inertes (ambigüedad).
+- Estado: tests, stress y oráculo (RUNS=3) sin violaciones. Nada publicado ni subido desde el commit 1b0472e.
+
+## Fase 23 (limitaciones resueltas a petición del usuario)
+- **Merry y Pippin (Treebeard, [02-p95])**: ahora son dos modelos Pasajeros reales (`passengers`, `riding`): no son objetivo de disparos ni ataques (`enemies()` los excluye), lanzan piedras con su F y alcance sin -1 por mover Treebeard, pueden desmontar al inicio de su Movimiento (decisión `mpDismount`) y volver a montar al entrar en contacto de peana (`mpRemount`). Si Treebeard muere, son lanzados (Tabla de Jinete Arrojado, regla de Pasajeros [01-p112]). Test en `test/abil17.test.js`.
+- **Dados de duelo de modelos inertes ([01-p62])**: el texto de «Se levanta del polvo» solo veta mover, disparar, Golpear y Poderes; el Duelo no está en la lista, y con 1 «lucha como un modelo Tumbado». Los jinetes arrojados (1-5) tiran sus dados de Duelo (`thrownInert`); no Golpean. Oráculo adaptado (evento `thrownRider`).
+- **Interfaz: avisos y tiradas**: cada acción automática del motor (Golpe Aplastante, Avance Implacable, Maldito, Retirada, Terror…) y cada tirada (herir, disparo, En medio, Valor, Destino, Duelo, Poderes, tabla de Jinete Arrojado…) se anuncia al jugador humano con un popup arrastrable: explicación + tabla (fila Fuerza/Defensa en Herir) + número a sacar; el botón «Tirar» hace rodar los dados y muestra el resultado; después «OK». Mecánica: `S.announce` (engine/game.js `emit`) → Pending `ack` (ui/runner.js) → `presentAck` (ui/app.js); filtros en `ui/announce.js`. Opción `cfg.avisos=false` los desactiva. Test: `test/ui_ack.test.js`.
+- Limitación restante: el resultado de la tirada ya está determinado por la semilla cuando se muestra la tabla (el motor es determinista y se repite desde el principio en cada decisión); el jugador no puede alterarlo, solo verlo rodar.

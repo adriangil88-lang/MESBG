@@ -42,8 +42,8 @@ function moveTest(S,m,kind){let r=S.rng.d6();let res;const sr=m.sr||{};
 function fallDamage(S,m,drop,hit){const H=m.height||1;if(m.cav&&m.mount){ // [01-p59] la montura recibe los impactos de F3
     if(drop<=H+1e-9)return 0;const hits=1+Math.floor(drop-H+1e-9);for(let i=0;i<hits;i++)hit(S,m,3,'mount');return hits}
   m.prone=true;S.emit({e:'fall',id:m.id,drop},'01-p32');
-  if(drop<=H+1e-9)return 0;const hits=1+Math.floor(drop-H+1e-9);
-  for(let i=0;i<hits&&m.alive;i++)hit(S,m,3);return hits}
+  if(drop<=H+1e-9){S.emit({e:'fallDmg',id:m.id,drop,H,done:0,died:false},'01-p32');return 0}const hits=1+Math.floor(drop-H+1e-9);
+  let done=0;for(let i=0;i<hits&&m.alive;i++){hit(S,m,3);done++}S.emit({e:'fallDmg',id:m.id,drop,H,done,died:!m.alive},'01-p32');return hits}
 // [01-p33/34] Tumbado: gatear 1", levantarse cuesta la mitad del Movimiento
 function standUp(S,m){if(!m.prone)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=false;m.moved+=cost;m.stoodUp=true;S.emit({e:'standUp',id:m.id},'01-p34');return true}
 function lieDown(S,m){if(m.prone||m.stoodUp)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=true;m.moved+=cost;m.laidDown=true;S.emit({e:'lieDown',id:m.id},'01-p34');return true}

@@ -19,7 +19,7 @@ function install(H){
   const rangeOf=(c,pw,m)=>{const d=POW[pw.name];return (pw.range||d.range||12)+(c&&pw.name==='Aura of Command'?6:0)};
   // Punto de Voluntad gratuito 1/turno: Staff of Power, Lady of Lothlórien, Shipwright's Power [doc10-p66], Wise Council (Elrond con Lindir a 6") [doc10-p66]
   function freeWillSrc(S,m){if(!m.sr||m.ladyTurn===S.turn)return false;
-    if(m.sr['Lady of Lothlorien']||m.sr['Staff of Power']||m.sr["Shipwright's Power"]||m.sr['Wyrmtongue'])return true;
+    if(m.sr['Lady of Lothlorien']||m.sr['The Lord of the Rings']||m.sr['Staff of Power']||m.sr["Shipwright's Power"]||m.sr['Wyrmtongue'])return true;
     if(m.sr['Foresight of the Eldar']&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Wise Council']&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=6+1e-9))return true;return false}
   const free=(m,S)=>(m.resistBonus||0)+((S&&m.sr&&m.sr['Blood of Numenor']&&!(m.sr['Resistant to Magic'])&&S.models.some(o=>o.alive&&o!==m&&o.side===m.side&&/^(Elendil|Isildur|Anarion|Anárion)/i.test(o.name||'')&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=6+1e-9))?1:0)+((m.sr&&(m.sr['Resistant to Magic']||m.sr['Helm of the Dragon Emperor']))?1:0)+((S&&!(m.sr&&m.sr['Resistant to Magic'])&&(m.kw||[]).includes('Eagle')&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Master of Birds']&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=12+1e-9))?1:0)   // Master of Birds [doc10-p79]: Águilas a 12" de Radagast son Resistentes a la Magia
   +((S&&!(m.sr&&m.sr['Resistant to Magic'])&&(m.kw||[]).includes('Rivendell')&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Song to Elbereth']&&Math.hypot(o.pos.x-m.pos.x,o.pos.y-m.pos.y)-o.r-m.r<=6+1e-9))?1:0);   // Song to Elbereth [doc10-p66]: Rivendell a 6" de Lindir ganan Resistente a la Magia
@@ -38,8 +38,8 @@ function install(H){
     if(n>0&&best<castRoll&&tgt.sr&&tgt.sr['Lord of the Istari']&&S.decide('istariReroll',{model:tgt,S},[true,false])){   // Señor de los Istari: repite un dado al Resistir
       let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice)+(tgt.fortifyBonus?1:0);S.emit({e:'istariReroll',id:tgt.id,dice:dice.slice()},'doc10-p85')}
     let ok=n>0&&best>=castRoll;
-    if(!ok&&tgt.hero&&n>0){const sp=mightBoost(S,tgt,'resistir',castRoll-best);if(sp){ok=true}}
-    S.emit({e:'resist',id:tgt.id,castRoll,spend,free:freeDice,dice,ok},'01-p96');
+    let rmb=0;if(!ok&&tgt.hero&&n>0){const sp=mightBoost(S,tgt,'resistir',castRoll-best);if(sp){ok=true;rmb=sp}}
+    S.emit({e:'resist',id:tgt.id,castRoll,spend,free:freeDice,dice,ok,best,mightBonus:rmb},'01-p96');
     if(!ok&&tgt.sr&&tgt.sr.Steadfast){let r=S.rng.d6();if(r<2&&tgt.hero){const sp=mightBoost(S,tgt,'steadfast',2-r);if(sp)r+=sp}ok=r>=2;S.emit({e:'steadfast',id:tgt.id,dice:r,ok},'doc10-bofur')}   // Bofur: Steadfast, despues de Resistir
     return ok}
   const hasLOS=(S,a,b)=>require('./los').los(S,a,b);
@@ -93,9 +93,10 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
         if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}
         t.transfixed=true;t.transfixHalf=ch;if(cz&&WBd(cz)===t){cz.transfixed=true;cz.transfixHalf=ch;S.emit({e:'chariotFrozen',id:cz.id},'02-p193')}break}
       case 'Command/Compel':if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}{const cz=chariotOf(S,t);if(cz&&WBd(cz)===t&&H.commandMove)H.commandMove(S,m,cz)}if(H.commandMove)H.commandMove(S,m,t);t.transfixed=true;t.transfixHalf=ch;if(!t.warBeast)t.compelled=true;break;   // [06-p41] las Bestias de Guerra no son obligadas a moverse por poderes
-      case 'Instill Fear':for(const x of tgts){if(!x.alive)continue;if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43] const d1=S.rng.d6(),d2=S.rng.d6();let tot=d1+d2+x.P.C;if(ch){const d3=S.rng.d6();tot=d1+d2+d3-Math.max(d1,d2,d3)+x.P.C}
+      case 'Instill Fear':for(const x of tgts){if(!x.alive)continue;if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43]
+          const d1=S.rng.d6(),d2=S.rng.d6();let tot=d1+d2+x.P.C;if(ch){const d3=S.rng.d6();tot=d1+d2+d3-Math.max(d1,d2,d3)+x.P.C}
           const ok=tot>=10;S.emit({e:'courage',id:x.id,total:tot,pass:ok,why:'Infundir Miedo'},'01-p100');if(!ok){x.fled=true}}break;
-      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;H.knockProne(S,x);if(x.cav&&x.mount)thrownRider(S,x,1);else{if(ch)hit3(S,x,2)}}break;
+      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);else{if(ch)hit3(S,x,2)}}break;
       case 'Strengthen Will':if(t.sr&&t.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(m.name))break;t.will+=ch?Math.ceil(S.rng.d6()/2):1;break;
       case 'Renew':{t.wounds=Math.min(t.P0.W,t.wounds+(ch?Math.ceil(S.rng.d6()/2):1));break}
       case 'Refreshing Song':{t.wounds=ch?t.P0.W:Math.min(t.P0.W,t.wounds+1);t.might=Math.min(t.P0.M||0,t.might+1);t.will=Math.min(t.P0.Wi||0,t.will+1);t.fate=Math.min(t.P0.Fa||0,t.fate+1);
@@ -111,7 +112,7 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
       case 'Fury':m.furyOn=true;if(m.sr&&m.sr['Master of the Dark Wild'])m.furyAny=['Bat','Spider','Warg'];if(m.sr&&m.sr['Spider-kin'])m.furyKw=['Spider'];break;   // Drûzhag [02-p157]: él y Bat/Spider/Warg; Ashrâk: Fury (Spider)
       case 'Protection of the Valar':for(const x of tgts)x.noMagic=true;break
       case 'Terrifying Aura':m.terrorAura=true;m.tAuraCh=!!ch;break;
-      case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;H.knockProne(S,x);if(x.cav&&x.mount)thrownRider(S,x,1);
+      case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);
           const water=(S.terrain||[]).some(f=>f.kind==='water'&&Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<=f.r+x.r);hit3(S,x,ch?(water?9:3):(water?8:2))}break;
       case 'Enrage Beast':{const n=ch?3:2;for(const k of ['F','A','S','C'])t.P[k]+=n;t.enraged=true;break}
       case 'Collapse Rocks':{hit(S,t,5);if(ch){for(const o of S.models.filter(o=>o.alive&&o!==t&&Math.hypot(o.pos.x-t.pos.x,o.pos.y-t.pos.y)-o.r-t.r<=2+1e-9))hit(S,o,5)}break}
@@ -122,13 +123,14 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
           else if(k==='missile')t.missile=null;else if(k==='banner')t.banner=false}
         if(ch)hit3(S,t,6);break}
       case 'Your Staff Is Broken':if(!(t.sr&&(t.sr['Metal Gauntlets']||t.sr['Strangler'])))t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false});if(ch)hit3(S,t,7);break
-      case 'Tremor':for(const x of tgts){if(!x.alive)continue;H.knockProne(S,x);if(x.cav&&x.mount)thrownRider(S,x,1);hit3(S,x,6)}break}
+      case 'Tremor':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);hit3(S,x,6)}break}
     S.emit({e:'powerEffect',id:m.id,power:name,target:t&&t.id},'01-p97')}
   function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}
   function cast0(S,m,ch,channelled){ // ch = opción elegida {pw,target|targets}
     const pw=ch.pw;m.castThisTurn=true;const tg=ch.targets||[ch.target];
     const opts=[];for(let i=1;i<=m.will;i++)opts.push(i);
-    const free=!!pw.free;if(free)pw.used=true;const spend=free?0:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1);m.will-=spend;   // [01-p95] cuántos puntos antes de tirarif(spend>=1&&m.sr&&freeWillSrc(S,m)){m.ladyTurn=S.turn;m.will++;S.emit({e:'ladyOfLothlorien',id:m.id},'doc10-p86')}   // La Dama de Lothlórien: un punto de Voluntad por turno gratis
+    const free=!!pw.free;if(free)pw.used=true;const spend=free?0:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1);m.will-=spend;   // [01-p95] cuántos puntos antes de tirar
+    if(spend>=1&&m.sr&&freeWillSrc(S,m)){m.ladyTurn=S.turn;m.will++;S.emit({e:'ladyOfLothlorien',id:m.id},'doc10-p86')}   // La Dama de Lothlórien: un punto de Voluntad por turno gratis
     if(S.scenarioHooks&&S.scenarioHooks.castCheck&&S.scenarioHooks.castCheck(S,m)){const r=S.rng.d6();S.emit({e:'staffRoll',id:m.id,dice:r},'doc10-p156');if(r<=2)return true}   // Radagast's Staff: con 1-2 el Poder no se lanza y la Voluntad se pierde
     const necroFree=spend>=1&&/^The Necromancer of Dol Guldur/i.test(m.name||'')&&require('./armybonus').has(S,m,'necroFreeWill')?1:0;   // «His Spirit has lost none of its potency» [doc10-p108]: +1 punto de Voluntad gratis en la tirada
     const dice=[];let best=0;for(let i=0;i<spend+necroFree;i++){const r=S.rng.d6();dice.push(r);best=Math.max(best,r)}
@@ -140,8 +142,8 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
     // Assault on Lothlorien — Dark Magics: repetir cualquier número de D6 de la tirada de Lanzamiento (decide el jugador) [16-p98]
     if(!ok&&require('./armybonus').legionCastReroll(S,m)&&S.decide('darkMagics',{model:m,pw,dice:dice.slice(),S},[false,true])){
       for(let i=0;i<dice.length;i++)if(dice[i]<pw.cast)dice[i]=S.rng.d6();best=Math.max(...dice);ok=best>=pw.cast;S.emit({e:'castReroll',id:m.id,dice:dice.slice(),ok},'16-dark-magics')}
-    if(!ok&&m.hero){const sp=mightBoost(S,m,'lanzar',pw.cast-best);if(sp){ok=true;best=pw.cast}}
-    S.emit({e:'cast',id:m.id,power:pw.name,cast:pw.cast,dice,ok,spend,targets:tg.map(x=>x.id)},'01-p95');
+    let cmb=0;if(!ok&&m.hero){const sp=mightBoost(S,m,'lanzar',pw.cast-best);if(sp){ok=true;best=pw.cast;cmb=sp}}
+    S.emit({e:'cast',id:m.id,power:pw.name,cast:pw.cast,dice,ok,spend,mightBonus:cmb,targets:tg.map(x=>x.id)},'01-p95');
     if(ok)for(const u of S.models)if(u.alive&&u!==m&&u.leechTurn===S.turn&&u.will<u.P0.Wi&&G.dist(u.pos,m.pos)-u.r-m.r<=6+1e-9){u.will++;S.emit({e:'arcanaLeechGain',id:u.id,from:m.id},'02-p142')}   // The Undying [02-p142]
     if(m.sr&&m.sr['Sorcerous Adept']&&dice.includes(6)&&m.will<m.P0.Wi){m.will++;S.emit({e:'sorcerousAdept',id:m.id},'doc16-p74')}   // recupera 1 Voluntad (se aplica al lanzar, antes de resolver el efecto; el efecto no usa Voluntad)
     if(m.sr&&m.sr['Powers of Nature']&&dice.includes(6)&&spend>0){m.will=Math.min(m.P0.Wi,m.will+spend);S.emit({e:'powersOfNature',id:m.id,back:spend},'02-p84')}   // la Voluntad gastada vuelve con un 6 natural

@@ -41,8 +41,9 @@ function build(rt,cfg){
   const decider=(kind,ctx,o)=>{const side=sideOf(S,kind,ctx);
     if(side===hs&&o.length>1){const i=hi++;if(i<log.length)return o[Math.min(log[i],o.length-1)];throw new Pending({kind,ctx,options:o,side,index:i})}
     if(o.length===1)return o[0];const d=decs[side]||decs[hs==='good'?'evil':'good'];return d(kind,Object.assign({S},ctx),o)};
-  S=rt.E.createGame({seed:cfg.seed,models,turnLimit:cfg.turns||8,decider});
-  forces.good.install(S);forces.evil.install(S);
+  S=rt.E.createGame({seed:cfg.seed,models,turnLimit:cfg.turns||8,decider,log:cfg.onEvent});
+  if(hs&&cfg.avisos!==false){const AN=require('./announce');S.announce=ev=>{if(!AN.wants(ev))return;const i=hi++;if(i<log.length)return;throw new Pending({kind:'ack',ctx:{ev},options:[true],side:hs,index:i})}}   // aviso con OK (acción automática) o tirada con tabla
+  forces.good.install(S);forces.evil.install(S);if(cfg.onStart)cfg.onStart(S);
   const sc=SCN[cfg.scenario||'libre'];
   if(sc){S.scenario=sc;S.objectives=OBJ(sc).map(o=>Object.assign({},o));const SCm=rt.M.SC[sc];
     for(const side of['good','evil']){const h=models.find(m=>m.side===side&&m.hero);if(h)h.leader=true}

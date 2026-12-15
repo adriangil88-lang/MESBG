@@ -126,6 +126,7 @@ function applyNamed(m,name,e){const k=norm(name);const ab=(e.abilities||[]).find
     case /^crownofmorgul/.test(k):m.P.A=3;m.P0.A=3;m.sr['Crown of Morgul']=true;return true;   // Rey Brujo [02-p114]: Ataque 3 y repite un dado al Lanzar
     case /^royalstandardofrohan/.test(k):m.banner='Royal Standard of Rohan';m.sr['Royal Standard of Rohan']=true;return true;   // Gamling [02-p68]
     case /^additionalelvenmadesword/.test(k):m.P.A=3;m.P0.A=3;m.P.F=7;m.P0.F=7;m.sr.Bladelord=true;m.extraSword=true;return true;   // Thranduil [doc10-p72]: Ataques 3, Pelea 7 y Bladelord
+    case /^merrypippin$/.test(k):m.merryPippinOpt=true;return true;   // [02-p95] los dos Hobbits se crean como modelos pasajeros al ensamblar la fuerza (assembleForce)
     case k==='orcrist':Object.assign(m.weapon,{kind:'sword',grip:'hh',elven:true});m.sr.Bane=['Orc','Goblin','Uruk-hai'];m.sr.Terror=['Goblin','Orc','Uruk-hai'];m.sr.Orcrist=true;return true;   // Orcrist [doc10-p9]: espada élfica de mano y media; Bane de Orcos/Trasgos/Uruk-hai y Terror contra ellos
     case k==='armourofgondolin':m.P.D+=require('./wargear').armourBonus('heavy',null);m.P0.D=m.P.D;on();return true;                  // armadura pesada; sin Poder Brutal de Monstruos
     case k==='crownofmorgul':m.P.A=3;m.P0.A=3;on();return true;                                                                       // Ataques 3; repetir un dado al Lanzar/Resistir (pendiente en magic)
@@ -418,6 +419,8 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
       const ch=build(E,id++,side,'Khandish Chariot',0,0,{army,warband:wi});ch.r=2;ch.noCount=true;ch.pos={x:0,y:0};ch.face=0;ch.sr=Object.assign(ch.sr||{},{'Monstrous Charge':true,'Large War Machine':true});
       m.inHowdah=true;m.chariotCrew=ch.id;ch.warBeast={chariot:'khandish',hits:2,str:4,crew:[m],driverFights:true,crewHit:5};
       if((u.options||[]).some(o=>/^Khandish Chariot/i.test(o))){m.pts+=0}models.push(ch)}
+    if(m.merryPippinOpt){   // Merry & Pippin sobre Treebeard [02-p95]: Pasajeros; no son objetivo de disparos ni ataques; Lanzar Piedras con su F y alcance sin -1; pueden desmontar y volver a montar
+      m.passengers=[];for(const nm of ['Meriadoc Brandybuck','Peregrin Took']){const h=build(E,id++,side,nm,0,0,{army:'Fangorn',warband:wi});h.pts=0;h.passenger=true;h.riding=true;h.inHowdah=true;h.beastId=m.id;h.pos={x:0,y:0};m.passengers.push(h);models.push(h)}}
     if(/Drummers \(75 pts/i.test(u.name||'')){   // Tambores de Moria [02-p165/p166]: 2 Tamborileros + Tambor (Objeto Pesado que lleva el segundo modelo)
       const bs=/Blackshield/i.test(u.name),d2=build(E,id++,side,u.name,0,0,{army,warband:wi});d2.pts=0;d2.hero=false;
       const dr={id:'drum'+m.id,heavy:true,drum:true,kind:bs?'blackshield':'goblin',range:bs?12:18,wounds:3,def:10,destroyed:false,holder:d2,side,startPlay:false};

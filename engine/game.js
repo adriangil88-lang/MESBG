@@ -23,7 +23,7 @@ function createGame({seed=1,models=[],decider,log=null,turnLimit=12,goodFirst=fa
   for(const o of models)if(o.sr&&o.sr['War Leader of the North'])for(const w of models)if(w.side===o.side&&w.army===o.army&&w.kw&&w.kw.includes('Orc')&&/^(Orc Captain|Orc Warrior|Warg Rider)/i.test(w.name||'')){const h=w.sr.Hatred;const l=Array.isArray(h)?h:(typeof h==='string'?[h]:[]);if(!l.includes('Elf'))w.sr=Object.assign({},w.sr,{Hatred:l.concat('Elf')})}
   // [06-p42] Luz Cegadora ilumina a quien la lanza y a todo modelo a 12" de él; un muro u otro terreno que tape todo el modelo corta la luz
   S.isLit=x=>!!(x.blinding||S.models.some(b=>b.alive&&b.blinding&&b!==x&&G.gap(b,x)<=12+1e-9&&LOS.los(S,b,x)));
-  S.emit=(e,rule)=>{const ev=Object.assign({turn:S.turn,phase:S.phase,rule},e);S.events.push(ev);if(log)log(ev)};
+  S.emit=(e,rule)=>{if(S.spec>0)return;const ev=Object.assign({turn:S.turn,phase:S.phase,rule},e);S.events.push(ev);if(log)log(ev);if(S.announce)S.announce(ev)};   // la interfaz puede avisar al jugador humano antes de seguir [ui/announce.js]
   return S;
 }
 // [01-p63] un modelo de Caballería usa la mejor Lucha, Fuerza y Ataques entre jinete y montura (puede mezclarlas)
@@ -70,9 +70,11 @@ const ABL=require('./abilities');const SP=require('./special');const WB=require(
 function knockProne(S,m){if(m.warBeast||m.siege||m.charge||(m.sr&&m.sr['Immovable Object']))return false;   // Smaug [doc10-p129]: nunca Derribado ni movido contra su voluntad
      // [06-p45] una Máquina de asedio nunca cae Tumbada
      // [01-p82] Objeto Inamovible
-  if(m.sr&&m.sr['Unyielding Combat Stance']){const r=S.rng.d6();S.emit({e:'unyielding',id:m.id,dice:r,ok:r>=4},'01-p108');if(r>=4)return false}m.prone=true;return true}
+  if(m.sr&&m.sr['Unyielding Combat Stance']){const r=S.rng.d6();S.emit({e:'unyielding',id:m.id,dice:r,ok:r>=4},'01-p108');if(r>=4)return false}m.prone=true;
+  if(m.cav&&m.mount&&!m.inThrow){m.inThrow=true;try{thrownRider(S,m,1)}finally{m.inThrow=false}}   // [01-p60] un Jinete Derribado sufre automáticamente «Derribado» de la tabla del Jinete Arrojado
+  return true}
 const alive=(S,side)=>S.models.filter(m=>m.alive&&(!side||m.side===side));
-const enemies=(S,m)=>S.models.filter(n=>n.alive&&n.side!==m.side);
+const enemies=(S,m)=>S.models.filter(n=>n.alive&&n.side!==m.side&&!n.riding);   // los Pasajeros de Treebeard no pueden ser objetivo de disparos ni ataques [02-p95]
 const other=side=>side==='good'?'evil':'good';
 // ---- Estado de combate ----
 // [01-p26] un modelo trabado en combate = en contacto de peana con un enemigo
@@ -175,8 +177,9 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
   for(const gb of S.models)if(gb.alive&&gb!==m&&gb.side!==m.side&&gb.sr&&gb.sr['River-daughter']&&Math.hypot(dest.x-gb.pos.x,dest.y-gb.pos.y)-gb.r-m.r<=3+1e-9)return{ok:false,why:'Zona de Control de Goldberry [02-p113]'};   // nadie entra en su Zona de Control salvo permiso de su jugador
   // Crushing Blow [doc10-p102]: al entrar en contacto de peana con otro modelo le inflige un impacto F10; si lo mata sigue su movimiento, si no se detiene
   if(!crushDone&&!chargeTarget&&m.sr&&m.sr['Crushing Blow']&&!m.prone&&!isEngaged(S,m)){let g=0,acc=0;
-    while(g++<8){const A=m.pos,dx=dest.x-A.x,dy=dest.y-A.y,L=Math.hypot(dx,dy);if(L<1e-6)break;const ux=dx/L,uy=dy/L;let best=null;
-      for(const n of S.models){if(n===m||!n.alive||n.charge||n.siege&&false)continue;const rx=n.pos.x-A.x,ry=n.pos.y-A.y,t=rx*ux+ry*uy,perp=Math.abs(rx*uy-ry*ux),R=m.r+n.r;if(t<=0||perp>=R-1e-6||G.touching(m,n))continue;const dc=t-Math.sqrt(R*R-perp*perp);if(dc<=1e-6||dc>L+1e-9)continue;if(!best||dc<best.dc)best={n,dc}}
+    let blockedTouch=false;while(g++<8){blockedTouch=false;const A=m.pos,dx=dest.x-A.x,dy=dest.y-A.y,L=Math.hypot(dx,dy);if(L<1e-6)break;const ux=dx/L,uy=dy/L;let best=null;
+      for(const n of S.models){if(n===m||!n.alive||n.charge||n.siege&&false)continue;const rx=n.pos.x-A.x,ry=n.pos.y-A.y,t=rx*ux+ry*uy,perp=Math.abs(rx*uy-ry*ux),R=m.r+n.r;if(t<=0||perp>=R-1e-6)continue;if(G.touching(m,n)){blockedTouch=true;continue}const dc=t-Math.sqrt(R*R-perp*perp);if(dc<=1e-6||dc>L+1e-9)continue;if(!best||dc<best.dc)best={n,dc}}
+      if(blockedTouch&&(!best||true))break;   // ya en contacto con un modelo que está en su trayectoria: no puede atravesarlo; el movimiento normal decide (rodea o se rechaza)
       if(!best)break;if(best.dc>m.moveAllow-m.moved+1e-9)break;
       const pre=new Set(S.models.filter(x=>x!==m&&x.alive&&G.touching(m,x)).map(x=>x.id));
       m.pos={x:A.x+ux*best.dc,y:A.y+uy*best.dc};m.moved+=best.dc;acc+=best.dc;crushingBlow(S,m,pre);
@@ -198,8 +201,9 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
   if(!sp)return{ok:false,why:'sin camino'};
   if(flying&&woodAt(dest))return{ok:false,why:'Volar: no puede acabar en un bosque [01-p105]'};
   let cost=sp.length+(flying?0:TR.difficultExtra(S,m,sp.path)); // [01-p27] terreno difícil cuenta doble
-  const cross=flying?null:TR.firstCrossing(S,sp.path);let endOverride=null,stopMove=false;
+  const cross=flying?null:TR.firstCrossing(S,sp.path);if(cross&&cross.f.type==='gap')cost+=cross.f.width;   // cruzar el hueco también gasta Movimientolet endOverride=null,stopMove=false;
   if(cost>allow+1e-9&&!cross)return{ok:false,why:'demasiado lejos'};
+  if(cost>allow+1e-9&&chargeTarget)return{ok:false,why:'demasiado lejos'};   // una carga debe llegar al contacto con su Movimiento [01-p25]
   // destino válido: no solapar peanas
   for(const n of S.models){if(!n.alive||n===m)continue;const d=Math.hypot(dest.x-n.pos.x,dest.y-n.pos.y);
     if(d<m.r+n.r-1e-6){if(!(chargeTarget&&n===chargeTarget&&d>=m.r+n.r-0.02))return{ok:false,why:'solapa peana'}}}
@@ -224,17 +228,24 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
       if(kind==='climb'&&m.cavalry)return{ok:false,why:'caballería no trepa [01-p31]'};
       const before=Math.hypot(cross.x-start.x,cross.y-start.y);
       if(before>allow+1e-9)return{ok:false,why:'demasiado lejos'};
+      if(kind==='leap'&&before+cross.f.width>allow+1e-9)return{ok:false,why:'el hueco no cabe en su Movimiento [01-p30]'};
+      if(kind==='leap')S.emit({e:'leapAttempt',id:m.id,width:cross.f.width,H:m.height||1,before,allow},'01-p30');
       const r=TR.moveTest(S,m,kind);m.jumped=true;
       const dx=sp.path[cross.i+1].x-sp.path[cross.i].x,dy=sp.path[cross.i+1].y-sp.path[cross.i].y,L=Math.hypot(dx,dy)||1;
       if((r.res==='fail'||r.res==='fall')&&m.cav){const q=S.rng.d6();S.emit({e:'cavThrowCheck',dice:q},'01-p59');if(q===1)thrownRider(S,m,1)} // [01-p59] 1: Jinete Arrojado (Derribado)
       if(r.res==='fail'||r.res==='fall'){ // se queda antes del obstáculo y termina su movimiento
         const back=m.r+0.01;m.pos={x:cross.x-dx/L*back,y:cross.y-dy/L*back};m.moved=m.moveAllow;
-        if(r.res==='fall'&&kind!=='jump')TR.fallDamage(S,m,0,fallHit);
+        if(r.res==='fall'&&kind!=='jump')TR.fallDamage(S,m,kind==='leap'?(cross.f.depth||0):0,fallHit);   // [01-p30] cae al fondo del hueco
         S.emit({e:'moveFailed',id:m.id},'01-p29');return{ok:true,used:before,failed:true}}
       if(r.res==='ok'){ // cruza y no puede mover más
-        const over=m.r+0.01;m.pos={x:cross.x+dx/L*over,y:cross.y+dy/L*over};m.moved=m.moveAllow;
+        const over=m.r+0.01+(cross.f.type==='gap'?cross.f.width:0);m.pos={x:cross.x+dx/L*over,y:cross.y+dy/L*over};m.moved=m.moveAllow;   // [01-p30] aterriza al otro lado del hueco
         return{ok:true,used:before}}
-      cost=Math.min(cost,allow)} // 6: puede seguir hasta su Movimiento
+      if(cost>allow+1e-9){   // 6: sigue solo hasta el final de su Movimiento [01-p29]: se recorta el destino sobre el camino
+        let rem=allow;const pts=sp.path;let end=pts[pts.length-1];
+        const segCost=(a,b,t)=>{const q={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};return{q,c:Math.hypot(q.x-a.x,q.y-a.y)+(flying?0:TR.difficultExtra(S,m,[a,q]))}};   // [01-p26] el terreno difícil cuenta doble también al recortar
+        for(let i=0;i+1<pts.length;i++){const full=segCost(pts[i],pts[i+1],1);if(rem<=full.c+1e-12){let lo=0,hi=1;for(let k=0;k<40;k++){const mid=(lo+hi)/2;if(segCost(pts[i],pts[i+1],mid).c<=rem)lo=mid;else hi=mid}end=segCost(pts[i],pts[i+1],lo).q;break}rem-=full.c}
+        dest={x:end.x,y:end.y};cost=allow}
+      else cost=Math.min(cost,allow)} // 6: puede seguir hasta su Movimiento
     else if(cost>allow+1e-9)return{ok:false,why:'demasiado lejos'};
   }
   if(m.sr&&m.sr.Fly&&!flying&&woodAt(dest))m.inWood=true;
@@ -255,8 +266,8 @@ function legalCharges(S,m){const res=[];if(m.noChargeTurn===S.turn||m.noCharge||
   const spots=(S.terrain&&S.terrain.some(BR.isBarrier))?BR.chargeSpots(S,m,n).map(x=>x.p):[];
   for(const p of spots.concat(chargePoints(m,n).slice(0,4))){const probe=JSON.parse(JSON.stringify({pos:m.pos}));const sv={pos:m.pos,moved:m.moved};
     // prueba sin efectos
-    const saved={pos:{...m.pos},moved:m.moved,charged:m.charged};const r=tryMove(S,m,p,{chargeTarget:n});
-    m.pos=saved.pos;m.moved=saved.moved;m.charged=saved.charged;S.events.pop();
+    const saved={pos:{...m.pos},moved:m.moved,charged:m.charged};S.spec=(S.spec||0)+1;let r;try{r=tryMove(S,m,p,{chargeTarget:n})}finally{S.spec--}   // prueba sin efectos ni eventos
+    m.pos=saved.pos;m.moved=saved.moved;m.charged=saved.charged;
     if(r.ok){res.push({target:n,dest:p,len:r.used});break}}}
   return res}
 
@@ -313,7 +324,7 @@ function reavers(S){mirrorInit(S);wormCheck(S);for(const m of S.models.filter(x=
     const ch=legalCharges(S,m);let act=null;
     if(en.length){const d0=G.gap(m,en[0]);const tied=ch.filter(c=>Math.abs(G.gap(m,c.target)-d0)<1e-6);if(tied.length)act=S.decide('reaverTarget',{model:m,S},tied.map(c=>({kind:'charge',target:c.target,dest:c.dest})))}
     if(!act){const fr=S.models.filter(x=>x.alive&&x!==m&&x.side===m.side&&!x.inert).sort((u,v)=>G.dist(m.pos,u.pos)-G.dist(m.pos,v.pos))[0];
-      if(fr){const A=m.moveAllow-m.moved;if(G.gap(m,fr)<=A+0.05){for(const p of chargePoints(m,fr).slice(0,16)){const sv={pos:{...m.pos},moved:m.moved,charged:m.charged};const r=tryMove(S,m,p,{chargeTarget:fr});m.pos=sv.pos;m.moved=sv.moved;m.charged=sv.charged;S.events.pop();if(r.ok){act={kind:'charge',target:fr,dest:p};break}}}}}
+      if(fr){const A=m.moveAllow-m.moved;if(G.gap(m,fr)<=A+0.05){for(const p of chargePoints(m,fr).slice(0,16)){const sv={pos:{...m.pos},moved:m.moved,charged:m.charged};S.spec=(S.spec||0)+1;let r;try{r=tryMove(S,m,p,{chargeTarget:fr})}finally{S.spec--}m.pos=sv.pos;m.moved=sv.moved;m.charged=sv.charged;if(r.ok){act={kind:'charge',target:fr,dest:p};break}}}}}
     if(!act&&en.length){const mv=moveOptions0(S,m).filter(x=>x.kind==='move'&&x.dest);if(mv.length){const T=en[0];mv.sort((u,v)=>Math.hypot(u.dest.x-T.pos.x,u.dest.y-T.pos.y)-Math.hypot(v.dest.x-T.pos.x,v.dest.y-T.pos.y));act=mv[0]}}
     if(act){if(act.kind==='charge'&&act.target.side===m.side){act.target.moveForgone=true;act.target.moved=act.target.moveAllow}applyMoveAction(S,m,act)}
     m.moveForgone=true;m.moved=m.moveAllow}}
@@ -407,6 +418,8 @@ function progenyStart(S,only){for(const q of S.models.filter(x=>x.alive&&x.hero&
 function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=false;
   S.phase='move';DR.snapshot(S);ABL.loremaster(S);miasmatic(S);swapWithMe(S);ABL.combatSynergy(S);if(S.scenario==='camp'&&S.camp)for(const m of S.models){const c=S.camp[m.side];m.campStart=!!(c&&G.dist(m.pos,c.c)+m.r<=c.r+1e-9)}   // [05-p24] al inicio del turno
   for(const m of S.models){const keep=m.barAtt&&m.alive&&S.models.some(n=>n.alive&&n.side!==m.side&&BR.defends(S,m,n));m.moved=0;m.charged=false;m.jumped=false;if(!keep)m.barAtt=false}
+  for(const sl of S.models.filter(x=>x.alive&&x.sr&&x.sr['Pall of Darkness']&&x.will>0&&!x.inert)){   // Pall of Darkness (The Shadow Lord): al inicio de la fase de Movimiento, antes de declarar Acciones Heroicas, gasta 1 Voluntad
+    if(S.decide('pallOfDarkness',{model:sl,S},[true,false])){sl.will--;S.pall={id:sl.id,turn:S.turn};S.emit({e:'pallOfDarkness',id:sl.id,left:sl.will},'doc10-pall')}}
   ABL.lookToSunStart(S);   // [doc15-p89]
   progenyStart(S);
   const order=[S.priority,other(S.priority)];
@@ -417,6 +430,7 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
       x.moveAllow=x.P.Mv+((x.cav||(x.sr&&x.sr.Fly))?5:3);x.noCharge=true}S.emit({e:'warDrum',id:d.id},'01-p90')}}
   runHeroicMoves(S,decl0);
   for(const side of order){
+    syncPass(S);for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&p.riding&&!p.inert&&S.decide('mpDismount',{model:p,carrier:t,S},[false,true]))dismountPass(S,t,p,false);   // «Should they dismount...» [02-p95]
     const pending=alive(S,side).filter(m=>!(S.scenarioHooks&&S.scenarioHooks.cannotMove&&S.scenarioHooks.cannotMove(S,m))&&!m.moveForgone&&!m.inert&&!m.inHowdah&&!m.siege&&!m.charge);   // [01-p81] la tripulación se mueve con la Bestia
     // Fuerza rota: cada modelo prueba Valor al inicio de su movimiento [01-p55]
     brokenTests(S,side);
@@ -444,6 +458,7 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
         const q=S.rng.d6();S.emit({e:'rappel',id:c.id,dice:q},'02-p199');
         if(q===1){fallHit(S,c,3);if(!c.alive)continue}
         const ang=S.rng.d6()/6*Math.PI*2;b.warBeast.crew=b.warBeast.crew.filter(x=>x!==c);c.inHowdah=false;c.beastId=null;c.pos={x:b.pos.x+Math.cos(ang)*(b.r+c.r),y:b.pos.y+Math.sin(ang)*(b.r+c.r)}}}
+    for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&!p.riding&&!p.inert&&p.moved>1e-9&&!isEngaged(S,p)&&G.touching(p,t)&&S.decide('mpRemount',{model:p,carrier:t,S},[false,true])){p.riding=true;p.inHowdah=true;p.beastId=t.id;p.pos={x:t.pos.x,y:t.pos.y};S.emit({e:'passengerMount',id:p.id,on:t.id},'02-p95')}   // vuelven a montar al entrar en contacto de peana
     secondBreakfast(S,side);
     if(S.scenario){const sc1=require('./matched').SC[S.scenario];if(sc1&&sc1.afterMove)sc1.afterMove(S,side)}   // [05-p25] fin de la Fase de Movimiento del bando
   }
@@ -561,7 +576,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
   if(a.kind==='charge'&&m.traitorHidden)revealTraitor(S,m,'carga');
   if(a.kind==='charge'){ // [01-p108] Terror: antes de mover, prueba de Valor; si falla no se mueve en todo el turno
     const t=a.target;if(t&&t.invisible&&!m.ringOpp){const pen=-Math.floor(Math.max(0,G.gap(m,t)));if(!courageTest(S,m,'cargar contra invisible',pen,true)){(m.noChgInv=m.noChgInv||new Set()).add(t.id);S.emit({e:'invisibleChargeFail',id:m.id},'06-p41');return}}   // [06-p41] solo no lo localiza: sigue su turno, pero no puede volver a intentar cargarlo   // [01-p91] -1 por cada 1"
-    if(t&&!m.cmdMove&&m.rampageTurn!==S.turn&&!(S.scenarioHooks&&S.scenarioHooks.courageToChargeSauron&&S.scenarioHooks.courageToChargeSauron(S,m,t))&&(SP.terrorFor(S,m,t)||SP.auraTerror(S,t))){S.c3d=!!(t.terrorAura&&t.tAuraCh);const _ok=courageTest(S,m,'terror',(m.sr&&m.sr['Boldest of the Bold'])?2:0);S.c3d=false;if(!_ok){m.moveForgone=true;m.moved=m.moveAllow;S.emit({e:'terrorFail',id:m.id},'01-p108');return}}
+    if(t&&!m.cmdMove&&m.rampageTurn!==S.turn&&!(S.scenarioHooks&&S.scenarioHooks.courageToChargeSauron&&S.scenarioHooks.courageToChargeSauron(S,m,t))&&(SP.terrorFor(S,m,t)||SP.auraTerror(S,t))){S.c3d=!!(t.terrorAura&&t.tAuraCh);const _ok=courageTest(S,m,'terror',((m.sr&&m.sr['Boldest of the Bold'])?2:0)+((m.sr&&m.sr['Steely Nerve'])?2:0));/* Nervios de acero [02-p202]: +2 al cargar contra Terror */S.c3d=false;if(!_ok){m.moveForgone=true;m.moved=m.moveAllow;S.emit({e:'terrorFail',id:m.id},'01-p108');return}}
     // [01-p89] Arma arrojadiza al cargar: se detiene a 1" del objetivo, la lanza (sin -1 por mover) y luego completa la carga si sobrevive
     const mw=m.missile&&T.MISSILE[m.missile];
     if(t&&mw&&mw.type==='thrown'&&!m.fired&&!m.prone&&S.decide('throwOnCharge',{model:m,target:t,S},[false,true])){
@@ -577,12 +592,12 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
 // impacto de caída F3 sobre el modelo o su montura [01-p32/p59]
 function fallHit(S,m,str,part){if(part==='mount'){hurt(S,m,'mount','caída');return}if(rollToWound(S,str,m.P.D,{victim:m}))inflictWound(S,m,'caída')}
 // ---- Caballería ---- [01-p58..p63]
-const isMonster=m=>!!m.monster;
+const isMonster=m=>!!m.monster||(m.kw||[]).includes('Monster');   // [01-p76] los Monstruos se identifican por su palabra clave
 function inDifficult(S,m){if(m.sr&&m.sr['Hunt Master']&&m.cav)return false;return (S.terrain||[]).some(f=>f.type==='difficult'&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r)}
 // [01-p60] Montura separada: Valor inmediato; los caballos/ponis (C o A = 0) huyen sin tirar; si pasa, se sustituye por montura sin jinete
 function separatedMount(S,m){const u=m.mount;if(!u)return;
   const auto=!u.P.C||!u.P.A;let stays=false;
-  if(!auto){const d1=S.rng.d6(),d2=S.rng.d6();stays=d1+d2+u.P.C>=10;S.emit({e:'courage',id:m.id,mount:true,dice:[d1,d2],total:d1+d2+u.P.C,pass:stays,why:'montura separada'},'01-p60')}
+  if(!auto){const d1=S.rng.d6(),d2=S.rng.d6();stays=d1+d2+u.P.C>=10;S.emit({e:'courage',id:m.id,mount:true,dice:[d1,d2],C:u.P.C,total:d1+d2+u.P.C,pass:stays,why:'montura separada'},'01-p60')}
   else S.emit({e:'mountFlees',id:m.id,auto:true},'01-p60');
   if(u.hero&&u.name==='The White Warg'){stays=true;S.emit({e:'ragingBeast',id:m.id},'doc10-p95')}   // Raging Beast: pasa automáticamente su prueba de Valor para quedarse
   if(stays){const P=Object.assign({},u.P);const n=mkModel(S.models.length+1000+(S.spawn=(S.spawn||0)+1),m.side,u.name,P,m.pos.x,m.pos.y,{});n.sepMount=true;n.moveAllow=0;if(u.hero&&u.name==='The White Warg'){n.hero=true;n.kw=['Warg','Infantry','Hero'];n.sr=Object.assign({},n.sr,{'Fell Sight':true,Terror:true,'Raging Beast':true});const st=m.dstore;n.might=st?st.wg.might:u.P.M;n.will=st?st.wg.will:u.P.Wi;n.fate=st?st.wg.fate:u.P.Fa}   // Unión Mortal se rompe: cada uno conserva su reserva
@@ -592,11 +607,16 @@ n.base=m.base;n.r=m.r;n.wounds=u.wounds;S.models.push(n);S.emit({e:'mountStays',
 function dismountedDrop(S,m){if(!(m.sr&&m.sr['Khandish Dismounted']))return;   // Khandish Horseman [02-p192]: desmontado suelta el arco o el hacha de mano y media (a elección)
   const o=[];if(m.missile)o.push('bow');if(m.weapon&&m.weapon.grip==='hh')o.push('axe');if(!o.length)return;const c=o.length>1?S.decide('dismountDrop',{model:m,S},o):o[0];
   if(c==='bow')m.missile=null;else m.weapon=Object.assign({},m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'dismountDrop',id:m.id,dropped:c},'02-p192')}
+// Merry & Pippin sobre Treebeard [02-p95] (Pasajeros [01-p112]): no son objetivo ni luchan; disparan Lanzar Piedras con su F y alcance sin -1; pueden desmontar y volver a montar
+function syncPass(S){for(const t of S.models)if(t.passengers)for(const p of t.passengers)if(p.riding&&p.alive)p.pos={x:t.pos.x,y:t.pos.y}}
+function passengerThrown(S,p){const r=S.rng.d6();S.emit({e:'thrownRider',id:p.id,dice:r,passenger:true},'01-p112');if(r===6)return;p.inert=true;p.thrownInert=true;if(r===1){p.prone=true;if(rollToWound(S,3,p.P.D,{victim:p}))inflictWound(S,p,'Jinete Arrojado')}}
+function dismountPass(S,t,p,thrown){const a=S.rng.d6()/6*Math.PI*2;p.riding=false;p.inHowdah=false;p.beastId=null;p.pos={x:t.pos.x+Math.cos(a)*(t.r+p.r),y:t.pos.y+Math.sin(a)*(t.r+p.r)};S.emit({e:'passengerDismount',id:p.id,from:t.id,thrown:!!thrown},'02-p95');if(thrown)passengerThrown(S,p)}
+function releasePassengers(S,t){for(const p of t.passengers||[])if(p.alive&&p.riding)dismountPass(S,t,p,true)}   // «Si el jinete es muerto, el pasajero es lanzado» [01-p112]
 function thrownRider(S,m,forced){const r=forced||S.rng.d6();S.emit({e:'thrownRider',id:m.id,dice:r},'01-p62');
   const mountAlive=m.mount&&m.mount.wounds>0;const mc=m.mount;
   m.cav=false;m.cavalry=false;m.P.Mv=m.riderMv;m.P0.Mv=m.riderMv;m.moveAllow=Math.min(m.moveAllow,m.riderMv);dismountedDrop(S,m);
   if(r===6){/* Salta a la acción: se sustituye por Infantería sin más penalización */}
-  else{m.inert=true;
+  else{m.inert=true;m.thrownInert=true;   // [01-p62] «no puede hacer nada más» (mover, disparar, Golpear, Poderes): el Duelo no está en la lista; con 1 «lucha como un modelo Tumbado»
     if(r===1){m.prone=true;for(let i=0;i<1&&m.alive;i++){if(rollToWound(S,3,m.P.D,{victim:m}))inflictWound(S,m,'Jinete Arrojado')}}} // 1 impacto de F3
   if(mountAlive){m.mount=mc;S.emit({e:'separate',id:m.id},'01-p60');const keep=m.mount;m.mount=keep;separatedMount(S,m);m.mount=null}else m.mount=null}
 // golpe sobre jinete o montura
@@ -637,14 +657,14 @@ function strikeAttack0(S,wm,tgt,n,itw){
       if(r>=need){const cs=CH.crew(tgt);let c=cs.length>1?S.decide('strikeCrew',{model:wm,S,target:tgt},cs):cs[0];
         if(need>4)c=S.decide('strikeCrew',{model:wm,S,target:tgt},[cs[0],null]);   // Khand [02-p193]: con 5+ PUEDE golpear al jinete (a elección); si no, el Carro
         if(c){tgt._csk=true;try{strikeAttack(S,wm,c,1,itw)}finally{tgt._csk=false}continue}}}   // IH: con 4+ el Golpe alcanza a la tripulación (a elección del atacante) [doc10-p33]
-    if(itw&&!(wm.sr&&wm.sr['Supreme Agility'])){let q=S.rng.d6(),pass=q>=itw;if(!pass&&wm.hero){const sp=mightBoost(S,wm,'enmedio',itw-q);if(sp)pass=true}
-      S.emit({e:'inTheWay',id:tgt.id,dice:q,pass,barrier:true},'01-p38');if(!pass)continue}
+    if(itw&&!(wm.sr&&wm.sr['Supreme Agility'])){let q=S.rng.d6(),pass=q>=itw;let mb=0;if(!pass&&wm.hero){const sp=mightBoost(S,wm,'enmedio',itw-q);if(sp){pass=true;mb=sp}}
+      S.emit({e:'inTheWay',id:tgt.id,dice:q,pass,barrier:true,need:itw,mightBonus:mb},'01-p38');if(!pass)continue}
     const wmod=SP.woundMods(wm,part==='mount'?{kw:[],sr:{}}:tgt,tgt.prone||!!tgt.trappedNow);   // [06-p42] Odio (Hombre) no vale contra la montura
     const ctx={by:wm,cap:(wm.sr&&wm.sr['I am the Master']&&tgt.hero&&wm.wonFight)?3:0,victim:part==='mount'?{}:tgt,plus:woundPlus(wm,S)+wmod.plus+((eowynNear(S,wm)&&S.theodenMark[wm.side].slayer===tgt)?1:0)+AB.legionPlus(S,wm,tgt)+ABL.woundPlus(S,wm,tgt),rr1:wm.rr1Aura||AB.legionRr1(S,wm,tgt)||ABL.rr1(S,wm,tgt)||((wm.sstrike==='feint'||wm.sstrike==='stab')&&wm.wonFight)||wmod.rr1||AB.rr1Wound(S,wm)||AB.mordorActive(S,wm)||AB.fiefRr1(S,wm),rrAll:wmod.rrAll||!!(wm.sr&&wm.sr['Noldorin Daggers'])||eowynNear(S,wm)||!!(wm.poisonedMelee&&S.models.some(b=>b.alive&&b.side===wm.side&&b.masterTurn===S.turn&&G.dist(b.pos,wm.pos)-b.r-wm.r<=6+1e-9))||!!(wm.sr&&wm.sr['Reckless Charge']&&wm.charged)||!!(wm.sr&&wm.sr['Against all Odds']&&(tgt.hero||isMonster(tgt)))||ABL.rrAll(S,wm,tgt)||!!(wm.sr&&wm.sr['A Score to Settle']&&/^Azog/i.test(tgt.name||''))||!!(S.scenarioHooks&&S.scenarioHooks.woundReroll&&S.scenarioHooks.woundReroll(S,wm)),defDrop:part==='mount'?0:((tgt.defDrop||0)-(tgt.defMod||0))};
     let str=wm.bladewrath||(fx(wm).S+(wm.sr&&wm.sr['Glamdring']&&!wm.weaponLost?1:0)+(wm.sr&&wm.sr['Sting+1']?1:0)+((wm.sstrike==='piercing'&&wm.wonFight)?1:0)+AB.chargeStr(S,wm));   // [01-p97] Filo Cólera fija la Fuerza
     if(wm.thrElk&&wm.mount&&wm.charged&&!wm.bladewrath)str=5;   // Thranduil sobre su Alce: si carga, sus Golpes son de Fuerza 5 [doc10-p72]
     let def=defOf(tgt,part,S);if(wm.sr&&wm.sr['Piercing Talons']&&wm.charged&&(wm.chargedAt===tgt.id||tgt.charged))def=Math.max(1,def-2);   // Garras Perforantes [doc10-p103]: -2 a la Defensa del cargado y de quien contracargue
-    if(wmod.defUsesC)def=part==='mount'&&tgt.mount?tgt.mount.P.C||def:tgt.P.C;   // [01-p104] Enemigos Ancestrales
+    if(wmod.defUsesC)def=part==='mount'&&tgt.mount?tgt.mount.P.C||def:tgt.P.C+((tgt.sr&&tgt.sr['Steely Nerve'])?2:0);   // Nervios de acero [02-p202]: +2 al Valor frente a Espadas de los Muertos   // [01-p104] Enemigos Ancestrales
     const wok=rollToWound(S,str,def,ctx);
     if(!wok&&part==='rider'&&tgt.sr&&tgt.sr['Riding Dagger']&&wm.hero&&wm.alive&&G.dist(wm.pos,tgt.pos)-wm.r-tgt.r<=0.05&&!wm._rdg){   // Sharku [02-p174]: Golpe de Fuerza 4 inmediato contra el Héroe que falla
       wm._rdg=true;try{S.emit({e:'ridingDagger',id:tgt.id,target:wm.id},'02-p174');if(rollToWound(S,4,defOf(wm,'rider',S),{by:tgt,victim:wm}))inflictWound(S,wm,'Riding Dagger',tgt,1)}finally{wm._rdg=false}}
@@ -695,7 +715,7 @@ function barge(S,mon,enemiesIn){
 // Fuegos [doc10-p126]: la Hoguera (S.campfire={x,y,r}) y otros fuegos de escenario (S.fires)
 const allFires=S=>[].concat(S.campfire?[S.campfire]:[],S.fires||[]);
 function firesNear(S,m){return allFires(S).filter(f=>Math.hypot(f.x-m.pos.x,f.y-m.pos.y)-m.r-(f.r||0.5)<=6+1e-9)}
-function brutalOptions(S,mon,losers){const o=[null];if(mon.brutalUsed||mon.inert)return o;
+function brutalOptions(S,mon,losers){const o=[null];if(mon.brutalUsed||mon.inert||mon.warBeast)return o;   // [01-p81] las Bestias de guerra no usan Ataques de Poder Brutal salvo que su perfil lo diga
   const adj=losers.filter(l=>l.alive&&engagedWith(S,mon).includes(l)&&!(l.sr&&l.sr['Armour of Gondolin']));const noRH=l=>!!(l.sr&&l.sr['Iron Shield']);   // Iron Shield [02-p108]: ni Rend ni Arrojar   // Armour of Gondolin [doc10-p63]: los Monstruos no pueden elegirlo como objetivo de Ataques de Poder Brutal
   for(const l of adj){if(mon.sr&&mon.sr['Crushing Strength'])o.push({type:'crush',target:l});if(!noRH(l))o.push({type:'rend',target:l});if(l.P.S<mon.P.S&&!l.warBeast&&!noRH(l))o.push({type:'hurl',target:l})}
   // Trolls de El Hobbit [doc10-p125-127]
@@ -773,7 +793,7 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
   const horn=(S.models.some(x=>x.alive&&x.side===m.side&&x.horn&&!x.paralysed)||TW.horn(S,m)?1:0)+((m.kw||[]).includes('Rohan')&&S.models.some(x=>x.alive&&x.side===m.side&&x.horn&&!x.paralysed&&x.sr&&x.sr['The Horn of the Hammerhand'])?1:0)-TW.hornPenalty(S,m)+SP.courageMod(S,m)+extra+AB.courageBonus(S,m)+DR.courage(S,m); // [01-p90] cuerno de guerra: +1 Valor a toda la fuerza
   const dkC=((m.sr&&m.sr['For the Dark Lord!']&&m.P.C<6&&S.models.some(x=>x.alive&&x.side===m.side&&(x.kw||[]).includes('Ringwraith')))?6-m.P.C:0)+((m.sr&&m.sr['Strength of Body, Strength of Will'])?Math.max(0,m.wounds)-m.P.C:0);   // Capitán de la Guardia Negra [02]
   let tot=d1+d2+borrowedC(S,m)+dkC+horn;let pass=tot>=10;S._lastCourage={id:m.id,tot,pass};
-  S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why},'01-p54');
+  S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C,mod:tot-d1-d2-m.P.C,total:tot,pass,why},'01-p54');
   if(pass&&m.hero)for(const gk of S.models.filter(x=>x.alive&&x.side!==m.side&&x.sr&&x.sr['Riches Beyond Renown']&&x.will>0&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){   // Golden King [02-p196]: gasta Voluntad para bajar el Valor del Héroe tras ver la tirada
     const need=tot-10+1;if(need<=gk.will&&S.decide('richesBeyondRenown',{model:gk,target:m,need,S},[false,true])){gk.will-=need;tot-=need;pass=false;S._lastCourage={id:m.id,tot,pass};S.emit({e:'richesBeyondRenown',id:gk.id,target:m.id,spent:need},'02-p196');break}}
   if(!pass&&(m.kw||[]).includes('Dwarf')&&S.models.some(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Shieldbearer Lead']&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+dkC+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'02-habilidad')}   // Shieldbearer: Dwarf a 12" repiten Valor fallado
@@ -792,7 +812,7 @@ function isBroken(S,side){ // [01-p55] punto de ruptura = mitad de los modelos i
   const ov=AB.brokenOverride(S,side);if(ov){if(ov.never)return false;if(ov.always)return true;if(ov.fraction)return S.casualties[side]>=ov.fraction*S.start[side]-1e-9}   // [02] Bonus de ejército
   const bp=S.start[side]/2;return S.casualties[side]>bp}
 function brokenTests(S,side){
-  if(!isBroken(S,side))return;
+  if(!(S.brkAtTurn?S.brkAtTurn[side]:isBroken(S,side)))return;   // [01-p55] «al comienzo de cualquier turno»: las bajas del propio turno no cuentan hasta el siguiente
   const list=alive(S,side).filter(m=>!isEngaged(S,m)&&!m.paralysed);   // [06-p42] Paralizado no prueba Valor ni da ¡Aguantad!
   const heroes=list.filter(m=>m.hero),warriors=list.filter(m=>!m.hero);
   const passedHero=[];
@@ -826,7 +846,7 @@ function removeModel(S,m,why){if(!m.alive)return;if(/^Saruman/i.test(m.name||'')
   if(m.sr&&m.sr['One Final Blow']&&S.curFight&&S.curFight.includes(m)){for(const f of engagedWith(S,m).filter(x=>x.alive&&x.side!==m.side))hit3(S,f,4),S.emit({e:'oneFinalBlow',id:m.id,target:f.id},'02-p89')}   // Haldir [02-p89]: al morir en combate, un Golpe F4 a cada enemigo Trabado
   if(/^Kili the Dwarf, Champion of Erebor|^Kili the Dwarf Champion of Erebor/i.test(m.name||'')){for(const t of S.models.filter(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Vengeful Fury']&&!x.vengeful)){t.vengeful=true;t.P.S=5;t.P0.S=5;t.P.D=4;t.P0.D=4;S.emit({e:'vengefulFury',id:t.id},'doc10-p74')}}   // Tauriel: Kili muere → F5 y D4 el resto de la batalla
 if(/^(Sigrid|Tilda)\b/i.test(m.name||'')){for(const b of S.models.filter(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Something to Fight for'])){b.rageOn=true;b.rageQ=b.rageQ||[];if(m._lastBy&&m._lastBy.alive&&m._lastBy.side!==m.side)b.rageQ.push(m._lastBy);b.rageTarget=b.rageQ.filter(k=>k.alive).sort((u,v)=>G.dist(b.pos,u.pos)-G.dist(b.pos,v.pos))[0]||null;S.emit({e:'somethingToFightFor',id:b.id,killer:m._lastBy&&m._lastBy.id},'doc10-p50')}}   // Bard [doc10-p50]: se enfurece; Valor automático y debe cargar al asesino
-const bn=m.banner&&!m.hero;if(m.carrying){const o=m.carrying;m.carrying=null;o.holder=null;o.pos={x:m.pos.x,y:m.pos.y}}m.alive=false;if(m.warBeast&&m.warBeast.chariot&&!m.warBeast.dying){m.warBeast.dying=true;for(const c of (m.warBeast.crew||[]))if(c.alive){if(m.warBeast.chariot==='khandish'){c.inHowdah=false;c.pos={x:m.pos.x,y:m.pos.y}}else removeModel(S,c,'carro destruido')}}   // Carro destruido: la tripulación se pierde [doc10-p33]
+if(m.passengers)releasePassengers(S,m);const bn=m.banner&&!m.hero;if(m.carrying){const o=m.carrying;m.carrying=null;o.holder=null;o.pos={x:m.pos.x,y:m.pos.y}}m.alive=false;if(m.warBeast&&m.warBeast.chariot&&!m.warBeast.dying){m.warBeast.dying=true;for(const c of (m.warBeast.crew||[]))if(c.alive){if(m.warBeast.chariot==='khandish'){c.inHowdah=false;c.pos={x:m.pos.x,y:m.pos.y}}else removeModel(S,c,'carro destruido')}}   // Carro destruido: la tripulación se pierde [doc10-p33]
   const urX=!!(m.sr&&m.sr['Unholy Resurrection']&&!m.banished&&!m.noRes);   // Resurrección Impía [doc10-p110]: no cuenta como baja mientras el marcador esté en juego
   if(!m.broodling&&!urX&&!m.noCount)S.casualties[m.side]++;
   if(urX){m.urPen=!!(S.inCast||(m._lastBy&&m._lastBy.weapon&&m._lastBy.weapon.elven&&(why==='combate'||!why)));m.urMarker={x:m.pos.x,y:m.pos.y};S.ur=S.ur||[];if(!S.ur.includes(m))S.ur.push(m);S.emit({e:'urMarker',id:m.id,at:m.urMarker,pen:m.urPen},'doc10-p110')}
@@ -854,7 +874,7 @@ function rollToWound(S,str,def,ctx){ctx=ctx||{};
     if(by&&by.stoicWound&&!hd&&r+k+plus0<need){by.stoicWound=false;S.emit({e:'rerollFail',why:'Stoic Fighter'},'doc16-p54');r=S.rng.d6()}
     const plus=plus0;let ok=r+k+plus>=need;S.lastWoundDie=r;   // dado natural (Executioner)
     if(!ok&&canM){const d=need-r-k-plus;const sp=mightBoost(S,by,'herir',d);if(sp){k+=sp;ok=r+k+plus>=need}}
-    S.emit({e:'wound',str,def,target:t,dice:[r],ok,mightBonus:k},'01-p41');if(!ok)return false}
+    S.emit({e:'wound',str,def,target:t,dice:[r],ok,mightBonus:k,need,plus,idx:i,cap:ctx.cap||0},'01-p41');if(!ok)return false}
   return true}
 // [01-p76] Destino: 4+ anula la Herida; de uno en uno; Poder puede alterar cada tirada de Destino
 function fateSave(S,m){
@@ -935,6 +955,7 @@ function canShoot(S,m){if(m.noShootTurn===S.turn&&S.phase==='shoot')return false
   const w=T.MISSILE[m.missile],half=m.moved<=m.P.Mv/2+1e-9;
   if(w.type==='thrown')return true;                 // [01-p89] armas arrojadizas: aun moviendo más de la mitad
   if(w.type==='crossbow')return m.moved<=1e-9;      // [01-p89] la ballesta no dispara si movió
+  if(w.type==='bow'&&m.chariotCrew!=null){const ch=S.models.find(x=>x.id===m.chariotCrew);if(ch&&ch.warBeast&&ch.warBeast.chariot==='khandish')return true}   // Stable Platform [02-p193]: el jinete de un Carro dispara su arco aun tras mover toda su distancia
   return half}                                       // arcos, cerbatana y honda: mover <= mitad
 // Breathe Fire [doc10-p129]: el blanco y todo modelo (amigo o enemigo) a 2" sufre Prender fuego; el impacto inmediato es F10; cualquier Herida sufrida mata (el Destino se tira normal); la caballería, jinete y montura
 function breatheFire(S,m,center){const hit=S.models.filter(x=>x.alive&&x!==m&&(x===center||G.gap(x,center)<=2+1e-9));
@@ -946,7 +967,7 @@ function breatheFire(S,m,center){const hit=S.models.filter(x=>x.alive&&x!==m&&(x
     if(x.alive&&!x.ablaze){x.ablaze=true;S.emit({e:'ablaze',id:x.id},'01-p107')}}}
 function shootTargets(S,m){if(!canShoot(S,m))return[];const w=T.MISSILE[m.missile];
   return enemies(S,m).filter(n=>!(n.traitorHidden)&&!modelsInWay(S,m,n).some(x=>x.traitorHidden&&x.side!==m.side)&&!(n.sr&&(n.sr['Tom is Master']||n.sr['River-daughter']))&&!(m.boltMode&&!CH.inArc(S,m,n))&&!(n.shattered&&n.origSide==='good'&&m.side==='good')&&hasLOS(S,m,n)&&!(S.whirl&&S.whirl.length&&w.str<=6&&SG.whirlNear(S,m.pos,n.pos,n))&&G.gap(m,n)<=w.range+AB.volleyRange(S,m,w)+1e-9&&(!S.darkNight||S.isLit(n)||(m.sr&&m.sr['Cave Dweller'])||G.gap(m,n)<=12+1e-9))}   // [06-p4] iluminados y Morador de las Cuevas no tienen el límite de 12"
-function modelsInWay(S,m,t){const out=[];for(const n of S.models){if(!n.alive||n===m||n===t)continue;if(m.boltMode&&n.id===m.chariotCrew)continue;
+function modelsInWay(S,m,t){const out=[];for(const n of S.models){if(!n.alive||n===m||n===t)continue;if(m.boltMode&&n.id===m.chariotCrew)continue;if(n.riding||(m.riding&&n.id===m.beastId))continue;
   if(G.segHitsCircle(m.pos,t.pos,n.pos,n.r)){ // [01-p39] amigo en contacto de peana de igual o menor tamaño no estorba
     if(n.side===m.side&&G.touching(m,n)&&n.r<=m.r+1e-9&&!isEngaged(S,n))continue;
     out.push(n)}}
@@ -974,6 +995,7 @@ function shoot1(S,m,t){
   let need=m.P.Sh;if(m.sr&&m.sr['Final Count, 42']){const g=rivalPair(S,m,/^Gimli son of Gloin/i);if(g&&killsOf(S,m)<killsOf(S,g))need=Math.max(2,need-1)}   // Final Count, 42 [02-p17]: con menos bajas que Gimli, Disparo mejorado en 1if(m.moved>0&&!m._tc&&!ABL.noMovePenalty(S,m))need+=1; // [01-p40] moverse empeora 1
   if(dragonShot)need+=1;   // -1 al impactar, acumulable
   need=Math.min(6,need);if(t.sr&&t.sr['Cloud of Birds'])need=6;
+  if(S.pall&&S.pall.turn===S.turn){const sl=S.models.find(x=>x.id===S.pall.id&&x.alive);if(sl&&sl.side===t.side&&(sl===t||G.gap(sl,t)<=6+1e-9))need=6}   // Pall of Darkness: solo se impacta con 6 hasta la fase Final
   if(m.sureShot)need=2;   // Deadly Shot: siempre 2+, sin modificadores (FAQ: ni Final Count, Cloud of Birds ni Pall of Darkness) [06-p11]
   if(S.models.some(x=>x.alive&&x.side===t.side&&x.sr&&x.sr['The Light of Earendil']&&(x===t||G.gap(x,t)<=6+1e-9)))need=6;   // La Luz de Eärendil [doc10-p86]: solo se impacta con 6   // Crebain [doc15]: solo se les impacta con 6 natural
   let r=S.rng.d6();let hit=r===6||(r!==1&&r>=need);
@@ -983,18 +1005,18 @@ function shoot1(S,m,t){
   if(!hit&&r===1&&/bow/i.test(m.missile||'')&&S.models.some(p=>p.alive&&p.side===m.side&&p.sr&&p.sr['Archers, This Way!']&&(p===m||(/^Lake-town Militia/i.test(m.name||'')&&G.gap(p,m)<=6+1e-9)))){S.emit({e:'reroll1',why:'Archers, This Way!'},'doc10-p52');r=S.rng.d6();hit=r===6||(r!==1&&r>=need)}   // Percy: repite 1s al impactar con arco
   if(!hit&&ABL.shootHitRr(S,m)){S.emit({e:'reroll',why:'disparo (habilidad)'},'abilities');r=S.rng.d6();hit=r===6||(r!==1&&r>=need)}
   if(!hit&&S.scenarioHooks&&S.scenarioHooks.rerollOne&&S.scenarioHooks.rerollOne(S,m)){r=S.rng.d6();hit=r===6||(r!==1&&r>=need)}   // Girion [doc10-p135]
-  if(!hit&&m.hero){const sp=mightBoost(S,m,'impactar',need-r);if(sp)hit=true} // [01-p68]
-  m.fired=true;S.emit({e:'shootRoll',id:m.id,target:t.id,need,dice:r,hit},'01-p37');
+  let mb=0;if(!hit&&m.hero){const sp=mightBoost(S,m,'impactar',need-r);if(sp){hit=true;mb=sp}} // [01-p68]
+  m.fired=true;S.emit({e:'shootRoll',id:m.id,target:t.id,need,dice:r,hit,mightBonus:mb},'01-p37');
   if(!hit)return{ok:true,hit:false};
   // Deadeye (Ori) [doc10-p14]: con un 6 al impactar no hay In The Way ni Herir: el objetivo sufre automáticamente 1 Herida
   if(m.sr&&m.sr['Deadeye']&&r===6&&!w.web){let dp='rider';if(t.cav&&t.mount){const q=S.rng.d6();dp=q<=3?'mount':'rider';S.emit({e:'cavHit',id:t.id,dice:q,part:dp},'01-p61')}
     S.emit({e:'deadeye',id:m.id,target:t.id},'doc10-p14');hurt(S,t,dp,'disparo',m,1);return{ok:true,hit:true,victim:t}}
   let victim=t;
   for(const n of (w.tentacle?[]:way)){ // [01-p38] In The Way por cada modelo estorbando, el más cercano primero
-    let q=S.rng.d6();let pass=q>=T.INTHEWAY.model;
+    let q=S.rng.d6();let pass=q>=T.INTHEWAY.model,mb=0;
     if(!pass&&(m.rerollITW||ABL.shootItwRr(S,m))){q=S.rng.d6();pass=q>=T.INTHEWAY.model;S.emit({e:'inTheWayReroll',id:n.id,dice:q,pass},'01-p72')} // Puntería Heroica
-    if(!pass&&m.hero){const sp=mightBoost(S,m,'enmedio',T.INTHEWAY.model-q);if(sp)pass=true}
-    S.emit({e:'inTheWay',id:n.id,dice:q,pass},'01-p38');
+    if(!pass&&m.hero){const sp=mightBoost(S,m,'enmedio',T.INTHEWAY.model-q);if(sp){pass=true;mb=sp}}
+    S.emit({e:'inTheWay',id:n.id,dice:q,pass,need:T.INTHEWAY.model,mightBonus:mb},'01-p38');
     if(!pass){victim=n;break}}
   if(victim===t&&tEng.length&&!m.boltMode&&!m.sureShot&&!w.tentacle){ // [01-p40] disparo a combate: 1-3 golpea al amigo más cercano al tirador
     const q=S.rng.d6();S.emit({e:'inTheWayCombat',dice:q},'01-p40');
@@ -1024,7 +1046,7 @@ function dragToBase(S,m,v){const base=Math.atan2(v.pos.y-m.pos.y,v.pos.x-m.pos.x
   return false}
 // disparo 'gratis' fuera de la Fase de Disparo (reglas de escenario) [02-p226]
 function freeShoot(S,m){if(!m.alive||!canShoot(S,m))return;const ts=shootTargets(S,m);if(!ts.length)return;const t=S.decide('shootTarget',{model:m,S},[null,...ts]);if(t)shoot(S,m,t)}
-function shootPhase(S){S.phase='shoot';ABL.combatSynergy(S);
+function shootPhase(S){S.phase='shoot';syncPass(S);ABL.combatSynergy(S);
   const decl=heroicDeclare(S,'shoot');
   const rocksOf=m=>{const b=m.inHowdah&&m.beastId!=null?S.models.find(x=>x.id===m.beastId&&x.alive):null;return b&&b.howdahRocks&&b.moved<=1e-9?b.howdahRocks:null};   // Rocks [02-p195]: si la Bestia no mueve, los del Howdah pueden disparar a 8" con F6
   const shootOne=m=>{const rk=rocksOf(m);let svMs=null;
@@ -1090,7 +1112,7 @@ function buildFights(S){
   return fights.filter(f=>f.length>1)}
 function duelRoll(S,fight){
   // [01-p44] un dado por Ataque; cada bando cuenta su mejor dado. [01-p44/p67] Poder: subasta, empieza quien pierde
-  const per=[];for(const m of fight)for(let i=0;i<(m.hazed?Math.min(1,fx(m).A):fx(m).A*(m.shielding?2:1))&&!m.inert&&!m.paralysed;i++)per.push({m,v:S.rng.d6()}); // [01-p92] Escudo: Ataques x2 en el Duelo
+  const per=[];for(const m of fight)for(let i=0;i<(m.hazed?Math.min(1,fx(m).A):fx(m).A*(m.shielding?2:1))&&(!m.inert||m.thrownInert)&&!m.paralysed;i++)per.push({m,v:S.rng.d6()}); // [01-p92] Escudo: Ataques x2 en el Duelo
   // Swift Parry (Rúmil) [02-p88]: obliga a repetir un dado del Duelo a un enemigo de la Lucha (antes de Might). Durin's Axe [02-p101]: el portador repite un dado propio
   for(const m of fight){if(!(m.alive&&m.sr&&m.sr['Swift Parry']&&!m.inert&&!m.paralysed))continue;const foe=per.filter(d=>d.m.side!==m.side);if(!foe.length)continue;
     if(S.decide('swiftParry',{model:m,S},[true,false])){const hi=foe.reduce((x,y)=>(y.v>x.v?y:x),foe[0]);const o=hi.v;hi.v=S.rng.d6();S.emit({e:'swiftParry',id:m.id,target:hi.m.id,from:o,to:hi.v},'02-p88')}}
@@ -1141,7 +1163,7 @@ function duelRoll(S,fight){
     // [01-p45] 1-3 Malvados, 4-6 Buenos; [01-p86] arma élfica: Buenos ganan con 3-6, Malvados con 1-4; si ambos la usan, sin ventaja
     let goodMin=4;if(ge&&!ee)goodMin=3;else if(ee&&!ge)goodMin=5;
     w=r>=goodMin?'good':'evil';S.emit({e:'tieBreak',dice:r,goodMin},'01-p45')}
-  S.emit({e:'duel',good:g,evil:e,gF,eF,winner:w,raw:raw0},'01-p44');return w}
+  S.emit({e:'duel',good:g,evil:e,gF,eF,winner:w,raw:raw0,fight:fight.map(m=>[m.id,fx(m).A*(m.shielding?2:1)])},'01-p44');return w}
 // [01-p45] Retroceder 1" en línea recta alejándose del vencedor; no puede acabar en contacto con un enemigo ni solapar un modelo
 function backCands(S,m,from,dist){const cands=[];
   for(let i=0;i<16;i++){const a=2*Math.PI*i/16;const d={x:m.pos.x+dist*Math.cos(a),y:m.pos.y+dist*Math.sin(a)};
@@ -1199,6 +1221,7 @@ function resolveBarrier(S,fight){
   for(const wm of strikers){if(wm.inert)continue;
     for(let a=0;a<fx(wm).A;a++){const live=victims.filter(l=>l.alive);if(!live.length)break;
       const tgt=S.decide('strikeTarget',{model:wm,S},live);
+      S.emit({e:'barrierStrike',id:wm.id,target:tgt.id,attackerWon:w!==B.defSide},'01-p49');
       strikeAttack(S,wm,tgt,1,w!==B.defSide?BR.itw(B.f):0)}} // [01-p49] el atacante que gana necesita "En medio" por Golpe
   const dt=S.deferThrown;S.deferThrown=null;for(const c of dt)if(c.alive&&c.cav)thrownRider(S,c);
   // [01-p49] los Golpes van antes de retroceder; si el defensor no cae, el atacante retrocede siempre
@@ -1350,7 +1373,7 @@ function resolveFightX(S,fight){
       if(live.length&&S.decide('caughtInWeb',{model:wm,S},[true,false])){const tg=S.decide('strikeTarget',{model:wm,S},live),w0=tg.wounds,f0=tg.fate;hit3(S,tg,7);if(tg.alive&&tg.wounds<w0&&tg.fate===f0)tg.paralysed=true;if(!tg.alive)tg.paralysed=false;S.emit({e:'caughtInWeb',id:wm.id,target:tg.id,paralysed:!!tg.paralysed},'02-habilidad');wm.brutalDone=true}}}
   for(const wm of winners){if(!wm.alive||wm.inert||wm.brutalDone||(wm.sr&&wm.sr['It will never really Heal'])||(wm.shielding&&!(wm.sr&&wm.sr['The Oakenshield']))||(replaced&&replaced.has(wm)))continue; // [01-p92] el que se cubre y gana no golpea
     if(wm.shielding){const live=losers.filter(l=>l.alive);if(!live.length)continue;   // The Oakenshield [doc10-p21]: si se cubre con él y gana, un solo Golpe a su Fuerza sin bonos de armas
-      const tg=S.decide('strikeTarget',{model:wm,S},live),w0=wm.weapon;wm.weapon=Object.assign({},w0,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'oakenshield',id:wm.id,target:tg.id},'doc10-p21');strikeAttack(S,wm,tg,trapped.has(tg)?2:1,0);wm.weapon=w0;continue}
+      const tg=S.decide('strikeTarget',{model:wm,S},live),w0=wm.weapon;wm.weapon=Object.assign({},w0,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'oakenshield',id:wm.id,target:tg.id},'doc10-p21');strikeAttack(S,wm,tg,(trapped.has(tg)||tg.prone)?2:1,0);wm.weapon=w0;continue}
     if(wm.prone){wm.prone=false;S.emit({e:'standUp',id:wm.id},'01-p46');continue} // el caído que gana solo se levanta
     if(wm.sstrike==='bash'||wm.sstrike==='stun'||wm.sstrike==='whirl'){const live=losers.filter(l=>l.alive);if(!live.length)continue;
       if(wm.sstrike==='whirl'){for(const l of live)if(l.alive)strikeAttack(S,wm,l,1,0);continue} // [01-p88] 1 Golpe contra cada enemigo
@@ -1360,7 +1383,7 @@ function resolveFightX(S,fight){
       else{const r=S.rng.d6(),need=isMonster(tgt)?6:5;const ok=r>=need;S.emit({e:'stun',id:tgt.id,dice:r,ok},'01-p88');if(ok){tgt.stunned=true;tgt.stunUntil=S.turn+1}}
       continue}
     if(wm.sr&&wm.sr['Embedded Axe-blade']&&!wm.axeRemoved){const live0=losers.filter(l=>l.alive);   // Bifur [doc10]: cabezazo, un solo Golpe; si hiere, se quita el hacha
-      if(live0.length&&S.decide('embeddedAxe',{model:wm,S},[false,true])){const t0=S.decide('strikeTarget',{model:wm,S},live0),w0=t0.wounds;strikeAttack(S,wm,t0,trapped.has(t0)?2:1,0);
+      if(live0.length&&S.decide('embeddedAxe',{model:wm,S},[false,true])){const t0=S.decide('strikeTarget',{model:wm,S},live0),w0=t0.wounds;strikeAttack(S,wm,t0,(trapped.has(t0)||t0.prone)?2:1,0);
         if(!t0.alive||t0.wounds<w0){wm.axeRemoved=true;S.emit({e:'axeRemoved',id:wm.id},'doc10-bifur')}continue}}
     if(wm.sr&&wm.sr['The Umbrella is not Mightier than the Sword']){S.emit({e:'umbrella',id:wm.id},'02-p24');continue}   // Lobelia [02-p24]: si gana el combate no hace Golpes
     if(wm.sr&&wm.sr["At 'em Lads!"]){const hb=losers.filter(l=>l.alive&&(l.kw||[]).includes('Hobbit')&&!l.paralysed);   // Ruffian [02-p117]: en vez de Golpes, atar a un Hobbit
@@ -1370,7 +1393,7 @@ function resolveFightX(S,fight){
       if(inv.length&&S.decide('berserkerBlade',{model:wm,S,targets:inv},[false,true])){S.emit({e:'berserkerBlade',id:wm.id,targets:inv.map(x=>x.id)},'02-p180');
         for(const v of inv)if(v.alive&&rollToWound(S,4,defOf(v,'rider'),{by:wm,victim:v,plus:1}))hurt(S,v,'rider','Berserker Blade',wm,1);continue}}
     for(let a=0;a<(tomF?0:fx(wm).A);a++){const live=losers.filter(l=>l.alive&&!(S.scenarioHooks&&S.scenarioHooks.cannotStrike&&S.scenarioHooks.cannotStrike(S,wm,l)));if(!live.length)break;
-      const tgt=S.decide('strikeTarget',{model:wm,S},live);strikeAttack(S,wm,tgt,trapped.has(tgt)?2:1,0)}}
+      const tgt=S.decide('strikeTarget',{model:wm,S},live);S.emit({e:'strikeSet',id:wm.id,target:tgt.id,n:(trapped.has(tgt)||tgt.prone)?2:1,no:a+1,A:fx(wm).A,prone:!!wm.prone,tprone:!!tgt.prone,side:wm.side,tside:tgt.side},'01-p46');strikeAttack(S,wm,tgt,(trapped.has(tgt)||tgt.prone)?2:1,0)}}
   // Cabezazo (Dáin) [doc10-p27]: gana el Duelo pero no mata a nadie → un enemigo del tamaño Hombre o menor del Combate, D6: 5+ Derribado
   for(const wm of winners){if(!wm.alive||!wm.sr||!wm.sr['Headbutt']||wm._fk)continue;const c=losers.filter(l=>l.alive&&!isMonster(l)&&!l.prone);if(!c.length)continue;
     const tg=S.decide('strikeTarget',{model:wm,S},c),r=S.rng.d6();S.emit({e:'headbutt',id:wm.id,target:tg.id,dice:r,ok:r>=5},'doc10-p27');if(r>=5&&knockProne(S,tg))S.emit({e:'knockedToGround',id:tg.id},'doc10-p27')}
@@ -1387,7 +1410,7 @@ function resolveFightX(S,fight){
   for(const l of trapped){if(!l.alive)continue;for(const wm of winners){if(wm.alive&&G.touching(wm,l))nudgeApart(S,wm,l)}}
 }
 function nudgeApart(S,m,from){const dx=m.pos.x-from.pos.x,dy=m.pos.y-from.pos.y;const L=Math.hypot(dx,dy)||1;const need=0.05+(m.r+from.r)-L;if(need>0){m.pos={x:m.pos.x+dx/L*need,y:m.pos.y+dy/L*need}}}
-function fightPhase(S){S.phase='fight';ruleThroughFear(S);for(const m of S.models){m.mbActive=false;m.mbTarget=null}ABL.combatSynergy(S);ABL.purseStart(S);toArmsApply(S);ltAurasStart(S);try{return fightPhaseX(S)}finally{ABL.purseEnd(S);toArmsEnd(S);ltAurasEnd(S)}}
+function fightPhase(S){S.phase='fight';syncPass(S);ruleThroughFear(S);for(const m of S.models){m.mbActive=false;m.mbTarget=null}ABL.combatSynergy(S);ABL.purseStart(S);toArmsApply(S);ltAurasStart(S);try{return fightPhaseX(S)}finally{ABL.purseEnd(S);toArmsEnd(S);ltAurasEnd(S)}}
 function fightPhaseX(S){SG.startFight(S);
   ABL.phaseStart(S);
   AB.legionFightStart(S);   // poderes de legión de un solo uso declarados al inicio de la Lucha (Death!, For Frodo!, War Cry) [14-16]
@@ -1432,7 +1455,7 @@ function endPhase(S){S.phase='end';DR.endTurn(S);mirrorEnd(S);for(const t of S.m
     if(g.fought)g.will=Math.max(0,g.will-1);if(!others||(g.fought&&g.will<=0)){S.emit({e:'goldberryLeaves',id:g.id},'02-p113');removeModel(S,g,'Goldberry vuelve a casa')}}
   for(const m of S.models)if(m.brokenMind&&m.shattered){m.side=m.origSide;m.shattered=false;m.brokenMind=false}   // Denethor recupera el control en la fase Final [02-p39]
   ABL.loremasterEnd(S);ABL.combatSynergy(S);SG.endTurn(S);AB.legionEndTurn(S);if(S.scenario){const sc0=require('./matched').SC[S.scenario];if(sc0&&sc0.preEnd)sc0.preEnd(S)}MG.endPhase(S);if(S.scenario){const sc=require('./matched').SC[S.scenario];if(sc&&sc.endPhase)sc.endPhase(S)}require('./ring').endTurn(S);require('./ring').endTurn(S);
-  for(const m of S.models){m.moved=0;m.noCharge=false;m.moveAllow=m.P0.Mv;m.P=Object.assign({},m.P0);m.heroicDefence=false;m.fPlus=0;m.joinAlly=null;m.fPlusFrom=null;m.fttl=false;m.extraA=m.extraA0||0;m.rerollITW=false;m.shotDone=false;m.moveForgone=false;m.mr=null;m.hcMoved=false;m.noChgInv=null;m.marchDeclared=false;m.fought=false;m.gateDone=false;m.hActs={};m.resistBonus=0;m.inert=false;m.ponyOK=false;m.extraA=0;m.brutalUsed=false;m.brutalDone=false;m.fired=false;m.supportedTurn=false;if(m.stunned&&m.stunUntil<=S.turn)m.stunned=false;m.moveAllow=m.P.Mv}}
+  for(const m of S.models){m.moved=0;m.noCharge=false;m.moveAllow=m.P0.Mv;m.P=Object.assign({},m.P0);m.heroicDefence=false;m.fPlus=0;m.joinAlly=null;m.fPlusFrom=null;m.fttl=false;m.extraA=m.extraA0||0;m.rerollITW=false;m.shotDone=false;m.moveForgone=false;m.mr=null;m.hcMoved=false;m.noChgInv=null;m.marchDeclared=false;m.fought=false;m.gateDone=false;m.hActs={};m.resistBonus=0;m.inert=false;m.thrownInert=false;m.ponyOK=false;m.extraA=0;m.brutalUsed=false;m.brutalDone=false;m.fired=false;m.supportedTurn=false;if(m.stunned&&m.stunUntil<=S.turn)m.stunned=false;m.moveAllow=m.P.Mv}}
 const ambN=(S,side)=>((S.ambush||{})[side]||[]).reduce((n,w)=>n+w.models.length,0);   // Mercenary Ambush: la banda en reserva sigue en la partida [doc10-p97]
 const urN=(S,side)=>(S.ur||[]).filter(x=>!x.alive&&!x.banished&&x.side===side).length;
 function checkEnd(S){const g=alive(S,'good').length+ambN(S,'good')+urN(S,'good')+ABL.watcherN(S,'good'),e=alive(S,'evil').length+ambN(S,'evil')+urN(S,'evil')+ABL.watcherN(S,'evil');
@@ -1491,7 +1514,8 @@ function scribeEnd(S){for(const sc of S.models.filter(x=>x.alive&&x.sr&&x.sr['Al
     for(let i=0;i<n;i++){let g;try{g=AR.build({mkModel},_bid++,sc.side,'Goblin Warrior',0,0,{army:sc.army,warband:sc.warband})}catch(e){break}
       S.models.push(g);S.start[sc.side]=(S.start[sc.side]||0)+1;SC.enter?SC.enter(S,g,edge):0;placed++}
     S.emit({e:'scribeSummon',id:sc.id,placed,edge},'doc10-p120')}}
-function playTurn(S){if(!S.preciousDone){S.preciousDone=true;for(const g of S.models)if(g.alive&&g.sr&&g.sr['The Precious']&&!S.models.some(x=>x!==g&&x.alive&&x.ring)){g.ring=true;S.emit({e:'thePrecious',id:g.id,start:true},'doc10-p121')}}
+function playTurn(S){S.brkAtTurn={good:isBroken(S,'good'),evil:isBroken(S,'evil')};   // [01-p55] Rota se determina al comienzo del turno
+  if(!S.preciousDone){S.preciousDone=true;for(const g of S.models)if(g.alive&&g.sr&&g.sr['The Precious']&&!S.models.some(x=>x!==g&&x.alive&&x.ring)){g.ring=true;S.emit({e:'thePrecious',id:g.id,start:true},'doc10-p121')}}
   for(const m of S.models)if(m.sr&&m.sr['Weapon Choice']&&!m.wChosen){m.wChosen=true;const c=S.decide('gundabadTrollWeapon',{S,model:m},['Crushing Club','Scythe Gauntlets']);m.sr[c]=true;S.emit({e:'trollWeapon',id:m.id,weapon:c},'doc10-p99')}
 if(!S.campDone){S.campDone=true;for(const sd of ['good','evil']){const tr=S.models.filter(x=>x.alive&&x.side===sd&&/^(Bill|Bert|Tom) the Troll/i.test(x.name||'')&&AB.has(S,x,'trollsCampfire'));if(!tr.length||S.campfire)continue;   // Hoguera gratis (Trolls) [doc10-p125-126]: se coloca tras el despliegue, fuera de la zona enemiga
     const en=S.models.filter(x=>x.alive&&x.side!==sd);if(!en.length)continue;const cx=tr.reduce((a,x)=>a+x.pos.x,0)/tr.length,cy=tr.reduce((a,x)=>a+x.pos.y,0)/tr.length,ex=en.reduce((a,x)=>a+x.pos.x,0)/en.length,ey=en.reduce((a,x)=>a+x.pos.y,0)/en.length,b=S.board||{w:48,h:48};

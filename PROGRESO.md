@@ -1220,3 +1220,29 @@ PRERREQUISITOS del motor: perfil/reglas Smaug (Breathe Fire, Immovable Object, U
 - Corregido: el límite «objeto ligero se mueve una vez» bloqueaba al 2.º portador de escalas/ariete (ahora solo objetos no pesados).
 - Límite conocido: los eventos se informan tras ocurrir; la tabla previa con el número necesario aún no sale antes de cada tirada automática.
 - Los destinos ilegales se rechazan al aplicar (evento `moveDenied`).
+
+## Lote 64 — Oráculo de reglas (fase 1)
+- `audit/main_audit.js` + `audit/RULESAUDIT.md`: bloques PRI, WND, DUEL, COU, SHT, MOV/CZ/CHG; 0 violaciones reales tras corregir 3 fallos (eventos fantasma, datos de eventos, objetos pesados).
+- Fases siguientes listadas en RULESAUDIT.md.
+- Fase 2: tablas Saltar/Trepar, Retroceder, Destino, invariantes; corregido Infundir Miedo (magic.js).
+- Fase 3: Golpes x2 contra Tumbado tras Bash corregido; bloques STK/MIGHT.
+- Fase 4: En el Camino, desempate de Duelo, retroceso sin contacto.
+- Fase 5: disparo (contra combate, trabado, tumbado), Lanzar/Resistir.
+- Fase 6: terreno en el oráculo; corregido el teletransporte tras 6 en Saltar/Trepar.
+- Fase 7: terreno difícil y Terror en el oráculo.
+- Fase 8: dados del Duelo, Fuerza Rota; aviso sobre timeouts del oráculo.
+- Fase 9: oráculo de barreras y caídas; corregido recorte de movimiento en terreno difícil tras 6 en Saltar/Trepar. Falta modelar huecos (Leap).
+- Fase 10: Salto de hueco verificado (alcance, aterrizaje, caída por profundidad).
+- Fase 11: cobertura de Poder ejercitada (0 violaciones).
+- Fase 12: corregidos PV invertidos por Fuerza Rota en escenarios; oráculo VP; test/vp.test.js.
+- Fase 13: corregidos PV invertidos en Luna y Campeones; test de tabla de Rotura en 12 escenarios.
+- Fase 14: Jinete Derribado automático; oráculo Caballería x4 y Terror.
+- Fase 15: Monstruos revisados; test exacto de Lanzar.
+- Fase 16: BUG GRAVE: Monstruos reales no usaban Poder Brutal (isMonster); Rota al inicio de turno; War Beast sin Brutal.
+- Fase 17: Armas envenenadas y Nervios de acero conectados; flags.js y unimpl.js.
+- Fase 18: Pall of Darkness, Sauron Will gratis, fix solape Crushing Blow, oráculo courageBoost (local, sin subir).
+- Fase 19: opción Merry & Pippin de Treebeard (local, sin subir).
+- Fase 20: Stable Platform; Battle Platform y Defensive Bulwark verificados (local).
+- Fase 21: escenarios 13-18 y Stand Fast de héroes verificados sin cambios (local).
+- Fase 22: cierre; todo verificado (local, sin subir).
+- Fase 23: Merry y Pippin pasajeros reales; Duelo de jinetes arrojados; avisos con OK y tiradas con tabla en la UI (local, publicado a petición del usuario).

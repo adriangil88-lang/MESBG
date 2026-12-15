@@ -28,3 +28,6 @@ const inf=(id,side,x,y,o)=>E.mkModel(id,side,'i'+id,P(o||{}),x,y,{});
 {const TR=require('../engine/terrain');const c=rider(1,'good',0,0,HORSE),i=inf(2,'good',0,0);const S={terrain:[{type:'difficult',c:{x:5,y:0},r:3}]};
  const path=[{x:4,y:0},{x:6,y:0}];const a=TR.difficultExtra(S,c,path),b=TR.difficultExtra(S,i,path);assert(Math.abs(a-3*b)<1e-6&&b>0);console.log('difícil x4 ok')}
 console.log('caballería ok');
+// Derribado: un Jinete Derribado sufre automáticamente «Derribado» (Jinete Arrojado 1) [01-p60]
+{const c=rider(1,'good',0,0,HORSE),e=inf(2,'evil',5,0);const S=E.createGame({seed:1,models:[c,e],decider:(k,x,o)=>o[0]});
+ seqRng(S,[1,1,1,1,1,1]);E.knockProneT(S,c);const t=S.events.find(x=>x.e==='thrownRider');assert(t&&t.dice===1,'Jinete Derribado: Jinete Arrojado automático');assert(!c.cav,'ya no es Caballería');console.log('Derribado -> Jinete Arrojado 1 ok')}

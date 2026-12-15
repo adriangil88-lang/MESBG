@@ -21,7 +21,7 @@ function toast(t,ms=1800){const e=$('toast');e.textContent=t;e.style.display='bl
 (function(){const ring=$('ring');const art=COVER.length?COVER:Object.values(TOKENS).slice(0,6);const n=art.length||1;
   art.forEach((src,i)=>{const im=new Image();im.src=src;im.style.transform=`rotateY(${i*360/n}deg) translateZ(${Math.round(70+n*16)}px)`;ring.appendChild(im)});
   $('bPlay').onclick=()=>{buildSetup();show('setup')};
-  const sv=LS('mesbg_save');if(sv){$('bCont').style.display='';$('bCont').onclick=()=>{try{cfg=JSON.parse(sv);startGame(true)}catch(e){toast('Partida guardada ilegible')}}}})();
+  const sv=LS('mesbg_save');if(sv){$('bCont').style.display='';$('bCont').onclick=()=>{try{cfg=JSON.parse(sv);if(cfg.v!==2){LS('mesbg_save',null);$('bCont').style.display='none';toast('La partida guardada es de una versión anterior');return}startGame(true)}catch(e){toast('Partida guardada ilegible')}}}})();
 // ====== Ajustes ======
 let SU=null;
 const armyNames=()=>[...new Set(rt0().armyLists().map(l=>l.army))];
@@ -212,7 +212,7 @@ function modelCard(m){const P=m.P||{};const st=['Mv','F','S','D','A','W','C'].fi
   const sr=m.sr?Object.keys(m.sr).slice(0,14).join(', '):'';let p;
   p=popup({title:m.name,body:`${tokSrc(m.name)?`<img src="${tokSrc(m.name)}" style="width:64px;float:right">`:''}<div class="statline">${st}<span>Heridas ${m.wounds}</span>${hs}</div><div class="sub">${SIDE[m.side]}${m.prone?' · Tumbado':''}${m.carrying?' · Lleva objeto pesado':''}</div>${sr?`<div style="font-size:.85rem">${esc(sr)}</div>`:''}`,foot:[{t:'Cerrar',fn:()=>p.close()}],pos:'bottom'})}
 // ====== Decisiones ======
-const KIND={selectMovingModel:'Elige qué modelo mover',moveAction:'¿Qué hace?',specialStrike:'Golpe especial',heroicDeclare:'Acción heroica',strikeTarget:'Elige objetivo del golpe',weaponMode:'Modo de arma',backAwayDir:'Retirada: elige hacia dónde',fightOrder:'Orden de los combates',castPower:'Lanzar un poder mágico',foresight:'Presagio',pairFights:'Emparejar combates',useMight:'¿Gastar Poder?',useFate:'¿Usar Destino?',shootTarget:'Elige objetivo del disparo',joinFight:'¿Unirse al combate?',cavPart:'Jinete o montura',siegeTarget:'Máquina de asedio: objetivo',attackGate:'¿Atacar la puerta?',attackLadder:'¿Atacar la escala?',lordWestDuel:'Duelo del Señor del Oeste',lordWestWound:'Herida del Señor del Oeste',makeWay:'Dejar paso',pickUp:'¿Recoger el objeto?',ambushReserve:'¿Emboscada?',rerollMove:'¿Repetir la prueba?'};
+const KIND={mpDismount:'Merry y Pippin: ¿desmontan de Treebeard?',mpRemount:'Merry y Pippin: ¿vuelven a montar en Treebeard?',pallOfDarkness:'Pall of Darkness: ¿gastar 1 Voluntad?',selectMovingModel:'Elige qué modelo mover',moveAction:'¿Qué hace?',specialStrike:'Golpe especial',heroicDeclare:'Acción heroica',strikeTarget:'Elige objetivo del golpe',weaponMode:'Modo de arma',backAwayDir:'Retirada: elige hacia dónde',fightOrder:'Orden de los combates',castPower:'Lanzar un poder mágico',foresight:'Presagio',pairFights:'Emparejar combates',useMight:'¿Gastar Poder?',useFate:'¿Usar Destino?',shootTarget:'Elige objetivo del disparo',joinFight:'¿Unirse al combate?',cavPart:'Jinete o montura',siegeTarget:'Máquina de asedio: objetivo',attackGate:'¿Atacar la puerta?',attackLadder:'¿Atacar la escala?',lordWestDuel:'Duelo del Señor del Oeste',lordWestWound:'Herida del Señor del Oeste',makeWay:'Dejar paso',pickUp:'¿Recoger el objeto?',ambushReserve:'¿Emboscada?',rerollMove:'¿Repetir la prueba?'};
 const MV={stay:'Quedarse quieto',lieDown:'Tumbarse',dismount:'Desmontar',pushLadder:'Empujar la escala',climbLadder:'Trepar por la escala',dropObj:'Soltar el objeto',passObj:'Pasar el objeto',charge:'Cargar',move:'Mover',standUp:'Levantarse',pushLadder2:'Empujar'};
 function describe(o,kind){
   if(o===null||o===undefined)return {selectMovingModel:'Terminar movimiento',moveAction:'Nada',castPower:'No lanzar',heroicDeclare:'Ninguna',specialStrike:'Golpe normal'}[kind]||'Ninguno / no hacer nada';
@@ -227,7 +227,28 @@ function describe(o,kind){
       if(isModel(v))bits.push(`${hum(k)} ${v.name}`);else if(typeof v==='string'||isNum(v)||typeof v==='boolean')bits.push(`${hum(k)}: ${v===true?'sí':v===false?'no':v}`);else if(v&&isNum(v.x)&&isNum(v.y))bits.push(`(${v.x.toFixed(1)}, ${v.y.toFixed(1)})`)}
     return(t?t+' ':'')+bits.join(' · ')||'Opción'}
   return String(o)}
-function present(p){closeAllPops();const S=cur.S,ctx=p.ctx||{},kind=p.kind;
+// ====== Avisos (norma): acción automática → popup con OK ANTES; tirada → tabla + número a sacar, luego los dados ruedan ======
+const EVL={wound:'Tirada para herir',shootRoll:'Disparo: tirada para impactar',inTheWay:'En medio',inTheWayCombat:'En medio (disparo a un combate)',courage:'Prueba de Valor',fate:'Tirada de Destino',duel:'Duelo',cast:'Lanzar un Poder',resist:'Resistir un Poder',thrownRider:'Tabla de Jinete Arrojado',cavHit:'¿Jinete o montura?',priorityRoll:'Prioridad',crushingBlow:'Golpe Aplastante (automático)',accursed:'Maldito (automático)',relentlessAdvance:'Avance Implacable (automático)',relentlessCrushed:'Avance Implacable: aplastado (automático)',backAway:'Retirada (automática)',terrorFail:'Terror (automático)',passengerDismount:'Pasajero desmonta',passengerMount:'Pasajero monta',pallOfDarkness:'Pall of Darkness'};
+const EXPL={wound:'Se compara la Fuerza del atacante con la Defensa del objetivo en la tabla de Herir.',shootRoll:'Tirada de 1D6 contra el número de Disparo del tirador (modificado por distancia, movimiento y cobertura).',inTheWay:'1D6: con 4+ el modelo estorbando no es alcanzado; con menos recibe el disparo.',courage:'2D6 + Valor del modelo; con 9 o más se supera la prueba.',fate:'1D6 por Punto de Destino gastado: se necesita el número indicado para evitar la Herida.',duel:'Cada bando tira un dado por Ataque; cuenta el mejor dado más la Pelea del modelo.',thrownRider:'1: Derribado (F3 y Tumbado); 2-5: se levanta del polvo (sin hacer nada más ese turno, aunque sí cuenta en el Duelo); 6: salta a la acción.',cast:'2D6 contra el Valor de lanzamiento del Poder.',resist:'Duelo de dados entre quien lanza y quien resiste.',priorityRoll:'El bando con el dado más alto tiene la Prioridad.'};
+function ackTable(ev){let h='';
+  try{if(ev.e==='wound'){const T=RT.require('/engine/tables').WOUND,Sx=Math.max(1,Math.min(10,ev.str)),Dx=Math.max(1,Math.min(10,ev.def));
+      h+=`<div class="sub">Tabla de Herir — fila Fuerza ${ev.str}</div><div style="display:grid;grid-template-columns:repeat(10,1fr);gap:2px;text-align:center;font-size:.8rem;margin:4px 0">`+
+        Array.from({length:10},(_,i)=>`<div style="opacity:.6">D${i+1}</div>`).join('')+
+        Array.from({length:10},(_,i)=>{const v=T[Sx-1][i];return `<div style="border-radius:6px;padding:3px 0;${i+1===Dx?'background:#c9a24a;font-weight:700;color:#000':'background:#0001'}">${v>6?'–':v+'+'}</div>`}).join('')+`</div>`}}catch(e){}
+  const need=ev.need!==undefined&&ev.need!==null?ev.need:null;
+  if(need!==null&&ev.e!=='courage')h+=`<div style="font-size:1.05rem;margin:6px 0">Necesitas <b>${need}+</b> en el dado.</div>`;
+  if(ev.e==='courage')h+=`<div style="font-size:1.05rem;margin:6px 0">Valor <b>${ev.C}</b>${ev.mod?` ${ev.mod>0?'+':''}${ev.mod}`:''} + 2D6 → necesitas un total de <b>9 o más</b> (te hacen falta <b>${Math.max(2,9-(ev.C||0)-(ev.mod||0))}</b> o más con los dados).</div>`;
+  if(ev.e==='wound'&&need!==null&&ev.str!==undefined)h+=`<div class="sub">F${ev.str} contra D${ev.def}</div>`;
+  return h}
+function presentAck(p){const ev=p.ctx.ev,S=cur.S;const rolls=ev.dice!==undefined&&ev.dice!==null||ev.e==='duel';
+  const title=EVL[ev.e]||hum(ev.e);const who=ev.id!==undefined&&ev.id!==null?nmOf(ev.id):'';const tgt=ev.target!==undefined&&ev.target!==null?nmOf(ev.target):'';
+  const head=`<div style="margin-bottom:6px">${who?who:''}${tgt?' → '+tgt:''}</div>`;
+  const pre=`<div class="sub">${esc(EXPL[ev.e]||(rolls?'Se va a tirar el dado.':'El motor va a hacer esto automáticamente.'))}</div>`+ackTable(ev);
+  let pop;const done=()=>{closeAllPops();if(!D||busy)return;const d=D;D=null;cfg.log.push(-1);LS('mesbg_save',JSON.stringify(cfg));advance()};
+  const showRoll=()=>{pop.setTitle(title);pop.setBody(head+`<div style="text-align:center;font-size:1.2rem;margin:8px 0">${fmtEv(ev)}</div>`);const ft=pop.el.querySelector('.ft');ft.style.display='flex';ft.innerHTML='';const b=document.createElement('button');b.className='btn';b.textContent='OK';b.onclick=done;ft.appendChild(b)};
+  pop=popup({title,body:head+pre,foot:[{t:rolls?'🎲 Tirar':'OK',cls:'btn',fn:()=>{if(rolls)showRoll();else done()}}],pos:'bottom',drag:true,cls:'decision ack'});
+  D={p,ack:true,byModel:new Map(),dests:[],list:[],eligible:new Set(),sel:null,pop};draw()}
+function present(p){if(p.kind==='ack')return presentAck(p);closeAllPops();const S=cur.S,ctx=p.ctx||{},kind=p.kind;
   D={p,byModel:new Map(),dests:[],list:[],eligible:new Set(),sel:ctx.model&&isModel(ctx.model)?ctx.model:null};
   const add=(m,i)=>{if(!D.byModel.has(m))D.byModel.set(m,[]);D.byModel.get(m).push(i);D.eligible.add(m)};
   p.options.forEach((o,i)=>{
@@ -258,7 +279,7 @@ async function advance(){busy=true;$('busy').style.display='block';await tick();
   catch(e){busy=false;$('busy').style.display='none';console.error(e);popup({title:'Error del motor',body:`<div class="err">${esc(e.message||e)}</div><div class="sub">Puedes deshacer la última decisión o volver al menú.</div>`,foot:[{t:'Deshacer',fn:()=>{closeAllPops();undo()}},{t:'Menú',fn:()=>{closeAllPops();menu()}}],pos:'top'})}}
 function handle(){const S=cur.S;fit0();draw();
   const ev=seenEv===null?[]:S.events.slice(seenEv);
-  if(cur.pending){const p=cur.pending;const quiet=ev.filter(e=>e.e!=='foresight');present(p);if(quiet.length){showReport(quiet,'Lo que ha pasado')}seenEv=S.events.length;return}
+  if(cur.pending){const p=cur.pending;const quiet=ev.filter(e=>e.e!=='foresight'&&!(p.kind==='ack'&&e===p.ctx.ev));present(p);if(quiet.length){showReport(quiet,'Lo que ha pasado')}seenEv=S.events.length;return}
   seenEv=S.events.length;
   if(!cfg.human){const last=specTurn>=cfg.turns||cur.winner;spec(ev,last);return}
   end()}
@@ -268,8 +289,8 @@ function end(){const S=cur.S;let w=cur.winner,txt='';let vp='';try{if(S.scenario
   txt=w==='good'?'¡Ganan los Buenos!':w==='evil'?'¡Ganan los Malvados!':'Empate';
   const cas=S.casualties||{};LS('mesbg_save',null);
   let p;p=popup({title:'Fin de la partida',body:`<div style="font-size:1.3rem;font-weight:700;margin-bottom:6px">${txt}</div><div class="sub">${vp}</div><div>Bajas: Buenos ${cas.good||0} · Malvados ${cas.evil||0}</div>`,foot:[{t:'Informe',fn:()=>showReport(S.events,'Informe completo')},{t:'Menú',cls:'btn',fn:()=>{p.close();toMenu()}}],pos:'top'})}
-function startGame(resume){closeAllPops();show('game');fitted=false;seenEv=resume?null:0;specTurn=1;if(!resume)LS('mesbg_save',JSON.stringify(cfg));cur=null;resize();advance()}
-function undo(){if(!cfg||!cfg.log.length){toast('Nada que deshacer');return}cfg.log.pop();closeAllPops();seenEv=null;D=null;LS('mesbg_save',JSON.stringify(cfg));advance()}
+function startGame(resume){if(cfg)cfg.v=2;closeAllPops();show('game');fitted=false;seenEv=resume?null:0;specTurn=1;if(!resume)LS('mesbg_save',JSON.stringify(cfg));cur=null;resize();advance()}
+function undo(){if(!cfg||!cfg.log.length){toast('Nada que deshacer');return}while(cfg.log.length&&cfg.log[cfg.log.length-1]===-1)cfg.log.pop();cfg.log.pop();while(cfg.log.length&&cfg.log[cfg.log.length-1]===-1)cfg.log.pop();closeAllPops();seenEv=null;D=null;LS('mesbg_save',JSON.stringify(cfg));advance()}
 function toMenu(){closeAllPops();D=null;cur=null;show('cover')}
 function menu(){let p;p=popup({title:'Menú',body:'',foot:[],pos:'top'});const bd=p.el.querySelector('.bd');
   const add=(t,fn,cls)=>{const b=document.createElement('button');b.className='opt '+(cls||'');b.textContent=t;b.onclick=()=>{p.close();fn()};bd.appendChild(b)};

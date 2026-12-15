@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path');const ROOT=path.join(__dirname,'..')
 const mods={};const add=(key,file)=>{mods[key]=fs.readFileSync(file,'utf8')};
 for(const f of fs.readdirSync(path.join(ROOT,'engine')))if(f.endsWith('.js'))add('/engine/'+f,path.join(ROOT,'engine',f));
 add('/ai/policy.js',path.join(ROOT,'ai/policy.js'));add('/ai/features.js',path.join(ROOT,'ai/features.js'));
-add('/ui/roster.js',path.join(ROOT,'ui/roster.js'));add('/ui/runner.js',path.join(ROOT,'ui/runner.js'));
+add('/ui/roster.js',path.join(ROOT,'ui/roster.js'));add('/ui/runner.js',path.join(ROOT,'ui/runner.js'));add('/ui/announce.js',path.join(ROOT,'ui/announce.js'));
 const data={};const skip=/^(abilities_missing|armies_rules|armies_rules_raw|hits|add|build_catalog)/;
 for(const f of fs.readdirSync(path.join(ROOT,'data'))){if(!/\.(json|jsonl)$/.test(f)||skip.test(f))continue;data[f]=fs.readFileSync(path.join(ROOT,'data',f),'utf8')}
 const levels=JSON.parse(fs.readFileSync(path.join(ROOT,'ai/levels.json'),'utf8'));const weights={};

@@ -61,7 +61,7 @@ const within=(S,o,side,R)=>S.models.filter(m=>m.alive&&m.side===side&&G.dist(m.p
 // bloque común del líder y Ruptura con valores (herido, muerto, rota, rota y sin romper)
 function leaderBroken(S,v,lh,lk,bk,bkU){for(const s of ['good','evil']){const o=other(s),L=leaderOf(S,o);
   if(L&&!L.alive)v[s]+=lk;else if(S.leaderHit&&S.leaderHit[o])v[s]+=lh;
-  if(broken(S,o))v[s]+=broken(S,s)?bk:bkU}}
+  if(broken(S,o))v[s]+=broken(S,s)?bkU:bk}}   // [01-p137..] Rota el enemigo: base 1 PV; si además la propia no está Rota, más (bk) — (bk = valor con la propia sin romper, bkU = base)
 const tier3=(a,b,x3)=>a>b?(b===0||a>=3*b?7:a>=2*b?5:3):0;   // 3 / 5 / 7 PV por superioridad
 // Escenario 3 – Mantener el terreno [05-p14]
 SC.holdground={name:'Mantener el terreno',turnEnd:S=>false,endsAfterBroken:true,
@@ -101,7 +101,7 @@ SC.moonlight={name:'Combate a la luz de la luna',setup:S=>{S.darkNight=true},tur
   vp(S){const v={good:0,evil:0},L=S.heroLost||{good:0,evil:0};
     for(const s of ['good','evil']){const o=other(s),ld=leaderOf(S,o);
       if(ld&&!ld.alive)v[s]+=2;else if(S.leaderHit&&S.leaderHit[o])v[s]+=1;
-      if(broken(S,o))v[s]+=broken(S,s)?5:3;
+      if(broken(S,o))v[s]+=broken(S,s)?3:5;   // [05-p17] 3 PV; 5 si la propia no está Rota
       const mine=S.models.filter(m=>m.alive&&m.side===s&&m.hero).length,theirs=S.models.filter(m=>m.alive&&m.side===o&&m.hero).length;
       if(mine>0){v[s]+=theirs===0?5:(L[o]>L[s]?3:1)}}   // killed more Heroes = héroes enemigos perdidos > propios
     return v}};
@@ -125,7 +125,7 @@ SC.contest={name:'Contienda de campeones',turnEnd:S=>quarter(S,'good')||quarter(
     for(const s of ['good','evil']){const o=other(s),a=K[s],b=K[o];
       if(a>b){v[s]+=3;if(a>=2&&a>=2*b)v[s]+=2;if(a>=3&&a>=3*b)v[s]+=2}
       const L=leaderOf(S,o);if(L&&!L.alive&&S.leaderKilledBy&&S.leaderKilledBy[o]===s)v[s]+=3;else if(S.leaderHitByLeader&&S.leaderHitByLeader[o])v[s]+=1;
-      if(broken(S,o))v[s]+=broken(S,s)?2:1}   // Ruptura: 1 PV; 2 si la propia no lo está
+      if(broken(S,o))v[s]+=broken(S,s)?1:2}   // Ruptura: 1 PV; 2 si la propia no lo está [05-p19]
     return v}};
 // Escenario 9 – Capturar y controlar [05-p20]. S.objectives=[{x,y,owner:null|side}] ; se actualiza en la Fase Final
 SC.capture={name:'Capturar y controlar',turnEnd:S=>false,endsAfterBroken:true,
