@@ -1246,3 +1246,11 @@ PRERREQUISITOS del motor: perfil/reglas Smaug (Breathe Fire, Immovable Object, U
 - Fase 21: escenarios 13-18 y Stand Fast de héroes verificados sin cambios (local).
 - Fase 22: cierre; todo verificado (local, sin subir).
 - Fase 23: Merry y Pippin pasajeros reales; Duelo de jinetes arrojados; avisos con OK y tiradas con tabla en la UI (local, publicado a petición del usuario).
+
+## Fase 24 · Vista 3D (única)
+- `ui/view3d.js` (Three.js r152 inline): tablero con césped, terreno (bosques con árboles, agua, colinas, muros/puertas/obstáculos), objetivos, escalas, miniaturas reales del mod (377 mallas simplificadas + texturas JPEG en `models3d.bin/json`, 11 MB), peana por bando, aro dorado en héroes, heridas, derribados tumbados, miniaturas giradas hacia el enemigo más cercano; aviso de respaldo (ficha con la imagen) si falta la malla.
+- Cámara: arrastrar = mover, pellizco = zoom y giro, botones ↺ ↻ ◢ (girar/inclinar), ⛶ encuadra. Toques → rayo al plano del suelo (misma lógica de selección/apilado). 2D solo si el dispositivo no tiene WebGL.
+- Pendiente de publicar: `dist/` necesita `models3d.*` junto al HTML.
+
+## Fase 25 · Segundo oráculo independiente
+`audit/second_oracle.js` (invariantes + contabilidad + tablas/estadística + estructura + determinismo). Corregidos 3 fallos reales (jinete desmontado encima de la montura, salida del tablero, montura muerta como separada). Detalle en `audit/RULESAUDIT.md` Fase 24. Sin publicar ni subir (pendiente de que lo pidas).
