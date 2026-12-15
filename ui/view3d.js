@@ -27,7 +27,7 @@ function grassTex(){const c=document.createElement('canvas');c.width=c.height=25
   for(let i=0;i<5200;i++){const g=rn();x.fillStyle=g<.5?'rgba(70,96,40,.35)':g<.8?'rgba(120,140,70,.30)':'rgba(90,80,45,.18)';x.fillRect(rn()*256,rn()*256,1+rn()*3,1+rn()*3)}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 // ---- miniaturas del mod ----
-async function loadMinis(){try{const [j,b]=await Promise.all([fetch('models3d.json').then(r=>{if(!r.ok)throw 0;return r.json()}),fetch('models3d.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
+async function loadMinis(){try{const [j,b]=await Promise.all([fetch('models3d.json').then(r=>{if(!r.ok)throw 0;return r.json()}),fetch('models3d.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>fetch('models3d.bin.txt').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}))]);
     MINI.idx=j;MINI.bin=b;MINI.ready=true;rebuildModels(true);draw()}catch(e){MINI.fail=true}}
 function miniTpl(name){if(!MINI.ready)return null;const M=MINI.idx.match;const key=M[name]||M[String(name).replace(/\s*\(.*$/,'').trim()];if(!key)return null;
   if(MINI.tpl.has(key))return MINI.tpl.get(key);const u=MINI.idx.units[key];if(!u){MINI.tpl.set(key,null);return null}
