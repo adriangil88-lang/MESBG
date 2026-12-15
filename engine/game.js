@@ -156,7 +156,13 @@ function crushingBlow(S,m,pre){
     for(const part of parts){if(!v.alive)break;
       if(rollToWound(S,10,defOf(v,part),{by:m,victim:part==='mount'?{}:v}))hurt(S,v,part,'Crushing Blow',m,1)}}}
 // Avance Implacable (Ogro) [doc10-p102]: cada modelo amigo atravesado sufre un impacto de F3; el que quede bajo su peana al terminar se retira como baja
-function tryMove(S,m,dest,o){const A={x:m.pos.x,y:m.pos.y};const r=tryMove0(S,m,dest,o);
+// Borde del tablero [01-p26 y Aullido de miedo p.«Si un modelo entra en contacto de peana con el borde del tablero, se detiene»]: un modelo no puede salir del tablero al moverse.
+// Partida libre: tablero 48x48 centrado en (0,0); con S.board (Partida Igualada) coordenadas 0..W/0..H y solo se limita el borde lateral (los portadores pueden salir por el borde rival).
+function boardClamp(S,m,dest){if(!dest||m.riding)return dest;const b=S.board,W=(b&&b.w)||48,H=(b&&b.h)||48;let x0,x1,y0,y1;if(b){x0=m.r;x1=W-m.r;y0=-1e9;y1=1e9}else{x0=-W/2+m.r;x1=W/2-m.r;y0=-H/2+m.r;y1=H/2-m.r}
+  const A=m.pos;if(dest.x>=x0-1e-9&&dest.x<=x1+1e-9&&dest.y>=y0-1e-9&&dest.y<=y1+1e-9)return dest;if(A.x<x0-1e-9||A.x>x1+1e-9||A.y<y0-1e-9||A.y>y1+1e-9)return dest;   // ya fuera (despliegue/reserva): no tocar
+  let t=1;const dx=dest.x-A.x,dy=dest.y-A.y;if(dx>1e-12)t=Math.min(t,(x1-A.x)/dx);if(dx<-1e-12)t=Math.min(t,(x0-A.x)/dx);if(dy>1e-12)t=Math.min(t,(y1-A.y)/dy);if(dy<-1e-12)t=Math.min(t,(y0-A.y)/dy);
+  t=Math.max(0,t);return Object.assign({},dest,{x:A.x+dx*t,y:A.y+dy*t})}
+function tryMove(S,m,dest,o){const A={x:m.pos.x,y:m.pos.y};dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);
   if(r&&r.ok&&o&&o.chargeTarget&&m.sr&&m.sr['Relentless Advance']&&m.alive){const B=m.pos,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
     for(const n of S.models.filter(x=>x!==m&&x.alive&&x.side===m.side&&(x.kw||[]).some(k=>raKinds(m).test(k)))){
       const t=L2>1e-9?Math.max(0,Math.min(1,((n.pos.x-A.x)*dx+(n.pos.y-A.y)*dy)/L2)):0,px=A.x+dx*t,py=A.y+dy*t,d=Math.hypot(n.pos.x-px,n.pos.y-py);
@@ -595,7 +601,7 @@ function fallHit(S,m,str,part){if(part==='mount'){hurt(S,m,'mount','caída');ret
 const isMonster=m=>!!m.monster||(m.kw||[]).includes('Monster');   // [01-p76] los Monstruos se identifican por su palabra clave
 function inDifficult(S,m){if(m.sr&&m.sr['Hunt Master']&&m.cav)return false;return (S.terrain||[]).some(f=>f.type==='difficult'&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r)}
 // [01-p60] Montura separada: Valor inmediato; los caballos/ponis (C o A = 0) huyen sin tirar; si pasa, se sustituye por montura sin jinete
-function separatedMount(S,m){const u=m.mount;if(!u)return;
+function separatedMount(S,m){const u=m.mount;if(!u||u.wounds<=0)return;   // una montura ya muerta (herida en el mismo Golpeo que mató al jinete) no queda como Montura Separada
   const auto=!u.P.C||!u.P.A;let stays=false;
   if(!auto){const d1=S.rng.d6(),d2=S.rng.d6();stays=d1+d2+u.P.C>=10;S.emit({e:'courage',id:m.id,mount:true,dice:[d1,d2],C:u.P.C,total:d1+d2+u.P.C,pass:stays,why:'montura separada'},'01-p60')}
   else S.emit({e:'mountFlees',id:m.id,auto:true},'01-p60');
@@ -618,7 +624,7 @@ function thrownRider(S,m,forced){const r=forced||S.rng.d6();S.emit({e:'thrownRid
   if(r===6){/* Salta a la acción: se sustituye por Infantería sin más penalización */}
   else{m.inert=true;m.thrownInert=true;   // [01-p62] «no puede hacer nada más» (mover, disparar, Golpear, Poderes): el Duelo no está en la lista; con 1 «lucha como un modelo Tumbado»
     if(r===1){m.prone=true;for(let i=0;i<1&&m.alive;i++){if(rollToWound(S,3,m.P.D,{victim:m}))inflictWound(S,m,'Jinete Arrojado')}}} // 1 impacto de F3
-  if(mountAlive){m.mount=mc;S.emit({e:'separate',id:m.id},'01-p60');const keep=m.mount;m.mount=keep;separatedMount(S,m);m.mount=null}else m.mount=null}
+  if(mountAlive){m.mount=mc;S.emit({e:'separate',id:m.id},'01-p60');const keep=m.mount;m.mount=keep;const nb=S.models.length;separatedMount(S,m);m.mount=null;placeApart(S,m,S.models.slice(nb).find(x=>x.sepMount))}else m.mount=null}
 // golpe sobre jinete o montura
 function hurt(S,tgt,part,why,by,n){
   if(part==='mount'&&tgt.mount){const u=tgt.mount;
@@ -669,10 +675,19 @@ function strikeAttack0(S,wm,tgt,n,itw){
     if(!wok&&part==='rider'&&tgt.sr&&tgt.sr['Riding Dagger']&&wm.hero&&wm.alive&&G.dist(wm.pos,tgt.pos)-wm.r-tgt.r<=0.05&&!wm._rdg){   // Sharku [02-p174]: Golpe de Fuerza 4 inmediato contra el Héroe que falla
       wm._rdg=true;try{S.emit({e:'ridingDagger',id:tgt.id,target:wm.id},'02-p174');if(rollToWound(S,4,defOf(wm,'rider',S),{by:tgt,victim:wm}))inflictWound(S,wm,'Riding Dagger',tgt,1)}finally{wm._rdg=false}}
     if(wok){const n=wmod.bane?Math.ceil(S.rng.d6()/2):wmod.wounds;S.emit({e:'strikeWounds',n},'01-p103');const club=!!(wm.sr&&wm.sr['Crushing Club']);const flail=!!(wm.sr&&wm.sr['Stone Flail']);const exec=(wm.sr&&wm.sr.Executioner&&S.lastWoundDie===6)||flail;const nn=club?(part==='mount'?n:Math.ceil(S.rng.d6()/2)*n):n;if(club)S.emit({e:'crushingClubWounds',n:nn},'doc10-p99');for(let i=0;i<nn&&tgt.alive;i++)hurt(S,tgt,part,'combate',wm,exec&&part!=='mount'?'d3':undefined);if(flail&&tgt.alive&&part!=='mount'&&!tgt.prone)knockProne(S,tgt);if(club&&tgt.alive&&part!=='mount'&&!tgt.prone){const q=S.rng.d6();S.emit({e:'crushingClub',id:tgt.id,dice:q},'doc10-p99');if(q>=3)knockProne(S,tgt)}}}}
+// [01-p61 y p62] El jinete desmontado/arrojado se coloca en contacto de peana con la montura (no encima); si no hay hueco, se separan los modelos lo justo
+function placeApart(S,rider,mount){if(!rider||!mount||!rider.alive||!mount.alive)return;const need=rider.r+mount.r+0.001,B=S.board||{w:48,h:48};
+  const foes=S.models.filter(o=>o.alive&&o.side!==rider.side&&!o.riding);let ax=0;if(foes.length){let bd=1e9,f=null;for(const o of foes){const d=Math.hypot(o.pos.x-mount.pos.x,o.pos.y-mount.pos.y);if(d<bd){bd=d;f=o}}ax=Math.atan2(mount.pos.y-f.pos.y,mount.pos.x-f.pos.x)}   // empieza por el lado opuesto al enemigo: nunca desmonta «hacia» el combate
+  const others=S.models.filter(o=>o.alive&&o!==rider&&o!==mount&&!o.riding&&!o.passenger&&!o.flying);let best=null;
+  for(let k=0;k<48;k++){const a=ax+2*Math.PI*k/48*(k%2?-1:1)*(Math.ceil(k/2)*2/ k||1)/1;const ang=ax+(k%2?1:-1)*Math.ceil(k/2)*2*Math.PI/48;const p={x:mount.pos.x+Math.cos(ang)*need,y:mount.pos.y+Math.sin(ang)*need};
+    let ov=0;for(const o of others){const g=Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-rider.r;const lim=o.side!==rider.side?0.06:0.001;if(g<lim)ov+=lim-g}
+    if(Math.abs(p.x)>B.w/2-rider.r||Math.abs(p.y)>B.h/2-rider.r)ov+=1;
+    if(!best||ov<best.ov-1e-9)best={p,ov};if(ov===0)break}
+  if(best)rider.pos=best.p}
 // [01-p61] Desmontar: automático; el jinete conserva el movimiento restante; la montura queda separada
 function dismount(S,m){if(!m.cav||isEngaged(S,m))return false;
   const u=m.mount;m.cav=false;m.cavalry=false;m.P.Mv=m.riderMv;m.P0.Mv=m.riderMv;m.moveAllow=m.riderMv;dismountedDrop(S,m);
-  S.emit({e:'dismount',id:m.id},'01-p61');separatedMount(S,Object.assign({},m,{mount:u}));m.mount=null;return true}
+  S.emit({e:'dismount',id:m.id},'01-p61');const nb=S.models.length;separatedMount(S,Object.assign({},m,{mount:u}));m.mount=null;placeApart(S,m,S.models.slice(nb).find(x=>x.sepMount));return true}
 // [01-p63] Carga de caballería: Ataque extra y Derribar si solo ha cargado y toca Infantería
 function cavBonus(S,m){if(ABL.readiedStance(S,m))return false;   // Frida: la Caballería no gana Ataque extra ni Derribar [doc15-p76]
   if(m.sr&&m.sr['Monstrous Charge']&&m.charged&&!m.pony&&!(m.cav&&inDifficult(S,m)))return engagedWith(S,m).length>0;   // [01-p107] Carga Monstruosa: también contra Caballería/Monstruos

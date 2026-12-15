@@ -143,18 +143,26 @@ function showReport(events,title){if(!events.length)return;let last=null;
     return h+`<div class="ev">${fmtEv(e)}${e.rule?` <small>[${esc(e.rule)}]</small>`:''}</div>`}).join('');
   var last2;let p;p=popup({title:title||'Lo que ha pasado',body:html,foot:[{t:'OK',cls:'btn',fn:()=>p.close()}],pos:'top'});return p}
 // ====== Cámara y dibujo ======
-const cv=$('cv'),ctx=cv.getContext('2d');let view={cx:0,cy:0,k:12};let DPR=1;
-function resize(){DPR=window.devicePixelRatio||1;const r=cv.getBoundingClientRect();cv.width=Math.max(1,Math.round(r.width*DPR));cv.height=Math.max(1,Math.round(r.height*DPR));draw()}
+const cv=$('cv');let ctx=null;let view={cx:0,cy:0,k:12};let DPR=1;
+v3init();if(!V3.ok)ctx=cv.getContext('2d');   // vista 3D (única); si el dispositivo no tiene WebGL se usa el plano 2D de respaldo
+function resize(){if(V3.ok){v3resize();return}DPR=window.devicePixelRatio||1;const r=cv.getBoundingClientRect();cv.width=Math.max(1,Math.round(r.width*DPR));cv.height=Math.max(1,Math.round(r.height*DPR));draw()}
 window.addEventListener('resize',resize);
 const bd=()=>({w:(cur&&cur.S.board&&cur.S.board.w)||48,h:(cur&&cur.S.board&&cur.S.board.h)||48});
 function fit(){const b=bd(),W=cv.width/DPR,H=cv.height/DPR;let x0=-b.w/2,x1=b.w/2,y0=-b.h/2,y1=b.h/2;
   if(cur){const ms=cur.S.models.filter(m=>m.alive);if(ms.length){x0=Math.min(...ms.map(m=>m.pos.x))-4;x1=Math.max(...ms.map(m=>m.pos.x))+4;y0=Math.min(...ms.map(m=>m.pos.y))-4;y1=Math.max(...ms.map(m=>m.pos.y))+4;
     for(const o of cur.S.objectives||[]){x0=Math.min(x0,o.x-3);x1=Math.max(x1,o.x+3);y0=Math.min(y0,o.y-3);y1=Math.max(y1,o.y+3)}
     for(const f of cur.S.terrain||[]){if(f.a){x0=Math.min(x0,f.a.x,f.b.x);x1=Math.max(x1,f.a.x,f.b.x);y0=Math.min(y0,f.a.y,f.b.y);y1=Math.max(y1,f.a.y,f.b.y)}}}}
-  view.cx=(x0+x1)/2;view.cy=(y0+y1)/2;view.k=Math.min(80,Math.max(4,Math.min(W/(x1-x0),H/(y1-y0))));draw()}
+  view.cx=(x0+x1)/2;view.cy=(y0+y1)/2;
+  if(V3.ok){const c=V3.cam3,asp=(cv.clientWidth||1)/(cv.clientHeight||1),tv=Math.tan(V3.cam.fov*Math.PI/360);const wx=(x1-x0),wy=(y1-y0);
+    const ca=Math.abs(Math.cos(c.yaw)),sa=Math.abs(Math.sin(c.yaw)),ex=wx*ca+wy*sa,ey=(wx*sa+wy*ca)*Math.sin(c.pitch)+4;   // ancho y fondo visibles según el giro
+    c.dist=Math.max(ex/(2*tv*asp),ey/(2*tv))*1.12;camApply();draw();return}
+  view.k=Math.min(80,Math.max(4,Math.min(W/(x1-x0),H/(y1-y0))));draw()}
 const w2s=(x,y)=>[(x-view.cx)*view.k+cv.width/DPR/2,(view.cy-y)*view.k+cv.height/DPR/2];
-const s2w=(sx,sy)=>[(sx-cv.width/DPR/2)/view.k+view.cx,view.cy-(sy-cv.height/DPR/2)/view.k];
-function draw(){if(!cur)return;const S=cur.S,c=ctx;c.setTransform(DPR,0,0,DPR,0,0);const W=cv.width/DPR,H=cv.height/DPR;
+const s2w=(sx,sy)=>V3.ok?v3s2w(sx,sy):[(sx-cv.width/DPR/2)/view.k+view.cx,view.cy-(sy-cv.height/DPR/2)/view.k];
+function hud(){const S=cur.S;const tInfo=`Turno ${S.turn||1}/${cfg.turns} · ${PH[S.phase]||S.phase||''}${S.priority?' · Prioridad: '+SIDE[S.priority]:''}`;$('tInfo').textContent=tInfo;
+  let vp='';try{if(S.scenario&&RT.M.winner){const w=RT.M.winner(S);if(w&&w.vp)vp=`PV ${w.vp.good||0}–${w.vp.evil||0}`}}catch(e){}$('tVp').textContent=vp}
+function draw(){if(!cur)return;if(V3.ok){hud();v3schedule();return}draw2D()}
+function draw2D(){if(!cur)return;const S=cur.S,c=ctx;c.setTransform(DPR,0,0,DPR,0,0);const W=cv.width/DPR,H=cv.height/DPR;
   c.fillStyle='#2b3a22';c.fillRect(0,0,W,H);const b=bd();
   let [x0,y0]=w2s(-b.w/2,b.h/2),[x1,y1]=w2s(b.w/2,-b.h/2);c.fillStyle='#6b7d44';c.fillRect(x0,y0,x1-x0,y1-y0);
   c.strokeStyle='#ffffff18';c.lineWidth=1;for(let g=-b.w/2;g<=b.w/2+0.01;g+=6){let [a,bb]=w2s(g,b.h/2),[a2,b2]=w2s(g,-b.h/2);c.beginPath();c.moveTo(a,bb);c.lineTo(a2,b2);c.stroke()}
@@ -186,14 +194,20 @@ function drawModel(c,m,elig){const [x,y]=w2s(m.pos.x,m.pos.y);const r=Math.max(5
 (function loopAnim(){if(D&&D.eligible&&D.eligible.size&&$('game').classList.contains('on'))draw();setTimeout(loopAnim,160)})();
 // ---- gestos ----
 const ptr=new Map();let moved=false,pinch=null;
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});moved=false;if(ptr.size===2){const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k}}});
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});moved=false;if(ptr.size===2){const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k,dist:V3.ok?V3.cam3.dist:0,ang:Math.atan2(b.y-a.y,b.x-a.x),yaw:V3.ok?V3.cam3.yaw:0}}});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
-  if(ptr.size===2&&pinch){const [a,b]=[...ptr.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);view.k=Math.min(80,Math.max(4,pinch.k*d/pinch.d));moved=true;draw();return}
-  if(Math.hypot(p.x-p.sx,p.y-p.sy)>7)moved=true;if(moved&&ptr.size===1){view.cx-=dx/view.k;view.cy+=dy/view.k;draw()}});
+  if(ptr.size===2&&pinch){const [a,b]=[...ptr.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);moved=true;
+    if(V3.ok){V3.cam3.dist=pinch.dist*pinch.d/d;V3.cam3.yaw=pinch.yaw-(Math.atan2(b.y-a.y,b.x-a.x)-pinch.ang);camApply();draw();return}
+    view.k=Math.min(80,Math.max(4,pinch.k*d/pinch.d));draw();return}
+  if(Math.hypot(p.x-p.sx,p.y-p.sy)>7)moved=true;
+  if(moved&&ptr.size===1){if(V3.ok){const c=V3.cam3,f=1/view.k,sp=Math.sin(c.pitch);const rx=Math.cos(c.yaw),rz=-Math.sin(c.yaw),fx=-Math.sin(c.yaw),fz=-Math.cos(c.yaw);   // arrastrar mueve el tablero con el dedo
+      const tx=view.cx-dx*f*rx+dy*f/sp*fx,tz=-view.cy-dx*f*rz+dy*f/sp*fz;view.cx=tx;view.cy=-tz;camApply();draw()}else{view.cx-=dx/view.k;view.cy+=dy/view.k;draw()}}});
 cv.addEventListener('pointerup',e=>{const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;if(p&&!moved&&ptr.size===0){const r=cv.getBoundingClientRect();const [wx,wy]=s2w(e.clientX-r.left,e.clientY-r.top);onTap(wx,wy)}});
 cv.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);pinch=null});
-cv.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.15:1/1.15;view.k=Math.min(80,Math.max(4,view.k*f));draw()},{passive:false});
-$('bZin').onclick=()=>{view.k=Math.min(80,view.k*1.3);draw()};$('bZout').onclick=()=>{view.k=Math.max(4,view.k/1.3);draw()};$('bFit').onclick=fit;
+cv.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.15:1/1.15;if(V3.ok){V3.cam3.dist/=f;camApply();draw();return}view.k=Math.min(80,Math.max(4,view.k*f));draw()},{passive:false});
+$('bZin').onclick=()=>{if(V3.ok){V3.cam3.dist/=1.3;camApply()}else view.k=Math.min(80,view.k*1.3);draw()};$('bZout').onclick=()=>{if(V3.ok){V3.cam3.dist*=1.3;camApply()}else view.k=Math.max(4,view.k/1.3);draw()};$('bFit').onclick=fit;
+$('bRotL').onclick=()=>{if(V3.ok){V3.cam3.yaw-=Math.PI/6;camApply();draw()}};$('bRotR').onclick=()=>{if(V3.ok){V3.cam3.yaw+=Math.PI/6;camApply();draw()}};
+$('bTilt').onclick=()=>{if(V3.ok){const c=V3.cam3;c.pitch=c.pitch>1.2?0.55:c.pitch+0.3;camApply();draw()}};
 // ====== Toques sobre el tablero ======
 function onTap(wx,wy){if(!cur)return;
   if(D&&D.dests&&D.dests.length){const tol=Math.max(1.3,26/view.k);let best=null,bd2=1e9;for(const d of D.dests){const q=Math.hypot(d.x-wx,d.y-wy);if(q<bd2){bd2=q;best=d}}if(best&&bd2<=tol){choose(best.i);return}}

@@ -112,3 +112,20 @@ terreno difícil, Hacerse a un lado, número de Golpes (Ataques, Trabado ×2), c
 - **Dados de duelo de modelos inertes ([01-p62])**: el texto de «Se levanta del polvo» solo veta mover, disparar, Golpear y Poderes; el Duelo no está en la lista, y con 1 «lucha como un modelo Tumbado». Los jinetes arrojados (1-5) tiran sus dados de Duelo (`thrownInert`); no Golpean. Oráculo adaptado (evento `thrownRider`).
 - **Interfaz: avisos y tiradas**: cada acción automática del motor (Golpe Aplastante, Avance Implacable, Maldito, Retirada, Terror…) y cada tirada (herir, disparo, En medio, Valor, Destino, Duelo, Poderes, tabla de Jinete Arrojado…) se anuncia al jugador humano con un popup arrastrable: explicación + tabla (fila Fuerza/Defensa en Herir) + número a sacar; el botón «Tirar» hace rodar los dados y muestra el resultado; después «OK». Mecánica: `S.announce` (engine/game.js `emit`) → Pending `ack` (ui/runner.js) → `presentAck` (ui/app.js); filtros en `ui/announce.js`. Opción `cfg.avisos=false` los desactiva. Test: `test/ui_ack.test.js`.
 - Limitación restante: el resultado de la tirada ya está determinado por la semilla cuando se muestra la tabla (el motor es determinista y se repite desde el principio en cada decisión); el jugador no puede alterarlo, solo verlo rodar.
+
+## Fase 24 · Segundo oráculo independiente (`audit/second_oracle.js`)
+Diseño distinto de `main_audit.js` (que recalcula reglas evento a evento): este audita por **otros cuatro ejes**, con partidas IA vs IA del runner real (los 25 ejércitos, 120–500 pts, 4 escenarios):
+1. **Invariantes de estado tras cada evento**: heridas 0<w≤W, Poder/Voluntad/Destino ≥0 y ≤ máximo, posiciones finitas, dentro del tablero (libre: 48×48 centrado; igualada: 0..W), sin solape de peanas, sin resurrecciones ni muertos que se muevan.
+2. **Contabilidad por diferencia de instantáneas**: toda herida/baja/subida de Poder o Destino debe venir de un evento que la explique.
+3. **Tablas recalculadas** (herir F–D, Destino 4+, Valor 2D6+C≥10, lanzar/resistir, disparo 1/6 naturales, ganador del Duelo) y **contraste estadístico** (χ² de uniformidad de todos los dados; z≤4,5 observado vs esperado por categoría de tirada).
+4. **Estructura**: orden de turnos/fases, acciones en su fase (disparo, Duelo, carga), contacto de peana en cada Duelo, determinismo (misma semilla ⇒ mismo estado final).
+Mutaciones comprobadas (el oráculo las detecta): Destino 3+, Valor 9+, tabla de herir alterada, dados sesgados, recolocación de jinete desactivada, borde del tablero desactivado.
+
+**Fallos reales del motor encontrados y corregidos**
+- **Desmontar / jinete arrojado** [01-p61, p62]: el jinete quedaba exactamente encima de su montura (solape 0,98"). Ahora se coloca en contacto de peana con la montura (`placeApart`, lado opuesto al enemigo; nunca desmonta hacia el combate).
+- **Borde del tablero**: en partida libre un modelo podía salir del tablero al mover. Ahora el movimiento se detiene en el borde (`boardClamp`; en Partida Igualada solo borde lateral, porque los portadores pueden salir por el borde rival).
+- **Montura ya muerta**: si el mismo Golpeo mataba la montura y luego al jinete, quedaba una Montura Separada con 0 heridas viva. `separatedMount` ignora monturas sin heridas.
+
+**Falsos positivos del oráculo (documentados)**: Destino 3+ con Arkenstone o tras gastar Poder; Poder devuelto por Acción Heroica gratuita (Látigo, Marioneta) y Sangre y Gloria; disparo en fase de Movimiento con arma arrojadiza al cargar o Disparo Heroico; carga en la fase de Lucha por Combate Heroico o Embestida de Monstruo; Defensa Heroica (solo hiere un 6); eventos del motor emitidos un instante antes de aplicar el daño/recolocar.
+Resultado final: seeds 7, 8, 9, 10 × 384–400 partidas (25/25 ejércitos): 0 violaciones; χ² de dados 8,8 (crítico 25,7). Batería de tests + `stress` + `main_audit` (seed 1060): verdes. Test rápido: `test/oracle2.test.js`.
+No cubre aún: reglas por escenario (PV), 3D y habilidades concretas de héroes con efectos no registrados en eventos (las cubre `main_audit.js`).
