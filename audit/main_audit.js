@@ -48,13 +48,14 @@ const TRACE=+process.env.TRACE||0;const COV={};process.on('SIGTERM',()=>{console
     if(SS.__seen){for(const m of SS.models)SS.__seen[m.side].add(m.id);SS.__init={good:SS.__seen.good.size,evil:SS.__seen.evil.size};SS.__broken={};for(const sd of['good','evil']){const cas=SS.__init[sd]-SS.models.filter(m=>m.side===sd&&m.alive).length;SS.__broken[sd]=cas>SS.__init[sd]/2}}   // [01-p55] Rota si las bajas superan la mitad al inicio del turno
 SS.__roll={good:ev.good,evil:ev.evil};break}
   case'foresight':{SS.__fore=true;break}
+  case'mountStays':{SS.__sepNudge=true;break}   // la Montura Separada aparece en la peana del jinete y se desplazan para no solaparse (sin evento): tolerancia de una peana en el movimiento de esa acción
   case'priority':{const r=SS.__roll;if(r&&!ev.forced&&!ev.override&&!SS.__fore){   // [01-p22] mayor tirada; empate: pasa al jugador que no la tuvo el turno anterior
       let exp=r.good>r.evil?'good':r.evil>r.good?'evil':(prevPri?(prevPri==='good'?'evil':'good'):null);
       if(exp&&ev.side!==exp)viol('PRI-WIN','tiradas good '+r.good+' evil '+r.evil+' previa '+prevPri+' motor '+ev.side+' esperado '+exp+' [01-p22]')}
     prevPri=ev.side;SS.__roll=null;SS.__fore=false;break}
   case'move':case'charge':{const m=M(ev.id);if(!m)break;if(SS.__tf&&SS.__tf[ev.id]===(ev.turn||SS.turn)&&ev.e==='charge')viol('TERROR-FAILMOVE',m.name+' carga tras fallar la prueba de Terror en el mismo turno [01-p108]');const p0=snap.get(ev.id);
-    if(p0){const d=Math.hypot(ev.to.x-p0.x,ev.to.y-p0.y);
-      if(d>(ev.len||0)+0.02)viol('MOV-LEN','distancia recta '+d.toFixed(2)+' > recorrido '+ev.len+' ('+m.name+' #'+m.id+' de '+p0.x.toFixed(2)+','+p0.y.toFixed(2)+' a '+ev.to.x.toFixed(2)+','+ev.to.y.toFixed(2)+') [01-p24]');
+    if(p0){const d=Math.hypot(ev.to.x-p0.x,ev.to.y-p0.y);const tolN=SS.__sepNudge?0.8:0.02;SS.__sepNudge=false;
+      if(d>(ev.len||0)+tolN)viol('MOV-LEN','distancia recta '+d.toFixed(2)+' > recorrido '+ev.len+' ('+m.name+' #'+m.id+' de '+p0.x.toFixed(2)+','+p0.y.toFixed(2)+' a '+ev.to.x.toFixed(2)+','+ev.to.y.toFixed(2)+') [01-p24]');
       if(ev.e==='move'||ev.e==='charge'){const woods=(SS.terrain||[]).filter(f=>f.type==='difficult'&&f.c&&f.r>0&&f.kind==='wood');   // [01-p26] terreno difícil: el movimiento dentro cuenta doble
         if(woods.length&&!(m.sr&&m.sr.Fly)){let ins=0;const N=200;for(let i=0;i<N;i++){const t=(i+0.5)/N,x=p0.x+(ev.to.x-p0.x)*t,y=p0.y+(ev.to.y-p0.y)*t;if(woods.some(w=>Math.hypot(x-w.c.x,y-w.c.y)<w.r-m.r-0.02))ins+=d/N}
           const kf=m.cav?4:2;   // [01-p26] doble; [01-p58] Caballería: cuádruple

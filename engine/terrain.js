@@ -3,10 +3,23 @@
 const G=require('./geom');const T=require('./tables');
 // features: {type:'difficult',c:{x,y},r}  {type:'obstacle',a,b,h,kind}  {type:'gap',a,b,width}
 // [01-p27] Terreno difícil: la distancia recorrida dentro cuenta doble si parte de la peana está dentro
+// [01-p110] Agua: poco profunda = terreno difícil salvo caballos, Wargs, Caballería y Monstruos; la Bestia de Guerra y quien vuela no la sufren
+const isMon=m=>!!m.monster||(m.kw||[]).includes('Monster');
+function ignoresWater(m,f){const sr=m.sr||{};
+  if(m.warBeast||sr['Spectral Walk']||(sr.Fly&&!m.cav&&!m.flyOff&&!m.prone))return true;
+  if(f&&f.deep)return false;
+  return !!(m.cav||isMon(m)||(m.kw||[]).some(k=>/^(Warg|Horse|Cavalry)$/.test(k))||/warg|horse/i.test(m.name||''))}
+const inFeat=(m,f)=>Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r-1e-9;
+const inDeep=(S,m)=>!ignoresWater(m,{deep:true})&&(S.terrain||[]).some(f=>f.kind==='water'&&f.deep&&inFeat(m,f));
+const inShallow=(S,m)=>(S.terrain||[]).some(f=>f.kind==='water'&&!f.deep&&inFeat(m,f));
+// Prueba de Nadar [01-p110]: D6 + 1 montado, -1 armadura pesada o de enano, -1 armadura pesada de enano, -1 escudo, -1 estandarte (+ extra). 1 Se hunde; 2-5 mitad; 6 todo
+function swimTest(S,m,extra){let mod=(extra||0)+(m.cav?1:0)-((m.armKind==='heavy'||m.armKind==='dwarf'||m.armKind==='heavydwarf')?1:0)-(m.armKind==='heavydwarf'?1:0)-((m.weapon&&m.weapon.shield)?1:0)-(m.banner?1:0);
+  const d=S.rng.d6(),t=Math.min(6,d+mod),res=t<=1?'sink':t>=6?'full':'half';
+  S.emit({e:'swimTest',id:m.id,dice:d,mod,total:t,res},'01-p110');return res}
 function difficultExtra(S,m,path){
-  const sr=m.sr||{};if(sr['Swift Movement'])return 0;
+  const sr=m.sr||{};const swift=!!sr['Swift Movement'];   // [01-p108] Movimiento Veloz: ignora el terreno difícil salvo agua y huecos
   if(S.waypoints&&require('./armybonus').onWaypoint(S,m))return 0;   // Waypoints [doc15]                          // [01-p108] ignora terreno difícil salvo agua/huecos
-  const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&!m.cav)&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
+  const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&!f.deep&&!(swift&&f.kind!=='water')&&!(f.kind==='water'&&ignoresWater(m,f))&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&!m.cav)&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
   if(!feats.length)return 0;
   let extra=0;const step=0.05;
   for(let i=0;i+1<path.length;i++){const p=path[i],q=path[i+1];const L=Math.hypot(q.x-p.x,q.y-p.y);const n=Math.max(1,Math.ceil(L/step));
@@ -62,4 +75,4 @@ function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.po
   m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;m.crawled=true;S.emit({e:'crawl',id:m.id},'01-p33');return true}
 // [01-p46..48 / FAQ 06-038-014] Hacer sitio: un amigo libre se aparta <=1" para dejar espacio; es opcional
 function makeWayCandidates(S,loser,cands){return cands}
-module.exports={exports_,difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};
+module.exports={inDeep,inShallow,swimTest,ignoresWater,exports_,difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};

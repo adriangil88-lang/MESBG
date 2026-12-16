@@ -69,4 +69,4 @@ function ladderFall(S,l,loser,d){if(!l.climbers.includes(loser))return;const r=S
   for(const x of fall){l.climbers=l.climbers.filter(c=>c!==x);x.onLadder=null;d.fallDamage(S,x,l.h||4)}}
 // Objetivos-puerta para disparar: enemigas (no del dueño), a alcance, y arma de Fuerza >= 5 [01-p123]
 function gateTargets(S,m,w){if(!w||w.str<5)return[];return gates(S).filter(f=>f.gate.owner!==m.side&&segDist(m.pos,f)-m.r<=w.range+1e-9)}
-module.exports={contactDests,addGate,addRam,ladderFoot,climb,togetherCarry,carryTogether,afterMove,gateTargets,gates,fightGates,shootGate,ramStrength,ramAttack,newLadder,raise,pushDown,ladderFall,wound};
+module.exports={wound,contactDests,addGate,addRam,ladderFoot,climb,togetherCarry,carryTogether,afterMove,gateTargets,gates,fightGates,shootGate,ramStrength,ramAttack,newLadder,raise,pushDown,ladderFall,wound};

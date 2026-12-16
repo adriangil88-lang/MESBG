@@ -60,7 +60,7 @@ function install(H){
   function castOptions(S,m){const o=[null];if(m.willMen)return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!m.powers.some(p=>p.free&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
     for(const pw of m.powers){if(pw.used||(m.will<=0&&!pw.free))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
   const hit=(S,t,str,why)=>hit3(S,t,str);
-  const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&c.warBeast.chariot&&(c.warBeast.crew||[]).includes(x)):null;
+  const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&(c.warBeast.crew||[]).includes(x)):null;
   const WBd=c=>require('./warbeast').driver(c);
   function blast(S,tgt,from,d,note){
     if(tgt.warBeast)return null;                                   // [01-p82] no se mueve ni cae
@@ -93,9 +93,9 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
       case 'Paralyse':t.prone=true;t.paralysed=true;if(ch)t.paraCh=true;break;
       case 'Panic Steed':if(t.cav){t.mount.wounds=0;thrownRider(S,t,0)}break;
       case 'Immobilise/Transfix':{const cz=chariotOf(S,t);   // El Carro y la Magia [02-p193]: solo afectar al Conductor frena al Carro
-        if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}
+        if(t.warBeast){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}
         t.transfixed=true;t.transfixHalf=ch;if(cz&&WBd(cz)===t){cz.transfixed=true;cz.transfixHalf=ch;S.emit({e:'chariotFrozen',id:cz.id},'02-p193')}break}
-      case 'Command/Compel':if(t.warBeast&&t.warBeast.chariot){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}{const cz=chariotOf(S,t);if(cz&&WBd(cz)===t&&H.commandMove)H.commandMove(S,m,cz)}if(H.commandMove)H.commandMove(S,m,t);t.transfixed=true;t.transfixHalf=ch;if(!t.warBeast)t.compelled=true;break;   // [06-p41] las Bestias de Guerra no son obligadas a moverse por poderes
+      case 'Command/Compel':if(t.warBeast){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}{const cz=chariotOf(S,t);if(cz&&WBd(cz)===t&&H.commandMove)H.commandMove(S,m,cz)}if(H.commandMove)H.commandMove(S,m,t);t.transfixed=true;t.transfixHalf=ch;if(!t.warBeast)t.compelled=true;break;   // [06-p41] las Bestias de Guerra no son obligadas a moverse por poderes
       case 'Instill Fear':for(const x of tgts){if(!x.alive)continue;if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43]
           const d1=S.rng.d6(),d2=S.rng.d6();let tot=d1+d2+x.P.C;if(ch){const d3=S.rng.d6();tot=d1+d2+d3-Math.max(d1,d2,d3)+x.P.C}
           const ok=tot>=10;S.emit({e:'courage',id:x.id,total:tot,pass:ok,why:'Infundir Miedo'},'01-p100');if(!ok){x.fled=true}}break;

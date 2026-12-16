@@ -5,7 +5,8 @@ const isWB=m=>!!(m&&m.warBeast);
 const crewOf=m=>(m.warBeast.crew||[]).filter(c=>c.alive);
 const syncCrew=m=>{for(const c of crewOf(m))c.pos={x:m.pos.x,y:m.pos.y}};
 // ¿Tiene conductor? Si el Comandante muere, otro de la tripulación toma su lugar [01-p81]
-function driver(m){const c=crewOf(m);return (c[0]&&!c[0].paralysed)?c[0]:null}   // [06-p42] con el Comandante Paralizado la Bestia no puede moverse
+function driver(m){const c=crewOf(m);if(!c.length&&!m.warBeast.chariot)return m;   // sin tripulación la Bestia es su propio conductor (prueba de Valor propia) [01-p82]
+  return (c[0]&&!c[0].paralysed)?c[0]:null}   // [06-p42] con el Comandante Paralizado la Bestia no puede moverse
 // Una "oleada" de impactos de la Bestia contra n; hace N impactos a la Fuerza de la Bestia; la Caballería sufre en jinete y montura
 function trampleHits(S,m,n,H){const N=m.warBeast.hits||1,SS=m.warBeast.str||m.P.S;
   for(let i=0;i<N&&n.alive;i++){
@@ -14,7 +15,7 @@ function trampleHits(S,m,n,H){const N=m.warBeast.hits||1,SS=m.warBeast.str||m.P.
   S.emit({e:'trampleHits',id:m.id,target:n.id,n:N},'01-p81')}
 // Pisotón: avanza en línea recta dist (<=Mv) en dirección ang ignorando ZC. Devuelve distancia recorrida.
 function trample(S,m,ang,H){
-  if(!driver(m)&&m.warBeast.crew&&m.warBeast.crew.length)return 0;
+  if(!driver(m))return 0;
   const T=H.TR;const Mv=m.moveAllow-m.moved;const ux=Math.cos(ang),uy=Math.sin(ang);
   S.emit({e:'trample',id:m.id,ang},'01-p81');
   const others=S.models.filter(n=>n.alive&&n!==m&&!crewOf(m).includes(n));
@@ -22,8 +23,11 @@ function trample(S,m,ang,H){
   while(used<Mv-1e-9){
     const nx=m.pos.x+ux*step,ny=m.pos.y+uy*step;
     // obstáculos >2" o infranqueables detienen; terreno difícil: media velocidad
-    let blocked=false;for(const f of (S.terrain||[])){if(f.type==='obstacle'&&f.a&&f.h>2){const d=H.segSegHit(m.pos,{x:nx,y:ny},f.a,f.b);if(d){blocked=true;break}}}
+    let blocked=false;for(const f of (S.terrain||[])){if(f.type==='obstacle'&&f.a&&f.h>2){const d=H.segSegHit(m.pos,{x:nx,y:ny},f.a,f.b);if(d){blocked=true;if(f.gate&&!f.gate.destroyed&&f.gate.D>=9&&H.gateWound&&!m._gateClash){m._gateClash=true;   // [01-p81] contra una fortificación de Defensa 9+: 3 impactos de F9 a ella y 3 a la Bestia
+          for(let i=0;i<3;i++){if(!f.gate.destroyed&&H.rollToWound(S,9,f.gate.D,{victim:{}}))H.gateWound(S,f,m);if(m.alive&&H.rollToWound(S,9,m.P.D,{victim:m}))H.inflictWound(S,m,'choque contra fortificación',null)}
+          S.emit({e:'beastClash',a:m.id,gate:true},'01-p81');m._gateClash=false}break}}}
     if(blocked)break;
+    if(H.clamp){const q=H.clamp(S,m,{x:nx,y:ny});if(Math.abs(q.x-nx)>1e-9||Math.abs(q.y-ny)>1e-9){if(m.stampedeNow)m.offTable=true;break}}   // [01-p82] el borde de la mesa detiene el pisotón; en estampida la Bestia sale y es baja
     const diff=(S.terrain||[]).some(f=>f.type==='difficult'&&Math.hypot(nx-f.c.x,ny-f.c.y)<f.r+m.r);
     const c=diff?step*2:step;if(used+c>Mv+1e-9)break;
     // contacto

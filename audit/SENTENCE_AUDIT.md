@@ -146,3 +146,20 @@ Escenarios 10-12 y los de los libros de ejército (se verificaron en fases anter
 - Fallo 37 [01-p112]: **Centinelas** implementados: tabla antes de su Movimiento (1 quieto; 2-3 el rival lo mueve hasta ½ Mv; 4-5 su jugador hasta 3"; 6 normal), sin carga ni disparo mientras no haya alarma, alarma en la Fase Final si un Centinela libre ve a un enemigo a 3". Activo marcando `m.sentry=true` (`createGame({sentries:true})`).
 - Tests: test/passengers.test.js. Batería completa, estrés 6/6, oráculos 1 (seed 1110), 2 y 3 (seed 33): 0 violaciones.
 - Ya no queda ningún límite documentado salvo que los Escenarios del juego no activan Pasajeros/Centinelas por defecto.
+
+## Segunda pasada (2026-12-15, 21:13, a petición: «auditoría frase a frase… 100% exacto»)
+Releídas con ojos nuevos p25-34, p81-82, p87-93, p109-110 (las que la primera pasada solo había verificado por oráculo). Fallos nuevos, cada uno con test:
+- 38 [01-p82] **Estampida** (faltaba entera): cada Herida de una Bestia de Guerra hace una prueba de Valor del conductor (o de la propia Bestia sin conductor); si falla, en su próximo Movimiento la mueve el rival; sin tripulación prueba de Valor propia al inicio de cada Movimiento; si sale de la mesa, Bestia y tripulación son baja; el Howdah no dispara en ese turno. El borde de la mesa detiene el pisotón normal. (`wbStampedeTest`, `wbStampedePhase`, test/stampede.test.js)
+- 39 [01-p82] Bestia contra Bestia: retrocede la **menor**, y con el mismo tamaño D6 (1-3 la del Mal, 4+ la del Bien) aunque no sea la perdedora.
+- 40 [01-p81] Pisotón contra una fortificación de Defensa 9+ (puerta): 3 impactos de F9 a ella y 3 a la Bestia.
+- 41 [01-p82] Magia y Bestias de Guerra: solo afectar al Conductor frena a la Bestia (Inmovilizar/Obligar sobre la Bestia misma no hacen nada); antes solo valía para Carros.
+- 42 [01-p87] Finta/Pinchazo: la Lucha del oponente **incluye a sus modelos de Apoyo** (ejemplo del libro: el Troll solo puede Pinchar si Gil-galad apoya al Guerrero).
+- 43 [01-p87] Látigo: arma arrojadiza de alcance 2" y Fuerza 1 (Capataz Haradrim lo disparaba como nada).
+- 44 [01-p92] Armadura pesada comprada por quien **ya lleva armadura** suma +1, no +2 (Capitán de Rohan, Théoden, Faramir, Elladan y Elrohir, Shagrat, Rey de los Hombres, Capitán de Númenor); `m.armKind` registra la armadura.
+- 45 [01-p108] Movimiento Veloz ignora el terreno difícil **salvo el agua** y los huecos.
+- 46 [01-p110] **Agua** (faltaba): poco profunda = terreno difícil salvo caballos, Wargs, Caballería y Monstruos (Bestias de Guerra y voladores no la sufren); profunda: prueba de Nadar al entrar y al inicio de cada Movimiento dentro (1 se hunde, 2-5 mitad, 6 todo lo que le queda; +1 montado, -1 armadura pesada/de enano, -1 armadura pesada de enano, -1 escudo, -1 estandarte), Tumbado en profunda: prueba inmediata con -1, Tumbado en poco profunda: prueba al inicio de su próximo Movimiento, sin disparar desde agua profunda. Características de agua: `{type:'difficult',kind:'water',deep:true|false,c,r}` (test/water.test.js).
+- 47 [01-p16] **Límites de características**: Lucha, Fuerza, Defensa y Valor nunca pasan de 10 ni bajan de 1 (antes Lucha 12 o Fuerza 12 eran posibles con bonos acumulados). `cl10` en `fx`, `rollToWound` y `courageTest`.
+- Oráculo 1: excepción documentada en MOV-LEN para la acción en que aparece una Montura Separada (se desplazan los dos para no solaparse).
+- Verificadas sin cambio: p25-30, p33-34 (Zonas de Control, cargas, emparejamiento, Saltar/Saltar un hueco, Tumbados, Refuerzos), p88 Golpes Especiales (Perforar, Machacar, Aturdir, Remolino), p89 Armas de Proyectil (Honda), p90-91 (estandarte, tambor, cuerno, Anillo), p92 Escudos.
+- Releídas también p10-17 (perfil de ejemplo, Regla más importante, principios básicos, tiradas, repeticiones, medir, Línea de Visión, palabras clave) y p153-192 (galería de ejércitos, sin reglas). Sin pendientes.
+- Batería completa, estrés 6/6, oráculo 1 (semillas 1200-1202), oráculo 2 y 3 (semillas 41 y 43): 0 violaciones.

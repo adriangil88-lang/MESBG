@@ -40,3 +40,17 @@ console.log('armas cuerpo a cuerpo ok');
  a.moveAllow=6;a.moved=0;a.missile='Throwing weapon';
  E.applyMoveAction(S,a,{kind:'charge',target:b,dest:{x:4,y:0}});assert.ok(a.fired&&a.shotDone);assert.ok(a.charged||b.alive===false||Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)<=a.r+b.r+0.05)}
 console.log('arrojadiza al cargar ok');
+// Finta/Pinchazo: la Lucha del oponente incluye a sus modelos de Apoyo [01-p87]
+{const a=mk(1,'good',0,{F:4},{kind:'sword'}),b=mk(2,'evil',0.984,{F:3}),sp=mk(3,'evil',1.968,{F:6},{kind:'spear'});sp.weapon=Object.assign({},sp.weapon,{spear:true});
+ const seen=[];const S=game([a,b,sp],(k,c,o)=>{if(k==='specialStrike'&&c.model===a)seen.push(o.slice());return o[0]});E.resolveFight(S,[a,b]);
+ assert(seen.length&&seen[0].includes('stab')&&!seen[0].includes('feint'),'con un apoyo de Lucha 6 solo puede Pinchar: '+JSON.stringify(seen[0]));console.log('finta con apoyo ok')}
+// Látigo: arma arrojadiza de alcance 2" y Fuerza 1 [01-p87]
+{const A=require('../engine/armies');const t=A.build(E,9100,'evil','Haradrim Taskmaster',0,0,{});
+ assert.strictEqual(t.missile,'Whip','el Capataz Haradrim dispara su látigo');
+ const T=require('../engine/tables');assert.deepStrictEqual([T.MISSILE.Whip.range,T.MISSILE.Whip.str,T.MISSILE.Whip.type],[2,1,'thrown']);console.log('látigo ok')}
+// Armadura pesada sobre quien ya lleva armadura: +1 y no +2 [01-p92]
+{const A=require('../engine/armies');
+ const base=A.build(E,9200,'good','Captain of Rohan',0,0,{}),up=A.build(E,9201,'good','Captain of Rohan',0,0,{});A.applyOptions(up,'Captain of Rohan',['Heavy armour']);
+ assert.strictEqual(up.P.D-base.P.D,1,'Capitán de Rohan: armadura pesada +1 (ya lleva armadura): +'+(up.P.D-base.P.D));console.log('armadura pesada ok')}
+// Características: Lucha, Fuerza, Defensa y Valor entre 1 y 10 [01-p16]
+{const m=mk(9300,'good',0,{F:9,S:9,D:9,C:9});m.fPlus=3;assert.strictEqual(E.fx(m).F,10,'Lucha máx. 10');m.P.S=12;assert.strictEqual(E.fx(m).S,10,'Fuerza máx. 10');m.fPlus=-12;assert.strictEqual(E.fx(m).F,1,'Lucha mín. 1');console.log('límites 1-10 ok')}

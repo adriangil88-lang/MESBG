@@ -27,8 +27,9 @@ function createGame({seed=1,models=[],decider,log=null,turnLimit=12,goodFirst=fa
   return S;
 }
 // [01-p63] un modelo de Caballería usa la mejor Lucha, Fuerza y Ataques entre jinete y montura (puede mezclarlas)
+const cl10=(v,base)=>Math.min(10,base!==undefined&&base<1?v:Math.max(1,v));   // [01-p16] Lucha, Fuerza, Defensa y Valor: máximo 10 y mínimo 1
 const fx=m=>{let r=fx0(m);if(m.willMen){r.F=3;r.A=1}   // Théoden [02-p65]: Gríma a 6"
-  if(m.sr&&m.sr['Many Tentacles']&&m.wounds<=3)r.A=Math.min(r.A,3);return r};
+  if(m.sr&&m.sr['Many Tentacles']&&m.wounds<=3)r.A=Math.min(r.A,3);r.F=cl10(r.F,m.P0&&m.P0.F);r.S=cl10(r.S,m.P0&&m.P0.S);return r};
 const fx0=m=>{let r;if(!m.cav||!m.mount)r={F:m.P.F,S:m.P.S,A:m.P.A+(m.extraA||0)+(m.kaA||0)+(m.knA||0)};else{const a=m.P,u=m.mount.P;
   r={F:Math.max(a.F,u.F),S:Math.max(a.S,u.S),A:Math.max(a.A,u.A)+(m.extraA||0)+(m.knA||0)}}
   if(m.auraA)r.A+=m.auraA;
@@ -71,6 +72,7 @@ function knockProne(S,m){if(m.warBeast||m.siege||m.charge||(m.sr&&m.sr['Immovabl
      // [06-p45] una Máquina de asedio nunca cae Tumbada
      // [01-p82] Objeto Inamovible
   if(m.sr&&m.sr['Unyielding Combat Stance']){const r=S.rng.d6();S.emit({e:'unyielding',id:m.id,dice:r,ok:r>=4},'01-p108');if(r>=4)return false}m.prone=true;
+  if(!S.spec&&TR.inDeep(S,m)){if(TR.swimTest(S,m,-1)==='sink'){removeModel(S,m,'se ahoga');return true}}else if(TR.inShallow(S,m)&&!m.warBeast&&!(m.sr&&m.sr['Spectral Walk']))m.swimPending=true;   // [01-p110] Tumbado en agua profunda: prueba de Nadar inmediata con -1; en agua poco profunda: al inicio de su próximo Movimiento. (los que ignoran el agua poco profunda también la sufren al caer Tumbados)
   if(m.cav&&m.mount&&!m.inThrow){m.inThrow=true;try{thrownRider(S,m,1)}finally{m.inThrow=false}}   // [01-p60] un Jinete Derribado sufre automáticamente «Derribado» de la tabla del Jinete Arrojado
   return true}
 const alive=(S,side)=>S.models.filter(m=>m.alive&&(!side||m.side===side));
@@ -162,7 +164,22 @@ function boardClamp(S,m,dest){if(!dest||m.riding)return dest;const b=S.board,W=(
   const A=m.pos;if(dest.x>=x0-1e-9&&dest.x<=x1+1e-9&&dest.y>=y0-1e-9&&dest.y<=y1+1e-9)return dest;if(A.x<x0-1e-9||A.x>x1+1e-9||A.y<y0-1e-9||A.y>y1+1e-9)return dest;   // ya fuera (despliegue/reserva): no tocar
   let t=1;const dx=dest.x-A.x,dy=dest.y-A.y;if(dx>1e-12)t=Math.min(t,(x1-A.x)/dx);if(dx<-1e-12)t=Math.min(t,(x0-A.x)/dx);if(dy>1e-12)t=Math.min(t,(y1-A.y)/dy);if(dy<-1e-12)t=Math.min(t,(y0-A.y)/dy);
   t=Math.max(0,t);return Object.assign({},dest,{x:A.x+dx*t,y:A.y+dy*t})}
-function tryMove(S,m,dest,o){const A={x:m.pos.x,y:m.pos.y};dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);
+// [01-p110] Agua profunda: al inicio de su Movimiento, quien está en ella (o Tumbado en agua poco profunda desde el turno anterior) hace una prueba de Nadar
+function swimPhase(S,side){for(const m of alive(S,side)){if(m.inert||m.riding||m.inHowdah)continue;
+    if(!(TR.inDeep(S,m)||(m.swimPending&&(TR.inShallow(S,m)||TR.inDeep(S,m)))))continue;m.swimPending=false;
+    const r=TR.swimTest(S,m);if(r==='sink'){removeModel(S,m,'se ahoga');continue}if(r==='half')m.moveAllow=m.moveAllow/2}}
+// Al entrar en agua profunda moviendo: prueba de Nadar inmediata; el resto del movimiento: mitad (2-5) o todo (6) de lo que le queda
+function swimEntry(S,m,A,mv0,o){if(!m.alive||!(S.terrain||[]).some(f=>f.kind==='water'&&f.deep)||TR.ignoresWater(m,{deep:true}))return;
+  if(TR.inDeep(S,Object.assign({},m,{pos:A})))return;   // ya estaba dentro: la prueba se hizo al inicio de su Movimiento
+  const B={x:m.pos.x,y:m.pos.y},L=Math.hypot(B.x-A.x,B.y-A.y);if(L<1e-9)return;
+  let de=null;const n=Math.max(1,Math.ceil(L/0.05));
+  for(let k=1;k<=n;k++){const t=k/n;if(TR.inDeep(S,Object.assign({},m,{pos:{x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t}}))){de=L*t;break}}
+  if(de===null)return;const res=TR.swimTest(S,m);
+  if(res==='sink'){const t=de/L;m.pos={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t};removeModel(S,m,'se ahoga');return}
+  const rem=Math.max(0,m.moveAllow-(mv0+de)),cap=res==='half'?rem/2:rem;
+  if(L-de>cap+1e-9){const t=(de+cap)/L;m.pos={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t};m.moved=mv0+de+cap;if(o&&o.chargeTarget){m.charged=false;m.chargedAt=null}}   // no llega: la carga falla
+  S.emit({e:'swimEntry',id:m.id,res},'01-p110')}
+function tryMove(S,m,dest,o){const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);if(r&&r.ok&&!r.failed&&!S.spec)swimEntry(S,m,A,mv0,o);
   if(r&&r.ok&&o&&o.chargeTarget&&m.sr&&m.sr['Relentless Advance']&&m.alive){const B=m.pos,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
     for(const n of S.models.filter(x=>x!==m&&x.alive&&x.side===m.side&&(x.kw||[]).some(k=>raKinds(m).test(k)))){
       const t=L2>1e-9?Math.max(0,Math.min(1,((n.pos.x-A.x)*dx+(n.pos.y-A.y)*dy)/L2)):0,px=A.x+dx*t,py=A.y+dy*t,d=Math.hypot(n.pos.x-px,n.pos.y-py);
@@ -439,10 +456,10 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
   runHeroicMoves(S,decl0);
   for(const side of order){
     syncPass(S);for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&p.riding&&!p.cavRide&&!p.inert&&S.decide('mpDismount',{model:p,carrier:t,S},[false,true]))dismountPass(S,t,p,false);   // «Should they dismount...» [02-p95]
-    sentryPhase(S,side);
+    sentryPhase(S,side);wbStampedePhase(S,side);
     const pending=alive(S,side).filter(m=>!(S.scenarioHooks&&S.scenarioHooks.cannotMove&&S.scenarioHooks.cannotMove(S,m))&&!m.moveForgone&&!m.inert&&!m.inHowdah&&!m.siege&&!m.charge);   // [01-p81] la tripulación se mueve con la Bestia
     // Fuerza rota: cada modelo prueba Valor al inicio de su movimiento [01-p55]
-    brokenTests(S,side);
+    brokenTests(S,side);swimPhase(S,side);
     ABL.mercenaryAmbush(S,side);   // [doc10-p97]
     for(const m of alive(S,side))if(m.sr&&m.sr['Skin-changer'])ABL.skinChange(S,m);   // [doc10-p80, doc16-p68]
     for(const e of alive(S,side).filter(x=>x.siege&&!x.siege.disabled&&!x.siege.static)){   // [01-p114] mover la Máquina: 3 modelos a su Mv, 2 a la mitad
@@ -586,7 +603,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
   if(a.kind==='dismount'){dismount(S,m);const o=moveOptions(S,m).filter(x=>x.kind!=='dismount');const b=S.decide('moveAction',{model:m,S,afterDismount:true},o);if(b&&b.kind!=='dismount')applyMoveAction(S,m,b);return}
   if(a.kind==='chariotPivot'){m.face=a.ang;m.moved=m.moveAllow;S.emit({e:'chariotPivot',id:m.id,ang:a.ang},'doc10-p33');return}   // renuncia a su avance para girar en cualquier dirección
   if(a.kind==='trample'&&a.chariot){chariotMove(S,m,a);return}
-  if(a.kind==='trample'){WB.trample(S,m,a.ang,{rollToWound,hurt,inflictWound,TR,segSegHit:(p,q,A,B)=>TR.segIntersect(p,q,A,B)});return}
+  if(a.kind==='trample'){WB.trample(S,m,a.ang,{rollToWound,hurt,inflictWound,TR,clamp:boardClamp,gateWound:(S2,f,by)=>require('./fortress').wound(S2,f,'01-p81',by),segSegHit:(p,q,A,B)=>TR.segIntersect(p,q,A,B)});return}
   if(a.kind==='jumpProne'){jumpProne(S,m,a.target);return}if(a.kind==='standUp'){TR.standUp(S,m);return}if(a.kind==='lieDown'){TR.lieDown(S,m);return}if(a.kind==='crawl'){TR.crawl(S,m,a.dest);return}
   if(a.kind==='charge'&&m.traitorHidden)revealTraitor(S,m,'carga');
   if(a.kind==='charge'){ // [01-p108] Terror: antes de mover, prueba de Valor; si falla no se mueve en todo el turno
@@ -850,6 +867,11 @@ function brutal(S,mon,losers,ch){mon.brutalUsed=true;S.emit({e:'brutal',id:mon.i
 // ---- Apoyo con lanzas y picas ---- [01-p85/p86]
 const isSpear=m=>m.weapon&&(m.weapon.kind==='spear'||m.weapon.kind==='warspear'||(m.weapon.kind==='glaive'&&m.weapon.grip!=='hh'&&m.weapon.elven)||(m.sr&&(m.sr['Dunlending War Axe']||m.sr["The Emperor's Glaive"]||Object.keys(m.sr).some(k=>k.startsWith('Trident Spear')))))&&!m.cav;   // [15-p78] Hacha de Guerra Dunlending: lanza o hacha a dos manos
 const isPike=m=>m.weapon&&m.weapon.kind==='pike'&&!m.cav;
+// [01-p87] Finta/Pinchazo: la Lucha del oponente incluye a sus modelos de Apoyo; candidatos sin decidir nada
+function supportCandidates(S,fight){
+  const cand=u=>u.alive&&!u.prone&&!u.fired&&!u.supportedTurn&&!(u.hActs&&u.hActs.fight)&&(!u.fought||u.hcMoved)&&touchEng(S,u).length===0&&!isEngaged(S,u);
+  const chit=u=>!!(u.sr&&Object.keys(u.sr).some(k=>k.startsWith('Chittering Hordes')));
+  return S.models.filter(u=>(isSpear(u)||isPike(u)||AB.throwAsSpear(S,u)||chit(u))&&cand(u)&&fight.some(x=>x.side===u.side&&x.alive&&x!==u&&G.touching(u,x)&&x.r<=u.r+1e-6&&(!chit(u)||chit(x))))}
 function findSupport(S,fight){
   const sup=[];const supported=new Map();
   const cand=u=>u.alive&&!u.prone&&!u.fired&&!u.supportedTurn&&!(u.hActs&&u.hActs.fight)&&(!u.fought||u.hcMoved)&&touchEng(S,u).length===0&&!isEngaged(S,u);
@@ -899,7 +921,7 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
   let d1=S.rng.d6(),d2=S.rng.d6();if(S.c3d){const d3=S.rng.d6(),mx=Math.max(d1,d2,d3);const all=[d1,d2,d3];all.splice(all.indexOf(mx),1);d1=all[0];d2=all[1]}   // [01-p102] 3D6 descartando el más alto
   const horn=(S.models.some(x=>x.alive&&x.side===m.side&&x.horn&&!x.paralysed)||TW.horn(S,m)?1:0)+((m.kw||[]).includes('Rohan')&&S.models.some(x=>x.alive&&x.side===m.side&&x.horn&&!x.paralysed&&x.sr&&x.sr['The Horn of the Hammerhand'])?1:0)-TW.hornPenalty(S,m)+SP.courageMod(S,m)+extra+AB.courageBonus(S,m)+DR.courage(S,m); // [01-p90] cuerno de guerra: +1 Valor a toda la fuerza
   const dkC=((m.sr&&m.sr['For the Dark Lord!']&&m.P.C<6&&S.models.some(x=>x.alive&&x.side===m.side&&(x.kw||[]).includes('Ringwraith')))?6-m.P.C:0)+((m.sr&&m.sr['Strength of Body, Strength of Will'])?Math.max(0,m.wounds)-m.P.C:0);   // Capitán de la Guardia Negra [02]
-  let tot=d1+d2+borrowedC(S,m)+dkC+horn;let pass=tot>=10;S._lastCourage={id:m.id,tot,pass};
+  let tot=d1+d2+cl10(borrowedC(S,m),m.P0&&m.P0.C)+dkC+horn;let pass=tot>=10;S._lastCourage={id:m.id,tot,pass};
   S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C,mod:tot-d1-d2-m.P.C,total:tot,pass,why},'01-p54');
   if(pass&&m.hero)for(const gk of S.models.filter(x=>x.alive&&x.side!==m.side&&x.sr&&x.sr['Riches Beyond Renown']&&x.will>0&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){   // Golden King [02-p196]: gasta Voluntad para bajar el Valor del Héroe tras ver la tirada
     const need=tot-10+1;if(need<=gk.will&&S.decide('richesBeyondRenown',{model:gk,target:m,need,S},[false,true])){gk.will-=need;tot-=need;pass=false;S._lastCourage={id:m.id,tot,pass};S.emit({e:'richesBeyondRenown',id:gk.id,target:m.id,spent:need},'02-p196');break}}
@@ -972,7 +994,7 @@ if(m.passengers)releasePassengers(S,m);const bn=m.banner&&!m.hero;if(m.carrying)
     if(c.length){const to=c.length===1?c[0]:S.decide('passBanner',{from:m,S},c);if(to){to.banner=true;S.emit({e:'bannerPass',from:m.id,to:to.id},'01-p90')}}}}
 // ---- Herir ---- [01-p41]
 function rollToWound(S,str,def,ctx){ctx=ctx||{};
-  def=Math.max(1,def-(ctx.defDrop||0));
+  def=cl10(def-(ctx.defDrop||0));str=Math.min(10,str);
   const t=T.woundTarget(str,def);if(t===null){S.emit({e:'woundImpossible',str,def},'01-p41');return false}
   const by=ctx.by,vic=ctx.victim;
   // [01-p73] Defensa Heroica: solo hiere un 6 natural (ambas tiradas naturales en 6/4+...); Poder no puede alterarlo
@@ -1014,6 +1036,18 @@ function fateSave0(S,m){
 function marauderLoss(S,m){const mr=m.marauder,o=[];if(mr.bows>0)o.push('bow');if(mr.shield)o.push('shield');
   const k=o.length>1?S.decide('marauderLoss',{model:m,S},o):o[0];
   if(k==='shield'){mr.shield=false;m.P.D--;m.P0.D--;m.mount.P.D--}else mr.bows--;mr.n--;S.emit({e:'marauderLoss',id:m.id,left:mr.n,lost:k},'02-p168')}
+// [01-p82] ¡Estampida! Cada Herida: prueba de Valor del modelo que la controla (o de la propia Bestia sin conductor). Si falla, en su próximo Movimiento la mueve el rival.
+function wbController(m){const c=WB.crewOf(m);return c.length?c[0]:m}
+function wbStampedeTest(S,m){if(m.stampedeNext)return;const c=wbController(m);
+  if(!courageTest(S,c,'estampida')){m.stampedeNext=true;S.emit({e:'stampedeArmed',id:m.id},'01-p82')}}
+// Al inicio del Movimiento de su bando: sin tripulación, prueba de Valor propia; las Bestias en estampida las mueve el rival y luego vuelven a su dueño
+function wbStampedePhase(S,side){for(const b of alive(S,side).filter(x=>x.warBeast&&!x.warBeast.chariot)){
+    if(!WB.crewOf(b).length&&(b.warBeast.crew||[]).length&&!b.stampedeNext){if(!courageTest(S,b,'estampida (sin tripulación)')){b.stampedeNext=true}}
+    if(!b.stampedeNext)continue;b.stampedeNext=false;b.stampedeNow=true;b.stampedeTurn=S.turn;S.emit({e:'stampede',id:b.id},'01-p82');
+    if(!isEngaged(S,b)&&!b.prone&&!b.inert){const opts=moveOptions(S,b).filter(o=>o.kind==='trample'||o.kind==='stay');
+      const act=S.decide('moveAction',{model:b,S,controller:other(side),stampede:true},opts);applyMoveAction(S,b,act)}
+    b.stampedeNow=false;b.moveForgone=true;   // revierte a su dueño al acabar el Movimiento; ya ha movido
+    if(b.offTable){for(const c of WB.crewOf(b))removeModel(S,c,'estampida: sale de la mesa');removeModel(S,b,'estampida: sale de la mesa')}}}
 function inflictWound(S,m,why,by,n){n=n||1;if(by&&by!==m)m.lastBy=by;
   if(m.marauder&&m.marauder.n>1){while(n>0&&m.marauder.n>1){marauderLoss(S,m);n--}if(n<=0)return}   /* Lethal Union: cada Herida al jinete mata a un Goblin; el modelo sigue mientras quede alguno */ if(m.siege||m.charge)return SG.wound(S,m,by,why);   // [01-p118]
   const T2=S.tally=S.tally||{good:0,evil:0};const opp=m.side==='good'?'evil':'good';
@@ -1029,6 +1063,7 @@ function inflictWound(S,m,why,by,n){n=n||1;if(by&&by!==m)m.lastBy=by;
   if(S.phase==='fight'&&(why==='combate'||!why)){for(const [a1,b1] of [[by,m],[m,by]]){if(a1&&b1&&a1.sr&&a1.sr['Death-touch']&&b1!==a1&&b1.side!==a1.side){const r=S.rng.d6();S.emit({e:'deathTouch',id:a1.id,target:b1.id,dice:r},'02-habilidad');if(r>=4&&!(b1.sr&&b1.sr['Resistant to Magic']&&false))b1.paralysed=true}}}   // Ashrâk: 4+ Paralizado al herir o ser herido
   if(by&&by.alive&&by.sr&&by.sr['Essence Leech']&&(why==='combate'||!why)&&by.will<Math.min(12,by.P0.Wi))by.will=Math.min(12,by.P0.Wi,by.will+n);   // Khamûl: recupera Voluntad por Herida causada
   T2[opp]+=f0-m.fate+n;m.wounds-=n;m.everWounded=true;if(by&&by.id!==undefined){S.dealtOn=S.dealtOn||{};const k=by.id+'>'+m.id;S.dealtOn[k]=(S.dealtOn[k]||0)+1;if(m.wounds<=0){S.killedBy=S.killedBy||{};S.killedBy[m.id]=by.id}}   // Cuenta de Heridas [05-p15]: heridas causadas + Destino gastado
+  if(m.wounds>0&&m.warBeast&&!m.warBeast.chariot)wbStampedeTest(S,m);   // [01-p82] Estampida: cada Herida obliga a una prueba de Valor del conductor
   if(m.leader){S.leaderHit=S.leaderHit||{};S.leaderHit[m.side]=true;if(by&&by.leader){S.leaderHitByLeader=S.leaderHitByLeader||{};S.leaderHitByLeader[m.side]=true;if(m.wounds<=0){S.leaderKilledBy=S.leaderKilledBy||{};S.leaderKilledBy[m.side]=by.side}}}   // Heridas al líder (las evitadas por Destino no cuentan)
   if(m.wounds<=0&&S.scenarioHooks&&S.scenarioHooks.finalWound&&S.scenarioHooks.finalWound(S,m,by,why))return;   // [02] reglas de escenario que impiden la muerte (Amon Hen)
   if(m.wounds<=0&&by&&by.alive&&by.sr&&by.sr['Master Archer']&&(m.hero||isMonster(m))&&by.might<by.P0.M){by.might=by.P0.M;S.emit({e:'masterArcher',id:by.id},'02-habilidad')}   // Montero del Rey
@@ -1051,7 +1086,9 @@ function setAblaze(S,m){if(m.ablaze||(m.sr&&m.sr['Flame of Udûn']))return;   //
     // [06-p42] ya ardiendo no se vuelve a prender
   if(rollToWound(S,9,m.P.D,{victim:m}))inflictWound(S,m,'fuego');if(m.alive){m.ablaze=true;S.emit({e:'ablaze',id:m.id},'01-p107')}}
 // ---- Disparo ---- [01-p36..p42]
-function canShoot(S,m){if(m.sentry&&!S.alarm)return false;   // [01-p112] el Centinela no ve al enemigo hasta que salta la alarma
+function canShoot(S,m){if(m.sentry&&!S.alarm)return false;if(TR.inDeep(S,m))return false;   // [01-p110] en agua profunda no se dispara
+    // [01-p112] el Centinela no ve al enemigo hasta que salta la alarma
+  if(m.inHowdah&&S.models.some(b=>b.alive&&b.warBeast&&b.stampedeTurn===S.turn&&(b.warBeast.crew||[]).includes(m)))return false;   // [01-p82] en un turno de estampida el Howdah no dispara
   if(m.cavRide&&m.riding)return false;   // [01-p112] un Pasajero no puede disparar ni luchar
   if(m.noShootTurn===S.turn&&S.phase==='shoot')return false;if(m.sr&&m.sr['Breathe Fire']){const fr=m.desolatorTurn!==S.turn&&m.sr['Desolator of the North'];if(!m.missile)m.missile='Breathe Fire';if(m.will<=0&&!fr&&m.missile==='Breathe Fire')return false}   // [doc10-p129] gasta 1 de Voluntad (Desolador: 1 gratis por turno)
   if(m.sr&&m.sr['Goblin Projectile']&&(!m.missile||m.missile==='Goblin Projectile')){   // Goblin Projectile [doc10-p119]: Goblin amigo en contacto de peana, ninguno Trabado
@@ -1421,9 +1458,9 @@ function resolveFightX(S,fight){
   {const declared=new Set(),shieldDone={};let passes=0,turn=S.priority,guard=0;
    const optsFor=m=>{if(!m.alive||m.inert||m.weapon.unarmed||(m.sr&&m.sr['Blades of the Dead']))return null;
      const k=SS[m.weapon.kind],extraBash=!!(m.sr&&(m.sr.Beefy||m.sr['The Hammerhand']||m.sr['Sword-mace']||m.sr['Pick-hammer']));   // Beefy (Bombur) [doc10] / The Hammerhand (Helm) [doc15]: Golpe Especial Machacar como con maza
-     const glaive=!!(m.sr&&m.sr["The Emperor's Glaive"]),mattock=!!(m.sr&&m.sr.Mattock);if(!k&&!extraBash&&!glaive&&!mattock)return null;const foes=fight.filter(x=>x.side!==m.side);let o=[null];
-     if(k==='fs'){const oF=Math.max(...foes.map(x=>fx(x).F)),mF=fx(m).F;o.push(mF>=oF||(m.sr&&m.sr['Herugrim'])?'feint':'stab')}else if(k)o.push(k);
-     if(!k&&glaive){const oF=Math.max(...foes.map(x=>fx(x).F));if(fx(m).F>=oF)o.push('feint')}   // [16-p72] Glaive: élfica, puede usar Finta
+     const glaive=!!(m.sr&&m.sr["The Emperor's Glaive"]),mattock=!!(m.sr&&m.sr.Mattock);if(!k&&!extraBash&&!glaive&&!mattock)return null;const foes=fight.filter(x=>x.side!==m.side);let o=[null];const supF=supportCandidates(S,fight).filter(u=>u.side!==m.side).map(u=>fx(u).F);
+     if(k==='fs'){const oF=Math.max(...foes.map(x=>fx(x).F),...supF),mF=fx(m).F;o.push(mF>=oF||(m.sr&&m.sr['Herugrim'])?'feint':'stab')}else if(k)o.push(k);
+     if(!k&&glaive){const oF=Math.max(...foes.map(x=>fx(x).F),...supF);if(fx(m).F>=oF)o.push('feint')}   // [16-p72] Glaive: élfica, puede usar Finta
      if(mattock){for(const x of ['bash','piercing'])if(!o.includes(x))o.push(x)}   // Mattock [10-p29]: Machacar o Perforar
      if(extraBash&&k!=='bash')o.push('bash');return o};
    while(passes<2&&guard++<20){let did=false;
@@ -1472,7 +1509,12 @@ function resolveFightX(S,fight){
   const trapped=new Set();
   const wbBack=(S2,l,from)=>{ // [01-p82] Una Bestia nunca retrocede salvo ante otra Bestia (retrocede la menor)
     if(l.sr&&l.sr['Immovable Object'])return true;   // Objeto Inamovible [doc10-p129]: Smaug nunca retrocede ni es Atrapado
-    if(!l.warBeast)return false;if(!(from&&from.warBeast))return true;return false};
+    if(!l.warBeast)return false;if(!(from&&from.warBeast))return true;
+    // [01-p82] Bestia contra Bestia: retrocede la menor de las dos; igual tamaño: D6, 1-3 la del Mal, 4+ la del Bien
+    const ra=l.r,rb=from.r;let small=ra<rb-1e-9?l:rb<ra-1e-9?from:null;
+    if(!small){const d=S.rng.d6();small=(d<=3)===(l.side==='evil')?l:from;S.emit({e:'beastSizeRoll',dice:d},'01-p82')}
+    if(small===l)return false;   // la perdedora es la menor: retrocede como siempre
+    if(from.alive)backAway(S,from,l);return true};   // la ganadora es la menor: es ella quien retrocede
   for(const l of losers){const from=winners.slice().sort((a,b)=>G.gap(l,a)-G.gap(l,b))[0];
     if(wbBack(S,l,from))continue;   // nunca Atrapada; sus oponentes retroceden en su lugar
     const d=backAway(S,l,from);if(d<1-1e-9&&!(l.sr&&l.sr['Preternatural Agility']&&!l.prone))trapped.add(l);if(l.prone)trapped.add(l)}   // Hâsharin/Dalamyr [02-p197,p209]: nunca Atrapados en pie
@@ -1667,4 +1709,4 @@ const TW=require('./tower').install({mkModel:(...a)=>mkModel(...a)});   // Torre
 const OB=require('./objects').install({isEngaged:(S,m)=>isEngaged(S,m)});
 const MG=require('./magic').install({mountInit:(...a)=>mountInit(...a),fallHit:(S,m,str)=>fallHit(S,m,str),knockProne,get setAblaze(){return setAblaze},S_alive:alive,enemies,mightBoost,inflictWound,rollToWound,hurt,hit3,engagedWith,isEngaged,thrownRider,get commandMove(){return commandMove}});
 RG.ringStart=(S,m)=>require('./ring').ringStart(S,m,{courageTest,mightBoost});RG.fightSetup=(S,f)=>require('./ring').fightSetup(S,f);
-module.exports={mvPhaseSentryT:sentryPhase,mountInit,mountFateT:(...a)=>mountFate(...a),hurlT:(...a)=>hurl(...a),hit3:(...a)=>hit3(...a),heavyCharged:(...a)=>heavyCharged(...a),cavBonus:(...a)=>cavBonus(...a),FT,FTD,marauderLossT:(...a)=>marauderLoss(...a),attachTraitorT:(...a)=>attachTraitor(...a),borrowedCT:(...a)=>borrowedC(...a),secondBreakfastT:(...a)=>secondBreakfast(...a),fateSaveFullT:(...a)=>fateSave(...a),defOfT:(...a)=>defOf(...a),dismountT:(...a)=>dismount(...a),mgT:()=>MG,wormCheckT:(...a)=>wormCheck(...a),brokenTestsT:(...a)=>brokenTests(...a),mirrorEndT:(...a)=>mirrorEnd(...a),mirrorInitT:(...a)=>mirrorInit(...a),reaversT:(...a)=>reavers(...a),moveOptionsT:(...a)=>moveOptions(...a),resolveFightT:(...a)=>resolveFight(...a),heroicOptionsT:(...a)=>heroicOptions(...a),woundPlusT:(...a)=>woundPlus(...a),engagedWithT:(...a)=>engagedWith(...a),shootT:(...a)=>shoot(...a),shootTargetsT:(...a)=>shootTargets(...a),applyMoveActionT:(...a)=>applyMoveAction(...a),fxT:fx,brokenTestsT:brokenTests,removeT:(S,m,w)=>removeModel(S,m,w),fateSaveT:(S,m)=>fateSave0(S,m),playTurnT:S=>playTurn(S),priorityT:S=>priorityPhaseX(S),tryMoveT:(S,m,d,o)=>tryMove(S,m,d,o),strikeAttackT:(S,w,t,n,i)=>strikeAttack(S,w,t,n,i),TW:()=>TW,hurtT:(S,t,p,w,b,n)=>hurt(S,t,p,w,b,n),fightPhaseT:S=>fightPhase(S),shootT:(S,m,t)=>shoot(S,m,t),knockProneT:(S,m)=>knockProne(S,m),madrigalSafeT:madrigalSafe,checkEndT:checkEnd,SGT:()=>SG,courageTestT:courageTest,hurlT:hurl,songPhaseT:songPhase,findSupportT:findSupport,tryMoveT:tryMove,removeModelT:removeModel,progenyStartT:progenyStart,mightBoostT:mightBoost,duelModT:duelMod,heroicOptionsT:(S,h,ph)=>heroicOptions(S,h,ph),scoutsStartT:S=>scoutsStart(S),wouldBeTrapped,runHeroicMovesT:(S,d)=>runHeroicMoves(S,d),brutalOptionsT:(S,m,l)=>brutalOptions(S,m,l),brutalT:(S,m,l,c)=>brutal(S,m,l,c),isEngaged,freeShoot,inflictWound,rollToWound,AB,SG,commandMove,moveGroup,OB,WB,mightBoost,knockProne,setAblaze,applyMoveAction,SP,MG,TR,mkModel,createGame,alive,enemies,priorityPhase,movePhase,shootPhase,fightPhase,endPhase,playTurn,playGame,tryMove,legalCharges,moveOptions,shoot,shootTargets,rollToWound,courageTest,isBroken,isEngaged,engagedWith,hasCZ,checkEnd,removeModel,inflictWound,modelsInWay,canShoot,applyMoveAction,duelRoll,resolveFight,buildFights,heroicDeclare,mkRider,fx,dismount,thrownRider,separatedMount,cavBonus,hurt,strikeAttack,fallHit,hurl,barge,brutal,brutalOptions};
+module.exports={canShootT:canShoot,stampedePhaseT:wbStampedePhase,stampedeTestT:wbStampedeTest,mvPhaseSentryT:sentryPhase,mountInit,mountFateT:(...a)=>mountFate(...a),hurlT:(...a)=>hurl(...a),hit3:(...a)=>hit3(...a),heavyCharged:(...a)=>heavyCharged(...a),cavBonus:(...a)=>cavBonus(...a),FT,FTD,marauderLossT:(...a)=>marauderLoss(...a),attachTraitorT:(...a)=>attachTraitor(...a),borrowedCT:(...a)=>borrowedC(...a),secondBreakfastT:(...a)=>secondBreakfast(...a),fateSaveFullT:(...a)=>fateSave(...a),defOfT:(...a)=>defOf(...a),dismountT:(...a)=>dismount(...a),mgT:()=>MG,wormCheckT:(...a)=>wormCheck(...a),brokenTestsT:(...a)=>brokenTests(...a),mirrorEndT:(...a)=>mirrorEnd(...a),mirrorInitT:(...a)=>mirrorInit(...a),reaversT:(...a)=>reavers(...a),moveOptionsT:(...a)=>moveOptions(...a),resolveFightT:(...a)=>resolveFight(...a),heroicOptionsT:(...a)=>heroicOptions(...a),woundPlusT:(...a)=>woundPlus(...a),engagedWithT:(...a)=>engagedWith(...a),shootT:(...a)=>shoot(...a),shootTargetsT:(...a)=>shootTargets(...a),applyMoveActionT:(...a)=>applyMoveAction(...a),fxT:fx,brokenTestsT:brokenTests,removeT:(S,m,w)=>removeModel(S,m,w),fateSaveT:(S,m)=>fateSave0(S,m),playTurnT:S=>playTurn(S),priorityT:S=>priorityPhaseX(S),tryMoveT:(S,m,d,o)=>tryMove(S,m,d,o),strikeAttackT:(S,w,t,n,i)=>strikeAttack(S,w,t,n,i),TW:()=>TW,hurtT:(S,t,p,w,b,n)=>hurt(S,t,p,w,b,n),fightPhaseT:S=>fightPhase(S),shootT:(S,m,t)=>shoot(S,m,t),knockProneT:(S,m)=>knockProne(S,m),madrigalSafeT:madrigalSafe,checkEndT:checkEnd,SGT:()=>SG,courageTestT:courageTest,hurlT:hurl,songPhaseT:songPhase,findSupportT:findSupport,tryMoveT:tryMove,removeModelT:removeModel,progenyStartT:progenyStart,mightBoostT:mightBoost,duelModT:duelMod,heroicOptionsT:(S,h,ph)=>heroicOptions(S,h,ph),scoutsStartT:S=>scoutsStart(S),wouldBeTrapped,runHeroicMovesT:(S,d)=>runHeroicMoves(S,d),brutalOptionsT:(S,m,l)=>brutalOptions(S,m,l),brutalT:(S,m,l,c)=>brutal(S,m,l,c),isEngaged,freeShoot,inflictWound,rollToWound,AB,SG,commandMove,moveGroup,OB,WB,mightBoost,knockProne,setAblaze,applyMoveAction,SP,MG,TR,mkModel,createGame,alive,enemies,priorityPhase,movePhase,shootPhase,fightPhase,endPhase,playTurn,playGame,tryMove,legalCharges,moveOptions,shoot,shootTargets,rollToWound,courageTest,isBroken,isEngaged,engagedWith,hasCZ,checkEnd,removeModel,inflictWound,modelsInWay,canShoot,applyMoveAction,duelRoll,resolveFight,buildFights,heroicDeclare,mkRider,fx,dismount,thrownRider,separatedMount,cavBonus,hurt,strikeAttack,fallHit,hurl,barge,brutal,brutalOptions};

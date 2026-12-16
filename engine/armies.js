@@ -35,7 +35,7 @@ const MOUNTS={horse:{kind:'horse',name:'Horse',P:{Mv:10,F:3,Sh:6,S:3,D:4,A:0,W:1
 // Arma de proyectil del equipo base (primera frase de la panoplia) [01-p102; 02]: antes solo se asignaba con opciones elegidas y los arqueros de serie no disparaban
 function missileFromText(txt){const t=String(txt||'').toLowerCase().replace(/[‘’`´]/g,"'").replace(/\s+/g,' ');
   if(/\beither\b/.test(t))return null;   // elección del jugador (p. ej. escudo o arco de orco)
-  const M=[['uruk-hai bow',/uruk-?hai bow/],['Orc bow',/orc bow/],['Elf bow',/elf bow|elven bow/],['Dwarf longbow',/dwarf longbow/],['Dwarf bow',/dwarf bow/],['Great bow',/great bow/],['Esgaroth bow',/esgaroth bow/],['Longbow',/longbow/],['Short bow',/short bow/],['Crossbow',/crossbow|arbalest/],['Bow',/\bbow\b/],['Slingshot',/slingshot|\bsling\b/],['Blowpipe',/blowpipe/],['Throwing spears',/throwing spears?/],['Throwing axes',/throwing axes?/],['Throwing daggers',/throwing (daggers|knives)/]];
+  const M=[['uruk-hai bow',/uruk-?hai bow/],['Orc bow',/orc bow/],['Elf bow',/elf bow|elven bow/],['Dwarf longbow',/dwarf longbow/],['Dwarf bow',/dwarf bow/],['Great bow',/great bow/],['Esgaroth bow',/esgaroth bow/],['Longbow',/longbow/],['Short bow',/short bow/],['Crossbow',/crossbow|arbalest/],['Bow',/\bbow\b/],['Slingshot',/slingshot|\bsling\b/],['Blowpipe',/blowpipe/],['Throwing spears',/throwing spears?/],['Throwing axes',/throwing axes?/],['Throwing daggers',/throwing (daggers|knives)/],['Whip',/\bwhip\b(?! of)/]];
   const T=require('./tables');for(const [k,re] of M){const key=k==='uruk-hai bow'?'Uruk-hai bow':k;if(re.test(t)&&T.MISSILE[key])return key}return null}
 function weaponFromText(txt){
   const t=String(txt||'').toLowerCase().replace(/[‘’`´]/g,"'").replace(/\s+/g,' ');
@@ -66,6 +66,7 @@ function convPowers(list){const out=[],seen=new Set();for(const p of (list||[]))
     const k=n+'|'+cast;if(seen.has(k))continue;seen.add(k);const o={name:n,cast};if(rg)o.range=rg;out.push(o)}
   return out}
 function profile(name){const e=find(name);if(!e)throw new Error('Perfil desconocido: '+name);return e}
+const armKindFromText=w=>/heavy dwarf armou?r/i.test(w)?'heavydwarf':/heavy armou?r|mithril/i.test(w)?'heavy':/dwarf (armou?r|mail)/i.test(w)?'dwarf':/\barmou?r\b|\bmail\b/i.test(w)?'armour':null;
 function build(E,id,side,name,x,y,o={}){const e=profile(name);
   const sr=srMap(e.sr);const optN=(e.options||[]).map(o=>norm(o.name));
   // Una habilidad que es una opción comprada (Asfaloth, Armadura de Gondolin...) solo rige si se elige la opción
@@ -85,6 +86,7 @@ function build(E,id,side,name,x,y,o={}){const e=profile(name);
     mm.marauder={n:3,shield:true,bows:2};mm.missile='Orc bow';mm.sr.Terror=true;mm.sr['Lethal Union']=true;mm.sr['On the Hunt']=true;   // Lethal Union: Terror y +1 Valor mientras haya Goblins montados
     mm.P.C+=1;mm.P0.C+=1;mm.P.D+=1;mm.P0.D+=1;mm.mount.P.D+=1}   // Defensa +1 a todas las partes mientras viva el Goblin con escudo
   if(/durin.?s axe/i.test([].concat(e.wargear||[]).join(' '))&&!(mm.sr&&mm.sr["Durin's Axe"])){mm.sr["Durin's Axe"]=true;Object.assign(mm.weapon,{kind:'axe',grip:'two',master:true})}   // Hacha de Durin (Balin) [02-p101/p103]
+  mm.armKind=armKindFromText([].concat(e.wargear||[]).join(' ').split(/\.\s/)[0]);   // [01-p92][01-p110] tipo de armadura (para mejoras y pruebas de Nadar)
   return mm}   // el escudo del equipo base ya cuenta en la Defensa del perfil: solo marca el Golpe Especial Escudo [doc10-p19]
 // Clasificador de opciones del equipo [02] -> efecto en el motor. kind: shield|armour|mount|missile|thrown|banner|horn|drum|cloak|weapon|swap|named
 function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k=norm(n);
@@ -111,7 +113,7 @@ function applySwap(m,text,pending){const mt=/^(?:may\s+)?(?:swap|replace|cambiar
   for(const src of split(mt[1])){if(norm(src)==='shield'&&m.weapon&&m.weapon.shield){m.weapon.shield=false;m.P.D-=1}}
   let ok=true;for(const dst of split(mt[2])){const k=classifyOption(dst.replace(/\s*\(.*$/,''));
     switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=k.weapon;break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
-      case'weapon':if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
+      case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
       m.weaponName=k.weapon;Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false},weaponFromText(k.weapon));break;case'shield':m.weapon.shield=true;m.P.D+=1;if(k.named)m.sr[k.named]=true;break;
       case'mount':{const mo=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount={kind:mo.kind,pony:mo.pony,P:mo.P,wounds:mo.P.W,name:mo.name};m.cav=m.cavalry=true;m.P.Mv=mo.P.Mv;m.P0.Mv=mo.P.Mv;m.moveAllow=mo.P.Mv;m.riderMv=mo.P.Mv;m.height=1.5;Object.assign(m.sr,mo.sr||{});break}
       default:{const w=norm(dst);if(/mattock/.test(w))m.sr.Mattock=true;if(/(mattock|sword|axe|dagger|hammer|glaive|flail|mace|club|spear|pike|lance)/.test(w)){m.weaponName=dst;Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false},weaponFromText(dst))}else{pending.push({name:dst,why:'elemento de swap sin implementar'});ok=false}}}}
@@ -169,12 +171,15 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
     points+=opt.pts||0;const k=classifyOption(opt.name);
     switch(k.kind){
       case'shield':m.weapon.shield=true;m.P.D+=1;if(k.named)m.sr[k.named]=true;break;                                   // [01-p92] +1 Defensa
-      case'armour':m.P.D+=require('./wargear').armourBonus(k.armour==='mithril'?'heavy':k.armour,null);if(k.armour==='mithril')m.mithril=true;break;
+      case'armour':{const W=require('./wargear'),kind=k.armour==='mithril'?'heavy':k.armour;
+        // [01-p92] la armadura mejorada suma menos si ya lleva armadura (la del perfil o la comprada antes)
+        let have=m._armHave||m.armKind||null;if(!have){const w=Array.isArray(e.wargear)?e.wargear.join(' '):String(e.wargear||'');have=armKindFromText(w)}
+        m.P.D+=W.armourBonus(kind,have);m._armHave=kind;m.armKind=(have==='heavydwarf'||kind==='heavydwarf')?'heavydwarf':kind==='armour'?(have||'armour'):kind;if(k.armour==='mithril')m.mithril=true;break}
       case'mount':{const mt=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount=Object.assign({kind:mt.kind,pony:mt.pony,P:mt.P,wounds:mt.P.W,name:mt.name});m.cav=m.cavalry=true;m.P.Mv=mt.P.Mv;m.P0.Mv=mt.P.Mv;m.moveAllow=mt.P.Mv;m.riderMv=mt.P.Mv;m.height=1.5;Object.assign(m.sr,mt.sr||{});break}
       case'missile':case'thrown':m.missile=k.weapon;break;
       case'cloak':m.sr['Stalk Unseen']=true;break;                                        // [01-p90] Capa élfica
       case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'horn':m.horn=true;break;case'drum':m.drum=k.name;break;
-      case'weapon':if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
+      case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
       m.weaponName=k.weapon;Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false},weaponFromText(k.weapon));break;   // la opción de arma sustituye el arma base [01-p84]
       case'swap':{const r=applySwap(m,k.name,pending);if(!r)named.push(opt.name);break}
       default:if(!applyNamed(m,opt.name,e)){named.push(opt.name)}}
