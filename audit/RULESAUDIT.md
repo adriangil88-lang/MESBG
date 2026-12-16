@@ -170,3 +170,9 @@ Eje H (a petición del usuario): Tabla de Nadar completa (384 combinaciones de a
 - Defecto real corregido: el motor probaba solo 16 direcciones y daba por Atrapado (0,5"–0,75") a modelos que sí tenían hueco de 1" entre otras peanas. Ahora, si las 16 no valen, prueba rejilla fina (`backCands`).
 - EJE J (`barrierProbes`, 800 casos): quién defiende una barrera [p49] (atacante cargó, lado opuesto, ≥½ altura del atacante, defensor ve por encima, ≤1" de hueco) y la ZC extendida de 1" al cruzar. 0 discrepancias. Mutación comprobada (quitar «el defensor ve por encima»: DEF-EXTRA ×145). La regla «más del doble» equivale a «menos de ½» (mutante equivalente).
 - Pendiente: golpes tras cruzar barrera con «En medio» [p49], Tumbado siempre Atrapado [p46], Make Way [p47], caída al retroceder en un borde [p45], Combates múltiples [p48].
+
+### Fase 29 · EJE K (Hacer Sitio, p.47) y precisión del rodeo
+- `makeWayProbes` (300 casos por semilla; 2500 en pruebas largas): un amigo (no trabado en combate, ≤1", sin cruzar obstáculos ni tocar enemigo) puede hacer sitio; si ninguno puede, el modelo queda Atrapado. 0 discrepancias en el motor.
+- Ajustes del oráculo (no del motor): el ganador también cuenta como enemigo al retroceder (sin acabar en contacto), destino en el borde del disco de «Alejarse» = ambiguo.
+- Defecto del motor corregido: el rodeo de «Alejarse» desde un punto justo sobre el borde de la zona de control alargaba el camino hasta un 3,6% (polígono de 48 lados; el paso entre vértices llegaba a 0,18"). Ahora 144 lados (≤0,06").
+- Sigue pendiente: golpes tras cruzar barrera con «En medio» (p.49), Tumbado siempre Atrapado (p.46), caída al retroceder por un borde (p.45), combates múltiples (p.48).

@@ -215,8 +215,9 @@ function zocProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:
         const res=E.tryMove(S,a,to);cnt('zocCloserEnd');if(hyp(a.pos.x-to.x,a.pos.y-to.y)<.03)viol('ZOC-CLOSER-END','dentro de una ZdC, acabó más cerca del enemigo ('+gapAt(to,e,r).toFixed(2)+' < '+g0.toFixed(2)+') y se le permitió');continue}
       const segMin=(()=>{let m0=1e9;const st=Math.ceil(D/.01);for(let i=0;i<=st;i++)m0=Math.min(m0,hyp(s0.x+(to.x-s0.x)*i/st-ex,s0.y+(to.y-s0.y)*i/st-ey));return m0})();
       let L;if(segMin>=R-.01)L=D;else{const a1=Math.atan2(s0.y-ey,s0.x-ex),a2_=Math.atan2(to.y-ey,to.x-ex);let da=Math.abs(a1-a2_);if(da>Math.PI)da=2*Math.PI-da;const th=da-Math.acos(Math.min(1,R/ds))-Math.acos(Math.min(1,R/dt));L=Math.sqrt(Math.max(0,ds*ds-R*R))+Math.sqrt(Math.max(0,dt*dt-R*R))+R*Math.max(0,th)}
-      if(Math.abs(L-Mv)<.15)continue;
+      if(Math.abs(L-Mv)<.15)continue;if(dt<R+.03)continue;   // destino en el borde del disco: ambiguo por tolerancias
       const res=E.tryMove(S,a,to);cnt('zocAway');const reached=hyp(a.pos.x-to.x,a.pos.y-to.y)<.03;
+      if(L<Mv&&!reached&&process.env.DBG)console.log('ZD'+JSON.stringify({s0,to,e:e.pos,Mv,L,ds,dt,R,g0,r}));
       if(L<Mv&&!reached)viol('ZOC-AWAY','alejarse (camino que no se acerca: '+L.toFixed(2)+'" ≤ Mv '+Mv+') debía poder y no llegó ('+(res.why||'')+')');
       if(L>Mv&&reached)viol('ZOC-AWAY-OVER','alejarse: el camino que no se acerca mide '+L.toFixed(2)+'" > Mv '+Mv+' y llegó')}
     else { // carga: llega a contacto de peana si el contacto está a ≤ Mv, en línea recta sin otros enemigos
@@ -275,8 +276,8 @@ if(!process.env.NOPROBES){try{swimProbes()}catch(x){viol('ORACLE-ERR',String(x.s
 function backProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:3,C:3};let rs=SEED*98764321+23;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;const N=+process.env.BPROBES||600;
   for(let n=0;n<N;n++){const loser=E.mkModel(1,'good','l',P,0,0),win=E.mkModel(2,'evil','w',P,0,0);const r=loser.r;
     const th=rnd()*6.283;win.pos={x:Math.cos(th)*(r+win.r),y:Math.sin(th)*(r+win.r)};   // en contacto de peana
-    const others=[];const k=Math.floor(rnd()*7);
-    for(let i=0;i<k;i++){const o=E.mkModel(10+i,rnd()<.5?'good':'evil','o'+i,P,0,0);const a=rnd()*6.283,d=r+o.r+.02+rnd()*1.6;o.pos={x:Math.cos(a)*d,y:Math.sin(a)*d};
+    const others=[];const k=rnd()<.5?Math.floor(rnd()*7):5+Math.floor(rnd()*8);
+    for(let i=0;i<k;i++){const o=E.mkModel(10+i,rnd()<.5?'good':'evil','o'+i,P,0,0);const a=rnd()*6.283,d=r+o.r+.02+rnd()*(k>6?.2:1.6);o.pos={x:Math.cos(a)*d,y:Math.sin(a)*d};
       if(hyp(o.pos.x-win.pos.x,o.pos.y-win.pos.y)<o.r+win.r+.02)continue;others.push(o)}
     const walls=[];const nw=rnd()<.5?Math.floor(rnd()*4):0;for(let i=0;i<nw;i++){const a=rnd()*6.283,d=.3+rnd()*1.4,ang=rnd()*3.1416,L=2+rnd()*6;const cx=Math.cos(a)*d,cy=Math.sin(a)*d;walls.push({type:'obstacle',kind:'wall',scalable:true,h:.3+rnd()*2,a:{x:cx-Math.cos(ang)*L/2,y:cy-Math.sin(ang)*L/2},b:{x:cx+Math.cos(ang)*L/2,y:cy+Math.sin(ang)*L/2}})}
     if(walls.some(w=>pSeg(0,0,w.a,w.b)<r+.02||pSeg(win.pos.x,win.pos.y,w.a,w.b)<win.r+.02))continue;
@@ -284,15 +285,15 @@ function backProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S
     const start={x:0,y:0},d0=hyp(win.pos.x,win.pos.y);
     // esperado: ¿existe una dirección con 1" libre? (rejilla de 1440 direcciones; márgenes de 0.03 contra los bordes decididos por tolerancias)
     const feas=(mg)=>{for(let i=0;i<1440;i++){const a=i*2*Math.PI/1440,d={x:Math.cos(a),y:Math.sin(a)};
-        if(hyp(d.x-win.pos.x,d.y-win.pos.y)<=d0+mg)continue;
+        if(hyp(d.x-win.pos.x,d.y-win.pos.y)<=d0+mg)continue;if(hyp(d.x-win.pos.x,d.y-win.pos.y)<win.r+r+.02+mg)continue;   // el ganador es enemigo: no acabar en contacto de peana [p45]
         if(walls.some(w=>segX(start,d,w.a,w.b)!==null))continue;
         if(others.some(o=>hyp(d.x-o.pos.x,d.y-o.pos.y)<o.r+r-mg||(o.side!==loser.side&&hyp(d.x-o.pos.x,d.y-o.pos.y)<o.r+r+.02+mg)))continue;
-        if(others.some(o=>o.side!==loser.side&&hyp(d.x-o.pos.x,d.y-o.pos.y)<o.r+r+.02-mg))continue;return true}return false};
+        return true}return false};
     const fStrict=feas(.04),fLoose=feas(-.04);if(fStrict!==fLoose)continue;
     const dist=E.backAwayT(S,loser,win);cnt('backAway'+(fStrict?'Free':'Trapped'));
     const moved=hyp(loser.pos.x,loser.pos.y);
-    if(fStrict&&Math.abs(dist-1)>1e-9)viol('BACK-FULL','había una dirección con 1" libre y retrocedió '+dist.toFixed(2)+' ('+others.length+' modelos, '+walls.length+' obstáculos)');
-    if(!fStrict&&dist>=1-1e-9)viol('BACK-NOROOM','no había dirección con 1" libre y retrocedió 1"');
+    if(fStrict&&Math.abs(dist-1)>1e-9){viol('BACK-FULL','había una dirección con 1" libre y retrocedió '+dist.toFixed(2)+' ('+others.length+' modelos, '+walls.length+' obstáculos)');if(process.env.DBG)console.log('BF'+JSON.stringify({win:win.pos,o:others.map(o=>[o.side,o.pos]),w:walls,r}))}
+    if(!fStrict&&dist>=1-1e-9){viol('BACK-NOROOM','no había dirección con 1" libre y retrocedió 1"');if(process.env.DBG)console.log(JSON.stringify({win:win.pos,l:loser.pos,o:others.map(o=>[o.side,o.pos,o.r]),w:walls,r}))};
     if(Math.abs(moved-dist)>1e-6)viol('BACK-DIST','dist informada '+dist.toFixed(2)+' ≠ recorrido '+moved.toFixed(2));
     if(dist>0&&hyp(loser.pos.x-win.pos.x,loser.pos.y-win.pos.y)<=d0+1e-9)viol('BACK-CLOSER','retrocedió acercándose al ganador');
     if(walls.some(w=>segX(start,loser.pos,w.a,w.b)!==null))viol('BACK-WALL','retrocedió cruzando un obstáculo [p45]');
@@ -317,6 +318,37 @@ function barrierProbes(){const E=require('../engine/game'),BR=require('../engine
     const x={x:0,y:def.pos.y+(rnd()<.5?1:-1)*rnd()*2.5};const near=hyp(x.x-def.pos.x,x.y-def.pos.y)-def.r;if(Math.abs(near-1)<.03)continue;
     if(BR.crossBlocked(S,att,S.terrain[0],x)!==(near<=1))viol('DEF-ZOC','cruce a '+near.toFixed(2)+'" del defensor: ZC extendida 1", motor '+BR.crossBlocked(S,att,S.terrain[0],x))}}
 if(!process.env.NOPROBES){try{barrierProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE K: Hacer Sitio [p47] ----------
+function makeWayProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:3,C:3};let rs=SEED*15485863+31;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;const N=+process.env.KPROBES||300;
+  for(let n=0;n<N;n++){const loser=E.mkModel(1,'good','l',P,0,0),win=E.mkModel(2,'evil','w',P,0,0);const r=loser.r,d0=r+win.r;const th=rnd()*6.283;win.pos={x:Math.cos(th)*d0,y:Math.sin(th)*d0};
+    const fr=[];const k=4+Math.floor(rnd()*9);
+    for(let i=0;i<k;i++){const o=E.mkModel(10+i,'good','f'+i,P,0,0);const a=rnd()*6.283,d=r+o.r+rnd()*.12;o.pos={x:Math.cos(a)*d,y:Math.sin(a)*d};
+      if(hyp(o.pos.x-win.pos.x,o.pos.y-win.pos.y)<o.r+win.r+.05||fr.some(q=>hyp(q.pos.x-o.pos.x,q.pos.y-o.pos.y)<q.r+o.r))continue;fr.push(o)}
+    if(!fr.length)continue;
+    const en=[];for(const f of fr)if(rnd()<.55){const e=E.mkModel(40+en.length,'evil','e'+en.length,P,0,0);const a=rnd()*6.283,d=f.r+e.r+.005;e.pos={x:f.pos.x+Math.cos(a)*d,y:f.pos.y+Math.sin(a)*d};f.eng=true;
+      if(hyp(e.pos.x,e.pos.y)<e.r+r+.06||hyp(e.pos.x-win.pos.x,e.pos.y-win.pos.y)<e.r+win.r||fr.some(q=>q!==f&&hyp(e.pos.x-q.pos.x,e.pos.y-q.pos.y)<e.r+q.r+.06)||en.some(q=>hyp(e.pos.x-q.pos.x,e.pos.y-q.pos.y)<e.r+q.r)){f.eng=false;continue}en.push(e)}
+    const walls=[];if(rnd()<.3){const a=rnd()*6.283,d=.8+rnd()*1.5,ang=rnd()*3.1416,L=3+rnd()*5,cx=Math.cos(a)*d,cy=Math.sin(a)*d;walls.push({type:'obstacle',kind:'wall',scalable:true,h:1,a:{x:cx-Math.cos(ang)*L/2,y:cy-Math.sin(ang)*L/2},b:{x:cx+Math.cos(ang)*L/2,y:cy+Math.sin(ang)*L/2}});
+      if(pSeg(0,0,walls[0].a,walls[0].b)<r+.02||pSeg(win.pos.x,win.pos.y,walls[0].a,walls[0].b)<win.r+.02||fr.some(q=>pSeg(q.pos.x,q.pos.y,walls[0].a,walls[0].b)<q.r+.02))continue}
+    const free=(mg,others)=>{for(let i=0;i<720;i++){const a=i*2*Math.PI/720,d={x:Math.cos(a),y:Math.sin(a)};
+        if(hyp(d.x-win.pos.x,d.y-win.pos.y)<=d0+mg)continue;if(walls.some(w=>segX({x:0,y:0},d,w.a,w.b)!==null))continue;
+        if(en.some(e=>hyp(d.x-e.pos.x,d.y-e.pos.y)<e.r+r+.02+mg))continue;
+        if(others.some(o=>hyp(d.x-o.pos.x,d.y-o.pos.y)<o.r+r-mg))continue;if(hyp(d.x-win.pos.x,d.y-win.pos.y)<win.r+r+.02+mg)continue;return true}return false};
+    const ok0s=free(.04,fr),ok0l=free(-.04,fr);if(ok0s!==ok0l)continue;
+    // ¿hay UN amigo que, moviéndose ≤1" sin cruzar obstáculos ni tocar enemigo ni solapar, deje salida?
+    const can=(mg)=>{if(free(mg,fr))return true;
+      for(const f of fr){if(f.eng)continue;for(let di=1;di<=20;di++)for(let ai=0;ai<72;ai++){const dd=di*.05,a=ai*2*Math.PI/72,nd={x:f.pos.x+dd*Math.cos(a),y:f.pos.y+dd*Math.sin(a)};
+          if(walls.some(w=>segX(f.pos,nd,w.a,w.b)!==null))continue;
+          if(hyp(nd.x-win.pos.x,nd.y-win.pos.y)<f.r+win.r+.02+Math.abs(mg))continue;if(en.some(e=>hyp(nd.x-e.pos.x,nd.y-e.pos.y)<e.r+f.r+.02+Math.abs(mg)))continue;
+          if(hyp(nd.x,nd.y)<f.r+r-1e-6)continue;if(fr.some(q=>q!==f&&hyp(nd.x-q.pos.x,nd.y-q.pos.y)<f.r+q.r+Math.abs(mg)*0))continue;
+          const rest=fr.map(q=>q===f?{pos:nd,r:f.r}:q);if(free(mg,rest))return true}}return false};
+    const cs=can(.04),cl=can(-.04);if(cs!==cl)continue;
+    const S=E.createGame({seed:1,models:[loser,win,...fr,...en],decider:(k,c,o)=>/makeWay/.test(k)?(o[1]||o[0]):o[0]});S.terrain=walls;
+    const dist=E.backAwayT(S,loser,win);cnt('makeWay'+(cs?'Possible':'Impossible'));
+    if(cs&&dist<1-1e-9)viol('MAKEWAY-MISSED','un amigo podía hacer sitio (≤1") y el modelo quedó Atrapado: retrocedió '+dist.toFixed(2));
+    if(!cs&&dist>=1-1e-9)viol('MAKEWAY-EXTRA','ningún amigo podía hacer sitio y retrocedió 1"');
+    let moved=0;for(const f of fr){if(hyp(f.pos.x,f.pos.y)>=0&&f.pos0===undefined){}}}}
+if(!process.env.NOPROBES){try{makeWayProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
 // ---------- partidas en mapas reales ----------
 const rt0=rtf();const armies=rt0.armyLists().map(l=>l.army);const goods=[],evils=[];
 for(const a of armies)for(const sd of['good','evil']){let b=null;try{b=RS.autoBuild(rtf(),sd,a,300,()=>0.4)}catch(e){}if(b&&b.warbands&&b.warbands.length)(sd==='good'?goods:evils).push(a)}
