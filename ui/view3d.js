@@ -27,8 +27,14 @@ function grassTex(){const c=document.createElement('canvas');c.width=c.height=25
   for(let i=0;i<5200;i++){const g=rn();x.fillStyle=g<.5?'rgba(70,96,40,.35)':g<.8?'rgba(120,140,70,.30)':'rgba(90,80,45,.18)';x.fillRect(rn()*256,rn()*256,1+rn()*3,1+rn()*3)}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
 // ---- miniaturas del mod ----
-async function loadMinis(){try{const [j,b]=await Promise.all([fetch('models3d.json').then(r=>{if(!r.ok)throw 0;return r.json()}),fetch('models3d.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>fetch('models3d.bin.txt').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}))]);
-    MINI.idx=j;MINI.bin=b;MINI.ready=true;rebuildModels(true);draw()}catch(e){MINI.fail=true;MINI.err=String(e&&e.message||e)}}
+function getBuf(url){return fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(url+' HTTP '+r.status);return r.arrayBuffer()}).catch(e1=>new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('GET',url);x.responseType='arraybuffer';x.onload=()=>x.status===200?ok(x.response):ko(new Error(url+' XHR '+x.status+' (fetch: '+(e1&&e1.message)+')'));x.onerror=()=>ko(new Error(url+' sin red (fetch: '+(e1&&e1.message)+')'));x.send()}))}
+async function loadMinis(try_){try_=try_||0;MINI.fail=false;
+  try{const j=await getBuf('models3d.json').then(b=>JSON.parse(new TextDecoder().decode(b)));
+    let b;try{b=await getBuf('models3d.bin')}catch(e){b=await getBuf('models3d.bin.txt')}
+    if(b.byteLength<1e6)throw new Error('models3d.bin incompleto ('+b.byteLength+' bytes)');
+    MINI.idx=j;MINI.bin=b;MINI.ready=true;MINI.err=null;rebuildModels(true);draw()}
+  catch(e){MINI.fail=true;MINI.err=String(e&&e.message||e);if(try_<3)setTimeout(()=>loadMinis(try_+1),2500*(try_+1))}
+  if(typeof miniBanner==='function')miniBanner()}
 // Unidades que el mod de Tabletop Simulator no incluye: se usa la miniatura del mod más cercana (misma figura base)
 const MINI_ALIAS={'Samwise Gamgee':'Samwise the Brave','Hobbit Shirriff':'Robin Smallburrow, hobbit sherriff','Folco Boffin':'Hobbit Militia','Holfoot Bracegirdle':'Hobbit Militia','Riders of the Dead':'Warrior of the Dead','Son of Eorl':'Rider of Rohan',
   'Ringwraith':'Nazgul of Dol Guldur (Dark Headsman):','Bat Swarm':'War Bat:','Haradrim Raider':'Haradrim Warrior','Serpent Guard':'Haradrim Warrior','Mahud Raider':'Mahud Warrior','Warg (Warg Marauder)':'Wild Warg','Mirkwood Cavalry':'Mirkwood Elf Captain:',

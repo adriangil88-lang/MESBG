@@ -319,3 +319,8 @@ try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navig
   if(reg.waiting)ask(reg.waiting);reg.addEventListener('updatefound',()=>{const n=reg.installing;n&&n.addEventListener('statechange',()=>{if(n.state==='installed'&&navigator.serviceWorker.controller)ask(n)})});
   navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload());reg.update&&setInterval(()=>reg.update(),60000)}).catch(()=>{})}}catch(e){}
 window.MESBG_TEST={onTap,w2s,get view(){return view},get cfg(){return cfg},get cur(){return cur},get D(){return D},choose,advance,undo,startGame,setCfg:c=>{cfg=c}};
+
+// Aviso visible si las miniaturas 3D no cargan (así se ve el motivo sin abrir el menú)
+function miniBanner(){let el=document.getElementById('miniBanner');if(typeof MINI==='undefined'||MINI.ready){if(el)el.remove();return}
+  if(!MINI.fail)return;if(!el){el=document.createElement('div');el.id='miniBanner';el.style.cssText='position:fixed;left:8px;right:8px;top:44px;z-index:30;background:#5a231cee;color:#fff;padding:8px 12px;border-radius:12px;font:13px sans-serif';document.body.appendChild(el)}
+  el.textContent='Miniaturas 3D sin cargar: '+(MINI.err||'error')+' · reintentando…'}
