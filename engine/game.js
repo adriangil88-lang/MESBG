@@ -258,7 +258,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
     const toContact=Math.max(0,toCross-m.r);   // [01-p29] se mueve hasta quedar en contacto de peana con el obstáculo
     if(toContact>allow+1e-9)return{ok:false,why:'demasiado lejos'};
     const dx=pa[cross.i+1].x-pa[cross.i].x,dy=pa[cross.i+1].y-pa[cross.i].y,L=Math.hypot(dx,dy)||1;
-    if(kind==='leap'&&toContact+cross.f.width+2*m.r>allow+1e-9&&toContact+cross.f.width>allow+1e-9)return{ok:false,why:'el hueco no cabe en su Movimiento [01-p30]'};   // [01-p30] debe llegar a colocarse del todo al otro lado
+    if(kind==='leap'&&toContact+cross.f.width+2*m.r>allow+1e-9)return{ok:false,why:'el hueco no cabe en su Movimiento [01-p30]'};   // [01-p30] debe llegar a colocarse del todo al otro lado
     if(kind==='leap')S.emit({e:'leapAttempt',id:m.id,width:cross.f.width,H:m.height||1,before:toContact,allow},'01-p30');
     const cs=m.climbState&&m.climbState.f===cross.f?m.climbState:null,prog=cs?cs.prog:0,Hc=cross.f.h||0;   // [01-p31] progreso de una trepada que dura más de un turno
     const r=TR.moveTest(S,m,kind);m.jumped=true;

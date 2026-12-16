@@ -51,4 +51,9 @@ const near=(a,b,e=.02)=>Math.abs(a-b)<e;
 // [p29] aterrizar sobre otra peana no es posible: se desliza por el obstáculo hasta un hueco libre, tocándolo
 {const {S,a}=mk([W(2,1)],[4]);const b=E.mkModel(2,'good','b',P,2.6,0);b.height=1;S.models.push(b);E.tryMove(S,a,{x:4,y:0});
  for(const n of S.models)for(const o of S.models)if(n!==o)assert(Math.hypot(n.pos.x-o.pos.x,n.pos.y-o.pos.y)>=n.r+o.r-1e-6,'solape tras saltar');assert(a.pos.x>2&&a.pos.x<2.7)}
+// [p30] saltar un hueco: el Movimiento máximo debe llegar para colocar el modelo ENTERO al otro lado (centro a X+ancho+r)
+{const G=(X,w)=>({type:'gap',a:{x:X,y:-5},b:{x:X,y:5},width:w});
+ let {S,a}=mk([G(3,1.5)],[3]);const r=a.r;let q=E.tryMove(S,a,{x:3+1.5+r+.2,y:0});assert(q.ok&&a.pos.x>3+1.5,'cabe: 3+1.5+r='+(4.5+r)+' <= 6');
+ ({S,a}=mk([G(4.6,1.5)],[3]));q=E.tryMove(S,a,{x:6.5,y:0});assert(!q.ok&&a.pos.x<4.6,'4.6+1.5+r > 6: no se puede colocar entero al otro lado');
+ ({S,a}=mk([G(3,2.01)],[3]));q=E.tryMove(S,a,{x:6,y:0});assert(!q.ok,'hueco más ancho que el doble de la altura: no se salta')}
 console.log('terrain_rules ok');

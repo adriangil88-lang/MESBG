@@ -1,0 +1,183 @@
+'use strict';
+// QUINTO ORÁCULO — independiente de los otros cuatro y del código de geometría/terreno del motor (no importa engine/geom, terrain ni los).
+// Eje: TERRENO, MOVIMIENTO Y LÍNEA DE VISIÓN en los mapas reales, recalculados aquí desde el TEXTO del reglamento
+//   [01-p26-31] terreno abierto/difícil, obstáculos (altura < ½ del modelo: libre; ≤ su altura: salto; mayor: trepar), huecos, Caballería ×4 en difícil [01-p58]
+//   [01-p16/p37] Línea de Visión = vista desde el ojo: si se ve parte del blanco, se puede disparar.
+//   [FAQ p.142] despliegue solo en terreno que los demás puedan alcanzar.
+// Solo usa los DATOS del mapa (S.terrain) y las posiciones de los eventos; toda la geometría es propia.
+// Uso: RUNS=8 node audit/fifth_oracle.js <semilla>     (MAPS=id1,id2 para elegir mapas; DUMP=1 para ver ejemplos)
+const RS=require('../ui/roster.js'),RN=require('../ui/runner.js');const rtf=require('./rt.js');
+const SEED=+process.argv[2]||1,RUNS=process.env.RUNS!==undefined?+process.env.RUNS:8;
+const maps=JSON.parse(require('fs').readFileSync(__dirname+'/../ui/maps.json','utf8'));
+const VIOL={},CNT={};const viol=(id,m)=>{const v=VIOL[id]=VIOL[id]||{n:0,ex:[]};v.n++;if(v.ex.length<4)v.ex.push(m)};const cnt=k=>CNT[k]=(CNT[k]||0)+1;
+// ---------- geometría propia ----------
+const hyp=Math.hypot;
+function pSeg(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;let t=L?((px-a.x)*dx+(py-a.y)*dy)/L:0;t=Math.max(0,Math.min(1,t));return hyp(px-(a.x+dx*t),py-(a.y+dy*t))}
+function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function pPolyEdge(x,y,P){let d=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++)d=Math.min(d,pSeg(x,y,{x:P[j][0],y:P[j][1]},{x:P[i][0],y:P[i][1]}));return d}
+// ¿toca el punto (centro de peana, radio r) la zona difícil f? (cualquier parte de la peana dentro)
+function inDiff(f,x,y,r){if(f.poly)return inPoly(x,y,f.poly)||pPolyEdge(x,y,f.poly)<r;return hyp(x-f.c.x,y-f.c.y)<f.r+r}
+function segX(p,q,a,b){const d=(q.x-p.x)*(b.y-a.y)-(q.y-p.y)*(b.x-a.x);if(Math.abs(d)<1e-12)return null;
+  const t=((a.x-p.x)*(b.y-a.y)-(a.y-p.y)*(b.x-a.x))/d,u=((a.x-p.x)*(q.y-p.y)-(a.y-p.y)*(q.x-p.x))/d;return(t>=0&&t<=1&&u>=0&&u<=1)?t:null}
+// ---------- estado del oráculo ----------
+let SS=null,DEP=false;const POS=new Map(),PEND={};const RING=[];
+const heightOf=m=>m.height||1;
+function snapPos(){POS.clear();for(const m of SS.models)POS.set(m.id,{x:m.pos.x,y:m.pos.y})}
+function tests(id){return PEND[id]=PEND[id]||{jump:0,climb:0,leap:0,prog:0,fall:0,fail:0}}
+// ---------- MOV: cada movimiento, contra el texto ----------
+function checkMove(ev){const m=SS.models.find(x=>x.id===ev.id),p0=POS.get(ev.id);if(!m||!p0||!ev.to)return;cnt('move');
+  const T=SS.terrain||[],fr={x:p0.x,y:p0.y},to=ev.to,straight=hyp(to.x-fr.x,to.y-fr.y),len=ev.len;
+  const tt=tests(ev.id);const hadTests=tt.climb||tt.jump||tt.leap||tt.prog||tt.fall||tt.fail;
+  if(typeof len!=='number'||!isFinite(len)){viol('MV-LEN','longitud no finita en '+m.name);return}
+  if(len<straight-0.06)viol('MV-SHORTER','recorrido '+len.toFixed(2)+' menor que la distancia recta '+straight.toFixed(2)+' ('+m.name+')');
+  const routed=len>straight+0.15;      // el motor rodeó un muro: no hay camino recto que contrastar
+  const fly=m.sr&&((m.sr||{})['Fly']||m.sr['Flight']||m.sr['Winged']);
+  // [p26-27] terreno difícil: la distancia recorrida dentro cuenta doble (Caballería ×4 [p58]); recto: se muestrea el tramo con paso de 0.02"
+  if(!routed&&!hadTests&&!fly&&straight>0.01){let inside=0;const n=Math.max(2,Math.ceil(straight/0.02)),dl=straight/n;
+    const wc=m.sr&&(m.sr['Woodland Creature']||m.sr['Woodland Stride']);
+    for(let i=0;i<n;i++){const t=(i+.5)/n,x=fr.x+(to.x-fr.x)*t,y=fr.y+(to.y-fr.y)*t;let hit=false;for(const f of T){if(f.type!=='difficult')continue;if(wc&&f.kind==='wood')continue;if(inDiff(f,x,y,m.r||.5)){hit=true;break}}if(hit)inside+=dl}
+    const k=m.cav?3:1,cost=len+k*inside;cnt('moveTerr');if(inside>0.05)cnt('moveInDifficult');
+    const Mv=m.P0?m.P0.Mv:m.P.Mv,allow=(ev.target!=null?2:1)*Math.max(Mv,m.P.Mv)+(MARCH===ev.turn?((m.cav||m.fly)?5:3):0);
+    // el presupuesto exacto de la pieza no se conoce desde fuera (bonos de Poder/Marcha): tope duro = doble de Mv
+    if(cost>2*Math.max(Mv,m.P.Mv)+0.15)viol('MV-BUDGET','coste '+cost.toFixed(2)+'" (largo '+len.toFixed(2)+' + dentro de terreno difícil '+inside.toFixed(2)+') supera el doble de Mv '+Mv+' en '+m.name);
+    else if(ev.target==null&&cost>allow+0.15&&!(m.sr||{})['Heroic March']&&!(S_hm(m)))viol('MV-BUDGET-1','coste '+cost.toFixed(2)+'" supera Mv '+Mv+'" (largo '+len.toFixed(2)+', dentro '+inside.toFixed(2)+') en '+m.name+(m.cav?' [Caballería]':''))}
+  // [p29-31] obstáculos: un tramo recto no puede cruzar un obstáculo no libre sin haber tirado antes salto/trepar
+  if(!routed&&!fly){const H=heightOf(m);let need=0,imp=0;
+    for(const f of T){if(f.type!=='obstacle'||!f.a)continue;const t=segX(fr,to,f.a,f.b);if(t===null)continue;
+      if(f.poly){imp++;continue}
+      if(f.h<H/2)continue;                                         // [p29] menos de la mitad de su altura: se cruza sin penalización
+      if(f.h<=H||f.h>H)need++;
+      if(f.h>H&&f.scalable===false)imp++}
+    if(imp&&!hadTests)viol('MV-THROUGH-WALL','recto de ('+fr.x.toFixed(1)+','+fr.y.toFixed(1)+') a ('+to.x.toFixed(1)+','+to.y.toFixed(1)+') atraviesa un obstáculo infranqueable ('+m.name+')');
+    if(need&&!hadTests)viol('MV-NO-TEST','cruza '+need+' obstáculo(s) de altura ≥ ½ sin ninguna tirada de saltar/trepar ('+m.name+', H '+H+')');cnt('moveCross')}
+  // posición final: no dentro de zona roja ni solapada con muro infranqueable
+  for(const f of T){if(f.type!=='obstacle'||!f.a)continue;
+    if(f.poly&&inPoly(to.x,to.y,f.poly)&&!(m.sr||{})['Fly'])viol('MV-END-RED','termina dentro de una zona infranqueable ('+m.name+')');
+    if(f.scalable===false&&f.h>heightOf(m)&&!f.poly){const d=pSeg(to.x,to.y,f.a,f.b);if(d<(m.r||.5)-0.06)viol('MV-END-WALL','termina solapado con un muro infranqueable a '+d.toFixed(2)+'" ('+m.name+', r '+(m.r||.5)+')')}}
+  for(const k of Object.keys(tt))tt[k]=0}
+let MARCH=-1;const S_hm=m=>false;
+// ---------- LdV: cada disparo, contra la vista de ojo [p16] ----------
+function visFrac(a,b,T,SSx){const e=heightOf(a)*0.9,H=heightOf(b),r=b.r||.5;const ins=(m,f)=>f.c&&hyp(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r;let clear=0,tested=0;
+  for(const hz of [H,H*.85,H*.7,H*.55,H*.4,H*.25,H*.1])for(const [lat,fw,ax_,ay_] of [[0,0],[-.9,0],[.9,0],[-.5,0],[.5,0],[0,-.9],[0,-.5],[-.6,-.6],[.6,-.6],[0,0,.9,0],[0,0,-.9,0],[0,0,0,.9],[0,0,0,-.9]]){
+    const dx=b.pos.x-a.pos.x,dy=b.pos.y-a.pos.y,L=hyp(dx,dy)||1,q={x:b.pos.x-dy/L*r*lat+dx/L*r*fw+(ax_||0)*r,y:b.pos.y+dx/L*r*lat+dy/L*r*fw+(ay_||0)*r};tested++;
+    let bl=false;
+    for(const f of T){
+      if(f.type==='obstacle'&&f.a&&f.b){const t=segX(a.pos,q,f.a,f.b);if(t!==null&&e+(hz-e)*t<=f.h){bl=true;break}}
+      else if(f.type==='sight'&&f.poly){if(inPoly(a.pos.x,a.pos.y,f.poly)||inPoly(b.pos.x,b.pos.y,f.poly))continue;
+        {const ts=[];for(let i=0,j=f.poly.length-1;i<f.poly.length;j=i++){const tt=segX(a.pos,q,{x:f.poly[j][0],y:f.poly[j][1]},{x:f.poly[i][0],y:f.poly[i][1]});if(tt!==null)ts.push(tt)}
+          if(ts.length){const t0=Math.min(...ts),t1=Math.max(...ts),h0=e+(hz-e)*t0,h1=e+(hz-e)*t1;if(Math.max(h0,h1)>=f.lo&&Math.min(h0,h1)<=f.hi){bl=true;break}}}}
+      else if((f.type==='block'||(f.type==='difficult'&&f.h))&&f.c&&!f.poly){if(ins(a,f)||ins(b,f))continue;
+        for(let i=0;i<=40;i++){const t=i/40,x=a.pos.x+(q.x-a.pos.x)*t,y=a.pos.y+(q.y-a.pos.y)*t;if(hyp(x-f.c.x,y-f.c.y)<f.r&&e+(hz-e)*t<=f.h){bl=true;break}}if(bl)break}}
+    if(!bl)clear++}
+  return{clear,tested}}
+function checkShot(ev){const a=SS.models.find(x=>x.id===ev.id),b=SS.models.find(x=>x.id===ev.target);if(!a||!b||a.side===b.side)return;cnt('shot');
+  if(a.sr&&(a.sr['Master of Birds']||a.sr['Fell Sight']))return;
+  const v=visFrac(a,b,SS.terrain||[]);
+  if(v.clear===0)viol('LOS-SHOT-BLOCKED','[motor.los='+require('../engine/los').los(SS,a,b)+'] disparo de '+a.name+' a '+b.name+' con TODAS las líneas ('+v.tested+') tapadas por terreno (mapa '+SS.mapa+', a=('+a.pos.x.toFixed(1)+','+a.pos.y.toFixed(1)+') b=('+b.pos.x.toFixed(1)+','+b.pos.y.toFixed(1)+'))')}
+// EJE C: sondeos de línea de visión sobre cada mapa: motor vs vista de ojo calculada aquí
+function losProbes(){const E=require('../engine/game'),LS=require('../engine/los');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:1,C:5,M:0,Wi:0,Fa:0};const N=+process.env.LOSPROBES||150;let rs=SEED*104729+7;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  for(const id of (process.env.MAPS?process.env.MAPS.split(','):Object.keys(maps))){const T=maps[id].terrain||[];
+    const a=E.mkModel(1,'good','a',P,0,0,{}),b=E.mkModel(2,'evil','b',P,5,0,{});a.height=1;b.height=1.2;const S=E.createGame({seed:1,models:[a,b],decider:()=>null});S.terrain=T;
+    for(let n=0;n<N;n++){a.pos={x:(rnd()-.5)*40,y:(rnd()-.5)*40};const ang=rnd()*6.283,d=2+rnd()*14;b.pos={x:a.pos.x+Math.cos(ang)*d,y:a.pos.y+Math.sin(ang)*d};
+      const v=visFrac(a,b,T),eng=LS.los(S,a,b);cnt('losProbe');
+      if(eng&&v.clear===0)viol('LOSP-ENGINE-SEES-BLOCKED',id+' '+maps[id].title+': el motor ve, pero las '+v.tested+' líneas están tapadas (a '+a.pos.x.toFixed(1)+','+a.pos.y.toFixed(1)+' b '+b.pos.x.toFixed(1)+','+b.pos.y.toFixed(1)+')');
+      if(!eng&&v.clear/v.tested>=.7){cnt('losEngineStrict');viol('LOSP-ENGINE-MISSES-VISIBLE',id+' '+maps[id].title+': el motor no ve, pero '+v.clear+'/'+v.tested+' líneas están libres (a '+a.pos.x.toFixed(1)+','+a.pos.y.toFixed(1)+' b '+b.pos.x.toFixed(1)+','+b.pos.y.toFixed(1)+')')}}}}
+if(!process.env.NOPROBES){try{losProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+// ---------- despliegue: [FAQ p.142] región alcanzable por el rival (rejilla propia 0.5") ----------
+function checkDeploy(S){const T=S.terrain||[];if(!T.length)return;const B=S.board||{w:48,h:48},lib=!S.board;const x0=lib?-B.w/2:0,y0=lib?-B.h/2:0,G=.5,W=Math.round(B.w/G),Hh=Math.round(B.h/G);
+  const bad=(x,y)=>{for(const f of T){if(f.type!=='obstacle'||!f.a)continue;if(f.poly){if(inPoly(x,y,f.poly))return true}else if(f.scalable===false&&pSeg(x,y,f.a,f.b)<.3)return true}return false};
+  const lab=new Int32Array(W*Hh);let n=0;
+  for(let i=0;i<W*Hh;i++){if(lab[i])continue;const cx=x0+(i%W+.5)*G,cy=y0+(Math.floor(i/W)+.5)*G;if(bad(cx,cy)){lab[i]=-1;continue}n++;const st=[i];lab[i]=n;
+    while(st.length){const c=st.pop(),ci=c%W,cj=Math.floor(c/W);for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const ni=ci+di,nj=cj+dj;if(ni<0||nj<0||ni>=W||nj>=Hh)continue;const k=nj*W+ni;if(lab[k])continue;const x=x0+(ni+.5)*G,y=y0+(nj+.5)*G;if(bad(x,y)){lab[k]=-1;continue}lab[k]=n;st.push(k)}}}
+  const at=m=>{const i=Math.floor((m.pos.x-x0)/G),j=Math.floor((m.pos.y-y0)/G);if(i<0||j<0||i>=W||j>=Hh)return 0;return lab[j*W+i]};
+  const regs={good:new Set(),evil:new Set()};for(const m of S.models)if(m.alive&&!m.reserve&&!m.riding)regs[m.side].add(at(m));
+  for(const m of S.models){if(!m.alive||m.reserve||m.riding)continue;const r=at(m);if(r<=0)continue;cnt('deployChecked');if(!regs[m.side==='good'?'evil':'good'].has(r)&&!(m.sr&&(m.sr||{})['Fly']))viol('DEP-UNREACHABLE',m.name+' desplegado en una región que ningún enemigo puede alcanzar')}}
+// ---------- eventos ----------
+function onEvent(ev){RING.push(ev);if((ev.e==='heroic'&&/march/i.test(String(ev.act||ev.name||'')))||ev.e==='warDrum'||ev.e==='heroicMarch')MARCH=ev.turn;if(RING.length>12)RING.shift();
+  if(ev.e==='jumpTest')tests(ev.id).jump++;else if(ev.e==='climbTest')tests(ev.id).climb++;else if(ev.e==='leapTest'||ev.e==='leap')tests(ev.id).leap++;
+  else if(ev.e==='climbProgress')tests(ev.id).prog++;else if(ev.e==='fall'||ev.e==='fallDamage')tests(ev.id).fall++;else if(ev.e==='moveFailed')tests(ev.id).fail++;
+  if(!SS)return;
+  if(!DEP){DEP=true;snapPos();checkDeploy(SS)}
+  if(ev.e==='move'){checkMove(ev);const p=SS.models.find(x=>x.id===ev.id);if(p)POS.set(ev.id,{x:p.pos.x,y:p.pos.y})}
+  else if(ev.e==='shootRoll')checkShot(ev);
+  else if(ev.e==='charge'||ev.e==='bargeMove'||ev.e==='dismount'||ev.e==='deploy'){snapPos()}
+  else if(Math.random&&false){}
+  // las posiciones cambian también por empujones/retrocesos: se refrescan al terminar la fase
+  if(ev.e!=='move'&&ev.e!=='shootRoll'&&ev.phase&&ev.phase!==onEvent.ph){onEvent.ph=ev.phase;snapPos()}}
+
+// ---------- EJE B: sondeos dirigidos de movimiento sobre el terreno real de cada mapa (esperado calculado aquí, desde el texto) ----------
+function probes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:1,C:3};const N=+process.env.PROBES||120;let rs=SEED*7919+13;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  for(const id of (process.env.MAPS?process.env.MAPS.split(','):Object.keys(maps))){const T=maps[id].terrain||[];
+    for(const cav of [false,true]){
+      const a=E.mkModel(1,'good','a',P,0,0);a.height=1;if(cav)a.cav=true;const S=E.createGame({seed:1,models:[a],decider:()=>null});S.terrain=T;S.rng.d6=()=>6;
+      const r=a.r||.5;
+      for(let n=0;n<N;n++){
+        const x=(rnd()-.5)*40,y=(rnd()-.5)*40,ang=rnd()*6.283,Mv=3+Math.floor(rnd()*10),D=.5+rnd()*Mv*(cav?.8:1.8);
+        const to={x:x+Math.cos(ang)*D,y:y+Math.sin(ang)*D};const fr={x,y};
+        // fuera del tablero libre ±24: se descarta; inicio y destino sin solape con ningún obstáculo ni zona roja
+        if(Math.abs(to.x)>23||Math.abs(to.y)>23||Math.abs(x)>23||Math.abs(y)>23)continue;
+        let skip=false;for(const f of T){if(f.type!=='obstacle'||!f.a)continue;
+          if(f.poly&&(inPoly(x,y,f.poly)||inPoly(to.x,to.y,f.poly)||pPolyEdge(x,y,f.poly)<r+.1||pPolyEdge(to.x,to.y,f.poly)<r+.1)){skip=true;break}
+          if(pSeg(x,y,f.a,f.b)<r+.1||pSeg(to.x,to.y,f.a,f.b)<r+.1){skip=true;break}
+          if(segX(fr,to,f.a,f.b)!==null||pSegSeg(fr,to,f.a,f.b)<r+.1){skip=true;break}}
+        if(skip)continue;
+        for(const f of T){if(f.type==='gap'){skip=true;break}}if(skip)continue;
+        let inside=0;const st=Math.max(2,Math.ceil(D/.005)),dl=D/st;
+        for(let i=0;i<st;i++){const t=(i+.5)/st,px=x+(to.x-x)*t,py=y+(to.y-y)*t;for(const f of T){if(f.type!=='difficult')continue;if(inDiff(f,px,py,r)){inside+=dl;break}}}
+        const cost=D+(cav?3:1)*inside;if(Math.abs(cost-Mv)<.1)continue;     // casos de borde: la muestra de 0.005" no los decide
+        a.pos={x,y};a.moved=0;a.moveAllow=Mv;a.moveStart=undefined;a.jumped=false;a.climbState=null;
+        let res;try{res=E.tryMove(S,a,to)}catch(e){viol('PRB-CRASH',id+' '+e.message);continue}cnt('probe'+(cav?'Cav':''));if(inside>.05)cnt('probeInDifficult'+(cav?'Cav':''));
+        const reached=hyp(a.pos.x-to.x,a.pos.y-to.y)<.03;
+        if(cost<Mv&&!(res&&res.ok&&reached))viol('PRB-REACH-'+(cav?'CAV':'INF'),id+' '+maps[id].title+': coste '+cost.toFixed(2)+' < Mv '+Mv+' (largo '+D.toFixed(2)+', dentro '+inside.toFixed(2)+') y no llegó: '+JSON.stringify({ok:res&&res.ok,pos:[+a.pos.x.toFixed(2),+a.pos.y.toFixed(2)],to:[+to.x.toFixed(2),+to.y.toFixed(2)]}));
+        if(cost>Mv&&res&&res.ok&&reached)viol('PRB-OVERREACH-'+(cav?'CAV':'INF'),id+' '+maps[id].title+': coste '+cost.toFixed(2)+' > Mv '+Mv+' (largo '+D.toFixed(2)+', dentro '+inside.toFixed(2)+') y llegó');
+        if(a.moved>Mv+.06)viol('PRB-MOVED-OVER',id+': moved '+a.moved.toFixed(2)+' > Mv '+Mv);
+        if(res&&res.ok&&reached&&Math.abs(a.moved-cost)>.08)viol('PRB-COST',id+' '+maps[id].title+': esperado '+cost.toFixed(2)+' registrado '+a.moved.toFixed(2)+(cav?' [cab]':''))}}}}
+function pSegSeg(p,q,a,b){if(segX(p,q,a,b)!==null)return 0;return Math.min(pSeg(p.x,p.y,a,b),pSeg(q.x,q.y,a,b),pSeg(a.x,a.y,p,q),pSeg(b.x,b.y,p,q))}
+if(!process.env.NOPROBES){try{probes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE D: obstáculos aislados con dado forzado (p.28-29): esperado escrito aquí desde el texto ----------
+function jumpProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:1,C:3};let rs=SEED*15485863+3;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;const N=+process.env.JPROBES||400;
+  for(let n=0;n<N;n++){const Mv=3+Math.floor(rnd()*9),H=[1,1.5][n%2],h=[.2,.49*H,.5*H,.75*H,H][Math.floor(rnd()*5)],X=.8+rnd()*(Mv+1.5),D=X+.6+rnd()*5,die=1+Math.floor(rnd()*6),cav=false;
+    const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0);a.height=H;const r=a.r;const S=E.createGame({seed:1,models:[a],decider:()=>null});
+    S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h,a:{x:X,y:-8},b:{x:X,y:8}}];S.rng.d6=()=>die;a.moveAllow=Mv;a.moved=0;
+    const res=E.tryMove(S,a,{x:D,y:0});const cx=X-r,reach=cx<=Mv+1e-6;cnt('jumpProbe');
+    if(h<H/2-1e-9){ // [p28] menos de la mitad de su altura: se cruza sin tirada ni penalización
+      const ok=D<=Mv+1e-6;if(ok&&!(res.ok&&Math.abs(a.pos.x-D)<.03&&Math.abs(a.moved-D)<.05))viol('JMP-FREE','h '+h+' < ½H '+H/2+': esperaba cruzar libre hasta '+D.toFixed(2)+' y quedó en '+a.pos.x.toFixed(2)+' (moved '+a.moved.toFixed(2)+')');
+      if(!ok&&res.ok&&Math.abs(a.pos.x-D)<.03)viol('JMP-FREE-OVER','h bajo: llegó a '+D.toFixed(2)+' con Mv '+Mv);continue}
+    // [p28-29] de la mitad hasta su altura: Saltar. Se llega hasta tocar el obstáculo (X−r); 1: se queda delante y acaba; 2-5: al otro lado tocándolo y acaba; 6: sigue
+    if(!reach){if(res.ok&&a.pos.x>X-r+.05)viol('JMP-CONTACT','no alcanza el obstáculo ('+cx.toFixed(2)+' > Mv '+Mv+') y lo cruzó');continue}
+    if(die===1){if(a.pos.x>X-r+.05||a.pos.x<X-r-.6)viol('JMP-1','dado 1: debía quedarse delante del obstáculo (x≈'+(X-r).toFixed(2)+'), quedó en '+a.pos.x.toFixed(2));if(a.moved<Mv-.05)viol('JMP-1-END','dado 1: su movimiento termina (moved '+a.moved.toFixed(2)+' de '+Mv+')')}
+    else if(die<=5){if(a.pos.x<X+r-.06||a.pos.x>X+r+.6)viol('JMP-2-5','dado '+die+': debía quedar al otro lado tocándolo (x≈'+(X+r).toFixed(2)+'), quedó en '+a.pos.x.toFixed(2)+' (h '+h+' H '+H+')');if(a.moved<Mv-.05)viol('JMP-2-5-END','dado '+die+': no mueve más (moved '+a.moved.toFixed(2)+' de '+Mv+')')}
+    else{if(D<=Mv+1e-6&&!(Math.abs(a.pos.x-D)<.05))viol('JMP-6','dado 6: debía seguir hasta '+D.toFixed(2)+', quedó en '+a.pos.x.toFixed(2))}}}
+if(!process.env.NOPROBES){try{jumpProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE E: huecos [p30] y trepar [p31] con dado forzado ----------
+function gapProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:1,C:3};let rs=SEED*32452843+5;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;const N=+process.env.GPROBES||300;
+  for(let n=0;n<N;n++){const Mv=3+Math.floor(rnd()*9),H=[1,1.5][n%2],X=.8+rnd()*(Mv),w=.3+rnd()*3.2,die=1+Math.floor(rnd()*6);const D=X+w+.7+rnd()*4;
+    const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0);a.height=H;const r=a.r;const S=E.createGame({seed:1,models:[a],decider:()=>null});
+    S.terrain=[{type:'gap',a:{x:X,y:-8},b:{x:X,y:8},width:w}];S.rng.d6=()=>die;a.moveAllow=Mv;a.moved=0;
+    const res=E.tryMove(S,a,{x:D,y:0});cnt('gapProbe');const far=X+w+r,can=w<=2*H&&far<=Mv+1e-6;
+    if(Math.abs(far-Mv)<.05||Math.abs(w-2*H)<.03)continue;
+    if(!can){if(a.pos.x>X+w-.01)viol('GAP-NOCROSS','hueco '+w.toFixed(2)+' (2H='+2*H+'), X '+X.toFixed(2)+', Mv '+Mv+': no debía poder cruzar y quedó en x='+a.pos.x.toFixed(2));continue}
+    if(die===1){if(a.pos.x>X+.2)viol('GAP-1','dado 1: se cae, no cruza; quedó en '+a.pos.x.toFixed(2))}
+    else if(die<=5){if(Math.abs(a.pos.x-far)>.08)viol('GAP-2-5','dado '+die+': debía quedar al otro lado tocándolo (x≈'+far.toFixed(2)+'), quedó en '+a.pos.x.toFixed(2))}
+    else if(D<=Mv+1e-6&&Math.abs(a.pos.x-D)>.08)viol('GAP-6','dado 6: debía seguir hasta '+D.toFixed(2)+', quedó en '+a.pos.x.toFixed(2))}
+  // [p31] la Caballería no trepa; la infantería con pared trepable (agarres) más alta que ella sí lo intenta
+  for(let n=0;n<100;n++){const H=1,h=1.2+rnd()*2,X=1+rnd()*3;const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv:8}),0,0);a.height=H;a.cav=a.cavalry=true;const S=E.createGame({seed:1,models:[a],decider:()=>null});
+    S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h,a:{x:X,y:-8},b:{x:X,y:8}}];S.rng.d6=()=>6;a.moveAllow=8;a.moved=0;E.tryMove(S,a,{x:X+3,y:0});cnt('cavClimbProbe');
+    if(a.pos.x>X)viol('CAV-CLIMB','la Caballería trepó un obstáculo de altura '+h.toFixed(2)+' > '+H)}}
+if(!process.env.NOPROBES){try{gapProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+// ---------- partidas en mapas reales ----------
+const rt0=rtf();const armies=rt0.armyLists().map(l=>l.army);const goods=[],evils=[];
+for(const a of armies)for(const sd of['good','evil']){let b=null;try{b=RS.autoBuild(rtf(),sd,a,300,()=>0.4)}catch(e){}if(b&&b.warbands&&b.warbands.length)(sd==='good'?goods:evils).push(a)}
+const ids=process.env.MAPS?process.env.MAPS.split(','):Object.keys(maps);const pick=(arr,i)=>arr[(i*7+SEED*3)%arr.length];
+let done=0,fails=0;
+for(let i=0;i<RUNS;i++){const ga=pick(goods,i),ea=pick(evils,i+3),id=ids[(i*5+SEED*11)%ids.length];
+  const rt=rtf(),PT=[120,200,300][i%3],g=RS.autoBuild(rt,'good',ga,PT,()=>0.4),e=RS.autoBuild(rt,'evil',ea,PT,()=>0.4);if(!g||!e)continue;
+  const cfg={seed:SEED*977+i,human:null,level:'medio',good:{army:ga,warbands:g.warbands},evil:{army:ea,warbands:e.warbands},scenario:['libre','domination'][i%2],turns:+process.env.TURNS||6,log:[],mapa:id,mapTerrain:maps[id].terrain};
+  for(const k in PEND)delete PEND[k];
+  DEP=false;cfg.onStart=S=>{SS=S;snapPos()};cfg.onEvent=ev=>{try{onEvent(ev)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}};
+  try{RN.run(rt,cfg);done++;console.log('partida',i,id,maps[id].title,'|',ga,'vs',ea)}catch(x){fails++;viol('CRASH',id+' '+ga+' vs '+ea+': '+String(x.stack||x).split('\n').slice(0,3).join(' | '))}}
+console.log('partidas',done,'fallos',fails,'| cobertura:',Object.entries(CNT).map(([k,v])=>k+'='+v).join(' '));
+let tot=0;for(const[k,v]of Object.entries(VIOL)){tot+=v.n;console.log('VIOLACIÓN',k,'x'+v.n,'\n   '+v.ex.join('\n   '))}
+console.log('violaciones totales:',tot);process.exit(tot?1:0);

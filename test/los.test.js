@@ -15,4 +15,8 @@ const mk=(sr)=>{const a=E.mkModel(1,'good','A',P,0,0,{}),b=E.mkModel(2,'evil','B
  S.terrain=[{type:'sight',poly:[[4,3],[6,3],[6,5],[4,5]],lo:0.1,hi:1.6}];assert(L.los(S,a,b),'tronco fuera de la línea no tapa');
  b.pos={x:5,y:0};S.terrain=[{type:'sight',poly:sq,lo:0.1,hi:1.6}];assert(L.los(S,a,b),'dentro del follaje se ve');b.pos={x:10,y:0};
  S.terrain=[{type:'difficult',kind:'wood',c:{x:5,y:0},r:3}];assert(L.los(S,a,b),'bosque sin troncos no bloquea')}
+// la misma línea ha de esquivar a la vez el seto y el follaje: pasar bajo la copa y a través de un muro alto no cuenta
+{const{a,b,S}=mk();const sq=[[4,-1.2],[6,-1.2],[6,1.2],[4,1.2]];
+ S.terrain=[{type:'sight',poly:sq,lo:.7,hi:1.6},{type:'obstacle',a:{x:3,y:-3},b:{x:3,y:3},h:2}];assert(!L.los(S,a,b),'bajo la copa pero tras un muro alto: no se ve');
+ S.terrain=[{type:'sight',poly:sq,lo:.7,hi:1.6}];assert(L.los(S,a,b),'bajo la copa, sin muro: se ve')}
 console.log('línea de visión ok');

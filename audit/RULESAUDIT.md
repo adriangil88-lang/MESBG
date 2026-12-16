@@ -148,3 +148,17 @@ Test rápido: `test/oracle3.test.js`.
 
 ### Fase 26 — eje D del 3.er oráculo (Legiones)
 Cada unidad de cada Legión se ensambla de verdad con `assembleLegion` y su perfil se compara con el libro: 204 unidades, 0 fallos. Excepciones documentadas: Mv de caballería (velocidad de montura) y Mv 8 de Uglúk/Capitán/Tambor de Uglúk's Scouts (regla de legión "Their Pace has Quickened"). Hallazgo real corregido: el Equipo de Demolición uruk-hai [doc15-p182] no se podía alinear en Asalto a Cuernavilla; ahora se monta como 2 Guerreros + Berserker con antorcha + Carga de demolición (D7, 3 Heridas), 80 pts.
+## Fase 27 · Quinto oráculo independiente (`audit/fifth_oracle.js`): terreno, movimiento y línea de visión
+No importa nada de `engine/geom`, `terrain` ni `los`: toda la geometría está escrita aparte, desde el texto del Manual (pp.16, 26-31, 37, 58) y la FAQ p.142, y solo lee los datos de los mapas.
+Uso: `RUNS=8 node audit/fifth_oracle.js <semilla>` (`MAPS=id,id` elige mapas; `NOPROBES=1` solo partidas; `RUNS=0` solo sondeos).
+- A) Partidas IA vs IA en los mapas reales: cada `move` (nunca más corto que la recta; coste = recorrido + terreno difícil ×2, Caballería ×4, ≤ Mv; sin atravesar muros infranqueables ni obstáculos ≥ ½ altura sin tirada; sin acabar en zona roja ni solapado con un muro), cada disparo (alguna de 117 líneas de vista de ojo sin tapar), y el despliegue (región alcanzable por el rival, rejilla propia).
+- B) Sondeos de movimiento sobre el terreno real de los 39 mapas (infantería y Caballería): llega/no llega y coste exacto.
+- C) Sondeos de LdV sobre los 39 mapas: motor contra vista de ojo calculada aparte.
+- D) Obstáculos aislados con dado forzado (saltar: libre bajo ½, 1/2-5/6, contacto con el obstáculo).
+- E) Huecos con dado forzado (ancho ≤ 2× altura, caber entero al otro lado) y la Caballería no trepa.
+Defectos del motor encontrados y corregidos:
+1. LdV: los estorbos de vista (follaje) y los obstáculos se probaban a alturas de blanco distintas; ahora una misma línea debe esquivar todo a la vez.
+2. LdV: el recorte de estorbos fallaba con polígonos casi colineales tras el redondeo (veía a través de ellos); ahora usa cruces de aristas.
+3. Salto de hueco: el motor permitía saltar un hueco aunque el modelo no cupiera ENTERO al otro lado (hasta 2 radios de peana de más); [01-p30] lo exige.
+Pruebas de mutación del oráculo: sobre `los.js` y `terrain.js`/`game.js` (movimiento) detecta los mutantes que cambian el comportamiento; los supervivientes son comparaciones de borde equivalentes o mecánicas que este oráculo no ejerce (cargas, Aplastar, Hija del Río, dados de caída).
+Sin cubrir aún: trepar (coste 2 por pulgada, caída), daño por caída, nadar y zonas de control.
