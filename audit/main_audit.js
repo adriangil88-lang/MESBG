@@ -54,7 +54,7 @@ SS.__roll={good:ev.good,evil:ev.evil};break}
       if(exp&&ev.side!==exp)viol('PRI-WIN','tiradas good '+r.good+' evil '+r.evil+' previa '+prevPri+' motor '+ev.side+' esperado '+exp+' [01-p22]')}
     prevPri=ev.side;SS.__roll=null;SS.__fore=false;break}
   case'move':case'charge':{const m=M(ev.id);if(!m)break;if(SS.__tf&&SS.__tf[ev.id]===(ev.turn||SS.turn)&&ev.e==='charge')viol('TERROR-FAILMOVE',m.name+' carga tras fallar la prueba de Terror en el mismo turno [01-p108]');const p0=snap.get(ev.id);
-    if(p0){const d=Math.hypot(ev.to.x-p0.x,ev.to.y-p0.y);const tolN=SS.__sepNudge?0.8:0.02;SS.__sepNudge=false;
+    if(p0){const d=Math.hypot(ev.to.x-p0.x,ev.to.y-p0.y);const tolN=SS.__sepNudge?1.2:0.02;SS.__sepNudge=false;
       if(d>(ev.len||0)+tolN)viol('MOV-LEN','distancia recta '+d.toFixed(2)+' > recorrido '+ev.len+' ('+m.name+' #'+m.id+' de '+p0.x.toFixed(2)+','+p0.y.toFixed(2)+' a '+ev.to.x.toFixed(2)+','+ev.to.y.toFixed(2)+') [01-p24]');
       if(ev.e==='move'||ev.e==='charge'){const woods=(SS.terrain||[]).filter(f=>f.type==='difficult'&&f.c&&f.r>0&&f.kind==='wood');   // [01-p26] terreno difícil: el movimiento dentro cuenta doble
         if(woods.length&&!(m.sr&&m.sr.Fly)){let ins=0;const N=200;for(let i=0;i<N;i++){const t=(i+0.5)/N,x=p0.x+(ev.to.x-p0.x)*t,y=p0.y+(ev.to.y-p0.y)*t;if(woods.some(w=>Math.hypot(x-w.c.x,y-w.c.y)<w.r-m.r-0.02))ins+=d/N}

@@ -266,17 +266,31 @@ function deploy(S,warbands,depth){const W=(S.board&&S.board.w)||48;let a,b;
   const sideZ=S.decide('chooseZone',{side:win,S},['good','evil']);   // el ganador elige zona de despliegue
   const zoneSide={[win]:sideZ,[other(win)]:other(sideZ)};
   const queue={good:warbands.good.slice(),evil:warbands.evil.slice()};let turn=win;
+  const CH=S.scenario==='contest',ROLL=CH||S.scenario==='capture';   // [05-p19][05-p20] Contienda de campeones y Capturar y controlar: D6 por banda; contienda: el líder a ≤3" del centro
+  if(CH)for(const sd of ['good','evil'])queue[sd].sort((x,y)=>(y.captain.leader?1:0)-(x.captain.leader?1:0));   // la banda del líder se despliega primero
+  const lead={good:false,evil:false},H1=(S.board&&S.board.h)||48,CX=W/2,CY=H1/2;
   const placed=[];
   const free=(pt,r)=>(S.models.concat(placed)).every(o=>!o.alive||o.alive===undefined||Math.hypot(o.pos.x-pt.x,o.pos.y-pt.y)>=o.r+r+1e-9);
+  const isEng=m=>m.siege&&m.engine!==false&&!m.siegeOf;
+  const ldrEng=(wb,m)=>CH&&isEng(m)&&wb.models.some(c=>c.siegeOf===m.id&&c.leader);   // FAQ [05-p18]: el Motor de asedio del líder (Contienda) se despliega con él, no en el borde
+  if(CH){const f=queue[win].findIndex(w=>w.captain.leader),g=queue[other(win)].findIndex(w=>w.captain.leader);   // ambos líderes primero, el ganador antes
+    if(f>0)queue[win].unshift(queue[win].splice(f,1)[0]);if(g>0)queue[other(win)].unshift(queue[other(win)].splice(g,1)[0])}
   while(queue.good.length||queue.evil.length){const sd=queue[turn].length?turn:other(turn),wb=queue[sd].shift(),z=deployZone(S,zoneSide[sd],depth);
+    const isLead=CH&&!lead[sd]&&wb.captain.leader;if(isLead)lead[sd]=true;
+    let near=false;if(ROLL&&!isLead){const q=S.rng.d6();near=q<=3;S.emit({e:'warbandDeploy',side:sd,dice:q,near},CH?'05-p19':'05-p20')}   // 1-3: a ≤12" de la línea central; 4-6: en cualquier parte de la zona
+    const nearOK=(p,r)=>!near||Math.abs(p.y-CY)-r<=12+1e-9;
     const cand=(c,R)=>{const o=[];for(let x=c.x-R;x<=c.x+R+1e-9;x+=1)for(let y=c.y-R;y<=c.y+R+1e-9;y+=1){
         if(x<wb.captain.r||x>W-wb.captain.r||y-wb.captain.r<z.y0-1e-9||y+wb.captain.r>z.y1+1e-9)continue;   // [06-p3] siempre completamente dentro
         if(Math.hypot(x-c.x,y-c.y)>R+1e-9)continue;o.push({x,y})}return o};
     const H0=(S.board&&S.board.h)||48,zc={x:W/2,y:(z.y0+z.y1)/2};
-    const caps=cand(zc,Math.max(W,H0)).filter(p=>free(p,wb.captain.r)&&p.x%2===0&&p.y%2===0);
+    const caps=cand(zc,Math.max(W,H0)).filter(p=>free(p,wb.captain.r)&&p.x%2===0&&p.y%2===0&&nearOK(p,wb.captain.r)&&(!isLead||Math.hypot(p.x-CX,p.y-CY)<=3+1e-9));   // [05-p19] el líder a ≤3" del centro del tablero
     const cp=S.decide('deployPlace',{model:wb.captain,side:sd,S},caps);wb.captain.pos={x:cp.x,y:cp.y};wb.captain.alive=true;placed.push(wb.captain);
     for(const m of wb.models){if(m===wb.captain)continue;   // [05-p27] a ≤6" del capitán
-      const c=cand(cp,6+wb.captain.r+m.r).filter(p=>free(p,m.r)&&p.y-m.r>=z.y0-1e-9&&p.y+m.r<=z.y1+1e-9&&p.x-m.r>=0&&p.x+m.r<=W&&Math.hypot(p.x-cp.x,p.y-cp.y)-wb.captain.r-m.r<=6+1e-9);   // [06-p3] 6" medidos a cualquier parte de la peana del capitán
+      if(isEng(m)&&!ldrEng(wb,m)){   // [01-p116] Motor de asedio: siempre a ≤6" del borde de mesa de su controlador, sea cual sea el escenario
+        const ey=zoneSide[sd]==='good'?0:H1,ce=[];for(let x=m.r;x<=W-m.r+1e-9;x+=1)for(let y=0;y<=H1;y+=1){if(Math.abs(y-ey)-m.r>6+1e-9||y-m.r<-1e-9||y+m.r>H1+1e-9)continue;ce.push({x,y})}
+        const c2=ce.filter(p=>free(p,m.r)&&p.y-m.r>=z.y0-1e-9&&p.y+m.r<=z.y1+1e-9&&Math.hypot(p.x-cp.x,p.y-cp.y)-wb.captain.r-m.r>=0);
+        if(c2.length){const pt=S.decide('deployPlace',{model:m,side:sd,S,captain:wb.captain,siegeEdge:true},c2);m.pos={x:pt.x,y:pt.y};placed.push(m);continue}}
+      const c=cand(cp,6+wb.captain.r+m.r).filter(p=>nearOK(p,m.r)&&free(p,m.r)&&p.y-m.r>=z.y0-1e-9&&p.y+m.r<=z.y1+1e-9&&p.x-m.r>=0&&p.x+m.r<=W&&Math.hypot(p.x-cp.x,p.y-cp.y)-wb.captain.r-m.r<=6+1e-9);   // [06-p3] 6" medidos a cualquier parte de la peana del capitán
       const pt=S.decide('deployPlace',{model:m,side:sd,S,captain:wb.captain},c);m.pos={x:pt.x,y:pt.y};placed.push(m)}
     for(const m of wb.models)if(!S.models.includes(m))S.models.push(m);
     turn=other(sd)}

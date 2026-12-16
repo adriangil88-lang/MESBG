@@ -38,6 +38,8 @@ function battlefieldHit(S,e,v,by){
     if(part==='mount'){H.hurt(S,v,'mount','asedio',e);continue}
     if(def>=10||W0>=10){const n=Math.ceil(W0/2);for(let i=0;i<n&&v.alive;i++)H.inflictWound(S,v,'asedio',e)}   // mitad de Heridas
     else{if(H.fateSave(S,v))continue;const f=v.fate;v.fate=0;while(v.alive&&v.wounds>0)H.inflictWound(S,v,'asedio',e);v.fate=f}}   // una sola salvación de Destino evita todas
+  // FAQ [05-p29] Asesinato: un Veterano de asedio solo cuenta como autor de la muerte si cae por el disparo inicial (no por área ni perforación)
+  if(by&&by.id!==undefined){S.dealtOn=S.dealtOn||{};const k=by.id+'>'+v.id;if(v.everWounded||!v.alive)S.dealtOn[k]=Math.max(S.dealtOn[k]||0,1);if(!v.alive){S.killedBy=S.killedBy||{};S.killedBy[v.id]=by.id}}
 }
 // Break the Walls (Assault upon Helm's Deep) [doc15]: Balistas de Isengard repiten Impactar y Dispersion; carga de demolicion: dos dados a elegir
 const walls=(S,m)=>!!(S.bonus&&S.bonus[m.side]&&S.bonus[m.side].has&&S.bonus[m.side].has('breakWalls'));

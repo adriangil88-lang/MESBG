@@ -133,3 +133,17 @@ console.log('despliegue ok');
  const d=E.mkModel(7,'good','D',P({}),24,47.2,{});const S3=E.createGame({seed:1,models:[d,b],decider:(k,x,o)=>o[0]});S3.scenario='reconnoitre';S3.board={w:48,h:48};d.moveAllow=6;d.moved=0;
  assert.ok(E.OB.exitOptions(S3,d).some(o=>o.edge==='N'));E.applyMoveAction(S3,d,{kind:'exitBoard',edge:'N'});assert.strictEqual(S3.escaped.good,1);S3.start={good:1,evil:1};assert.ok(!M.quarter(S3,'good')||true)}
 console.log('reconocimiento ok');
+// Contienda de campeones [05-p19] + FAQ p18: líder a ≤3" del centro, D6 por banda (1-3 a ≤12" de la línea central); Motor de asedio a ≤6" del borde
+{const P=o=>Object.assign({Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:1,C:3,M:0,Wi:0,Fa:0},o);
+ const mkw=(side,id0,n,lead)=>{const c=E.mkModel(id0,side,'C',P({}),0,0,{hero:true,tier:3});if(lead)c.leader=true;const ms=[c];for(let i=1;i<=n;i++)ms.push(E.mkModel(id0+i,side,'w',P({}),0,0,{}));return {captain:c,models:ms}};
+ for(const seed of [1,2,3,4]){
+  const g1=mkw('good',1,3,false),g2=mkw('good',20,3,true),e1=mkw('evil',50,3,true),e2=mkw('evil',70,3,false);
+  const eng=E.mkModel(90,'good','Ballista',P({}),0,0,{});eng.siege={large:false};g1.models.push(eng);
+  const S=E.createGame({seed,models:[],decider:(k,x,o)=>o[0]});S.board={w:48,h:48};S.scenario='contest';
+  const zs=M.deploy(S,{good:[g1,g2],evil:[e1,e2]},24);
+  for(const L of [g2,e1])assert.ok(Math.hypot(L.captain.pos.x-24,L.captain.pos.y-24)<=3+1e-9,'líder a ≤3" del centro');
+  assert.ok(S.events.some(e=>e.e==='warbandDeploy'),'D6 por banda');
+  const gy=zs.good==='good'?eng.pos.y:48-eng.pos.y;assert.ok(gy-eng.r<=6+1e-9,'Motor de asedio a ≤6" del borde de su controlador');
+  const ev=S.events.filter(e=>e.e==='warbandDeploy');
+  for(const [wb,e] of [[g1,ev.find(x=>x.side==='good')],[e2,ev.find(x=>x.side==='evil')]])if(e&&e.near)for(const m of wb.models)if(m!==eng)assert.ok(Math.abs(m.pos.y-24)-m.r<=12+1e-9,'1-3: a ≤12" de la línea central')}}
+console.log('despliegue contienda ok');
