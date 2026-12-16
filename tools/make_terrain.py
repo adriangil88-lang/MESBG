@@ -71,7 +71,7 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
             if h>1.6 and max(L,Wd)<4.5 and green: trees.append((cx,cy,max(L,Wd)/2));continue
 
         if not hz:
-            walls=[]
+            walls=[];cwalls=[]
             for so in walk(j['ObjectStates']):
                 if so['Name']!='Custom_Model' or SKIPRE.search(so.get('Nickname','')): continue
                 cm=so['CustomMesh'];cu=cm.get('ColliderURL','') or ''
@@ -91,7 +91,7 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
                         te=toeng(trm)
                         if not np.isfinite(te).all(): continue
                 nk=so.get('Nickname','') or ''
-                mk='wood' if re.search(r'woodland',nk,re.I) else 'rocks' if re.search(r'rocky',nk,re.I) else None
+                mk='wood' if re.search(r'woodland',nk,re.I) else 'rocks' if re.search(r'rocky|^ruin',nk,re.I) else None
                 if mk:
                     xy=te.reshape(-1,3)[:,:2];c0=xy.mean(0);u_,s_,vt_=np.linalg.svd(xy-c0,full_matrices=False);pa=(xy-c0)@vt_[0];pb=(xy-c0)@vt_[1]
                     ctr=c0+vt_[0]*(pa.max()+pa.min())/2+vt_[1]*(pb.max()+pb.min())/2
@@ -101,7 +101,7 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
                 if not ws: continue
                 W=np.array(ws);ext=np.array([W[:,[0,2]].max()-W[:,[0,2]].min(),W[:,[1,3]].max()-W[:,[1,3]].min()])
                 if ext.max()<1.0: continue
-                walls+=ws
+                (cwalls if re.search(r'climbable',nk,re.I) else walls).extend(ws)
             for k,a,col in mp['pieces']:
                 if not k.startswith('va') or k not in CW.SC: continue
                 if AVG.get(k) and AVG[k][1]>AVG[k][0]*1.08 and AVG[k][1]>AVG[k][2]*1.15: continue
@@ -111,9 +111,11 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
                 W=np.array(ws);ext=np.array([W[:,[0,2]].max()-W[:,[0,2]].min(),W[:,[1,3]].max()-W[:,[1,3]].min()])
                 if ext.max()<1.0: continue
                 walls+=ws
-            for ax_,ay_,bx_,by_,top in CW.merge(walls,tol=0.15,minlen=1.5):
-                if top<0.7: continue
-                T.append(obst('wall' if top>1.2 else 'fence',top,{'x':round(ax_,3),'y':round(ay_,3)},{'x':round(bx_,3),'y':round(by_,3)},True))
+            # [01-p31] escalable salvo superficie lisa (muro de fortaleza): >=3" de alto y sin agarres = infranqueable; lo marcado 'Climbable' por el autor siempre es escalable
+            for lst,force in((walls,None),(cwalls,True)):
+                for ax_,ay_,bx_,by_,top in CW.merge(lst,tol=0.15,minlen=1.5):
+                    if top<0.7: continue
+                    T.append(obst('wall' if top>1.2 else 'fence',top,{'x':round(ax_,3),'y':round(ay_,3)},{'x':round(bx_,3),'y':round(by_,3)},True if force else top<3.0))
         # bosques: agrupar árboles
         used=[False]*len(trees)
         for i,(x0,y0,r0) in enumerate(trees):
