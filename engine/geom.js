@@ -32,13 +32,17 @@ function shortestPath(from,to,obstacles,margin=0,walls,wr=0){
   let act=W?W.filter(w=>wallHit(from,to,w)):null,res=null;
   for(let it=0;it<10;it++){
     res=shortestPath0(from,to,obstacles,margin,act&&act.length?act:null,wr,wallHit);
+    if(res&&res.path.length>2){let fine=null;      // refina los círculos rodeados: el octógono alarga el rodeo hasta un 8%
+      for(let rf=0;rf<2;rf++){const fs=new Set(fine||[]);const before=fs.size;
+        obstacles.forEach((o,oi)=>{const R=(o.r+o.extra+margin);if(res.path.some((p,i)=>i>0&&i<res.path.length-1&&Math.abs(Math.hypot(p.x-o.pos.x,p.y-o.pos.y)-R/Math.cos(Math.PI/(fs.has(oi)?48:8)))<1e-6))fs.add(oi)});
+        if(fs.size===before&&rf>0)break;fine=fs;const r2=shortestPath0(from,to,obstacles,margin,act&&act.length?act:null,wr,wallHit,fine);if(r2&&r2.length<res.length-1e-9)res=r2;else break}}
     if(!res||!W)break;
     const extra=W.filter(w=>!act.includes(w)&&res.path.some((p,i)=>i+1<res.path.length&&wallHit(p,res.path[i+1],w)));
     if(!extra.length)break;act=act.concat(extra)}
   if(MM){if(MM.size>150000)MM.clear();MM.set(mk,res)}return res}
-function shortestPath0(from,to,obstacles,margin,W,wr,wallHit){
+function shortestPath0(from,to,obstacles,margin,W,wr,wallHit,fine){
   const pts=[from,to];const circ=obstacles.map(o=>({c:o.pos,r:o.r+o.extra+margin}));
-  for(const o of circ){const R=o.r/Math.cos(Math.PI/8);for(let k=0;k<8;k++){const ang=(k+0.5)*Math.PI/4;pts.push({x:o.c.x+R*Math.cos(ang),y:o.c.y+R*Math.sin(ang)})}}
+  circ.forEach((o,oi)=>{const nv=fine&&fine.has(oi)?48:8,R=o.r/Math.cos(Math.PI/nv);for(let k=0;k<nv;k++){const ang=(k+0.5)*2*Math.PI/nv;pts.push({x:o.c.x+R*Math.cos(ang),y:o.c.y+R*Math.sin(ang)})}});   // polígono circunscrito: 8 lados; 48 en los obstáculos que el camino rodea (el rodeo mide casi lo mismo que el arco exacto)
   if(W){const seen=new Set();for(const w of W)for(const e of [w.a,w.b]){const k=e.x+','+e.y;if(seen.has(k))continue;seen.add(k);const R=(wr+0.02)/Math.cos(Math.PI/8);for(let k2=0;k2<8;k2++){const ang=(k2+0.5)*Math.PI/4;pts.push({x:e.x+R*Math.cos(ang),y:e.y+R*Math.sin(ang)})}}}
   const vis=(p,q)=>!circ.some(o=>segHitsCircle(p,q,o.c,o.r))&&!(W&&W.some(w=>wallHit(p,q,w)));
   const n=pts.length,H=pts.map(q=>Math.hypot(q.x-to.x,q.y-to.y)),D=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);D[0]=0;

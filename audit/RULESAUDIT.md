@@ -161,4 +161,6 @@ Defectos del motor encontrados y corregidos:
 2. LdV: el recorte de estorbos fallaba con polígonos casi colineales tras el redondeo (veía a través de ellos); ahora usa cruces de aristas.
 3. Salto de hueco: el motor permitía saltar un hueco aunque el modelo no cupiera ENTERO al otro lado (hasta 2 radios de peana de más); [01-p30] lo exige.
 Pruebas de mutación del oráculo: sobre `los.js` y `terrain.js`/`game.js` (movimiento) detecta los mutantes que cambian el comportamiento; los supervivientes son comparaciones de borde equivalentes o mecánicas que este oráculo no ejerce (cargas, Aplastar, Hija del Río, dados de caída).
-Sin cubrir aún: trepar (coste 2 por pulgada, caída), daño por caída, nadar y zonas de control.
+Ampliación (ejes F y G): trepar con dado forzado (coste 2 por pulgada, progreso entre turnos, 1 = cae Tumbado sin daño desde el suelo, 2-5 acaba, 6 sigue), daño por caída (1 impacto F3 + 1 por pulgada de más), Zonas de Control (no acabar en ZC sin cargar; Alejarse sin acercarse más en ningún punto del trayecto) y cargas (contacto de peana si llega con su Mv).
+Defectos adicionales corregidos: 4) dentro de una ZC enemiga el motor solo miraba el punto final: ahora ningún punto del trayecto puede acercarse más al enemigo que el origen [01-p25]; 5) el rodeo de peanas con octógono alargaba el camino hasta un 8%: ahora se refina a 48 lados los círculos rodeados.
+Sin cubrir aún: nadar y el resto de interacciones entre cargas y terreno.

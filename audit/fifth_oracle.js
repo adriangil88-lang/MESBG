@@ -167,6 +167,64 @@ function gapProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:
     S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h,a:{x:X,y:-8},b:{x:X,y:8}}];S.rng.d6=()=>6;a.moveAllow=8;a.moved=0;E.tryMove(S,a,{x:X+3,y:0});cnt('cavClimbProbe');
     if(a.pos.x>X)viol('CAV-CLIMB','la Caballería trepó un obstáculo de altura '+h.toFixed(2)+' > '+H)}}
 if(!process.env.NOPROBES){try{gapProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE F: trepar [p31] y caer [p32] con dado forzado ----------
+function climbProbes(){const E=require('../engine/game'),TR=require('../engine/terrain');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:30,C:3};let rs=SEED*49979687+9;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;const N=+process.env.CPROBES||400;
+  for(let n=0;n<N;n++){const Mv=4+Math.floor(rnd()*9),H=[1,1.5][n%2],h=H+.1+rnd()*(n%5===0?5:2.5),X=.8+rnd()*3,die=1+Math.floor(rnd()*6),D=X+4+rnd()*3;
+    const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0);a.height=H;const r=a.r;const S=E.createGame({seed:1,models:[a],decider:()=>null});const ev=[];const em=S.emit;S.emit=function(e,...x){ev.push(e);return em.call(S,e,...x)};
+    S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h,a:{x:X,y:-8},b:{x:X,y:8}}];S.rng.d6=()=>die;a.moveAllow=Mv;a.moved=0;
+    const res=E.tryMove(S,a,{x:D,y:0});cnt('climbProbe');const R=Mv-(X-r),need=2*h;    // [p26/p31] trepar es terreno difícil: cada pulgada de altura cuesta 2
+    if(R<-1e-9||Math.abs(R-need)<.06){continue}
+    if(R<0){if(a.pos.x>X-r+.05)viol('CLM-REACH','no llega al pie ('+(X-r).toFixed(2)+' > Mv '+Mv+') y avanzó a '+a.pos.x.toFixed(2));continue}
+    const tests=ev.filter(e=>e.e==='climbTest');if(tests.length!==1)viol('CLM-TEST','esperaba 1 prueba de trepar y hubo '+tests.length+' (h '+h.toFixed(2)+' > H '+H+')');
+    if(die===1){if(a.pos.x>X-r+.06||!a.prone)viol('CLM-1','dado 1: cae al pie y queda Tumbado (x '+a.pos.x.toFixed(2)+', prone '+a.prone+')');if(ev.some(e=>e.e==='fallDmg'&&e.done>0))viol('CLM-1-DMG','dado 1 desde el suelo: sin daño')}
+    else{const pr=ev.find(e=>e.e==='climbProgress');
+      if(R<need-.06){ // no llega arriba: avanza R/2 pulgadas de altura y acaba
+        if(!pr||Math.abs(pr.prog-R/2)>.06)viol('CLM-PROG','dado '+die+': con '+R.toFixed(2)+'" sube '+(R/2).toFixed(2)+'" de '+h.toFixed(2)+', el motor anota '+(pr?pr.prog:'nada'));
+        if(a.pos.x>X-r+.06)viol('CLM-NOTOP','no llegó arriba pero pasó el pie del obstáculo');if(a.moved<Mv-.06)viol('CLM-END','no llega arriba: gasta todo su movimiento')}
+      else{ // llega arriba
+        if(a.pos.x<X-.1)viol('CLM-TOP','dado '+die+': con '+R.toFixed(2)+'" ≥ '+need.toFixed(2)+' debía llegar arriba, quedó en x '+a.pos.x.toFixed(2));
+        if(die<=5&&a.moved<Mv-.06)viol('CLM-2-5-END','dado '+die+': tras subir no mueve más (moved '+a.moved.toFixed(2)+' de '+Mv+')');
+        if(die===6&&a.pos.x>X+r+(R-need)+.15)viol('CLM-6-OVER','dado 6: tras subir solo le quedan '+(R-need).toFixed(2)+'" y llegó a x '+a.pos.x.toFixed(2))}}}
+  // [p32] caída: más que su altura → 1 impacto F3 + 1 por cada pulgada de más; hasta su altura, sin daño; siempre Tumbado
+  for(let n=0;n<200;n++){const H=[1,1.5][n%2],drop=rnd()*7;const a=E.mkModel(1,'good','a',Object.assign({},P),0,0);a.height=H;const S=E.createGame({seed:1,models:[a],decider:()=>null});let fd=null;const em=S.emit;S.emit=function(e,...x){if(e.e==='fallDmg')fd=e;return em.call(S,e,...x)};
+    TR.fallDamage(S,a,drop,()=>{});cnt('fallProbe');if(Math.abs(drop-H)<.02||Math.abs((drop-H)-Math.round(drop-H))<.02)continue;
+    const exp=drop<=H?0:1+Math.floor(drop-H);if(!a.prone)viol('FALL-PRONE','caída de '+drop.toFixed(2)+' no lo deja Tumbado');if(!fd||fd.done!==exp)viol('FALL-HITS','caída '+drop.toFixed(2)+'" (H '+H+') debía dar '+exp+' impactos de F3 y dio '+(fd&&fd.done))}}
+if(!process.env.NOPROBES){try{climbProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE G: Zonas de Control y Cargas [p25-26] ----------
+function zocProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:1,C:3};let rs=SEED*86028121+11;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;const N=+process.env.ZPROBES||500;
+  const gapAt=(p,e,r)=>hyp(p.x-e.pos.x,p.y-e.pos.y)-r-e.r;
+  for(let n=0;n<N;n++){const Mv=4+Math.floor(rnd()*7),kind=n%3;
+    const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0),e=E.mkModel(2,'evil','e',Object.assign({},P),0,0);const r=a.r;
+    const S=E.createGame({seed:1,models:[a,e],decider:()=>null});S.terrain=[];
+    const ang=rnd()*6.283,dE=1.5+rnd()*8;e.pos={x:Math.cos(ang)*dE,y:Math.sin(ang)*dE};
+    if(kind===0){ // sin cargar: ningún movimiento termina en la Zona de Control (1" desde la peana) de un enemigo, y uno limpio llega
+      const a2=rnd()*6.283,D=.5+rnd()*(Mv-.5),to={x:Math.cos(a2)*D,y:Math.sin(a2)*D};a.pos={x:0,y:0};a.moveAllow=Mv;a.moved=0;
+      let min=1e9;const st=Math.ceil(D/.01);for(let i=0;i<=st;i++){const q={x:to.x*i/st,y:to.y*i/st};min=Math.min(min,gapAt(q,e,r))}
+      if(gapAt({x:0,y:0},e,r)<1.05)continue;
+      const res=E.tryMove(S,a,to);cnt('zocFree');const g=gapAt(a.pos,e,r);
+      if(g<1-.03)viol('ZOC-ENTER','terminó a '+g.toFixed(2)+'" de un enemigo sin cargar (Zona de Control 1")');
+      if(min>1.06&&res.ok&&hyp(a.pos.x-to.x,a.pos.y-to.y)>.03)viol('ZOC-CLEAN','trayecto limpio de ZdC y no llegó');if(min>1.06&&!res.ok)viol('ZOC-CLEAN-DENIED','trayecto limpio (mín '+min.toFixed(2)+') denegado: '+res.why)}
+    else if(kind===1){ // ya dentro de una ZdC sin trabarse: "Alejarse" solo si no se acerca más al enemigo
+      const g0=.15+rnd()*.7,d0=g0+r+e.r;a.pos={x:e.pos.x+Math.cos(ang+3.14159)*d0,y:e.pos.y+Math.sin(ang+3.14159)*d0};const s0={x:a.pos.x,y:a.pos.y};
+      const a2=rnd()*6.283,D=.5+rnd()*(Mv-.5),to={x:s0.x+Math.cos(a2)*D,y:s0.y+Math.sin(a2)*D};a.moveAllow=Mv;a.moved=0;
+      // camino más corto que no entra en el disco de radio d0 (distancia inicial) alrededor del enemigo: recta o rodeo por tangentes
+      const R=d0+r*0,ex=e.pos.x,ey=e.pos.y,ds=hyp(s0.x-ex,s0.y-ey),dt=hyp(to.x-ex,to.y-ey);
+      if(gapAt(to,e,r)<g0-.02&&hyp(to.x-ex,to.y-ey)<R-.02){ // el destino está más cerca del enemigo que el origen: nunca
+        const res=E.tryMove(S,a,to);cnt('zocCloserEnd');if(hyp(a.pos.x-to.x,a.pos.y-to.y)<.03)viol('ZOC-CLOSER-END','dentro de una ZdC, acabó más cerca del enemigo ('+gapAt(to,e,r).toFixed(2)+' < '+g0.toFixed(2)+') y se le permitió');continue}
+      const segMin=(()=>{let m0=1e9;const st=Math.ceil(D/.01);for(let i=0;i<=st;i++)m0=Math.min(m0,hyp(s0.x+(to.x-s0.x)*i/st-ex,s0.y+(to.y-s0.y)*i/st-ey));return m0})();
+      let L;if(segMin>=R-.01)L=D;else{const a1=Math.atan2(s0.y-ey,s0.x-ex),a2_=Math.atan2(to.y-ey,to.x-ex);let da=Math.abs(a1-a2_);if(da>Math.PI)da=2*Math.PI-da;const th=da-Math.acos(Math.min(1,R/ds))-Math.acos(Math.min(1,R/dt));L=Math.sqrt(Math.max(0,ds*ds-R*R))+Math.sqrt(Math.max(0,dt*dt-R*R))+R*Math.max(0,th)}
+      if(Math.abs(L-Mv)<.15)continue;
+      const res=E.tryMove(S,a,to);cnt('zocAway');const reached=hyp(a.pos.x-to.x,a.pos.y-to.y)<.03;
+      if(L<Mv&&!reached)viol('ZOC-AWAY','alejarse (camino que no se acerca: '+L.toFixed(2)+'" ≤ Mv '+Mv+') debía poder y no llegó ('+(res.why||'')+')');
+      if(L>Mv&&reached)viol('ZOC-AWAY-OVER','alejarse: el camino que no se acerca mide '+L.toFixed(2)+'" > Mv '+Mv+' y llegó')}
+    else { // carga: llega a contacto de peana si el contacto está a ≤ Mv, en línea recta sin otros enemigos
+      a.pos={x:0,y:0};a.moveAllow=Mv;a.moved=0;const d=hyp(e.pos.x,e.pos.y),contact=d-r-e.r;if(contact<1.1)continue;if(Math.abs(contact-Mv)<.06)continue;
+      const to={x:e.pos.x-e.pos.x/d*(r+e.r),y:e.pos.y-e.pos.y/d*(r+e.r)};const res=E.tryMove(S,a,to,{chargeTarget:e});cnt('charge');const g=gapAt(a.pos,e,r);
+      if(contact<=Mv&&!(res.ok&&g<.05))viol('CHG-REACH','contacto a '+contact.toFixed(2)+'" ≤ Mv '+Mv+' y no cargó (gap final '+g.toFixed(2)+')');
+      if(contact>Mv&&res.ok&&g<.05)viol('CHG-OVER','contacto a '+contact.toFixed(2)+'" > Mv '+Mv+' y cargó')}}}
+if(!process.env.NOPROBES){try{zocProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
 // ---------- partidas en mapas reales ----------
 const rt0=rtf();const armies=rt0.armyLists().map(l=>l.army);const goods=[],evils=[];
 for(const a of armies)for(const sd of['good','evil']){let b=null;try{b=RS.autoBuild(rtf(),sd,a,300,()=>0.4)}catch(e){}if(b&&b.warbands&&b.warbands.length)(sd==='good'?goods:evils).push(a)}

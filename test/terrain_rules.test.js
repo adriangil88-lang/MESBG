@@ -56,4 +56,13 @@ const near=(a,b,e=.02)=>Math.abs(a-b)<e;
  let {S,a}=mk([G(3,1.5)],[3]);const r=a.r;let q=E.tryMove(S,a,{x:3+1.5+r+.2,y:0});assert(q.ok&&a.pos.x>3+1.5,'cabe: 3+1.5+r='+(4.5+r)+' <= 6');
  ({S,a}=mk([G(4.6,1.5)],[3]));q=E.tryMove(S,a,{x:6.5,y:0});assert(!q.ok&&a.pos.x<4.6,'4.6+1.5+r > 6: no se puede colocar entero al otro lado');
  ({S,a}=mk([G(3,2.01)],[3]));q=E.tryMove(S,a,{x:6,y:0});assert(!q.ok,'hueco más ancho que el doble de la altura: no se salta')}
+// [p23] el rodeo de otro modelo mide como el arco real: un enemigo fuera de ZC a 1.3" del recorrido; ida y vuelta por el borde
+{const a=E.mkModel(1,'good','a',P,0,0),b=E.mkModel(2,'good','b',P,5,0);const S=E.createGame({seed:1,models:[a,b],decider:()=>null});S.terrain=[];a.moveAllow=a.P.Mv=12;a.moved=0;
+ const R=a.r+b.r,d=Math.sqrt(25-R*R)*2+R*(Math.PI-2*Math.acos(R/5));   // tangentes + arco de radio r1+r2 (rodeo mínimo)
+ const sp=require('../engine/geom').shortestPath({x:0,y:0},{x:10,y:0},[{pos:b.pos,r:R,extra:0}],0,null,0);assert(sp.length<d*1.012+1e-6,'rodeo '+sp.length+' esperado ≈ '+d)}
+// [p25] Alejarse: dentro de la ZC de un enemigo, ningún punto del trayecto puede acercarse más a él que el origen
+{const a=E.mkModel(1,'good','a',P,0,0),e=E.mkModel(2,'evil','e',P,.5+2*0.4921259842519685,0);const S=E.createGame({seed:1,models:[a,e],decider:()=>null});S.terrain=[];a.moveAllow=6;a.moved=0;
+ const r=E.tryMove(S,a,{x:2.6,y:0});assert(!r.ok||a.pos.x<1,'no puede pasar por donde se acercaría más al enemigo (travesía)');
+ const b=E.mkModel(1,'good','a',P,0,0),f=E.mkModel(2,'evil','e',P,.5+2*0.4921259842519685,0);const S2=E.createGame({seed:1,models:[b,f],decider:()=>null});S2.terrain=[];b.moveAllow=6;b.moved=0;
+ assert(E.tryMove(S2,b,{x:-3,y:0}).ok,'alejarse en línea recta sí')}
 console.log('terrain_rules ok');

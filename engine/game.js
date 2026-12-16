@@ -219,6 +219,8 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
   const allow=flying?Math.max(m.moveAllow,12)-m.moved:m.moveAllow-m.moved;
   if(allow<=0)return{ok:false,why:'sin movimiento'};
   const obs=moveObstacles(S,m,chargeTarget).map(o=>{ // desde dentro de una ZC no cuenta esa ZC como bloqueo del origen
+    // [01-p25] Alejarse: dentro de la ZC de un enemigo solo se puede mover sin acercarse más a él en ningún punto del trayecto: se prohíbe el disco que pasa por el origen
+    if(!chargeTarget){const sn=stuck.find(n=>n.pos===o.pos);if(sn){const d0=Math.hypot(start.x-sn.pos.x,start.y-sn.pos.y);return{pos:o.pos,r:o.r,extra:Math.max(0,d0-o.r)}}}
     return o});
   const sp=flying?{length:Math.hypot(dest.x-start.x,dest.y-start.y),path:[start,{x:dest.x,y:dest.y}]}:G.shortestPath(start,dest,obs.filter(o=>{const d=Math.hypot(start.x-o.pos.x,start.y-o.pos.y);return d>=o.r+o.extra-1e-6}),0,S.siegeInfo?null:TR.wallsFor(S,m),m.r);   // los muros infranqueables se rodean (no en asedio: allí manda la puerta)
   if(!sp)return{ok:false,why:'sin camino'};
