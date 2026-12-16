@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Deriva el terreno de juego (obstáculos lineales, zonas difíciles) de cada mapa a partir de las zonas de color de los propios mapas
+(rojo=infranqueable, verde=bosque/difícil, azul=trepable) y, donde no las hay, de la geometría de las piezas. Añade 'terrain' a ui/maps.json."""
+import json,glob,math,pickle,sys,io
+import numpy as np
+V='/home/claude/valar';OUT='/home/claude/mesbg/ui'
+P=pickle.load(open(f'{V}/pieces_pts.pkl','rb'));PTS=P['pts'];AVG=P['avg']
+maps=json.load(open(f'{OUT}/maps.json'))
+def walk(o):
+    for s in o:
+        yield s
+        if 'ContainedObjects' in s: yield from walk(s['ContainedObjects'])
+def rotm(rx,ry,rz):
+    rx,ry,rz=map(math.radians,(rx,ry,rz))
+    Rx=np.array([[1,0,0],[0,math.cos(rx),-math.sin(rx)],[0,math.sin(rx),math.cos(rx)]]);Ry=np.array([[math.cos(ry),0,math.sin(ry)],[0,1,0],[-math.sin(ry),0,math.cos(ry)]]);Rz=np.array([[math.cos(rz),-math.sin(rz),0],[math.sin(rz),math.cos(rz),0],[0,0,1]])
+    return Ry@Rx@Rz
+def zone_kind(c):
+    r,g,b=c['r'],c['g'],c['b']
+    if r>.6 and g<.4 and b<.4: return 'red'
+    if g>.6 and r<.4 and b<.4: return 'green'
+    if b>.6 and r<.4 and g<.4: return 'blue'
+    return None
+def rect_poly(cx,cy,w,d,ang):
+    c,s=math.cos(ang),math.sin(ang);return [[round(cx+sx*w/2*c-sy*d/2*s,3),round(cy+sx*w/2*s+sy*d/2*c,3)] for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))]
+def rect_segs(cx,cy,w,d,ang):
+    c,s=math.cos(ang),math.sin(ang);pts=[]
+    for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1)):
+        x=sx*w/2;y=sy*d/2;pts.append({'x':round(cx+x*c-y*s,3),'y':round(cy+x*s+y*c,3)})
+    return [(pts[i],pts[(i+1)%4]) for i in range(4)]
+def obst(kind,h,a,b,scal): return {'type':'obstacle','kind':kind,'scalable':scal,'h':round(h,2),'a':a,'b':b,'map':1}
+def circ(kind,x,y,r): return {'type':'difficult','kind':kind,'c':{'x':round(x,3),'y':round(y,3)},'r':round(r,3),'map':1}
+def circles_for_rect(kind,cx,cy,w,d,ang):
+    L=max(w,d);W=min(w,d);ax=ang if w>=d else ang+math.pi/2;n=max(1,int(math.ceil(L/(W*1.2))));r=max(W/2,.5)*1.0;out=[]
+    for i in range(n):
+        t=(i+.5)/n-.5;out.append(circ(kind,cx+math.cos(ax)*L*t,cy+math.sin(ax)*L*t,max(r,L/n*.6)))
+    return out
+stats={}
+for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
+    mid=f.split('/')[-1][:-5];j=json.load(open(f));mp=maps[mid];T=[];zones=0
+    for s in walk(j['ObjectStates']):
+        if s['Name'] in('BlockSquare','BlockRectangle'):
+            t=s['Transform'];c=s['ColorDiffuse']
+            if t['scaleX']>40 or t['scaleZ']>40 or c.get('a',1)>.5: continue
+            k=zone_kind(c)
+            if not k: continue
+            zones+=1
+            cx=-t['posX'];cy=-t['posZ'];ang=-math.radians(-t['rotY'])  # tres: x=-x_tts, z=z_tts; motor y=-z
+            w,d=t['scaleX'],t['scaleZ'];ang=math.radians(t['rotY'])  # giro en el plano de juego (se invierte por el espejo en X y por y=-z: dos inversiones)
+            if k=='red':
+                P_=rect_poly(cx,cy,w,d,ang)
+                for a,b in rect_segs(cx,cy,w,d,ang): o=obst('wall',max(2.0,t['scaleY']),a,b,False);o['poly']=P_;T.append(o)
+            elif k=='blue':
+                for a,b in rect_segs(cx,cy,w,d,ang): T.append(obst('wall',max(1.0,t['scaleY']),a,b,True))
+            else: T+=circles_for_rect('wood',cx,cy,w,d,ang)
+    if zones==0 or True:
+        hz=zones>0
+        trees=[]
+        for k,a,col in mp['pieces']:
+            if k not in PTS: continue
+            Mx=np.array(a).reshape(3,4);p=PTS[k].astype(float)@Mx[:,:3].T+Mx[:,3]
+            x=p[:,0];z=p[:,2];h=float(p[:,1].max());lo=float(p[:,1].min())
+            if h-0<.35: continue
+            xy=np.stack([x,-z],1);c=xy.mean(0);q=xy-c
+            u,sv,vt=np.linalg.svd(q,full_matrices=False);ax=vt[0];ay=vt[1]
+            pa=q@ax;pb=q@ay;L=float(pa.max()-pa.min());Wd=float(pb.max()-pb.min());area=L*Wd
+            avg=AVG.get(k,[128,128,128]);green=avg[1]>avg[0]*1.08 and avg[1]>avg[2]*1.15
+            ang=math.atan2(ax[1],ax[0]);cx=float(c[0]+ax[0]*(pa.max()+pa.min())/2+ay[0]*(pb.max()+pb.min())/2);cy=float(c[1]+ax[1]*(pa.max()+pa.min())/2+ay[1]*(pb.max()+pb.min())/2)
+            if hz: continue   # con zonas del propio mapa: se respetan tal cual (lo no listado se puede cruzar)
+            if h>1.6 and max(L,Wd)<4.5 and green: trees.append((cx,cy,max(L,Wd)/2));continue
+            if Wd<=1.3 and L>=2.2 and h>=.45 and lo<.8:
+                T.append(obst('wall' if h>1.2 else 'fence',h,{'x':round(cx-ax[0]*L/2,3),'y':round(cy-ax[1]*L/2,3)},{'x':round(cx+ax[0]*L/2,3),'y':round(cy+ax[1]*L/2,3)},True));continue
+            if area>=5 and h>=2.6 and Wd>=1.8 and not green and lo<.8:
+                P_=rect_poly(cx,cy,L,Wd,ang)
+                for a2,b2 in rect_segs(cx,cy,L,Wd,ang): o=obst('wall',h,a2,b2,False);o['poly']=P_;T.append(o)
+                continue
+            if area>=3 and h>=.8 and lo<.8 and not green:
+                T.append(circ('rocks' if avg[0]<170 else 'ruins',cx,cy,max(.8,math.sqrt(area/math.pi)*1.05)))
+        # bosques: agrupar árboles
+        used=[False]*len(trees)
+        for i,(x0,y0,r0) in enumerate(trees):
+            if used[i]: continue
+            grp=[i];used[i]=True;st=[i]
+            while st:
+                a=st.pop()
+                for b2,(x1,y1,r1) in enumerate(trees):
+                    if not used[b2] and math.hypot(trees[a][0]-x1,trees[a][1]-y1)<3.2: used[b2]=True;grp.append(b2);st.append(b2)
+            if len(grp)<2: T.append(circ('wood',x0,y0,max(1.0,r0*1.1)));continue
+            gx=sum(trees[g][0] for g in grp)/len(grp);gy=sum(trees[g][1] for g in grp)/len(grp)
+            T.append(circ('wood',gx,gy,max(math.hypot(trees[g][0]-gx,trees[g][1]-gy)+trees[g][2] for g in grp)))
+    mp['terrain']=T;stats[mid]=(zones,len(T))
+    print(mid,mp['title'][:30],'zonas',zones,'rasgos',len(T))
+json.dump(maps,open(f'{OUT}/maps.json','w'),separators=(',',':'))

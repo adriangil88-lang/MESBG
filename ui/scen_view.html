@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><body><script src="three.min.js"></script><script>
+window.load=async(id,S)=>{const u=S[id],b=await (await fetch(u.f)).arrayBuffer(),p=u.part,n=p.nv;
+const q=new Int16Array(b,p.p[0],n*3),uu=new Uint16Array(b,p.u[0],n*2),pos=new Float32Array(n*3),uv=new Float32Array(n*2);
+for(let i=0;i<n*3;i++)pos[i]=q[i]/32767*p.pm;for(let i=0;i<n;i++){uv[i*2]=p.u0[0]+uu[i*2]/65535*p.us[0];uv[i*2+1]=p.u0[1]+uu[i*2+1]/65535*p.us[1]}
+const idx=p.i32?new Uint32Array(b,p.i[0],p.nt*3):new Uint16Array(b,p.i[0],p.nt*3);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
+const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,side:THREE.DoubleSide});
+if(p.t){const img=new Image();await new Promise(r=>{img.onload=r;img.src=URL.createObjectURL(new Blob([new Uint8Array(b,p.t[0],p.t[1])],{type:'image/jpeg'}))});const t=new THREE.Texture(img);t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;mat.map=t}
+return new THREE.Mesh(g,mat)}
+</script>

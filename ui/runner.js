@@ -34,6 +34,18 @@ function defaultTerrain(){const O=(kind,h,a,b)=>({type:'obstacle',kind,scalable:
     {type:'difficult',kind:'rocks',c:{x:5,y:2},r:3},{type:'difficult',kind:'rocks',c:{x:-5,y:-2},r:3},
     {type:'difficult',kind:'water',c:{x:-7,y:-14},r:3},{type:'difficult',kind:'water',c:{x:7,y:14},r:3},
     O('wall',1.6,{x:-3,y:5},{x:3,y:5}),O('wall',1.6,{x:-3,y:-5},{x:3,y:-5}),O('fence',1,{x:8,y:-7},{x:8,y:-1}),O('fence',1,{x:-8,y:1},{x:-8,y:7})]}
+// Mapas de la colección Valar FTC: el terreno del mapa sustituye al terreno por defecto; las miniaturas y objetivos que caigan dentro de un obstáculo se desplazan al hueco libre más cercano
+function inPoly(p,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>p.y)!==(b[1]>p.y)&&p.x<(b[0]-a[0])*(p.y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy||1e-9;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/L2;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
+function blockedAt(S,p,r){for(const f of S.terrain||[]){if(f.type!=='obstacle')continue;if(f.poly&&inPoly(p,f.poly))return true;const d=segDist(p,f.a,f.b);if(f.scalable===false?d<r+.15:d<r*.5)return true}return false}
+function adaptMap(S,models){const B=S.board||{w:48,h:48},lim=Math.min(B.w,B.h)/2-.6;const clamp=v=>Math.max(-lim,Math.min(lim,v));
+  const free=(p,r,self)=>!blockedAt(S,p,r)&&!models.some(o=>o!==self&&o.alive!==false&&o.pos&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-p.x,o.pos.y-p.y)<o.r+r-.05);
+  for(const m of models){if(!m.pos||m.riding||m.passenger||!blockedAt(S,m.pos,m.r))continue;const o={x:m.pos.x,y:m.pos.y};let best=null;
+    for(let R=.5;R<=14&&!best;R+=.5)for(let k=0;k<24;k++){const a=k/24*6.2832,p={x:clamp(o.x+Math.cos(a)*R),y:clamp(o.y+Math.sin(a)*R)};if(free(p,m.r,m)){best=p;break}}
+    if(best)m.pos=best}
+  for(const ob of S.objectives||[]){let best=null;if(!blockedAt(S,ob,1.2))continue;const o={x:ob.x,y:ob.y};
+    for(let R=.5;R<=14&&!best;R+=.5)for(let k=0;k<24;k++){const a=k/24*6.2832,p={x:clamp(o.x+Math.cos(a)*R),y:clamp(o.y+Math.sin(a)*R)};if(!blockedAt(S,p,1.2)){best=p;break}}
+    if(best){ob.x=best.x;ob.y=best.y}}}
 function build(rt,cfg){
   const forces={};for(const side of['good','evil']){const sp=cfg[side];
     const f=R.assemble(rt,side,sp.army,sp.warbands);if(!f)throw new Error('Ejército no válido: '+sp.army);forces[side]=f;
@@ -55,6 +67,7 @@ function build(rt,cfg){
     for(const side of['good','evil']){const h=models.find(m=>m.side===side&&m.hero);if(h)h.leader=true}
     if(SCm&&SCm.setup)SCm.setup(S)}
   if(cfg.scenario==='asedio'){S.__FT=rt.E.FT;siegeSetup(S,cfg,forces)}
+  if(cfg.mapa&&cfg.scenario!=='asedio'){const mt=cfg.mapTerrain||(typeof MAPT!=='undefined'&&MAPT[cfg.mapa]&&MAPT[cfg.mapa].terrain);if(mt){S.mapa=cfg.mapa;S.terrain=JSON.parse(JSON.stringify(mt));adaptMap(S,S.models)}}
   if(cfg.terreno!==false&&cfg.scenario!=='asedio'&&!(S.terrain&&S.terrain.length))S.terrain=defaultTerrain();
   S.__forces=forces;return S}
 // Devuelve {S, pending|null, winner|null}

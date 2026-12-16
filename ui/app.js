@@ -41,7 +41,7 @@ function distribute(side,army,cnt){const rs=RS(),U=rs.unitsOf(rt0(),army),hero=n
   return{army,warbands:wbs,counts:cnt,force:f,err}}
 function buildSetup(){
   if(!SU){const a=armyNames();const good=a.filter(x=>alignOf(x)==='good'),evil=a.filter(x=>alignOf(x)==='evil');
-    SU={side:'good',pts:400,level:'medio',scenario:'libre',turns:8,seed:(Math.random()*1e6)|0,good:genArmy('good','Rivendell',400),evil:genArmy('evil','Isengard',400),goodList:good,evilList:evil}}
+    SU={side:'good',pts:400,level:'medio',scenario:'libre',mapa:'',turns:8,seed:(Math.random()*1e6)|0,good:genArmy('good','Rivendell',400),evil:genArmy('evil','Isengard',400),goodList:good,evilList:evil}}
   render()}
 function render(){const el=$('setupIn');const S=SU;const mySide=S.side==='evil'?'evil':'good';
   const armyCard=(side,title)=>{const A=S[side],list=side==='good'?S.goodList:S.evilList;const U=RS().unitsOf(rt0(),A.army);
@@ -54,6 +54,7 @@ function render(){const el=$('setupIn');const S=SU;const mySide=S.side==='evil'?
   <div class="card"><h3>Tu bando</h3><div class="seg" id="sgSide"><button data-v="good" class="${S.side==='good'?'on':''}">Buenos</button><button data-v="evil" class="${S.side==='evil'?'on':''}">Malvados</button><button data-v="watch" class="${S.side==='watch'?'on':''}">Solo mirar</button></div></div>
   ${armyCard('good','Ejército de los Buenos')}${armyCard('evil','Ejército de los Malvados')}
   <div class="card"><h3>Dificultad de la IA</h3><div class="seg" id="sgLevel">${[['facil','Fácil'],['medio','Medio'],['dificil','Difícil']].map(([v,t])=>`<button data-v="${v}" class="${S.level===v?'on':''}">${t}</button>`).join('')}</div></div>
+  <div class="card"><h3>Campo de batalla</h3><select id="selMap"><option value="">Clásico (terreno del libro)</option>${typeof MAPT!=='undefined'?Object.entries(MAPT).sort((x,y)=>x[1].title.localeCompare(y[1].title)).map(([v,m])=>`<option value="${v}" ${S.mapa===v?'selected':''}>${m.title}</option>`).join(''):''}</select></div>
   <div class="card"><h3>Escenario</h3><select id="selScn">${[['libre','Batalla campal (sin objetivos)'],['domination','Dominación (3 objetivos)'],['holdground','Mantener la posición'],['capture','Capturar y mantener'],['asedio','Asalto a la fortaleza (experimental)']].map(([v,t])=>`<option value="${v}" ${S.scenario===v?'selected':''}>${t}</option>`).join('')}</select>
   ${S.scenario==='asedio'?`<p style="color:var(--mut);margin:8px 0 0">Los atacantes son los ${SIDE[S.attacker||'evil']}. Antes de empezar asignarás quién lleva las escalas y el ariete.</p><div class="seg" id="sgAtt" style="margin-top:8px"><button data-v="evil" class="${(S.attacker||'evil')==='evil'?'on':''}">Atacan los Malvados</button><button data-v="good" class="${S.attacker==='good'?'on':''}">Atacan los Buenos</button></div>`:''}
   <details><summary>Más opciones</summary><label>Turnos<select id="selTurns">${[6,8,10,12].map(n=>`<option ${S.turns===n?'selected':''}>${n}</option>`).join('')}</select></label>
@@ -67,10 +68,10 @@ function render(){const el=$('setupIn');const S=SU;const mySide=S.side==='evil'?
   el.querySelectorAll('#sgSide button').forEach(b=>b.onclick=()=>{S.side=b.dataset.v;render()});
   el.querySelectorAll('#sgLevel button').forEach(b=>b.onclick=()=>{S.level=b.dataset.v;render()});
   el.querySelectorAll('#sgAtt button').forEach(b=>b.onclick=()=>{S.attacker=b.dataset.v;render()});
-  $('selScn').onchange=e=>{S.scenario=e.target.value;render()};const t=$('selTurns');if(t)t.onchange=e=>{S.turns=+e.target.value};
+  $('selScn').onchange=e=>{S.scenario=e.target.value;render()};const sm=$('selMap');if(sm)sm.onchange=e=>{S.mapa=e.target.value};const t=$('selTurns');if(t)t.onchange=e=>{S.turns=+e.target.value};
   const p=$('selPts');if(p)p.onchange=e=>{S.pts=+e.target.value};const sd=$('inSeed');if(sd)sd.onchange=e=>{S.seed=+e.target.value||1}}
 $('bStart').onclick=()=>{const S=SU;if(!S.good.force||!S.evil.force||(S.good.err&&S.good.err.length)||(S.evil.err&&S.evil.err.length)||S.good.force.validation.errors.length||S.evil.force.validation.errors.length){toast('Corrige los ejércitos (ver avisos en rojo)');return}
-  cfg={seed:S.seed,human:S.side==='watch'?null:S.side,level:S.level,scenario:S.scenario,turns:S.turns,attacker:S.attacker||'evil',
+  cfg={seed:S.seed,human:S.side==='watch'?null:S.side,level:S.level,scenario:S.scenario,mapa:S.scenario==='asedio'?'':(S.mapa||''),turns:S.turns,attacker:S.attacker||'evil',
     good:{army:S.good.army,warbands:S.good.warbands},evil:{army:S.evil.army,warbands:S.evil.warbands},log:[]};
   if(cfg.scenario==='asedio'&&cfg.human&&cfg.human===cfg.attacker){assignSiege(()=>startGame(false));return}
   startGame(false)};
