@@ -52,6 +52,23 @@ def circles_for_rect(kind,cx,cy,w,d,ang):
     for i in range(n):
         t=(i+.5)/n-.5;out.append(circ(kind,cx+math.cos(ax)*L*t,cy+math.sin(ax)*L*t,max(r,L/n*.6)))
     return out
+
+from PIL import Image,ImageDraw
+def solidity(te):
+    """Silueta frontal (plano vertical a lo largo del eje horizontal mayor): fracción del rectángulo ocupada por geometría + grosor. Una valla de listones/barras es mucho más hueca que un muro."""
+    P=te.reshape(-1,3);xy=P[:,:2];c=xy.mean(0);u,sv,vt=np.linalg.svd(xy-c,full_matrices=False)
+    a=(xy-c)@vt[0];b=(xy-c)@vt[1];z=P[:,2]
+    L=float(a.max()-a.min());Tk=float(b.max()-b.min());H=float(z.max()-z.min())
+    if L<1e-3 or H<1e-3: return 1.0,Tk,H
+    W,Hh=160,64;im=Image.new('L',(W,Hh),0);d=ImageDraw.Draw(im)
+    A=a.reshape(-1,3);Z=z.reshape(-1,3)
+    for i in range(len(A)):
+        d.polygon([((A[i,k]-a.min())/L*(W-1),(1-(Z[i,k]-z.min())/H)*(Hh-1)) for k in range(3)],fill=255)
+    return float(np.asarray(im).mean()/255),Tk,H
+def is_flimsy(te):
+    so,tk,h=solidity(te)
+    return h<=1.3 and tk<0.4 and so<0.6,round(so,2),round(tk,2),round(h,2)
+CLASS={}
 stats={}
 for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
     mid=f.split('/')[-1][:-5];j=json.load(open(f));mp=maps[mid];T=[];zones=0
@@ -109,7 +126,7 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
 
         T+=SIGHT
         if not hz:
-            walls=[];cwalls=[]
+            walls=[];cwalls=[];fwalls=[]
             for so in walk(j['ObjectStates']):
                 if so['Name']!='Custom_Model' or SKIPRE.search(so.get('Nickname','')): continue
                 cm=so['CustomMesh'];cu=cm.get('ColliderURL','') or ''
@@ -139,7 +156,10 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
                 if not ws: continue
                 W=np.array(ws);ext=np.array([W[:,[0,2]].max()-W[:,[0,2]].min(),W[:,[1,3]].max()-W[:,[1,3]].min()])
                 if ext.max()<1.0: continue
-                (cwalls if re.search(r'climbable',nk,re.I) else walls).extend(ws)
+                trr=CW.obj_tris(CW.idx[cm['MeshURL']]) if CW.idx.get(cm['MeshURL']) else None
+                fl=is_flimsy(toeng(trr)) if trr is not None and np.isfinite(toeng(trr)).all() else (False,0,0,0)
+                CLASS.setdefault('N:'+nk,[]).append(fl)
+                (fwalls if fl[0] else cwalls if re.search(r'climbable',nk,re.I) else walls).extend(ws)
             for k,a,col in mp['pieces']:
                 if not k.startswith('va') or k not in CW.SC: continue
                 if AVG.get(k) and AVG[k][1]>AVG[k][0]*1.08 and AVG[k][1]>AVG[k][2]*1.15: continue
@@ -148,12 +168,13 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
                 if not ws: continue
                 W=np.array(ws);ext=np.array([W[:,[0,2]].max()-W[:,[0,2]].min(),W[:,[1,3]].max()-W[:,[1,3]].min()])
                 if ext.max()<1.0: continue
-                walls+=ws
+                fl=is_flimsy(te);CLASS.setdefault('P:'+k,[]).append(fl)
+                (fwalls if fl[0] else walls).extend(ws)
             # [01-p31] escalable salvo superficie lisa (muro de fortaleza): >=3" de alto y sin agarres = infranqueable; lo marcado 'Climbable' por el autor siempre es escalable
-            for lst,force in((walls,None),(cwalls,True)):
+            for lst,force,fk in((walls,None,None),(cwalls,True,None),(fwalls,None,'flimsy')):
                 for ax_,ay_,bx_,by_,top in CW.merge(lst,tol=0.15,minlen=1.5):
                     if top<0.7: continue
-                    T.append(obst('wall' if top>1.2 else 'fence',top,{'x':round(ax_,3),'y':round(ay_,3)},{'x':round(bx_,3),'y':round(by_,3)},True if force else top<3.0))
+                    T.append(obst(fk or ('wall' if top>1.2 else 'fence'),top,{'x':round(ax_,3),'y':round(ay_,3)},{'x':round(bx_,3),'y':round(by_,3)},True if force else top<3.0))
         # bosques: agrupar árboles
         used=[False]*len(trees)
         for i,(x0,y0,r0) in enumerate(trees):
@@ -169,3 +190,5 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
     mp['terrain']=T;stats[mid]=(zones,len(T))
     print(mid,mp['title'][:30],'zonas',zones,'rasgos',len(T))
 json.dump(maps,open(f'{OUT}/maps.json','w'),separators=(',',':'))
+
+import pickle as _p;_p.dump(CLASS,open('/tmp/class.pkl','wb'))

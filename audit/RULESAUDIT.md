@@ -183,3 +183,9 @@ Eje H (a petición del usuario): Tabla de Nadar completa (384 combinaciones de a
 - EJE N (`multiProbes`): combate múltiple: cuenta solo el mejor dado de cada bando; si gana el solitario retroceden todos; si gana el grupo retrocede el solitario; un Golpe por Ataque (doble si Atrapado) [p48].
 - No aplicable: «caer al retroceder por un borde» [p45]: los mapas no tienen desniveles verticales ni acantilados (el motor es 2D); el único desnivel con regla es la posición elevada, ya cubierta por la caída [p52].
 - Aproximaciones declaradas: las vallas del mod (`fence`, 708 piezas) se tratan como «valla resistente» 4+; no hay datos para distinguir «endeble».
+
+### Fase 31 · Vallas endebles identificadas desde la geometría del mod
+- Antes: las 708 vallas (`fence`) eran solo «muros de ≤1,2" de alto», todas con «En medio» 4+. Ahora `tools/make_terrain.py` mide la silueta frontal de cada pieza (fracción de superficie ocupada, grosor, altura): hueca (<60%), delgada (<0,4") y de ≤1,3" de alto = valla endeble (listones/barras) → `kind:'flimsy'`, «En medio» 3+ [p38]. El resto de vallas son «resistentes» (`fence`, 4+).
+- Resultado: 36 tramos endebles (los 20 objetos «Fence 2», 15 vallas de listones sin nombre y 3 piezas de escenario) frente a 693 resistentes y 1.884 muros. Se revisaron las siluetas a ojo (valla de dos barras en X, valla de tres listones).
+- Límite: el umbral (60% / 0,4" / 1,3") es mío; el mod no etiqueta la resistencia. Setos y cultivos no existen como barreras en los mapas.
+- Verificado: tests, `maps_valar` (39 mapas, 0 problemas; 741 s), EJE M con `fence` y `flimsy`.

@@ -6,7 +6,7 @@ const LEAP=r=>r===1?'fall':r===6?'bound':'ok';
 // Tabla Trepar [01-p31]
 const CLIMB=r=>r===1?'fall':r===6?'swift':'ok';
 // Tabla "In The Way" [01-p38]: 5+ fortificaciones; 4+ muros, modelos, etc.; 3+ vallas endebles
-const INTHEWAY={fortification:5,wall:4,model:4,flimsy:3};
+const INTHEWAY={fortification:5,wall:4,fence:4,model:4,flimsy:3};   // [01-p38] valla resistente 4+, endeble (listones/barras, hueca y delgada) 3+: ver tools/make_terrain.py is_flimsy
 // Armas de proyectil [01-p37 / p88]
 const MISSILE={ // [01-p89] tabla verificada contra la imagen de la página; type: bow = mover <= mitad; crossbow = no mover; thrown = siempre; sling = quieto 2 disparos
 'Spider Webs':{range:8,str:0,type:'thrown',web:true},'Troll Chain':{range:3,str:5,type:'thrown'},'Smoke Bombs':{range:6,str:1,type:'thrown',smoke:true},'Tentacles':{range:6,str:3,type:'thrown',lash:true,tentacle:true},'Fiery Lash':{range:8,str:7,type:'thrown',lash:true},'Scourge':{range:2,str:2,type:'thrown'},'Goblin Projectile':{range:12,str:8,type:'thrown',proj:true},'Breathe Fire':{range:18,str:10,type:'bow',fire:true},'Blowpipe':{range:12,str:2,type:'bow',poisoned:true},'Bow':{range:24,str:2,type:'bow'},'Crossbow':{range:24,str:4,type:'crossbow'},'Dwarf bow':{range:18,str:3,type:'bow'},

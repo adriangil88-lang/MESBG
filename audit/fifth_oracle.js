@@ -370,8 +370,8 @@ if(!process.env.NOPROBES){try{proneProbes()}catch(x){viol('ORACLE-ERR',String(x.
 
 // ---------- EJE M: combate a través de una barrera [p49]: "En medio" y quién retrocede ----------
 function barrierFightProbes(){const E=require('../engine/game');
-  const NEED={fortification:5,wall:4,flimsy:3};
-  for(const kind of ['wall','fortification','flimsy'])for(const attWins of [true,false])for(let itd=1;itd<=6;itd++)for(const A of [1,2,3]){
+  const NEED={fortification:5,wall:4,fence:4,flimsy:3};
+  for(const kind of ['wall','fence','fortification','flimsy'])for(const attWins of [true,false])for(let itd=1;itd<=6;itd++)for(const A of [1,2,3]){
     const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:9,C:3},att=E.mkModel(1,'evil','att',Object.assign({},P,{A}),0,0),def=E.mkModel(2,'good','def',Object.assign({},P,{A}),0,0);
     def.pos={x:def.r+.02,y:0};att.pos={x:-(att.r+.02),y:0.5};att.charged=true;att.chargedAt=def.id;
     const S=E.createGame({seed:1,models:[att,def],decider:(k,c,o)=>o[0]});S.terrain=[{type:'obstacle',kind,scalable:true,h:.7,a:{x:0,y:-8},b:{x:0,y:8}}];
