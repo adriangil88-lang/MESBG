@@ -195,7 +195,7 @@ function tryMove(S,m,dest,o){const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boar
         if(q>=4){if(rollToWound(S,4,defOf(v,'rider'),{by:m,victim:v}))hurt(S,v,'rider','Presa',m,1);
           if(v.alive){const q2=S.rng.d6();S.emit({e:'pluckProne',id:v.id,dice:q2},'doc10-p103');if(q2>=4)knockProne(S,v)}}}}}
   return r}
-function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
+function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
   if(!m.alive)return{ok:false,why:'muerto'};
   for(const gb of S.models)if(gb.alive&&gb!==m&&gb.side!==m.side&&gb.sr&&gb.sr['River-daughter']&&Math.hypot(dest.x-gb.pos.x,dest.y-gb.pos.y)-gb.r-m.r<=3+1e-9)return{ok:false,why:'Zona de Control de Goldberry [02-p113]'};   // nadie entra en su Zona de Control salvo permiso de su jugador
   // Crushing Blow [doc10-p102]: al entrar en contacto de peana con otro modelo le inflige un impacto F10; si lo mata sigue su movimiento, si no se detiene
@@ -220,16 +220,20 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
   if(allow<=0)return{ok:false,why:'sin movimiento'};
   const obs=moveObstacles(S,m,chargeTarget).map(o=>{ // desde dentro de una ZC no cuenta esa ZC como bloqueo del origen
     return o});
-  const sp=flying?{length:Math.hypot(dest.x-start.x,dest.y-start.y),path:[start,{x:dest.x,y:dest.y}]}:G.shortestPath(start,dest,obs.filter(o=>{const d=Math.hypot(start.x-o.pos.x,start.y-o.pos.y);return d>=o.r+o.extra-1e-6}));
+  const sp=flying?{length:Math.hypot(dest.x-start.x,dest.y-start.y),path:[start,{x:dest.x,y:dest.y}]}:G.shortestPath(start,dest,obs.filter(o=>{const d=Math.hypot(start.x-o.pos.x,start.y-o.pos.y);return d>=o.r+o.extra-1e-6}),0,S.siegeInfo?null:TR.wallsFor(S,m),m.r);   // los muros infranqueables se rodean (no en asedio: allí manda la puerta)
   if(!sp)return{ok:false,why:'sin camino'};
   if(flying&&woodAt(dest))return{ok:false,why:'Volar: no puede acabar en un bosque [01-p105]'};
   let cost=sp.length+(flying?0:TR.difficultExtra(S,m,sp.path)); // [01-p27] terreno difícil cuenta doble
-  const cross=flying?null:TR.firstCrossing(S,sp.path);if(cross&&cross.f.type==='gap')cost+=cross.f.width;   // cruzar el hueco también gasta Movimientolet endOverride=null,stopMove=false;
+  const crossAll=flying?[]:TR.allCrossings(S,sp.path);
+  const cross=crossAll.find(c=>c.f.type==='gap'||TR.obstacleKind(m,c.f)!=='free')||null;   // [01-p28] los obstáculos de menos de la mitad de su altura se pasan sin penalización
+  if(cross&&cross.f.type==='gap')cost+=cross.f.width;   // cruzar el hueco también gasta Movimiento
   if(cost>allow+1e-9&&!cross)return{ok:false,why:'demasiado lejos'};
   if(cost>allow+1e-9&&chargeTarget)return{ok:false,why:'demasiado lejos'};   // una carga debe llegar al contacto con su Movimiento [01-p25]
   // destino válido: no solapar peanas
   for(const n of S.models){if(!n.alive||n===m)continue;const d=Math.hypot(dest.x-n.pos.x,dest.y-n.pos.y);
     if(d<m.r+n.r-1e-6){if(!(chargeTarget&&n===chargeTarget&&d>=m.r+n.r-0.02))return{ok:false,why:'solapa peana'}}}
+  // [01-p31] la peana no puede quedar sobre una superficie que no se puede escalar
+  if(!S.siegeInfo&&TR.wallsFor(S,m).some(w=>G.segSegDist(dest,dest,w.a,w.b)<m.r-0.02))return{ok:false,why:'infranqueable'};
   // [01-p25] no se puede acabar en ZC enemiga salvo cargando; si empieza en ZC solo puede alejarse
   const probe={pos:dest,r:m.r};
   const endCZ=enemies(S,m).filter(n=>hasCZ(S,n)&&G.inCZ(probe,n));
@@ -242,41 +246,61 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false}={}){
   if(chargeTarget){
     if(!G.touching(probe,chargeTarget)&&!(G.gap(probe,chargeTarget)<=0.02)&&!BR.defends(S,m,chargeTarget,dest))return{ok:false,why:'la carga debe acabar en contacto [01-p25]'};
   }
-  if(cross){ // [01-p28..30] obstáculo o hueco en el camino
+  if(cross){ // [01-p28..31] obstáculo o hueco en el camino: se resuelve el primero; si la tirada permite seguir (un 6) se continúa y puede haber más
     if(!chargeTarget&&BR.isBarrier(cross.f)&&BR.crossBlocked(S,m,cross.f,cross))return{ok:false,why:'no se salta una barrera dentro de la ZC del defensor [01-p49]'};
     const kind=TR.obstacleKind(m,cross.f);
     if(kind==='impassable')return{ok:false,why:'infranqueable'};
-    if(kind!=='free'){
-      if(m.prone)return{ok:false,why:'tumbado no salta/trepa [01-p33]'};
-      if(kind==='climb'&&m.cavalry)return{ok:false,why:'caballería no trepa [01-p31]'};
-      const before=Math.hypot(cross.x-start.x,cross.y-start.y);
-      if(before>allow+1e-9)return{ok:false,why:'demasiado lejos'};
-      if(kind==='leap'&&before+cross.f.width>allow+1e-9)return{ok:false,why:'el hueco no cabe en su Movimiento [01-p30]'};
-      if(kind==='leap')S.emit({e:'leapAttempt',id:m.id,width:cross.f.width,H:m.height||1,before,allow},'01-p30');
-      const r=TR.moveTest(S,m,kind);m.jumped=true;
-      const dx=sp.path[cross.i+1].x-sp.path[cross.i].x,dy=sp.path[cross.i+1].y-sp.path[cross.i].y,L=Math.hypot(dx,dy)||1;
-      if((r.res==='fail'||r.res==='fall')&&m.cav){const q=S.rng.d6();S.emit({e:'cavThrowCheck',dice:q},'01-p59');if(q===1)thrownRider(S,m,1)} // [01-p59] 1: Jinete Arrojado (Derribado)
-      if(r.res==='fail'||r.res==='fall'){ // se queda antes del obstáculo y termina su movimiento
-        const back=m.r+0.01;m.pos={x:cross.x-dx/L*back,y:cross.y-dy/L*back};m.moved=m.moveAllow;
-        if(r.res==='fall'&&kind!=='jump')TR.fallDamage(S,m,kind==='leap'?(cross.f.depth||0):0,fallHit);   // [01-p30] cae al fondo del hueco
-        S.emit({e:'moveFailed',id:m.id},'01-p29');return{ok:true,used:before,failed:true}}
-      if(r.res==='ok'){ // cruza y no puede mover más
-        const over=m.r+0.01+(cross.f.type==='gap'?cross.f.width:0);m.pos={x:cross.x+dx/L*over,y:cross.y+dy/L*over};m.moved=m.moveAllow;   // [01-p30] aterriza al otro lado del hueco
-        return{ok:true,used:before}}
-      if(cost>allow+1e-9){   // 6: sigue solo hasta el final de su Movimiento [01-p29]: se recorta el destino sobre el camino
-        let rem=allow;const pts=sp.path;let end=pts[pts.length-1];
-        const segCost=(a,b,t)=>{const q={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};return{q,c:Math.hypot(q.x-a.x,q.y-a.y)+(flying?0:TR.difficultExtra(S,m,[a,q]))}};   // [01-p26] el terreno difícil cuenta doble también al recortar
-        for(let i=0;i+1<pts.length;i++){const full=segCost(pts[i],pts[i+1],1);if(rem<=full.c+1e-12){let lo=0,hi=1;for(let k=0;k<40;k++){const mid=(lo+hi)/2;if(segCost(pts[i],pts[i+1],mid).c<=rem)lo=mid;else hi=mid}end=segCost(pts[i],pts[i+1],lo).q;break}rem-=full.c}
-        dest={x:end.x,y:end.y};cost=allow}
-      else cost=Math.min(cost,allow)} // 6: puede seguir hasta su Movimiento
-    else if(cost>allow+1e-9)return{ok:false,why:'demasiado lejos'};
-  }
+    if(m.prone)return{ok:false,why:'tumbado no salta/trepa [01-p33]'};
+    if(kind==='climb'&&m.cavalry)return{ok:false,why:'caballería no trepa [01-p31]'};
+    const pa=sp.path,seg0=pa.slice(0,cross.i+1).concat([{x:cross.x,y:cross.y}]);   // camino hasta el cruce
+    let lenTo=0;for(let k=0;k+1<seg0.length;k++)lenTo+=Math.hypot(seg0[k+1].x-seg0[k].x,seg0[k+1].y-seg0[k].y);
+    const toCross=lenTo+(flying?0:TR.difficultExtra(S,m,seg0));
+    const toContact=Math.max(0,toCross-m.r);   // [01-p29] se mueve hasta quedar en contacto de peana con el obstáculo
+    if(toContact>allow+1e-9)return{ok:false,why:'demasiado lejos'};
+    const dx=pa[cross.i+1].x-pa[cross.i].x,dy=pa[cross.i+1].y-pa[cross.i].y,L=Math.hypot(dx,dy)||1;
+    if(kind==='leap'&&toContact+cross.f.width+2*m.r>allow+1e-9&&toContact+cross.f.width>allow+1e-9)return{ok:false,why:'el hueco no cabe en su Movimiento [01-p30]'};   // [01-p30] debe llegar a colocarse del todo al otro lado
+    if(kind==='leap')S.emit({e:'leapAttempt',id:m.id,width:cross.f.width,H:m.height||1,before:toContact,allow},'01-p30');
+    const cs=m.climbState&&m.climbState.f===cross.f?m.climbState:null,prog=cs?cs.prog:0,Hc=cross.f.h||0;   // [01-p31] progreso de una trepada que dura más de un turno
+    const r=TR.moveTest(S,m,kind);m.jumped=true;
+    if((r.res==='fail'||r.res==='fall')&&m.cav){const q=S.rng.d6();S.emit({e:'cavThrowCheck',dice:q},'01-p59');if(q===1)thrownRider(S,m,1)} // [01-p59] 1: Jinete Arrojado (Derribado)
+    if(r.res==='fail'||r.res==='fall'){ // se queda antes del obstáculo y termina su movimiento
+      const back=m.r+0.01;m.pos={x:cross.x-dx/L*back,y:cross.y-dy/L*back};m.moved=m.moveAllow;
+      if(r.res==='fall'&&kind==='climb'){TR.fallDamage(S,m,prog,fallHit);m.climbState=null}   // [01-p31] cae al pie de la superficie; daño solo si había subido
+      else if(r.res==='fall'&&kind!=='jump')TR.fallDamage(S,m,kind==='leap'?(cross.f.depth||0):0,fallHit);   // [01-p30] cae al fondo del hueco
+      S.emit({e:'moveFailed',id:m.id},'01-p29');return{ok:true,used:toContact,failed:true}}
+    const over=m.r+0.01+(cross.f.type==='gap'?cross.f.width:0);
+    let beyond={x:cross.x+dx/L*over,y:cross.y+dy/L*over};
+    {   // [01-p29] se coloca al otro lado tocando el obstáculo; si ahí hay otra peana, se desliza a lo largo del obstáculo hasta el hueco libre más cercano (no se puede acabar encima de otro modelo)
+      const fa=cross.f.a,fb=cross.f.b,fl=Math.hypot(fb.x-fa.x,fb.y-fa.y)||1,ux=(fb.x-fa.x)/fl,uy=(fb.y-fa.y)/fl;
+      const clear=p=>!S.models.some(n=>n.alive&&n!==m&&!n.riding&&!n.passenger&&Math.hypot(p.x-n.pos.x,p.y-n.pos.y)<m.r+n.r-1e-6);
+      if(!clear(beyond)){let found=null;for(let s=0.1;s<=4&&!found;s+=0.1)for(const sg of[1,-1]){const p={x:beyond.x+ux*s*sg,y:beyond.y+uy*s*sg};if(clear(p)){found=p;break}}
+        if(found)beyond=found;else{const back=m.r+0.01;m.pos={x:cross.x-dx/L*back,y:cross.y-dy/L*back};m.moved=m.moveAllow;S.emit({e:'moveFailed',id:m.id},'01-p29');return{ok:true,used:toContact,failed:true}}}}
+    let climbCost=0;
+    if(kind==='climb'){   // [01-p31] trepar es terreno difícil: cada pulgada de altura gasta 2; "sube hasta moverse su Movimiento máximo o llegar arriba"
+      const left=Math.max(0,allow-toContact),need=2*(Hc-prog);
+      if(left+1e-9<need){const cap=left/2;m.climbState={f:cross.f,prog:prog+cap};m.pos={x:cross.x-dx/L*(m.r+0.01),y:cross.y-dy/L*(m.r+0.01)};m.moved=m.moveAllow;
+        S.emit({e:'climbProgress',id:m.id,prog:+(prog+cap).toFixed(2),h:Hc},'01-p31');return{ok:true,used:toContact+left,partial:true}}
+      climbCost=need;m.climbState=null}
+    if(r.res==='ok'){ // 2-5: cruza (o llega arriba) y no puede mover más
+      m.pos=beyond;m.moved=m.moveAllow;return{ok:true,used:toContact+climbCost}}
+    // 6: continúa su movimiento hasta el máximo; el resto del camino puede tener más obstáculos
+    m.pos=beyond;const spent=Math.min(allow,toContact+climbCost+2*m.r);m.moved+=spent;
+    const rest=tryMove(S,m,dest,{chargeTarget,crushDone:true,carry:carry+spent});
+    if(rest.ok)return{ok:true,used:spent+(rest.used||0)};
+    // no llega entero: avanza por el camino todo lo que permite su Movimiento
+    const rem=m.moveAllow-m.moved;if(rem<=1e-9){S.emit({e:chargeTarget?'charge':'move',id:m.id,to:m.pos,len:+(carry+spent).toFixed(2),target:chargeTarget&&chargeTarget.id},'01-p24');return{ok:true,used:spent}}
+    const dl=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y)||1,t=Math.min(1,rem/dl);
+    let lo=0,hi=t;const pf=x=>({x:m.pos.x+(dest.x-m.pos.x)*x,y:m.pos.y+(dest.y-m.pos.y)*x});
+    const cst=x=>{const q=pf(x);return Math.hypot(q.x-m.pos.x,q.y-m.pos.y)+TR.difficultExtra(S,m,[m.pos,q])};
+    if(cst(hi)>rem){for(let k=0;k<40;k++){const mid=(lo+hi)/2;if(cst(mid)<=rem)lo=mid;else hi=mid}hi=lo}
+    if(hi>1e-6){const r2=tryMove(S,m,pf(hi),{chargeTarget:null,crushDone:true,carry:carry+spent});return{ok:true,used:spent+(r2.used||0)}}
+    S.emit({e:chargeTarget?'charge':'move',id:m.id,to:m.pos,len:+(carry+spent).toFixed(2),target:chargeTarget&&chargeTarget.id},'01-p24');return{ok:true,used:spent}}
   if(m.sr&&m.sr.Fly&&!flying&&woodAt(dest))m.inWood=true;
   const cbPre=m.sr&&m.sr['Crushing Blow']?new Set(S.models.filter(x=>x!==m&&x.alive&&G.touching(m,x)).map(x=>x.id)):null;
   m.pos={x:dest.x,y:dest.y};m.moved+=cost;
   if(cbPre)crushingBlow(S,m,cbPre);   // [doc10-p102]
   if(chargeTarget){heavyCharged(S,chargeTarget);m.chargedAt=chargeTarget.id;m.charged=true;if(!G.touching(m,chargeTarget)&&BR.defends(S,m,chargeTarget))m.barAtt=true}
-  S.emit({e:chargeTarget?'charge':'move',id:m.id,to:dest,len:+cost.toFixed(2),target:chargeTarget&&chargeTarget.id},'01-p24');
+  S.emit({e:chargeTarget?'charge':'move',id:m.id,to:dest,len:+(cost+carry).toFixed(2),target:chargeTarget&&chargeTarget.id},'01-p24');
   return{ok:true,used:cost};
 }
 // puntos de contacto candidatos para cargar a n: peana del cargador tocando a n (varios ángulos)

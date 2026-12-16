@@ -21,11 +21,19 @@ function difficultExtra(S,m,path){
   if(S.waypoints&&require('./armybonus').onWaypoint(S,m))return 0;   // Waypoints [doc15]                          // [01-p108] ignora terreno difícil salvo agua/huecos
   const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&!f.deep&&!(swift&&f.kind!=='water')&&!(f.kind==='water'&&ignoresWater(m,f))&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&!m.cav)&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
   if(!feats.length)return 0;
-  let extra=0;const step=0.05;
-  for(let i=0;i+1<path.length;i++){const p=path[i],q=path[i+1];const L=Math.hypot(q.x-p.x,q.y-p.y);const n=Math.max(1,Math.ceil(L/step));
-    for(let k=0;k<n;k++){const t=(k+0.5)/n;const x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t;
-      // "alguna parte de la peana dentro" => centro a distancia < r_feature + r_modelo
-      if(feats.some(f=>G.featHit(f,x,y,m.r)))extra+=(m.cav?3:1)*L/n}} // [01-p58] Caballería: x4
+  // Longitud exacta recorrida dentro de algún rasgo (alguna parte de la peana dentro [01-p27]): se cortan los trozos del camino en todos los puntos donde cambia el estado (bordes, círculos, bordes desplazados) y se mide cada trozo por su punto medio
+  let extra=0;
+  for(let i=0;i+1<path.length;i++){const p=path[i],q=path[i+1];const L=Math.hypot(q.x-p.x,q.y-p.y);if(L<1e-12)continue;
+    const near=feats.filter(f=>{const R=f.poly?f.r:f.r;return G.distSeg(f.c,p,q)<R+m.r+1e-9});if(!near.length)continue;
+    const ts=[0,1];const dx=q.x-p.x,dy=q.y-p.y;
+    const circ=(cx,cy,R)=>{const fx=p.x-cx,fy=p.y-cy,A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-R*R,D=B*B-4*A*C;if(D<0)return;const s=Math.sqrt(D);for(const t of[(-B-s)/(2*A),(-B+s)/(2*A)])if(t>0&&t<1)ts.push(t)};
+    const seg=(a,b)=>{const x=segIntersect(p,q,a,b);if(x)ts.push(x.t)};
+    for(const f of near){if(!f.poly){circ(f.c.x,f.c.y,f.r+m.r);continue}
+      const P=f.poly;for(let k=0,j=P.length-1;k<P.length;j=k++){const a={x:P[j][0],y:P[j][1]},b={x:P[k][0],y:P[k][1]};seg(a,b);circ(a.x,a.y,m.r);
+        const ex=b.x-a.x,ey=b.y-a.y,el=Math.hypot(ex,ey)||1,nx=-ey/el*m.r,ny=ex/el*m.r;seg({x:a.x+nx,y:a.y+ny},{x:b.x+nx,y:b.y+ny});seg({x:a.x-nx,y:a.y-ny},{x:b.x-nx,y:b.y-ny})}}
+    ts.sort((u,v)=>u-v);
+    for(let k=0;k+1<ts.length;k++){const w=ts[k+1]-ts[k];if(w<1e-12)continue;const tm=(ts[k]+ts[k+1])/2,x=p.x+dx*tm,y=p.y+dy*tm;
+      if(near.some(f=>G.featHit(f,x,y,m.r)))extra+=(m.cav?3:1)*L*w}}   // [01-p58] Caballería: x4
   return extra}
 function segIntersect(p,q,a,b){const d1x=q.x-p.x,d1y=q.y-p.y,d2x=b.x-a.x,d2y=b.y-a.y;const den=d1x*d2y-d1y*d2x;if(Math.abs(den)<1e-12)return null;
   const t=((a.x-p.x)*d2y-(a.y-p.y)*d2x)/den,u=((a.x-p.x)*d1y-(a.y-p.y)*d1x)/den;if(t>=0&&t<=1&&u>=0&&u<=1)return{t,u,x:p.x+t*d1x,y:p.y+t*d1y};return null}
@@ -38,6 +46,7 @@ function firstCrossing(S,path){let best=null;
 function obstacleKind(m,f){const H=m.height||1;
   if(f.type==='gap'){ // [01-p30] hueco: ancho <= 2x altura
     return f.width<=2*H+1e-9&&true?'leap':'impassable'}
+  if(f.poly)return'impassable';       // zona roja del mapa: el autor la declara infranqueable
   if(f.h<H/2-1e-9)return'free';       // menos de la mitad de su altura: sin penalización
   if(f.h<=H+1e-9)return'jump';        // hasta su propia altura: prueba de Saltar [01-p29]
   return f.scalable===false?'impassable':'climb'} // [01-p31] mayor: Trepar (si es escalable)
@@ -75,4 +84,13 @@ function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.po
   m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;m.crawled=true;S.emit({e:'crawl',id:m.id},'01-p33');return true}
 // [01-p46..48 / FAQ 06-038-014] Hacer sitio: un amigo libre se aparta <=1" para dejar espacio; es opcional
 function makeWayCandidates(S,loser,cands){return cands}
-module.exports={inDeep,inShallow,swimTest,ignoresWater,exports_,difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};
+// Todos los cruces de un camino con obstáculos/huecos, en orden a lo largo del camino. Los trozos de una misma pared que se tocan en un vértice cuentan una vez (el mayor)
+function allCrossings(S,path){const out=[];
+  for(let i=0;i+1<path.length;i++){for(const f of (S.terrain||[])){if(f.type!=='obstacle'&&f.type!=='gap')continue;
+    const x=segIntersect(path[i],path[i+1],f.a,f.b);if(x)out.push({i,t:x.t,x:x.x,y:x.y,f})}}
+  out.sort((u,v)=>u.i-v.i||u.t-v.t);const res=[];
+  for(const c of out){const l=res[res.length-1];if(l&&l.f!==c.f&&Math.hypot(l.x-c.x,l.y-c.y)<0.1){if((c.f.h||0)>(l.f.h||0))res[res.length-1]=c;continue}res.push(c)}
+  return res}
+// Muros que este modelo no puede cruzar jamás (superficie lisa o zona infranqueable del mapa): hay que rodearlos
+function wallsFor(S,m){const w=[];for(const f of S.terrain||[]){if(f.type!=='obstacle'||!f.a||!f.b)continue;if(f.poly||obstacleKind(m,f)==='impassable')w.push(f)}return w}
+module.exports={allCrossings,wallsFor,inDeep,inShallow,swimTest,ignoresWater,exports_,difficultExtra,firstCrossing,obstacleKind,moveTest,fallDamage,standUp,lieDown,crawl,segIntersect};
