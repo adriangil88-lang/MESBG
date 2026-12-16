@@ -66,12 +66,42 @@ def build_piece(Vs,VT,F,texb,ispng,key):
 def getobj(pptr):
     try: return pptr.read()
     except Exception: return None
-AB={};skipped=[]
+CUBE_OBJ="""v -0.5 -0.5 0.5
+v 0.5 -0.5 0.5
+v 0.5 0.5 0.5
+v -0.5 0.5 0.5
+v -0.5 0.5 -0.5
+v 0.5 0.5 -0.5
+v 0.5 -0.5 -0.5
+v -0.5 -0.5 -0.5
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+g _
+f 1/1 2/2 3/3
+f 1/1 3/3 4/4
+f 4/1 3/2 6/3
+f 4/1 6/3 5/4
+f 5/1 6/2 7/3
+f 5/1 7/3 8/4
+f 8/1 7/2 2/3
+f 8/1 2/3 1/4
+f 2/1 7/2 6/3
+f 2/1 6/3 3/4
+f 8/1 1/2 4/3
+f 8/1 4/3 5/4
+"""
+class _BuiltinCube:
+    m_Name='Cube'
+    def export(self): return CUBE_OBJ
+BUILTIN={10202:_BuiltinCube}   # malla integrada de Unity (cubo 1x1x1): no viene dentro del bundle
+AB={};EM={};skipped=[]
 for url in open(f'{V}/ab_urls.txt').read().split('\n'):
     if url not in idx: continue
     try: env=UnityPy.load(f'{V}/assets/{idx[url]}.dat')
     except Exception as e: skipped.append((url,'load')); continue
-    objs={o.path_id:o for o in env.objects}
+    objs={o.path_id:o for o in env.objects};HAS_PS=any(o.type.name=='ParticleSystem' for o in env.objects)   # los cubos auxiliares de los efectos de partículas no son escenografía
     # raíz = transform sin padre
     roots=[o for o in env.objects if o.type.name=='Transform' and o.read().m_Father.path_id==0]
     parts=[]
@@ -84,8 +114,8 @@ for url in open(f'{V}/ab_urls.txt').read().split('\n'):
             except Exception: continue
             if tn=='MeshFilter': mf=co
             elif tn=='MeshRenderer' and getattr(co,'m_Enabled',1): mr=co
-        if mf and mr and mf.m_Mesh.path_id in objs:
-            mesh=mf.m_Mesh.read();name=go.m_Name
+        if mf and mr and (mf.m_Mesh.path_id in objs or (mf.m_Mesh.path_id in BUILTIN and len(mr.m_Materials)>0 and not HAS_PS)):
+            mesh=mf.m_Mesh.read() if mf.m_Mesh.path_id in objs else BUILTIN[mf.m_Mesh.path_id]();name=go.m_Name
             if re.search(r'collision|collider|_LOD[1-9]|LOD[1-9]',name,re.I) or not getattr(mr,'m_Enabled',1): pass
             else:
                 try:
@@ -119,6 +149,9 @@ for url in open(f'{V}/ab_urls.txt').read().split('\n'):
     except Exception as e:
         import traceback;print('ERR',url[-30:]);traceback.print_exc(limit=3)
     AB[url]=parts
+    if HAS_PS and not parts:   # efectos de partículas (fogata, vapor): se dibujan con un emisor del visor, con los parámetros del propio bundle
+        nm=' '.join(o.read().m_Name for o in env.objects if o.type.name=='GameObject')
+        EM[url]='fire' if re.search(r'fire',nm,re.I) else 'steam' if re.search(r'steam',nm,re.I) else None
 print('bundles',len(AB),'con piezas',sum(1 for v in AB.values() if v),'partes',sum(len(v) for v in AB.values()),'sin cargar',len(skipped))
 pickle.dump(AB,open(f'{V}/ab_parts.pkl','wb'))
 # colocaciones
@@ -132,10 +165,13 @@ def rotm(rx,ry,rz):
     return Ry@Rx@Rz
 Mx=np.diag([-1.0,1,1,1]);n=0
 for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
-    mid=os.path.basename(f)[:-5];mp=maps[mid];mp['pieces']=[p for p in mp['pieces'] if not p[0].startswith('va')]
+    mid=os.path.basename(f)[:-5];mp=maps[mid];mp['pieces']=[p for p in mp['pieces'] if not p[0].startswith('va')];mp.pop('emit',None)
     for s in walk(json.load(open(f))['ObjectStates']):
         if s['Name']!='Custom_Assetbundle': continue
         parts=AB.get(s['CustomAssetbundle']['AssetbundleURL'])
+        ek=EM.get(s['CustomAssetbundle']['AssetbundleURL'])
+        if ek and not parts:
+            t=s['Transform'];mp.setdefault('emit',[]).append([ek,round(-t['posX'],3),round(t['posY']-1.0,3),round(t['posZ'],3),round(t['scaleY'],3)]);continue
         if not parts: continue
         t=s['Transform'];Sx=np.diag([t['scaleX'],t['scaleY'],t['scaleZ'],1.0]);Wm=np.eye(4);Wm[:3,:3]=rotm(t['rotX'],t['rotY'],t['rotZ']);Wm[:3,3]=[t['posX'],t['posY']-1.0,t['posZ']]
         for key,Lm,col in parts:

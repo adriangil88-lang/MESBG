@@ -9,10 +9,20 @@ const segCircle=(p,q,c,r)=>{const dx=q.x-p.x,dy=q.y-p.y,L2=dx*dx+dy*dy||1e-12;le
   const x=p.x+dx*t,y=p.y+dy*t;return Math.hypot(x-c.x,y-c.y)<r};
 // altura de la línea de visión a fracción t del recorrido, hacia un punto del blanco a altura hz
 const lineH=(e,hz,t)=>e+(hz-e)*t;
+// Estorbos de vista (troncos, follaje bajo, arbustos): polígono convexo con alturas lo..hi; tapan si la línea de visión pasa por dentro a esa altura
+function clipConv(p,q,P){let t0=0,t1=1;const dx=q.x-p.x,dy=q.y-p.y;let s=0;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i];s+=(b[0]-a[0])*(b[1]+a[1])}
+  const sg=s<0?1:-1;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],ex=b[0]-a[0],ey=b[1]-a[1];const nx=-ey*sg,ny=ex*sg;   // normal hacia dentro
+    const num=(p.x-a[0])*nx+(p.y-a[1])*ny,den=dx*nx+dy*ny;if(Math.abs(den)<1e-12){if(num<0)return null;continue}
+    const t=-num/den;if(den>0){if(t>t0)t0=t}else{if(t<t1)t1=t}if(t0>t1)return null}return[t0,t1]}
+function inConv(pt,P){return clipConv(pt,{x:pt.x+1e-6,y:pt.y},P)!==null&&clipConv(pt,{x:pt.x,y:pt.y+1e-6},P)!==null&&clipConv(pt,{x:pt.x-1e-6,y:pt.y},P)!==null}
+function sightBlocks(f,a,b,q,e,hz){if(inConv(a.pos,f.poly)||inConv(b.pos,f.poly))return false;const c=clipConv(a.pos,q,f.poly);if(!c)return false;
+  const h0=lineH(e,hz,c[0]),h1=lineH(e,hz,c[1]);return Math.max(h0,h1)>=f.lo&&Math.min(h0,h1)<=f.hi}
 function seen(S,a,b){const T=S.terrain||[];const e=(a.height||1)*0.9,H=b.height||1;
   const targets=[{x:b.pos.x,y:b.pos.y},{x:b.pos.x+b.r*0.9,y:b.pos.y},{x:b.pos.x-b.r*0.9,y:b.pos.y},{x:b.pos.x,y:b.pos.y+b.r*0.9},{x:b.pos.x,y:b.pos.y-b.r*0.9}];
+  const SG=T.filter(f=>f.type==='sight');
   for(const q of targets){let ok=true;
-    for(const f of T){
+    if(SG.length&&!(opts_h=>[H,H*.75,H*.5,H*.25].some(hz=>!SG.some(f=>sightBlocks(f,a,b,q,e,hz))))())ok=false;
+    if(ok)for(const f of T){if(f.type==='sight')continue;
       if(f.type==='obstacle'&&f.a&&f.b){const t=segSeg(a.pos,q,f.a,f.b);if(t!==null&&lineH(e,H,t)<=f.h+1e-9)ok=false}
       else if((f.type==='block'||(f.type==='difficult'&&f.h))&&f.c){
         // los modelos dentro de la zona la ven por dentro; fuera, la zona bloquea si la línea (punto más alto del blanco) queda por debajo
@@ -29,5 +39,5 @@ function los(S,a,b,opts){opts=opts||{};
   if(((b.sr&&b.sr['Stalk Unseen'])||(S.scenarioHooks&&S.scenarioHooks.stalk&&S.scenarioHooks.stalk(S,b)))&&!b.cav&&G.gap(a,b)>6&&!require('./armybonus').ignoresStalk(S,a,b)){          // [01-p107] a más de 6" solo se ve con vista completamente despejada
     const free=seen(Object.assign({},S,{terrain:[]}),a,b);const clear=ok&&(S.terrain||[]).every(f=>!segBlocks(f,a,b))&&!(S.models||[]).some(n=>n.alive&&(n.siege||n.charge)&&segCircle(a.pos,b.pos,n.pos,n.r));return clear}   // [06-p41] máquinas y cargas cuentan como terreno para Pasos Sigilosos
   return ok}
-function segBlocks(f,a,b){if(f.type==='obstacle'&&f.a)return segSeg(a.pos,b.pos,f.a,f.b)!==null;if(f.c&&f.r)return segCircle(a.pos,b.pos,f.c,f.r);return false}
+function segBlocks(f,a,b){if(f.type==='obstacle'&&f.a)return segSeg(a.pos,b.pos,f.a,f.b)!==null;if(f.type==='sight')return false;if(f.c&&f.r)return segCircle(a.pos,b.pos,f.c,f.r);return false}
 module.exports={los,seen};

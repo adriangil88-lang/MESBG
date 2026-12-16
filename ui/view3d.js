@@ -114,7 +114,23 @@ function buildMap(S){const mp=MAPS.idx&&MAPS.idx[S.mapa];if(!mp){mapInit();retur
   if(mp.ground){const tx=mapGround(mp.ground);if(tx){V3.ground.visible=false;const m=new THREE.Mesh(new THREE.PlaneGeometry(mp.ground.w,mp.ground.h),new THREE.MeshStandardMaterial({map:tx,roughness:1}));m.rotation.x=-Math.PI/2;m.rotation.z=-(mp.ground.ry||0)*Math.PI/180;m.position.set(mp.ground.x,.015,mp.ground.z);m.receiveShadow=true;V3.terrain.add(m)}}
   for(const [k,a,col] of mp.pieces){const t=scGet(k);if(!t)continue;const m=t.clone();m.matrixAutoUpdate=false;m.matrix.set(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],a[10],a[11],0,0,0,1);m.matrixWorldNeedsUpdate=true;
     if(!t.material.map){m.material=t.material.clone();m.material.color.setHex(col)}V3.terrain.add(m)}
+  V3.emit=[];for(const [k,x,y,z,s] of mp.emit||[])buildEmitter(k,x,y,z,s||1);
   return true}
+// Emisores de partículas del bundle original (fogata «Fire/Smoke/Glow/Sparks», vapor «Steam»): vida, tamaño, tasa, gravedad y máximos tomados de su sistema de partículas
+function softTex(c0,c1){const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,c0);gr.addColorStop(1,c1);g.fillStyle=gr;g.fillRect(0,0,64,64);const tx=new THREE.CanvasTexture(cv);return tx}
+function buildEmitter(kind,x,y,z,s){const defs=kind==='fire'?[
+  {n:10,life:[.7,1],size:[1,2],h:1.2,sc:.45,tex:softTex('rgba(255,210,90,1)','rgba(255,90,0,0)'),add:true,rise:1.1,spread:.12,op:.9},
+  {n:80,life:[4,5],size:[.8,1.2],h:3.2,sc:.35,tex:softTex('rgba(70,70,70,.5)','rgba(70,70,70,0)'),add:false,rise:.8,spread:.2,op:.35,grow:2.2},
+  {n:6,life:[1.5,2],size:[2,3.2],h:0,sc:.3,tex:softTex('rgba(255,160,60,.7)','rgba(255,100,0,0)'),add:true,rise:0,spread:0,op:.45},
+  {n:60,life:[1.2,2.5],size:[.1,.25],h:2.5,sc:.2,tex:softTex('rgba(255,230,150,1)','rgba(255,150,0,0)'),add:true,rise:1.1,spread:.6,op:.9}]:[
+  {n:20,life:[2.5,4],size:[1.2,2.2],h:3,sc:.5,tex:softTex('rgba(255,255,255,.55)','rgba(255,255,255,0)'),add:false,rise:.9,spread:.35,op:.35,grow:2}];
+  const grp=new THREE.Group();grp.position.set(x,y,z);V3.terrain.add(grp);
+  for(const d of defs){const arr=[];for(let i=0;i<d.n;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:d.tex,transparent:true,depthWrite:false,blending:d.add?THREE.AdditiveBlending:THREE.NormalBlending,opacity:0}));grp.add(sp);arr.push({sp,ph:Math.random(),a:Math.random()*6.283,r:Math.random(),sz:Math.random()})}
+    V3.emit.push({d,arr,s})}}
+function tickEmit(t){if(!V3.emit||!V3.emit.length)return false;for(const E of V3.emit){const d=E.d;for(const p of E.arr){const life=d.life[0]+(d.life[1]-d.life[0])*p.sz,u=((t/1000)/life+p.ph)%1;
+    const sz=(d.size[0]+(d.size[1]-d.size[0])*p.sz)*d.sc*E.s*(1+(d.grow||0)*u*.5)*(d.h?1:1);p.sp.scale.set(sz,sz,1);
+    p.sp.position.set(Math.cos(p.a)*d.spread*p.r*E.s*(1+u),d.h?d.rise*u*d.h*E.s+.05*E.s:.4*E.s,Math.sin(p.a)*d.spread*p.r*E.s*(1+u));
+    p.sp.material.opacity=d.op*Math.sin(Math.PI*u)}}return true}
 function buildWood(f,ti){const G=tgeo(),cx=f.c.x,cz=-f.c.y,r=f.r;
   const gr=new THREE.Mesh(new THREE.CircleGeometry(r,40),G.mats.moss);gr.rotation.x=-Math.PI/2;gr.position.set(cx,.03,cz);gr.receiveShadow=true;V3.terrain.add(gr);
   const n=Math.min(70,Math.max(8,Math.round(r*r*.7)));
@@ -149,7 +165,7 @@ function buildFence(f){const G=tgeo(),ax=f.a.x,az=-f.a.y,bx=f.b.x,bz=-f.b.y,L=Ma
   const add=(geo,mat,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;grp.add(m)};
   const n=Math.max(2,Math.round(L/1.1));for(let i=0;i<=n;i++)add(G.trunk,G.mats.trunk,-L/2+i*L/n,h*.5,0,1.1,h,1.1);
   for(const yy of [.38,.78])add(G.box,G.mats.wood,0,h*yy,0,L,.09,.07)}
-function buildTerrain(S){V3.terrain.clear();const b=bd();tgeo();V3.ground.visible=true;
+function buildTerrain(S){V3.terrain.clear();V3.emit=[];const b=bd();tgeo();V3.ground.visible=true;
   if(S.mapa){const og=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0x6c8a4c,roughness:1}));og.rotation.x=-Math.PI/2;og.position.y=-.06;og.receiveShadow=true;V3.terrain.add(og);V3.ground.scale.set(b.w,b.h,1);buildMap(S);V3.terrainKey=JSON.stringify([b,(S.terrain||[]).length,S.mapa]);return}
   V3.ground.scale.set(b.w,b.h,1);V3.ground.material.map.repeat.set(b.w/8,b.h/8);V3.ground.material.map.needsUpdate=true;
   const bm=new THREE.MeshStandardMaterial({color:0x3b2a14,roughness:.9});
@@ -217,5 +233,5 @@ function v3render(){V3.raf=0;if(!V3.ok||!cur)return;const S=cur.S,t=Date.now();
   if(D&&D.sel){const m=D.sel,r=(m.r||.5)+.2;add(G.ring,MT.white,m.pos.x,.18,-m.pos.y,r,r,r,Math.PI/2)}
   V3.sun.target.position.set(view.cx,0,-view.cy);
   V3.r.render(V3.scene,V3.cam);
-  if(elig&&elig.size)v3schedule()}
+  if(tickEmit(t)||(elig&&elig.size))v3schedule()}
 function v3schedule(){if(V3.raf)return;V3.raf=requestAnimationFrame(v3render)}

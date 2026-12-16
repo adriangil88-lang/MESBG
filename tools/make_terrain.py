@@ -84,7 +84,7 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
     T+=RB
     if zones==0 or True:
         hz=zones>0
-        trees=[]
+        trees=[];SIGHT=[]
         for k,a,col in mp['pieces']:
             if k not in PTS: continue
             Mx=np.array(a).reshape(3,4);p=PTS[k].astype(float)@Mx[:,:3].T+Mx[:,3]
@@ -95,9 +95,19 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
             pa=q@ax;pb=q@ay;L=float(pa.max()-pa.min());Wd=float(pb.max()-pb.min());area=L*Wd
             avg=AVG.get(k,[128,128,128]);green=avg[1]>avg[0]*1.08 and avg[1]>avg[2]*1.15
             ang=math.atan2(ax[1],ax[0]);cx=float(c[0]+ax[0]*(pa.max()+pa.min())/2+ay[0]*(pb.max()+pb.min())/2);cy=float(c[1]+ax[1]*(pa.max()+pa.min())/2+ay[1]*(pb.max()+pb.min())/2)
+            # línea de visión (Manual p.16: vista de ojo de modelo): lo que realmente tapa a esa altura (troncos, follaje bajo, arbustos)
+            sl=p[(p[:,1]>=0.15)&(p[:,1]<=1.6)]
+            if len(sl)>=4 and (green or re.search(r'tree|bush|oak',k,re.I) or h>1.0) and max(L,Wd)<8:
+                try:
+                    from shapely.geometry import MultiPoint
+                    hl=MultiPoint([(float(a_),float(-b_)) for a_,b_ in zip(sl[:,0],sl[:,2])]).convex_hull
+                    if hl.geom_type=='Polygon' and hl.area>0.01:
+                        SIGHT.append({'type':'sight','poly':[[round(float(a_),3),round(float(b_),3)] for a_,b_ in hl.exterior.coords[:-1]],'lo':round(float(sl[:,1].min()),2),'hi':round(float(min(h,1.6)),2)})
+                except Exception: pass
             if hz: continue   # con zonas del propio mapa: se respetan tal cual (lo no listado se puede cruzar)
             if h>1.6 and max(L,Wd)<4.5 and green: trees.append((cx,cy,max(L,Wd)/2));continue
 
+        T+=SIGHT
         if not hz:
             walls=[];cwalls=[]
             for so in walk(j['ObjectStates']):
