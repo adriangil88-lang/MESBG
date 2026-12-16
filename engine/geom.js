@@ -31,4 +31,9 @@ function shortestPath0(from,to,obstacles,margin){
   if(D[1]===Infinity)return null;const path=[];for(let v=1;v!==-1;v=prev[v])path.unshift(pts[v]);return{length:D[1],path};
 }
 function distSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/L;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
-module.exports={distSeg,baseRadius,dist,gap,inCZ,touching,CZ,segHitsCircle,shortestPath};
+// Rasgos de terreno difícil: círculo {c,r} o polígono {poly:[[x,y]..]} (escombros del mapa, forma exacta). Peana (x,y,rm) "dentro" = alguna parte de la peana toca el rasgo [01-p27]
+function inPolyPt(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function polyEdgeDist(x,y,P){let d=1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i];d=Math.min(d,distSeg({x,y},{x:a[0],y:a[1]},{x:b[0],y:b[1]}))}return d}
+function featHit(f,x,y,rm){if(f.poly)return inPolyPt(x,y,f.poly)||polyEdgeDist(x,y,f.poly)<rm;return Math.hypot(x-f.c.x,y-f.c.y)<f.r+rm}
+function featFits(f,x,y,rm){if(f.poly)return inPolyPt(x,y,f.poly)&&polyEdgeDist(x,y,f.poly)>=rm-1e-9;return Math.hypot(x-f.c.x,y-f.c.y)+rm<=f.r+1e-9}
+module.exports={featHit,featFits,inPolyPt,polyEdgeDist,distSeg,baseRadius,dist,gap,inCZ,touching,CZ,segHitsCircle,shortestPath};

@@ -10,9 +10,12 @@ for(const id of ids){for(const scn of ['libre','domination']){
   const S=RN.build(rtf(),cfg);assert.strictEqual(S.mapa,id);assert(S.terrain.length===maps[id].terrain.length);
   // nada empieza dentro de un obstáculo
   const inP=(p,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>p.y)!==(b[1]>p.y)&&p.x<(b[0]-a[0])*(p.y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
-  const stuck=S.models.filter(m=>m.pos&&S.terrain.some(f=>f.poly&&inP(m.pos,f.poly)));
-  const ob=(S.objectives||[]).filter(o=>S.terrain.some(f=>f.poly&&inP(o,f.poly)));
+  const stuck=S.models.filter(m=>m.pos&&S.terrain.some(f=>f.type==='obstacle'&&f.poly&&inP(m.pos,f.poly)));
+  const ob=(S.objectives||[]).filter(o=>S.terrain.some(f=>f.type==='obstacle'&&f.poly&&inP(o,f.poly)));
   if(stuck.length||ob.length){bad++;console.log('DENTRO',id,scn,stuck.length,ob.length)}
+  // [FAQ p.142] nadie empieza en una región que ningún enemigo pueda alcanzar
+  {const G=RN.reachGrid(S),live=S.models.filter(m=>m.pos&&m.alive!==false),en=sd=>new Set(live.filter(o=>o.side!==sd).map(o=>G.at(o.pos)));const cg=en('good'),ce=en('evil');
+   const un=live.filter(m=>!(m.side==='good'?ce:cg).has(G.at(m.pos)));if(un.length){bad++;console.log('INALCANZABLE',id,scn,un.length)}}
   const r=RN.run(rtf(),cfg);if(r.pending)throw new Error('pendiente inesperado');
 }}
 console.log('mapas',ids.length,'problemas',bad,'ms',Date.now()-t0);assert.strictEqual(bad,0);console.log('maps_valar ok');

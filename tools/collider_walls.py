@@ -15,6 +15,23 @@ def obj_tris(path):
     if not F: _c[path]=None;return None
     Vs=np.array(Vs,dtype=np.float64).reshape(-1,3);F=np.array(F,dtype=np.int64);F=np.where(F<0,len(Vs)+F,F-1)
     r=Vs[F];_c[path]=r;return r   # (n,3,3) triángulos en coordenadas crudas de Unity
+_g={}
+def obj_group_tris(path,rx):
+    """triángulos crudos de los objetos ('o'/'g') del OBJ cuyo nombre cumple rx (los vértices son globales en el OBJ)"""
+    import re
+    k=(path,rx.pattern)
+    if k in _g: return _g[k]
+    Vs=[];F=[];cur=False;hdr=False
+    for l in open(path,'r',errors='ignore'):
+        if l.startswith('#') and rx.search(l.strip('# \r\n')): cur=hdr=True   # el autor nombró el archivo (p. ej. 'difficult terrain - rubble.blend')
+        if l.startswith('v '): Vs.append(l.split()[1:4])
+        elif l.startswith('o ') or l.startswith('g '): cur=hdr or bool(rx.search(l[2:].strip()))
+        elif l.startswith('f ') and cur:
+            p=[int(s.split('/')[0]) for s in l.split()[1:]]
+            for j in range(1,len(p)-1): F.append((p[0],p[j],p[j+1]))
+    if not F: _g[k]=None;return None
+    Vs=np.array(Vs,dtype=np.float64).reshape(-1,3);F=np.array(F,dtype=np.int64);F=np.where(F<0,len(Vs)+F,F-1)
+    _g[k]=Vs[F];return _g[k]
 _s={}
 def scen_tris(key):
     if key in _s: return _s[key]

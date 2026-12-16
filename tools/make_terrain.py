@@ -3,6 +3,8 @@
 (rojo=infranqueable, verde=bosque/difícil, azul=trepable) y, donde no las hay, de la geometría de las piezas. Añade 'terrain' a ui/maps.json."""
 import json,glob,math,pickle,sys,io,re
 import numpy as np
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 import collider_walls as CW
 V='/home/claude/valar';OUT='/home/claude/mesbg/ui'
 P=pickle.load(open(f'{V}/pieces_pts.pkl','rb'));PTS=P['pts'];AVG=P['avg']
@@ -30,6 +32,20 @@ def rect_segs(cx,cy,w,d,ang):
         x=sx*w/2;y=sy*d/2;pts.append({'x':round(cx+x*c-y*s,3),'y':round(cy+x*s+y*c,3)})
     return [(pts[i],pts[(i+1)%4]) for i in range(4)]
 def obst(kind,h,a,b,scal): return {'type':'obstacle','kind':kind,'scalable':scal,'h':round(h,2),'a':a,'b':b,'map':1}
+RUB=re.compile(r'^(Rubble|Rubbles_.*)\s*$|difficult terrain - rubble',re.I)   # escombros: [Manual 2024] terreno difícil ("crumbling rubble"); 'RubbleWall' es un muro, no entra
+def rubble_feats(te):
+    ps=[]
+    for tri in te:
+        q=Polygon(tri[:,:2])
+        if q.area>1e-6: ps.append(q if q.is_valid else q.buffer(0))
+    if not ps: return []
+    U=unary_union(ps).buffer(0.01).simplify(0.03);out=[]
+    for g in (U.geoms if hasattr(U,'geoms') else [U]):
+        if g.area<0.15: continue
+        pts=[[round(x,3),round(y,3)] for x,y in list(g.exterior.coords)[:-1]]
+        cx,cy=g.centroid.x,g.centroid.y;r=max(math.hypot(x-cx,y-cy) for x,y in pts)
+        out.append({'type':'difficult','kind':'rubble','c':{'x':round(cx,3),'y':round(cy,3)},'r':round(r,3),'poly':pts,'map':1})
+    return out
 def circ(kind,x,y,r): return {'type':'difficult','kind':kind,'c':{'x':round(x,3),'y':round(y,3)},'r':round(r,3),'map':1}
 def circles_for_rect(kind,cx,cy,w,d,ang):
     L=max(w,d);W=min(w,d);ax=ang if w>=d else ang+math.pi/2;n=max(1,int(math.ceil(L/(W*1.2))));r=max(W/2,.5)*1.0;out=[]
@@ -54,6 +70,18 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
             elif k=='blue':
                 for a,b in rect_segs(cx,cy,w,d,ang): T.append(obst('wall',max(1.0,t['scaleY']),a,b,True))
             else: T+=circles_for_rect('wood',cx,cy,w,d,ang)
+    RB=[]
+    for so in walk(j['ObjectStates']):   # escombros (terreno difícil, Manual 2024): objetos 'Rubble' de las mallas, huella exacta
+        if so['Name']!='Custom_Model' or SKIPRE.search(so.get('Nickname','')): continue
+        pth=CW.idx.get(so['CustomMesh']['MeshURL'])
+        if not pth: continue
+        try: tr=CW.obj_group_tris(pth,RUB)
+        except Exception: tr=None
+        if tr is None: continue
+        t=so['Transform'];R=rotm(t['rotX'],t['rotY'],t['rotZ']);Sc=np.array([t['scaleX'],t['scaleY'],t['scaleZ']]);off=np.array([t['posX'],t['posY']-1.0,t['posZ']])
+        pw=(tr.reshape(-1,3)*Sc)@R.T+off;te=np.stack([-pw[:,0],-pw[:,2],pw[:,1]],1).reshape(-1,3,3)
+        if np.isfinite(te).all(): RB+=rubble_feats(te)
+    T+=RB
     if zones==0 or True:
         hz=zones>0
         trees=[]
@@ -91,7 +119,7 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
                         te=toeng(trm)
                         if not np.isfinite(te).all(): continue
                 nk=so.get('Nickname','') or ''
-                mk='wood' if re.search(r'woodland',nk,re.I) else 'rocks' if re.search(r'rocky|^ruin',nk,re.I) else None
+                mk='wood' if re.search(r'woodland',nk,re.I) else 'rocks' if re.search(r'rocky',nk,re.I) else None
                 if mk:
                     xy=te.reshape(-1,3)[:,:2];c0=xy.mean(0);u_,s_,vt_=np.linalg.svd(xy-c0,full_matrices=False);pa=(xy-c0)@vt_[0];pb=(xy-c0)@vt_[1]
                     ctr=c0+vt_[0]*(pa.max()+pa.min())/2+vt_[1]*(pb.max()+pb.min())/2

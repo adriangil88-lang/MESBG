@@ -297,7 +297,7 @@ function mercenaryAmbush(S,side){
     const placeIn=f=>{const r=wb.models[0].r*2,pos=[];const used=[];
       for(let ring=0;ring<=f.r&&pos.length<wb.models.length;ring+=r){const n=ring===0?1:Math.max(1,Math.floor(2*Math.PI*ring/r));
         for(let i=0;i<n&&pos.length<wb.models.length;i++){const a=2*Math.PI*i/n,p={x:f.c.x+ring*Math.cos(a),y:f.c.y+ring*Math.sin(a)};
-          const m=wb.models[pos.length];if(Math.hypot(p.x-f.c.x,p.y-f.c.y)+m.r>f.r+1e-9)continue;
+          const m=wb.models[pos.length];if(!geom.featFits(f,p.x,p.y,m.r))continue;
           if(foes.some(e=>geom.dist(p,e.pos)-m.r-e.r<=3+1e-9))continue;pos.push(p)}}
       return pos.length===wb.models.length?pos:null};
     const feas=pieces.map(f=>({f,ps:placeIn(f)})).filter(x=>x.ps);let placed=null;

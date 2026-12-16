@@ -145,7 +145,7 @@ function moveEngine(S,e,ang){
   while(used+st<=allow+1e-9){const nx=e.pos.x+ux*st,ny=e.pos.y+uy*st;
     if(nx-e.r<0||ny-e.r<0||nx+e.r>W||ny+e.r>Hh)break;
     if(S.models.some(n=>n.alive&&n!==e&&!movers.includes(n)&&!crewOf(S,e).includes(n)&&G.dist({x:nx,y:ny},n.pos)<e.r+n.r-1e-6))break;
-    if((S.terrain||[]).some(f=>(f.type==='difficult'&&f.c&&Math.hypot(nx-f.c.x,ny-f.c.y)<f.r+e.r)||(f.type==='obstacle'&&f.a&&H.segSegHit({x:e.pos.x,y:e.pos.y},{x:nx,y:ny},f.a,f.b))))break;   // no atraviesa terreno difícil ni barreras
+    if((S.terrain||[]).some(f=>(f.type==='difficult'&&f.c&&G.featHit(f,nx,ny,e.r))||(f.type==='obstacle'&&f.a&&H.segSegHit({x:e.pos.x,y:e.pos.y},{x:nx,y:ny},f.a,f.b))))break;   // no atraviesa terreno difícil ni barreras
     e.pos={x:nx,y:ny};used+=st;for(const x of movers)x.pos={x:x.pos.x+ux*st,y:x.pos.y+uy*st}}
   for(const x of movers)x.moved=used;e.sgMoved=used>0;if(used>0)S.emit({e:'siegeMove',id:e.id,dist:used},'01-p114');return used}
 // Inicio de turno: contactos para inutilizar y quién empezó la Fase en contacto

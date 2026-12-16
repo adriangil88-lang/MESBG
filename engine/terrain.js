@@ -25,7 +25,7 @@ function difficultExtra(S,m,path){
   for(let i=0;i+1<path.length;i++){const p=path[i],q=path[i+1];const L=Math.hypot(q.x-p.x,q.y-p.y);const n=Math.max(1,Math.ceil(L/step));
     for(let k=0;k<n;k++){const t=(k+0.5)/n;const x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t;
       // "alguna parte de la peana dentro" => centro a distancia < r_feature + r_modelo
-      if(feats.some(f=>Math.hypot(x-f.c.x,y-f.c.y)<f.r+m.r))extra+=(m.cav?3:1)*L/n}} // [01-p58] Caballería: x4
+      if(feats.some(f=>G.featHit(f,x,y,m.r)))extra+=(m.cav?3:1)*L/n}} // [01-p58] Caballería: x4
   return extra}
 function segIntersect(p,q,a,b){const d1x=q.x-p.x,d1y=q.y-p.y,d2x=b.x-a.x,d2y=b.y-a.y;const den=d1x*d2y-d1y*d2x;if(Math.abs(den)<1e-12)return null;
   const t=((a.x-p.x)*d2y-(a.y-p.y)*d2x)/den,u=((a.x-p.x)*d1y-(a.y-p.y)*d1x)/den;if(t>=0&&t<=1&&u>=0&&u<=1)return{t,u,x:p.x+t*d1x,y:p.y+t*d1y};return null}

@@ -28,7 +28,7 @@ function trample(S,m,ang,H){
           S.emit({e:'beastClash',a:m.id,gate:true},'01-p81');m._gateClash=false}break}}}
     if(blocked)break;
     if(H.clamp){const q=H.clamp(S,m,{x:nx,y:ny});if(Math.abs(q.x-nx)>1e-9||Math.abs(q.y-ny)>1e-9){if(m.stampedeNow)m.offTable=true;break}}   // [01-p82] el borde de la mesa detiene el pisotón; en estampida la Bestia sale y es baja
-    const diff=(S.terrain||[]).some(f=>f.type==='difficult'&&Math.hypot(nx-f.c.x,ny-f.c.y)<f.r+m.r);
+    const diff=(S.terrain||[]).some(f=>f.type==='difficult'&&G.featHit(f,nx,ny,m.r));
     const c=diff?step*2:step;if(used+c>Mv+1e-9)break;
     // contacto
     const hit=others.find(n=>Math.hypot(nx-n.pos.x,ny-n.pos.y)<m.r+n.r-1e-6&&Math.hypot(m.pos.x-n.pos.x,m.pos.y-n.pos.y)>=m.r+n.r-1e-6-0.0001*0);

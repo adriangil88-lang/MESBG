@@ -169,7 +169,7 @@ function draw2D(){if(!cur)return;const S=cur.S,c=ctx;c.setTransform(DPR,0,0,DPR,
   c.strokeStyle='#ffffff18';c.lineWidth=1;for(let g=-b.w/2;g<=b.w/2+0.01;g+=6){let [a,bb]=w2s(g,b.h/2),[a2,b2]=w2s(g,-b.h/2);c.beginPath();c.moveTo(a,bb);c.lineTo(a2,b2);c.stroke()}
   for(let g=-b.h/2;g<=b.h/2+0.01;g+=6){let [a,bb]=w2s(-b.w/2,g),[a2,b2]=w2s(b.w/2,g);c.beginPath();c.moveTo(a,bb);c.lineTo(a2,b2);c.stroke()}
   c.strokeStyle='#3b2a14';c.lineWidth=3;c.strokeRect(x0,y0,x1-x0,y1-y0);
-  for(const f of S.terrain||[]){if(f.c){const [x,y]=w2s(f.c.x,f.c.y);c.fillStyle=f.kind==='water'?'#4c7fa8aa':f.kind==='wood'?'#2f5a2faa':'#8a7a5aaa';c.beginPath();c.arc(x,y,f.r*view.k,0,7);c.fill()}
+  for(const f of S.terrain||[]){if(f.poly&&f.type==='difficult'){c.fillStyle='#8a7a5aaa';c.beginPath();f.poly.forEach((q,i)=>{const [x,y]=w2s(q[0],q[1]);i?c.lineTo(x,y):c.moveTo(x,y)});c.closePath();c.fill()}else if(f.c){const [x,y]=w2s(f.c.x,f.c.y);c.fillStyle=f.kind==='water'?'#4c7fa8aa':f.kind==='wood'?'#2f5a2faa':'#8a7a5aaa';c.beginPath();c.arc(x,y,f.r*view.k,0,7);c.fill()}
     else if(f.a){const [ax,ay]=w2s(f.a.x,f.a.y),[bx,by]=w2s(f.b.x,f.b.y);c.lineCap='round';
       if(f.gate){c.strokeStyle='#8b5a2b';c.lineWidth=Math.max(5,view.k*0.6)}else if(/wall|muro/.test(f.kind||'')){c.strokeStyle='#7d7568';c.lineWidth=Math.max(5,view.k*0.55)}else{c.strokeStyle='#5a4630';c.lineWidth=Math.max(2,view.k*0.25)}
       c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke()}}
