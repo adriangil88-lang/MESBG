@@ -30,8 +30,8 @@ function grassTex(){const c=document.createElement('canvas');c.width=c.height=25
 function getBuf(url){return fetch(url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(url+' HTTP '+r.status);return r.arrayBuffer()}).catch(e1=>new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('GET',url);x.responseType='arraybuffer';x.onload=()=>x.status===200?ok(x.response):ko(new Error(url+' XHR '+x.status+' (fetch: '+(e1&&e1.message)+')'));x.onerror=()=>ko(new Error(url+' sin red (fetch: '+(e1&&e1.message)+')'));x.send()}))}
 async function loadMinis(try_){try_=try_||0;MINI.fail=false;
   try{const j=await getBuf('models3d.json').then(b=>JSON.parse(new TextDecoder().decode(b)));
-    let b;try{b=await getBuf('models3d.bin')}catch(e){b=await getBuf('models3d.bin.txt')}
-    if(b.byteLength<1e6)throw new Error('models3d.bin incompleto ('+b.byteLength+' bytes)');
+    let b=null;if(!Object.values(j.units).some(u=>u.f)){try{b=await getBuf('models3d.bin')}catch(e){b=await getBuf('models3d.bin.txt')}}
+    if(b&&b.byteLength<1e6)throw new Error('models3d.bin incompleto ('+b.byteLength+' bytes)');
     MINI.idx=j;MINI.bin=b;MINI.ready=true;MINI.err=null;rebuildModels(true);draw()}
   catch(e){MINI.fail=true;MINI.err=String(e&&e.message||e);if(try_<3)setTimeout(()=>loadMinis(try_+1),2500*(try_+1))}
   if(typeof miniBanner==='function')miniBanner()}
@@ -43,7 +43,8 @@ const MINI_ALIAS={'Samwise Gamgee':'Samwise the Brave','Hobbit Shirriff':'Robin 
   'Vault Warden Team - Iron Shield (25 pts con 1 Iron Shield y 1 Foe Spear)':'Iron Hills Ballista:','Vault Warden Team - Foe Spear (25 pts con 1 Iron Shield y 1 Foe Spear)':'Iron Hills Ballista:'};
 function miniTpl(name){if(!MINI.ready)return null;const M=MINI.idx.match;const key=M[name]||M[String(name).replace(/\s*\(.*$/,'').trim()]||MINI_ALIAS[String(name).replace(/\s*\(.*$/,'').trim()];if(!key)return null;
   if(MINI.tpl.has(key))return MINI.tpl.get(key);const u=MINI.idx.units[key];if(!u){MINI.tpl.set(key,null);return null}
-  const g=new THREE.Group(),bin=MINI.bin;
+  let bin=MINI.bin;if(u.f){if(!u.buf){if(!u.loading){u.loading=1;getBuf(u.f).then(b=>{u.buf=b;MINI.tpl.delete(key);rebuildModels(true);draw()}).catch(e=>{u.loading=0;MINI.err=String(e&&e.message||e);setTimeout(()=>{u.loading=0},3000)})}return null}bin=u.buf}
+  const g=new THREE.Group();
   for(const p of u.parts){const n=p.nv,q=new Int16Array(bin,p.p[0],n*3),uu=new Uint16Array(bin,p.u[0],n*2),pos=new Float32Array(n*3),uv=new Float32Array(n*2);
     for(let i=0;i<n*3;i++)pos[i]=q[i]/32767*p.pm;for(let i=0;i<n;i++){uv[i*2]=p.u0[0]+uu[i*2]/65535*p.us[0];uv[i*2+1]=p.u0[1]+uu[i*2+1]/65535*p.us[1]}
     const idx=p.i32?new Uint32Array(bin,p.i[0],p.nt*3):new Uint16Array(bin,p.i[0],p.nt*3);
