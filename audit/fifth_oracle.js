@@ -225,6 +225,51 @@ function zocProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:3,S:
       if(contact<=Mv&&!(res.ok&&g<.05))viol('CHG-REACH','contacto a '+contact.toFixed(2)+'" ≤ Mv '+Mv+' y no cargó (gap final '+g.toFixed(2)+')');
       if(contact>Mv&&res.ok&&g<.05)viol('CHG-OVER','contacto a '+contact.toFixed(2)+'" > Mv '+Mv+' y cargó')}}}
 if(!process.env.NOPROBES){try{zocProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE H: nadar [p110] y cargas con terreno [p25-29] ----------
+function swimProbes(){const E=require('../engine/game'),TR=require('../engine/terrain');const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:3,C:3};let rs=SEED*67867967+17;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  // Tabla de Nadar: D6 + modificadores (+1 montado; −1 armadura pesada o de enano; −1 armadura pesada de enano; −1 escudo; −1 estandarte): 1 hunde, 2-5 mitad, 6 todo
+  const AR=[null,'heavy','dwarf','heavydwarf'];
+  for(const ar of AR)for(const cav of [false,true])for(const sh of [false,true])for(const bn of [false,true])for(let d=1;d<=6;d++)for(const ex of [0,-1]){
+    const a=E.mkModel(1,'good','a',P,0,0);if(cav)a.cav=true;if(ar)a.armKind=ar;a.weapon=Object.assign({},a.weapon||{},{shield:sh});a.banner=bn;
+    const S=E.createGame({seed:1,models:[a],decider:()=>null});S.rng.d6=()=>d;
+    // modificador según el texto: heavydwarf = armadura pesada de enano (−1 por «pesada o de enano») y además −1 propio
+    const mod=(cav?1:0)-(ar?1:0)-(ar==='heavydwarf'?1:0)-(sh?1:0)-(bn?1:0)+ex,tot=Math.min(6,d+mod),exp=tot<=1?'sink':tot>=6?'full':'half';
+    const got=TR.swimTest(S,a,ex);cnt('swimChart');if(got!==exp)viol('SWIM-CHART','d6 '+d+' mod '+mod+' (arm '+ar+', cab '+cav+', escudo '+sh+', est. '+bn+', extra '+ex+') → '+exp+', motor '+got)}
+  // Entrada en agua profunda al moverse: prueba inmediata; 1 se ahoga; 2-5 la mitad y 6 todo lo que le queda
+  for(let n=0;n<400;n++){const Mv=4+Math.floor(rnd()*9),Rw=1+rnd()*4,X=Rw+.5+rnd()*5,die=1+Math.floor(rnd()*6),charge=n%4===0;
+    const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0),r=a.r;const S=E.createGame({seed:1,models:[a],decider:()=>null});S.rng.d6=()=>die;
+    const de0=X-Rw-r,Dsel=de0+(Mv-de0)*(.15+.85*rnd());const e=charge?E.mkModel(2,'evil','e',Object.assign({},P),Dsel+r+r,0):null;if(e){S.models.push(e)}
+    S.terrain=[{type:'difficult',kind:'water',deep:true,c:{x:X,y:0},r:Rw}];a.moveAllow=Mv;a.moved=0;
+    const de=X-Rw-r,D=Dsel;const to={x:D,y:0};     // de = recorrido hasta tocar el agua (la peana entra al tocarla)
+    if(de<.3||de>=Mv-.3)continue;const rem=Mv-de;const total=D;const need=total-de;
+    const res=E.tryMove(S,a,to,charge?{chargeTarget:e}:undefined);cnt('swimEntryProbe'+(charge?'Charge':''));
+    if(die===1){if(a.alive)viol('SWIM-SINK','dado 1 al entrar en agua profunda: debía ahogarse y sigue vivo'+(charge?' (cargando)':'')+' Mv '+Mv+' Rw '+Rw.toFixed(2)+' X '+X.toFixed(2)+' de '+de.toFixed(2)+' D '+D.toFixed(2)+' pos '+a.pos.x.toFixed(2)+' ok '+res.ok+' '+(res.why||''));continue}
+    if(!a.alive){viol('SWIM-ALIVE','dado '+die+': no debía ahogarse');continue}
+    const cap=die===6?rem:rem/2;if(Math.abs(need-cap)<.15)continue;
+    const reached=hyp(a.pos.x-to.x,a.pos.y-to.y)<.05;
+    if(need<=cap&&!(res.ok&&reached)&&!charge)viol('SWIM-REACH','dado '+die+': le quedan '+cap.toFixed(2)+'" en el agua y el destino está a '+need.toFixed(2)+'", no llegó (x '+a.pos.x.toFixed(2)+')');
+    if(need>cap&&reached)viol('SWIM-OVER','dado '+die+': solo puede mover '+cap.toFixed(2)+'" y recorrió '+need.toFixed(2)+'"');
+    if(charge){const g=hyp(a.pos.x-e.pos.x,a.pos.y-e.pos.y)-r-e.r;if(need>cap&&g<.05)viol('SWIM-CHARGE-OVER','carga a través de agua profunda que no alcanza ('+need.toFixed(2)+' > '+cap.toFixed(2)+') y contactó');if(need<=cap&&g>.05)viol('SWIM-CHARGE-FAIL','carga que sí alcanza ('+need.toFixed(2)+' ≤ '+cap.toFixed(2)+') y no contactó (gap '+g.toFixed(2)+')')}}
+  // Cargas y terreno difícil: el coste de la carga cuenta el doble dentro de él [p27]; llega al contacto si cabe en el Movimiento
+  for(let n=0;n<400;n++){const Mv=4+Math.floor(rnd()*9),cav=n%2===1;const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0);if(cav)a.cav=true;const r=a.r;const dE=2.5+rnd()*8;const e=E.mkModel(2,'evil','e',Object.assign({},P),dE,0);
+    const S=E.createGame({seed:1,models:[a,e],decider:()=>null});const Rf=.6+rnd()*2.4,cx=1+rnd()*(dE-1.5),cy=(rnd()-.5)*1.5;S.terrain=[{type:'difficult',kind:'rocks',c:{x:cx,y:cy},r:Rf}];
+    a.moveAllow=Mv;a.moved=0;const D=dE-r-e.r;let inside=0;const st=Math.ceil(D/.005);for(let i=0;i<st;i++){const x=D*(i+.5)/st;if(hyp(x-cx,0-cy)<Rf+r)inside+=D/st}
+    const cost=D+(cav?3:1)*inside;if(Math.abs(cost-Mv)<.1)continue;if(dE<2*(r+e.r)+1.2)continue;
+    const res=E.tryMove(S,a,{x:D,y:0},{chargeTarget:e});cnt('chargeTerrain'+(cav?'Cav':''));const g=hyp(a.pos.x-e.pos.x,a.pos.y-e.pos.y)-r-e.r;
+    if(cost<Mv&&!(res.ok&&g<.05))viol('CHG-TERR-REACH','coste de carga '+cost.toFixed(2)+' (recta '+D.toFixed(2)+' + difícil '+inside.toFixed(2)+(cav?' ×4':'')+') < Mv '+Mv+' y no contactó');
+    if(cost>Mv&&res.ok&&g<.05)viol('CHG-TERR-OVER','coste de carga '+cost.toFixed(2)+' > Mv '+Mv+' y contactó')}
+  // Cargas y obstáculos: saltar durante una carga: 1 se queda delante (no carga), 2-5 queda al otro lado tocándolo y no mueve más (solo carga si ya toca al objetivo), 6 sigue hasta el contacto
+  for(let n=0;n<400;n++){const Mv=5+Math.floor(rnd()*7),die=1+Math.floor(rnd()*6);const a=E.mkModel(1,'good','a',Object.assign({},P,{Mv}),0,0);a.height=1;const r=a.r;const Xw=1.2+rnd()*3,gapT=rnd()<.3?0:.8+rnd()*3;
+    const e=E.mkModel(2,'evil','e',Object.assign({},P),Xw+r+r+gapT+.01,0);e.height=1;const S=E.createGame({seed:1,models:[a,e],decider:()=>null});S.rng.d6=()=>die;
+    S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h:.5+rnd()*.5,a:{x:Xw,y:-8},b:{x:Xw,y:8}}];a.moveAllow=Mv;a.moved=0;
+    const D=e.pos.x-e.r-r,res=E.tryMove(S,a,{x:D,y:0},{chargeTarget:e});cnt('chargeJump');const g=hyp(a.pos.x-e.pos.x,a.pos.y-e.pos.y)-r-e.r,toWall=Xw-r,landed=Xw+r;
+    if(toWall>Mv)continue;const touchAfterLand=hyp(landed-e.pos.x,0)-r-e.r<.03;if(Math.abs(D-Mv)<.1)continue;
+    if(die===1&&g<.05)viol('CHG-JUMP-1','dado 1 saltando en una carga: no debía llegar a contactar');
+    if(die>=2&&die<=5&&g<.05&&!touchAfterLand)viol('CHG-JUMP-2-5','dado '+die+': al otro lado sin poder mover más, el objetivo a '+gapT.toFixed(2)+'" del obstáculo: no debía contactar');
+    if(die>=2&&die<=5&&touchAfterLand&&g>.05)viol('CHG-JUMP-2-5-TOUCH','dado '+die+': cae tocando al objetivo y la carga no se completó');
+    if(die===6&&D<=Mv&&!(g<.05))viol('CHG-JUMP-6','dado 6: seguía y debía contactar (recorrido '+D.toFixed(2)+' ≤ Mv '+Mv+')')}}
+if(!process.env.NOPROBES){try{swimProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
 // ---------- partidas en mapas reales ----------
 const rt0=rtf();const armies=rt0.armyLists().map(l=>l.army);const goods=[],evils=[];
 for(const a of armies)for(const sd of['good','evil']){let b=null;try{b=RS.autoBuild(rtf(),sd,a,300,()=>0.4)}catch(e){}if(b&&b.warbands&&b.warbands.length)(sd==='good'?goods:evils).push(a)}
