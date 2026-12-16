@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Deriva el terreno de juego (obstáculos lineales, zonas difíciles) de cada mapa a partir de las zonas de color de los propios mapas
 (rojo=infranqueable, verde=bosque/difícil, azul=trepable) y, donde no las hay, de la geometría de las piezas. Añade 'terrain' a ui/maps.json."""
-import json,glob,math,pickle,sys,io
+import json,glob,math,pickle,sys,io,re
 import numpy as np
+import collider_walls as CW
 V='/home/claude/valar';OUT='/home/claude/mesbg/ui'
 P=pickle.load(open(f'{V}/pieces_pts.pkl','rb'));PTS=P['pts'];AVG=P['avg']
 maps=json.load(open(f'{OUT}/maps.json'))
@@ -14,6 +15,7 @@ def rotm(rx,ry,rz):
     rx,ry,rz=map(math.radians,(rx,ry,rz))
     Rx=np.array([[1,0,0],[0,math.cos(rx),-math.sin(rx)],[0,math.sin(rx),math.cos(rx)]]);Ry=np.array([[math.cos(ry),0,math.sin(ry)],[0,1,0],[-math.sin(ry),0,math.cos(ry)]]);Rz=np.array([[math.cos(rz),-math.sin(rz),0],[math.sin(rz),math.cos(rz),0],[0,0,1]])
     return Ry@Rx@Rz
+SKIPRE=re.compile(r'Knight of Arnor|Wildman|Warden|Samwise|Gamgee|camera',re.I)
 def zone_kind(c):
     r,g,b=c['r'],c['g'],c['b']
     if r>.6 and g<.4 and b<.4: return 'red'
@@ -67,14 +69,51 @@ for f in sorted(glob.glob(f'{V}/[0-9]*.json')):
             ang=math.atan2(ax[1],ax[0]);cx=float(c[0]+ax[0]*(pa.max()+pa.min())/2+ay[0]*(pb.max()+pb.min())/2);cy=float(c[1]+ax[1]*(pa.max()+pa.min())/2+ay[1]*(pb.max()+pb.min())/2)
             if hz: continue   # con zonas del propio mapa: se respetan tal cual (lo no listado se puede cruzar)
             if h>1.6 and max(L,Wd)<4.5 and green: trees.append((cx,cy,max(L,Wd)/2));continue
-            if Wd<=1.3 and L>=2.2 and h>=.45 and lo<.8:
-                T.append(obst('wall' if h>1.2 else 'fence',h,{'x':round(cx-ax[0]*L/2,3),'y':round(cy-ax[1]*L/2,3)},{'x':round(cx+ax[0]*L/2,3),'y':round(cy+ax[1]*L/2,3)},True));continue
-            if area>=5 and h>=2.6 and Wd>=1.8 and not green and lo<.8:
-                P_=rect_poly(cx,cy,L,Wd,ang)
-                for a2,b2 in rect_segs(cx,cy,L,Wd,ang): o=obst('wall',h,a2,b2,False);o['poly']=P_;T.append(o)
-                continue
-            if area>=3 and h>=.8 and lo<.8 and not green:
-                T.append(circ('rocks' if avg[0]<170 else 'ruins',cx,cy,max(.8,math.sqrt(area/math.pi)*1.05)))
+
+        if not hz:
+            walls=[]
+            for so in walk(j['ObjectStates']):
+                if so['Name']!='Custom_Model' or SKIPRE.search(so.get('Nickname','')): continue
+                cm=so['CustomMesh'];cu=cm.get('ColliderURL','') or ''
+                path=CW.idx.get(cu) if cu and cu in CW.idx else CW.idx.get(cm['MeshURL'])
+                if not path: continue
+                tr=CW.obj_tris(path)
+                if tr is None: continue
+                t=so['Transform'];R=rotm(t['rotX'],t['rotY'],t['rotZ']);Sc=np.array([t['scaleX'],t['scaleY'],t['scaleZ']]);off=np.array([t['posX'],t['posY']-1.0,t['posZ']])
+                def toeng(tr_):
+                    pw=(tr_.reshape(-1,3)*Sc)@R.T+off;return np.stack([-pw[:,0],-pw[:,2],pw[:,1]],1).reshape(-1,3,3)
+                te=toeng(tr)
+                if not np.isfinite(te).all(): continue
+                usecol=bool(cu) and te[:,:,2].max()>=0.5      # el colisionador del autor solo vale si es un volumen alto; los planos bajos no representan muros
+                if not usecol and CW.idx.get(cm['MeshURL']):
+                    trm=CW.obj_tris(CW.idx[cm['MeshURL']])
+                    if trm is not None:
+                        te=toeng(trm)
+                        if not np.isfinite(te).all(): continue
+                nk=so.get('Nickname','') or ''
+                mk='wood' if re.search(r'woodland',nk,re.I) else 'rocks' if re.search(r'rocky',nk,re.I) else None
+                if mk:
+                    xy=te.reshape(-1,3)[:,:2];c0=xy.mean(0);u_,s_,vt_=np.linalg.svd(xy-c0,full_matrices=False);pa=(xy-c0)@vt_[0];pb=(xy-c0)@vt_[1]
+                    ctr=c0+vt_[0]*(pa.max()+pa.min())/2+vt_[1]*(pb.max()+pb.min())/2
+                    T+=circles_for_rect(mk,float(ctr[0]),float(ctr[1]),float(pa.max()-pa.min()),float(pb.max()-pb.min()),math.atan2(vt_[0][1],vt_[0][0]))
+                if re.search(r'tree|oak|bush|grass',nk,re.I): continue
+                ws=CW.walls_from_tris(te,0.4 if usecol else 0.1)
+                if not ws: continue
+                W=np.array(ws);ext=np.array([W[:,[0,2]].max()-W[:,[0,2]].min(),W[:,[1,3]].max()-W[:,[1,3]].min()])
+                if ext.max()<1.0: continue
+                walls+=ws
+            for k,a,col in mp['pieces']:
+                if not k.startswith('va') or k not in CW.SC: continue
+                if AVG.get(k) and AVG[k][1]>AVG[k][0]*1.08 and AVG[k][1]>AVG[k][2]*1.15: continue
+                tr=CW.scen_tris(k);Mx=np.array(a).reshape(3,4);p3=tr.reshape(-1,3)@Mx[:,:3].T+Mx[:,3]
+                te=np.stack([p3[:,0],-p3[:,2],p3[:,1]],1).reshape(-1,3,3);ws=CW.walls_from_tris(te)
+                if not ws: continue
+                W=np.array(ws);ext=np.array([W[:,[0,2]].max()-W[:,[0,2]].min(),W[:,[1,3]].max()-W[:,[1,3]].min()])
+                if ext.max()<1.0: continue
+                walls+=ws
+            for ax_,ay_,bx_,by_,top in CW.merge(walls,tol=0.15,minlen=1.5):
+                if top<0.7: continue
+                T.append(obst('wall' if top>1.2 else 'fence',top,{'x':round(ax_,3),'y':round(ay_,3)},{'x':round(bx_,3),'y':round(by_,3)},True))
         # bosques: agrupar árboles
         used=[False]*len(trees)
         for i,(x0,y0,r0) in enumerate(trees):
