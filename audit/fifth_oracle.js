@@ -349,6 +349,79 @@ function makeWayProbes(){const E=require('../engine/game');const P={Mv:6,F:4,Sh:
     if(!cs&&dist>=1-1e-9)viol('MAKEWAY-EXTRA','ningún amigo podía hacer sitio y retrocedió 1"');
     let moved=0;for(const f of fr){if(hyp(f.pos.x,f.pos.y)>=0&&f.pos0===undefined){}}}}
 if(!process.env.NOPROBES){try{makeWayProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE L: Tumbado en combate [p46] ----------
+function proneProbes(){const E=require('../engine/game');
+  for(let A=1;A<=4;A++)for(const pa of [false,true])for(const pb of [false,true])for(const aWins of [true,false]){
+    const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:9,C:3},a=E.mkModel(1,'good','a',Object.assign({},P,{A:1}),0,0),b=E.mkModel(2,'evil','b',Object.assign({},P,{A}),0,0);
+    a.pos={x:0,y:0};b.pos={x:a.r+b.r,y:0};a.prone=pa;b.prone=pb;
+    const S=E.createGame({seed:1,models:[a,b],decider:(k,c,o)=>o[0]});S.terrain=[];
+    const dice=aWins?[6,...Array(A).fill(1)]:[1,...Array(A).fill(6)];let q=dice.slice();S.rng.d6=()=>q.length?q.shift():1;
+    const ev=[];const em=S.emit;S.emit=(e,r)=>{ev.push(e);return em.call(S,e,r)};
+    E.resolveFight(S,[a,b]);cnt('proneFight');
+    const win=aWins?a:b,los=aWins?b:a,wasP=win===a?pa:pb,losP=los===a?pa:pb;
+    const sets=ev.filter(e=>e.e==='strikeSet'),stand=ev.some(e=>e.e==='standUp'&&e.id===win.id);
+    const sep=hyp(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-a.r-b.r;
+    if(wasP){if(sets.length)viol('PRONE-WIN-STRIKES','el Tumbado que gana no hace Golpes [p46]');if(!stand||win.prone)viol('PRONE-WIN-STAND','el Tumbado que gana debe poder levantarse')}
+    else{const nA=win===a?1:A;const want=losP?2*nA:null;if(!sets.length&&nA>0)viol('PRONE-NOSTRIKE','el ganador en pie no golpeó');const tot=sets.reduce((s,x)=>s+x.n,0);if(want&&tot!==want)viol('PRONE-DOUBLE','contra un Tumbado: '+want+' Golpes (siempre Atrapado), el motor '+tot);if(!losP&&tot!==nA)viol('PRONE-SINGLE','contra uno en pie y libre: '+nA+' Golpes, el motor '+tot)}
+    if(losP&&!los.prone&&!(wasP&&false))viol('PRONE-LOSER-STANDS','el Tumbado que pierde sigue Tumbado tras retroceder [p46]');
+    if(wasP&&losP&&sep<0)viol('PRONE-SEP','ambos Tumbados: el perdedor debe separarse 1"')}}
+if(!process.env.NOPROBES){try{proneProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE M: combate a través de una barrera [p49]: "En medio" y quién retrocede ----------
+function barrierFightProbes(){const E=require('../engine/game');
+  const NEED={fortification:5,wall:4,flimsy:3};
+  for(const kind of ['wall','fortification','flimsy'])for(const attWins of [true,false])for(let itd=1;itd<=6;itd++)for(const A of [1,2,3]){
+    const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:9,C:3},att=E.mkModel(1,'evil','att',Object.assign({},P,{A}),0,0),def=E.mkModel(2,'good','def',Object.assign({},P,{A}),0,0);
+    def.pos={x:def.r+.02,y:0};att.pos={x:-(att.r+.02),y:0.5};att.charged=true;att.chargedAt=def.id;
+    const S=E.createGame({seed:1,models:[att,def],decider:(k,c,o)=>o[0]});S.terrain=[{type:'obstacle',kind,scalable:true,h:.7,a:{x:0,y:-8},b:{x:0,y:8}}];
+    const BR=require('../engine/barrier');if(!BR.defends(S,att,def))continue;
+    const fights=E.buildFights?E.buildFights(S):null;const fg=fights&&fights.find(f=>f.includes(att)&&f.includes(def));if(!fg||!fg.barrier){viol('BARFIGHT-NOBARRIER','el combate no se trató como barrera');continue}
+    // dado de duelo: gana el atacante o el defensor; luego un dado "En medio" por Golpe y 6 para herir
+    const q=[];const A1=A;const first=fg[0]===att?(attWins?6:1):(attWins?1:6);const per=[];
+    // duelRoll tira un dado por Ataque de cada modelo en el orden del combate; ponemos 6/1 por bando
+    for(const m of fg)for(let i=0;i<A;i++)q.push(m===att?(attWins?6:1):(attWins?1:6));
+    for(let i=0;i<A;i++){q.push(itd);if(attWins?itd>=NEED[kind]:true)q.push(6,6,6)}
+    let qq=q.slice();S.rng.d6=()=>qq.length?qq.shift():1;
+    const ev=[];const em=S.emit;S.emit=(e,r)=>{ev.push(e);return em.call(S,e,r)};
+    E.resolveFight(S,fg);cnt('barrierFight');
+    const itw=ev.filter(e=>e.e==='inTheWay');const winner=attWins?att:def,loser=attWins?def:att;
+    if(attWins){if(itw.length!==A)viol('BARFIGHT-ITW-COUNT','ganó el atacante con '+A+' Golpes: esperaba '+A+' pruebas «En medio», el motor '+itw.length);
+      if(itw.some(e=>e.need!==NEED[kind]))viol('BARFIGHT-ITW-NEED',kind+': necesita '+NEED[kind]+'+, el motor '+itw[0].need);
+      if(itw.some(e=>e.pass!==(itd>=NEED[kind])))viol('BARFIGHT-ITW-PASS',kind+' dado '+itd+': debía '+(itd>=NEED[kind]?'pasar':'fallar'));
+      const wounded=ev.filter(e=>e.e==='strikeWounds').length;if(itd<NEED[kind]&&wounded)viol('BARFIGHT-ITW-DAMAGE','el Golpe falló «En medio» y aun así hirió')}
+    else if(itw.length)viol('BARFIGHT-DEF-ITW','el defensor ganó: sus Golpes no hacen «En medio»');
+    // retroceso: si el defensor sobrevive, siempre retrocede el ATACANTE, ganara quien ganara [p49]
+    const dMoved=hyp(def.pos.x-(def.r+.02),def.pos.y),aMoved=hyp(att.pos.x+(att.r+.02),att.pos.y-.5);
+    if(def.alive&&dMoved>1e-6)viol('BARFIGHT-DEF-MOVED','el defensor no retrocede tras un combate de barrera');
+    if(def.alive&&att.alive&&aMoved<1e-6)viol('BARFIGHT-ATT-STAYED','el atacante debe retroceder si el defensor sigue vivo')}}
+if(!process.env.NOPROBES){try{barrierFightProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
+
+// ---------- EJE N: combates múltiples [p48] ----------
+function multiProbes(){const E=require('../engine/game');let rs=SEED*32452843+37;const rnd=()=>(rs=(rs*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  for(let n=0;n<400;n++){const k=2+Math.floor(rnd()*3),A0=1+Math.floor(rnd()*3),loneWins=rnd()<.5;
+    const P={Mv:6,F:4,Sh:3,S:4,D:5,A:1,W:9,C:3},lone=E.mkModel(1,'good','L',Object.assign({},P,{A:A0}),0,0);const foes=[];
+    for(let i=0;i<k;i++){const f=E.mkModel(10+i,'evil','f'+i,Object.assign({},P,{A:1+Math.floor(rnd()*2)}),0,0);const a=.3+i*1.0;f.pos={x:Math.cos(a)*(lone.r+f.r),y:Math.sin(a)*(lone.r+f.r)};foes.push(f)}
+    lone.pos={x:0,y:0};
+    const S=E.createGame({seed:1,models:[lone,...foes],decider:(kk,c,o)=>o[0]});S.terrain=[];
+    const fg=E.buildFights(S).find(f=>f.includes(lone));if(!fg||fg.length!==k+1)continue;
+    // dados del duelo en el orden del combate; sólo cuenta el mejor de cada bando; el bando perdedor saca 6 salvo… ponemos mejor dado 6 al ganador y 1 al otro, con dados bajos extra para el ganador
+    const q=[];for(const m of fg){const A=m.P.A;for(let i=0;i<A;i++){const win=(m===lone)===loneWins;q.push(win?(i===0?6:1):1)}}
+    // Golpes: 1 para fallar siempre (sin muertes)
+    const qq=q.slice();S.rng.d6=()=>qq.length?qq.shift():1;
+    const ev=[];const em=S.emit;S.emit=(e,r)=>{ev.push(e);return em.call(S,e,r)};
+    E.resolveFight(S,fg);cnt('multiFight');
+    const d=ev.find(e=>e.e==='duel');const back=ev.filter(e=>e.e==='backAway').map(e=>e.id);
+    const winnerGood=d&&d.winner==='good';
+    if(!d||winnerGood!==loneWins)viol('MULTI-WINNER','el mejor dado de cada bando decide: ganaba '+(loneWins?'el solitario':'el grupo')+' y el motor dio '+(d&&d.winner));
+    else if(loneWins){const miss=foes.filter(f=>!back.includes(f.id));if(miss.length)viol('MULTI-LONE-WINS-BACK','el solitario gana: todos los enemigos retroceden; no retrocedieron '+miss.length+' de '+k);if(back.includes(lone.id))viol('MULTI-LONE-BACKS','el solitario ganó y retrocedió')}
+    else{if(!back.includes(lone.id))viol('MULTI-GROUP-WINS-BACK','el grupo gana: el solitario retrocede');if(foes.some(f=>back.includes(f.id)))viol('MULTI-WINNER-BACKS','un ganador retrocedió')}
+    const sets=ev.filter(e=>e.e==='strikeSet'||e.e==='strike');
+    const tot=ev.filter(e=>e.e==='strikeSet').reduce((s,x)=>s+x.n,0);
+    const wantAtt=loneWins?A0:foes.reduce((s,f)=>s+f.P.A,0);
+    // un Golpe por Ataque (x2 si el objetivo quedó Atrapado)
+    if(tot<wantAtt||tot>2*wantAtt)viol('MULTI-STRIKES','Golpes totales '+tot+' fuera de ['+wantAtt+', '+2*wantAtt+'] (un Golpe por Ataque; doble si Atrapado)')}}
+if(!process.env.NOPROBES){try{multiProbes()}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,3).join(' | '))}}
 // ---------- partidas en mapas reales ----------
 const rt0=rtf();const armies=rt0.armyLists().map(l=>l.army);const goods=[],evils=[];
 for(const a of armies)for(const sd of['good','evil']){let b=null;try{b=RS.autoBuild(rtf(),sd,a,300,()=>0.4)}catch(e){}if(b&&b.warbands&&b.warbands.length)(sd==='good'?goods:evils).push(a)}

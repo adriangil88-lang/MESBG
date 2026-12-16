@@ -176,3 +176,10 @@ Eje H (a petición del usuario): Tabla de Nadar completa (384 combinaciones de a
 - Ajustes del oráculo (no del motor): el ganador también cuenta como enemigo al retroceder (sin acabar en contacto), destino en el borde del disco de «Alejarse» = ambiguo.
 - Defecto del motor corregido: el rodeo de «Alejarse» desde un punto justo sobre el borde de la zona de control alargaba el camino hasta un 3,6% (polígono de 48 lados; el paso entre vértices llegaba a 0,18"). Ahora 144 lados (≤0,06").
 - Sigue pendiente: golpes tras cruzar barrera con «En medio» (p.49), Tumbado siempre Atrapado (p.46), caída al retroceder por un borde (p.45), combates múltiples (p.48).
+
+### Fase 30 · Ejes L, M, N (Tumbado, barreras en combate, combates múltiples)
+- EJE L (`proneProbes`): Tumbado que gana no golpea y puede levantarse; Tumbado que pierde retrocede Tumbado; contra un Tumbado cada Ataque son 2 Golpes (siempre Atrapado); ambos Tumbados: solo se levanta el ganador [p46]. 0 discrepancias (la mutación «quitar Tumbado=Atrapado» es equivalente: el motor lo aplica también al elegir el número de Golpes).
+- EJE M (`barrierFightProbes`): combate a través de barrera: tabla «En medio» (fortificación 5+, muro 4+, endeble 3+), una prueba por Golpe solo si gana el atacante, un Golpe fallido no hiere, y si el defensor sobrevive retrocede siempre el atacante [p49]. Mutación comprobada (muro 4→3: BARFIGHT-ITW-NEED ×18).
+- EJE N (`multiProbes`): combate múltiple: cuenta solo el mejor dado de cada bando; si gana el solitario retroceden todos; si gana el grupo retrocede el solitario; un Golpe por Ataque (doble si Atrapado) [p48].
+- No aplicable: «caer al retroceder por un borde» [p45]: los mapas no tienen desniveles verticales ni acantilados (el motor es 2D); el único desnivel con regla es la posición elevada, ya cubierta por la caída [p52].
+- Aproximaciones declaradas: las vallas del mod (`fence`, 708 piezas) se tratan como «valla resistente» 4+; no hay datos para distinguir «endeble».
