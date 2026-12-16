@@ -30,3 +30,10 @@ for(const [dA,dB,exp] of [[1,6,'B'],[6,1,'B']]){
  assert.strictEqual(TR.crawl(S3,c,{x:1.0,y:0}),true,'gatear 1" exacto');
  const d=E.mkModel(4,'good','D',P({Mv:6}),0,0,{});const S4=mkS([d]);d.prone=true;d.moveAllow=6;d.moved=0;assert.strictEqual(TR.crawl(S4,d,{x:1.2,y:0}),false,'1,2" no vale')}
 console.log('OK cov_gaps');
+// Moverse y disparar: -1 al Disparo [01-p40] (estaba dentro de un comentario y no se aplicaba)
+{const a=E.mkModel(1,'good','Sh',P({Sh:3}),0,0,{});a.missile='Bow';a.moved=2;const b=E.mkModel(2,'evil','T',P({D:3,W:3}),10,0,{});
+ const S=mkS([a,b]);let i=0;const dd=[3,6,6];S.rng.d6=()=>dd[i++];E.shootT(S,a,b);
+ assert.strictEqual(S.events.find(e=>e.e==='shootRoll').need,4,'tras moverse Sh 3+ pasa a 4+');
+ const c=E.mkModel(3,'good','Sh',P({Sh:3}),0,0,{});c.missile='Bow';c.moved=0;const d=E.mkModel(4,'evil','T',P({D:3,W:3}),10,0,{});
+ const S2=mkS([c,d]);i=0;S2.rng.d6=()=>dd[i++];E.shootT(S2,c,d);assert.strictEqual(S2.events.find(e=>e.e==='shootRoll').need,3)}
+console.log('OK cov_gaps 2');

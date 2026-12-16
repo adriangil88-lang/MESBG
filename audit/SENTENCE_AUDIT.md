@@ -173,3 +173,9 @@ Independiente de los otros tres. Ejes: (A) tabla de Armas de Proyectil leída de
 - FAQ: de 471 elementos, 2 estaban pendientes:
   - FAQ p18 (Contienda de campeones vs Motores de asedio): fallo 48. El despliegue por bandas (`matched.deploy`) no implementaba ni el líder a ≤3" del centro, ni la tirada D6 por banda (1-3 a ≤12" de la línea central) de Contienda [05-p19] y Capturar y controlar [05-p20], ni que los Motores de asedio se despliegan siempre a ≤6" del borde de su controlador [01-p116]. Implementado, con la excepción de la FAQ (el motor del líder va con él). Test en `test/matched.test.js`.
   - FAQ p29 (Asesinato, Veterano de asedio): fallo 49. Solo cuenta como autor de la muerte si cae por el disparo inicial, no por área ni perforación. `siege.battlefieldHit` acredita `killedBy`/`dealtOn` al Veterano.
+
+## Motor de referencia independiente (2026-12-16) — `audit/reference_core.js`
+Reconstruye desde el libro, sin importar código del motor para lo esperado, (a) combates de 1 contra 1, 2 y 4 (duelo, desempate por Lucha y tirada de Prioridad, retroceso, Golpes, Atrapado = dos Golpes por Ataque, heridas) a partir del registro real de dados, y (b) disparo (alcance, mover más de la mitad, Tumbado, Trabado, +1 al impactar si se movió, 6 siempre impacta, herir) con barridos exhaustivos.
+- 4000 combates aleatorios por semilla y 4320 disparos: 0 diferencias tras el arreglo.
+- Fallo 50 [01-p40]: la penalización de moverse y disparar (+1 al valor de Disparo) estaba dentro de un comentario de `shoot1` y nunca se aplicaba. Corregido (test en `cov_gaps.test.js`).
+- Mutación con este oráculo: mueren los mutantes del camino de perfiles simples (duelo, herir, golpes); sobreviven solo los de reglas especiales/Héroes, fuera de su alcance.

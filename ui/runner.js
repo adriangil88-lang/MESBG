@@ -28,6 +28,12 @@ function siegeSetup(S,cfg,forces){const att=cfg.attacker||'evil',def=att==='evil
     if(!ms.length)ms=inf.filter(m=>!used.has(m.id)).sort((a,b)=>Math.abs(a.pos.x-x)-Math.abs(b.pos.x-x)).slice(0,n);ms.forEach(m=>used.add(m.id));return ms};
   const L=[-9,9];S.ladders=[];for(let i=0;i<2;i++){const ms=pick(2,L[i],(sg.ladders||[])[i]);if(!ms.length)continue;const l=FT.newLadder(S,{side:att,h:4,pos:{x:L[i],y:-8}});FT.carryTogether(S,l,ms)}
   const rm=pick(4,0,sg.ram);if(rm.length)FT.addRam(S,rm);S.siegeInfo={attacker:att,defender:def}}
+// Escenografía por defecto de las batallas campales (libro p136: bosques, colinas/rocas, agua, muros y vallas), simétrica y sin azar para que las partidas guardadas se reproduzcan igual
+function defaultTerrain(){const O=(kind,h,a,b)=>({type:'obstacle',kind,scalable:false,h,a,b});
+  return[{type:'difficult',kind:'wood',c:{x:-1,y:12},r:4.5},{type:'difficult',kind:'wood',c:{x:1,y:-12},r:4.5},
+    {type:'difficult',kind:'rocks',c:{x:5,y:2},r:3},{type:'difficult',kind:'rocks',c:{x:-5,y:-2},r:3},
+    {type:'difficult',kind:'water',c:{x:-7,y:-14},r:3},{type:'difficult',kind:'water',c:{x:7,y:14},r:3},
+    O('wall',1.6,{x:-3,y:5},{x:3,y:5}),O('wall',1.6,{x:-3,y:-5},{x:3,y:-5}),O('fence',1,{x:8,y:-7},{x:8,y:-1}),O('fence',1,{x:-8,y:1},{x:-8,y:7})]}
 function build(rt,cfg){
   const forces={};for(const side of['good','evil']){const sp=cfg[side];
     const f=R.assemble(rt,side,sp.army,sp.warbands);if(!f)throw new Error('Ejército no válido: '+sp.army);forces[side]=f;
@@ -49,6 +55,7 @@ function build(rt,cfg){
     for(const side of['good','evil']){const h=models.find(m=>m.side===side&&m.hero);if(h)h.leader=true}
     if(SCm&&SCm.setup)SCm.setup(S)}
   if(cfg.scenario==='asedio'){S.__FT=rt.E.FT;siegeSetup(S,cfg,forces)}
+  if(cfg.terreno!==false&&cfg.scenario!=='asedio'&&!(S.terrain&&S.terrain.length))S.terrain=defaultTerrain();
   S.__forces=forces;return S}
 // Devuelve {S, pending|null, winner|null}
 function run(rt,cfg){const S=build(rt,cfg);

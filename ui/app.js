@@ -310,7 +310,7 @@ function menu(){let p;p=popup({title:'Menú',body:'',foot:[],pos:'top'});const b
   const add=(t,fn,cls)=>{const b=document.createElement('button');b.className='opt '+(cls||'');b.textContent=t;b.onclick=()=>{p.close();fn()};bd.appendChild(b)};
   add('Informe completo',()=>showReport(cur?cur.S.events:[],'Informe completo'));add('Deshacer última decisión',undo);add('Encuadrar tablero',fit);
   add('Abandonar y volver a la portada',()=>{LS('mesbg_save',JSON.stringify(cfg));toMenu();$('bCont').style.display='';$('bCont').onclick=()=>{startGame(true)}});
-  const f=document.createElement('div');f.className='sub';f.textContent='Versión '+BUILD;bd.appendChild(f)}
+  const f=document.createElement('div');f.className='sub';f.textContent='Versión '+BUILD;bd.appendChild(f);const g=document.createElement('div');g.className='sub';g.textContent='Miniaturas 3D: '+(typeof MINI==='undefined'?'—':MINI.ready?'cargadas ('+MINI.tpl.size+' modelos en uso)':MINI.fail?'ERROR '+(MINI.err||''):'cargando…')+(MINI&&MINI.err&&MINI.ready?' · aviso: '+MINI.err:'');bd.appendChild(g)}
 $('bUndo').onclick=undo;$('bMenu').onclick=menu;$('bLog').onclick=()=>showReport(cur?cur.S.events:[],'Informe completo');
 resize();
 // ====== Actualización automática (GitHub Pages + service worker) ======

@@ -1145,7 +1145,8 @@ function shoot1(S,m,t){
   // [01-p40] a un modelo trabado solo disparan los Malvados
   const tEng=engagedWith(S,t);
   if(!dragonShot&&tEng.length&&m.side==='good'&&!m.sureShot)return{ok:false,why:'Buenos no disparan a combate [01-p40]'};
-  let need=m.P.Sh;if(m.sr&&m.sr['Final Count, 42']){const g=rivalPair(S,m,/^Gimli son of Gloin/i);if(g&&killsOf(S,m)<killsOf(S,g))need=Math.max(2,need-1)}   // Final Count, 42 [02-p17]: con menos bajas que Gimli, Disparo mejorado en 1if(m.moved>0&&!m._tc&&!ABL.noMovePenalty(S,m))need+=1; // [01-p40] moverse empeora 1
+  let need=m.P.Sh;if(m.sr&&m.sr['Final Count, 42']){const g=rivalPair(S,m,/^Gimli son of Gloin/i);if(g&&killsOf(S,m)<killsOf(S,g))need=Math.max(2,need-1)}   // Final Count, 42 [02-p17]: con menos bajas que Gimli, Disparo mejorado en 1
+  if(m.moved>0&&!m._tc&&!ABL.noMovePenalty(S,m))need+=1; // [01-p40] moverse empeora 1
   if(dragonShot)need+=1;   // -1 al impactar, acumulable
   need=Math.min(6,need);if(t.sr&&t.sr['Cloud of Birds'])need=6;
   if(S.pall&&S.pall.turn===S.turn){const sl=S.models.find(x=>x.id===S.pall.id&&x.alive);if(sl&&sl.side===t.side&&(sl===t||G.gap(sl,t)<=6+1e-9))need=6}   // Pall of Darkness: solo se impacta con 6 hasta la fase Final

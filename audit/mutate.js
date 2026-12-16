@@ -13,14 +13,14 @@ for(const [a,b] of swaps){let i=-1;while((i=orig.indexOf(a,i+1))>=0){
   if(a==='>'&&(orig[i-1]==='='||orig[i-1]==='-'||orig[i+1]==='='))continue;
   if(a==='<'&&(orig[i+1]==='='||orig[i+1]==='<'||orig[i-1]==='<'))continue;
   if(a==='>='&&orig[i-1]==='>')continue;
-  sites.push({i,a,b})}}
+  if(process.env.LINES){const[a0,b0]=process.env.LINES.split('-').map(Number);const ln=orig.slice(0,i).split('\n').length;if(ln<a0||ln>b0)continue}sites.push({i,a,b})}}
 const pick=[];while(pick.length<Math.min(N,sites.length)){const k=Math.floor(rnd()*sites.length);pick.push(sites.splice(k,1)[0])}
 const tests=fs.readdirSync(path.join(__dirname,'..','test')).filter(x=>/\.test\.js$/.test(x)&&!/oracle2/.test(x));
 let killed=0;const surv=[];
 try{for(const m of pick){
   fs.writeFileSync(file,orig.slice(0,m.i)+m.b+orig.slice(m.i+m.a.length));
   let dead=false;
-  for(const t of tests){const r=cp.spawnSync('node',['test/'+t],{cwd:path.join(__dirname,'..'),timeout:60000});if(r.status!==0){dead=true;break}}
+  if(process.env.CMD){const r=cp.spawnSync('sh',['-c',process.env.CMD],{cwd:path.join(__dirname,'..'),timeout:120000});dead=r.status!==0}else for(const t of tests){const r=cp.spawnSync('node',['test/'+t],{cwd:path.join(__dirname,'..'),timeout:60000});if(r.status!==0){dead=true;break}}
   if(dead)killed++;else{const ln=orig.slice(0,m.i).split('\n').length;surv.push(`${f}:${ln} ${m.a}→${m.b}  ${orig.split('\n')[ln-1].trim().slice(0,110)}`)}
 }}finally{fs.writeFileSync(file,orig)}
 console.log(`mutantes ${pick.length} muertos ${killed} supervivientes ${surv.length}`);surv.forEach(x=>console.log(x));
