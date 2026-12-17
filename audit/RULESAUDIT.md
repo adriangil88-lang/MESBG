@@ -216,3 +216,10 @@ No cubierto: Combate Heroico (mover/volver a cargar), Desafío Heroico, Canaliza
 - Verificado sin defecto: Rango Heroico (mismo o superior), D3 Might al matar (puede superar el nivel inicial), Desafío rechazado.
 - Oráculo: EJE K `challengeProbes`. Mutaciones detectadas: quitar el filtro de carga, quitar el aislamiento del duelo, D3→D6.
 - Pendiente de cubrir: Combate Heroico (nuevo movimiento tras matar), Conmigo!/Movimiento Heroico cancelado al ser cargado, Loose!, Channelling.
+
+## Fase 35 — Acciones Heroicas restantes (cierre de «Cúbrelo»)
+- Hallazgo real 3: «Si un Héroe declara un Movimiento Heroico pero es Cargado antes de poder realizarlo, se cancela y el Might gastado se pierde» [01-p70] no estaba implementado (el Héroe cargado seguía moviendo a sus amigos con ¡Conmigo!). Añadida la marca «cargado este turno» y la cancelación; aviso en el registro de la interfaz.
+- Hallazgo real 4: con ¡Disparad! el Héroe «no necesita disparar primero» [01-p70]; el motor lo forzaba. Ahora se pregunta el orden al jugador (`looseOrder`, popup).
+- Verificado sin defecto: Combate Heroico (se resuelve primero; si mueren todos los enemigos, el Héroe y sus amigos del mismo Combate mueven otra vez, incluida carga, y luchan después; solo si tiene éxito; una vez por modelo), ¡Conmigo! (rango de 6" desde el punto de partida y final a 6" del Héroe, quien no mueve renuncia), ¡Disparad! (amigos a 6" disparan; fuera de rango no), Canalización Heroica (disponibilidad con Will y Poderes; Renew canalizado D3 frente a 1; gasta 1 Might).
+- Oráculo: EJES L (Combate Heroico), M (Mov. Heroico cancelado y ¡Conmigo!), N (¡Disparad!), O (Canalización). Mutaciones detectadas: Combate Heroico a todos los amigos / sin condición de éxito, cancelación por carga, ¡Conmigo! a todo amigo, Renew canalizado. Mutante equivalente: `shotDone` del seguidor (el motor ya lo marca al salir del bucle).
+- Sin verificar: efecto Canalizado de cada uno de los ~20 Poderes (solo Renew sondeado); sería un oráculo de magia aparte. Libros 13-18: no cubiertos por este oráculo.

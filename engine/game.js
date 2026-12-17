@@ -432,6 +432,7 @@ function runHeroicMoves(S,decl){
   // [06-p39] Movimiento y Marcha a 6" entre sí: mueve primero el del Movimiento Heroico (sin el bono de Marcha: la Marcha aún no ha llamado ¡A paso ligero!)
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const a=list[i],b=list[j];if(a.act==='march'&&b.act==='move'&&a.hero.side===b.hero.side&&near6(S,a.hero,b.hero)){list[i]=b;list[j]=a}}
   for(const d of list){const h=d.hero;if(!h.alive||d.cancel)continue;
+    if(d.act==='move'&&h.chargedTurn===S.turn){d.cancel=true;d.done=true;S.emit({e:'heroicCancelled',id:h.id,charged:true},'01-p70');continue}   // [01-p70] «Si un Héroe declara un Movimiento Heroico pero es Cargado antes de poder realizarlo, se cancela y el punto de Might gastado se pierde»
     if(d.act==='resolve'){ // [01-p71] efecto inmediato; el Héroe no puede mover este turno
       for(const x of [h,...followersOf(S,h)])x.resistBonus=(x.resistBonus||0)+1;h.moveForgone=true;S.emit({e:'heroicResolve',id:h.id},'01-p71');continue}
     if(!brokenTestModel(S,h))continue;   // [01-p55/p70] el Héroe prueba Valor al comienzo de su movimiento; si huye, su Movimiento Heroico se cancela
@@ -647,7 +648,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
         if(r1.ok){m._tc=true;const r2=shoot(S,m,t);m._tc=false;m.shotDone=true;S.emit({e:'throwOnCharge',id:m.id,target:t.id,ok:r2.ok},'01-p89');
           if(t.alive&&m.alive)tryMove(S,m,a.dest,{chargeTarget:t});   // si muere el objetivo, el cargador puede acabar donde quiera [01-p89]: se queda
           return}}}
-    tryMove(S,m,a.dest,{chargeTarget:a.target});return}
+    tryMove(S,m,a.dest,{chargeTarget:a.target});if(t&&t.alive&&m.alive&&G.touching(m,t))t.chargedTurn=S.turn;return}   // [01-p70] «cargado antes de poder realizarlo»: se anota para el Movimiento Heroico
   {const r=tryMove(S,m,a.dest);if(r&&r.ok===false)S.emit({e:'moveDenied',id:m.id,why:r.why||'movimiento no permitido'},'01-p24')}}
 // ---- Valor ---- [01-p54..56]
 
@@ -1264,7 +1265,11 @@ function shootPhase(S){S.phase='shoot';syncPass(S);ABL.combatSynergy(S);
   // [01-p70] Disparo Heroico: antes que los demás; "¡Disparad!" 6" amigos disparan con él; el que no dispara ya no podrá
   const hs=decl.filter(d=>d.act==='shoot').sort((a,b)=>(a.hero.side===S.priority?0:1)-(b.hero.side===S.priority?0:1));
   for(const d of hs){const h=d.hero;const fol=d.call?followersOf(S,h):[];
-    h.hsNow=true;shootOne(h);h.hsNow=false;for(const f of fol){f.hsNow=true;shootOne(f);f.hsNow=false;f.shotDone=true}h.shotDone=true}
+    // [01-p70] «No necesita disparar primero»: con ¡Disparad! el jugador elige si dispara antes el Héroe o sus amigos
+    const heroFirst=fol.length&&!h.shotDone?S.decide('looseOrder',{hero:h,S},[true,false]):true;
+    if(heroFirst){h.hsNow=true;shootOne(h);h.hsNow=false}
+    for(const f of fol){f.hsNow=true;shootOne(f);f.hsNow=false;f.shotDone=true}
+    if(!heroFirst){h.hsNow=true;shootOne(h);h.hsNow=false}h.shotDone=true}
   for(const side of [S.priority,other(S.priority)]){
     const shooters=alive(S,side).filter(m=>canShoot(S,m));
     for(const m of shooters)shootOne(m)

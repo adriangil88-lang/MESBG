@@ -244,7 +244,113 @@ function challengeProbes(){
      if(oc.some(x=>x.kind==='charge'&&x.target===a))viol('CH-OTHERCHARGE','un tercero puede cargar al duelista [p74]')}}
 }
 
-fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();gameAudit();
+// ================= EJE L: Combate Heroico [01-p69/p70, 06-p39] =================
+function heroicCombatProbes(){
+  for(const win of [true,false])for(const withFriend of [false,true]){
+    const H=mkHero(1,'good',{F:6,S:8,A:3,W:4,Mv:6},['Heroic Combat']),E1=mkHero(2,'evil',{F:3,S:3,W:1,D:3}),X=mkHero(3,'evil',{F:3,S:3,W:3,D:3}),P=mkHero(4,'good',{F:4,S:4,W:1}),Q=mkHero(5,'evil',{F:4,S:4,W:1}),W=mkHero(6,'good',{F:5,S:5,A:2,W:2,Mv:6});
+    for(const x of [E1,X,P,Q,W])x.hero=false;
+    H.pos={x:0,y:0};E1.pos={x:H.r+E1.r,y:0};X.pos={x:5,y:0};P.pos={x:30,y:0};Q.pos={x:30+P.r+Q.r,y:0};W.pos={x:H.r+E1.r,y:E1.r+W.r};
+    const models=[H,E1,X,P,Q].concat(withFriend?[W]:[]);
+    const mv=[];const S=world(models,(k,c,o)=>{
+      if(k==='heroicDeclare')return o.find(z=>z&&z.act==='combat'&&z.hero===H)||null;
+      if(k==='moveAction'){mv.push({id:c.model.id,heroic:c.heroic,n:o.length,alive:H.alive});if(c.heroic==='combat'&&c.model===H){const ch=o.find(z=>z.kind==='charge'&&z.target===X);if(ch)return ch}return o[0]}
+      if(k==='fightOrder')return o[o.length-1];return o[0]},'good');
+    S.rng.d6=()=>win?(E1.alive?6:1):1;
+    const duels=[];const em=S.emit;S.emit=(e,x)=>{S.ev.push(e);if(e.e==='duel')duels.push(e.fight.map(z=>z[0]));return em.call(S,e,x)};
+    try{E.fightPhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('heroicCombat');
+    const hc=mv.filter(m=>m.heroic==='combat');
+    if(!duels.length||!duels[0].includes(H.id))viol('HC-FIRST','el Combate Heroico no se resolvió primero (primer duelo: '+JSON.stringify(duels[0])+') [p69]');
+    if(win){
+      if(!E1.alive&&!hc.some(m=>m.id===H.id))viol('HC-NOMOVE','el Héroe mató a todos sus enemigos y no se le ofrece mover otra vez [p70]');
+      if(withFriend&&!E1.alive&&!hc.some(m=>m.id===W.id))viol('HC-NOMOVE-FRIEND','el amigo en el mismo Combate no puede mover tras el Combate Heroico [p70]');
+      if(hc.filter(m=>m.id===H.id).length>1)viol('HC-TWICE','el Héroe mueve dos veces por un mismo Combate Heroico');
+      if(!E1.alive&&H.alive&&G_dist(H,X)<=H.r+X.r+0.05&&!duels.some(d=>d.includes(H.id)&&d.includes(X.id)))viol('HC-NOREFIGHT','el Héroe cargó tras el Combate Heroico y no luchó después en el orden normal [p69]');
+      if(!E1.alive&&!duels.some(d=>d.includes(H.id)&&d.includes(X.id))&&!hc.length)viol('HC-NOCHARGE','sin carga tras el Combate Heroico')}
+    else if(hc.length)viol('HC-MOVE-FAIL','el Combate Heroico no tuvo éxito (el enemigo sigue vivo o el Héroe murió) y aun así se ofreció mover [p70, 06-p39]')
+  }
+}
+const G_dist=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y);
+
+// ================= EJE M: Movimiento Heroico cancelado al ser cargado y ¡Conmigo! [01-p70] =================
+function heroicMoveProbes(){
+  const gp=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-a.r-b.r;
+  for(const charge of [true,false]){
+    const Gd=mkHero(1,'good',{F:5,S:4,W:3,Mv:6},['Heroic Move']),Ev=mkHero(2,'evil',{F:4,S:4,W:3,Mv:6},['Heroic Move']),F=mkHero(3,'evil',{F:3,S:3,W:1,Mv:6}),Far=mkHero(4,'evil',{F:3,S:3,W:1,Mv:6});
+    F.hero=false;Far.hero=false;Gd.pos={x:0,y:0};Ev.pos={x:5,y:0};F.pos={x:9,y:0};Far.pos={x:15,y:0};Ev.might=3;Gd.might=3;
+    const mvs=[];const S=world([Gd,Ev,F,Far],(k,c,o)=>{
+      if(k==='moveAction'){mvs.push({id:c.model.id,heroic:c.heroic,o:o.slice(),evPos:{...Ev.pos}});
+        if(c.model===Gd&&charge){const ch=o.find(z=>z.kind==='charge'&&z.target===Ev);if(ch)return ch}
+        if(c.model===F){const m=o.filter(z=>z.kind==='move'&&z.dest);return m.length?m[0]:o[0]}
+        return o[0]}
+      return o[0]},'good');S.dice=[6];S.phase='move';S.turn=1;
+    for(const x of S.models){x.moved=0;x.moveAllow=x.P.Mv}
+    const ev=[];const em=S.emit;S.emit=(e,x)=>{ev.push(e);return em.call(S,e,x)};
+    try{E.runHeroicMovesT(S,[{hero:Gd,act:'move',call:false},{hero:Ev,act:'move',call:true}])}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('heroicMove');
+    const engaged=Gd.alive&&Ev.alive&&gp(Gd,Ev)<=0.03;
+    const cancelled=ev.some(e=>e.e==='heroicCancelled'&&e.id===Ev.id),fMoved=mvs.some(m=>m.id===F.id);
+    if(charge){
+      if(!engaged)viol('ORACLE-SETUP','la carga previa no trabó a los Héroes (preparación)');
+      else{if(!cancelled)viol('HM-NOCANCEL','el Héroe cargado antes de su Movimiento Heroico no lo ve cancelado [p70]');
+           if(fMoved)viol('HM-CANCEL-FOLLOW','tras cancelarse el Movimiento Heroico los amigos siguen moviendo con ¡Conmigo! [p70]')}}
+    else{
+      if(cancelled)viol('HM-FALSECANCEL','Movimiento Heroico cancelado sin que el Héroe haya sido cargado');
+      if(!fMoved)viol('HM-NOFOLLOW','¡Conmigo!: el amigo a 6" del punto de partida no puede mover');
+      for(const m of mvs.filter(m=>m.id===F.id))for(const o of m.o)if(o.dest&&o.kind==='move'&&gp({pos:o.dest,r:F.r},Ev)>6+0.02)viol('HM-WITHME-RANGE','¡Conmigo!: se ofrece mover a un destino a más de 6" del Héroe ('+gp({pos:o.dest,r:F.r},Ev).toFixed(2)+'") [p70]');
+      if(mvs.some(m=>m.id===Far.id))viol('HM-WITHME-FAR','¡Conmigo!: se ofrece mover a un modelo a más de 6" del punto de partida del Héroe [p70]');
+      if(!Far.moveForgone&&Far.moved===0&&false)viol('HM-FORGONE','')}}
+  // los que no mueven con ¡Conmigo! renuncian a su movimiento [p70]
+  {const Ev=mkHero(2,'evil',{F:4,S:4,W:3,Mv:6},['Heroic Move']),F=mkHero(3,'evil',{F:3,S:3,W:1,Mv:6});F.hero=false;Ev.pos={x:0,y:0};F.pos={x:3,y:0};
+   const S=world([Ev,F],(k,c,o)=>o[0],'evil');S.phase='move';S.turn=1;for(const x of S.models){x.moved=0;x.moveAllow=x.P.Mv}
+   S.decide=((d)=>(k,c,o)=>k==='moveAction'&&c.model===F?o.find(z=>z.kind==='stay'):d(k,c,o))(S.decide.bind(S));
+   try{E.runHeroicMovesT(S,[{hero:Ev,act:'move',call:true}])}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('withMeForgo');
+   if(!F.moveForgone)viol('HM-FORGO','¡Conmigo!: el amigo que decide no mover no renuncia a su movimiento [p70]')}
+}
+
+// ================= EJE N: Disparo Heroico y ¡Disparad! [01-p70] =================
+function looseProbes(){
+  for(const order of [true,false])for(const near of [true,false]){
+    const H=mkHero(1,'good',{},['Heroic Shoot']),A=mkHero(2,'good',{Sh:3}),B=mkHero(3,'good',{Sh:3}),T=mkHero(4,'evil',{W:20,D:1});
+    A.hero=B.hero=T.hero=false;H.pos={x:0,y:0};A.pos={x:3,y:-3};B.pos={x:near?5:12,y:3};T.pos={x:15,y:0};A.missile=B.missile='Bow';  // H sin arco
+    let asked=false,bSkipped=false;const shots=[];const S=world([H,A,B,T],(k,c,o)=>{
+      if(k==='heroicDeclare')return o.find(z=>z&&z.hero===H&&z.act==='shoot'&&!!z.call)||null;
+      if(k==='looseOrder'){asked=true;return order}
+      if(k==='shootTarget'){if(near&&c.model===B&&!bSkipped){bSkipped=true;return null}const t=o.find(z=>z===T);return t||null}
+      return o[0]},'good');
+    const em=S.emit;S.emit=(e,x)=>{if(e.e==='shootRoll')shots.push(e);return em.call(S,e,x)};
+    try{E.shootPhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('loose');
+    const who=S.ev.filter(e=>e.e==='shootRoll').map(e=>e.id);
+    if(!S.ev.some(e=>e.e==='heroic'&&e.act==='shoot'))viol('LOOSE-NODECL','no se declaró el Disparo Heroico con ¡Disparad!')
+    else{
+      if(!who.includes(A.id))viol('LOOSE-NOSHOOT','amigo a 6" del Héroe no dispara con ¡Disparad! [p70]');
+      if(near&&B.shotDone!==true&&!who.includes(B.id))viol('LOOSE-NOSHOOT-B','amigo a 6" (5") no dispara con ¡Disparad!');
+      // quien está a más de 6" no puede disparar con ¡Disparad! (pero sí dispara después en la fase normal); y el que no dispara con él no podrá luego [p70]
+      const firstShots=who.slice(0,near?2:1);
+      if(!near&&firstShots.includes(B.id))viol('LOOSE-RANGE','¡Disparad!: dispara con el Héroe un amigo a más de 6" [p70]');
+      if(!asked)viol('LOOSE-ORDER','¡Disparad!: el Héroe «no necesita disparar primero» y no se pregunta el orden [p70]');
+      if(near&&bSkipped&&who.includes(B.id))viol('LOOSE-SKIPPED-LATER','el amigo que no disparó con ¡Disparad! dispara después en la misma fase [p70]');
+      if(who.filter(i=>i===A.id).length>1)viol('LOOSE-TWICE','el amigo dispara dos veces en la misma fase')}
+  }
+}
+
+// ================= EJE O: Canalización Heroica [01-p72, Renew p96-99] =================
+function channelProbes(){
+  const mk=(will,pw)=>{const h=mkHero(1,'good',{W:3},['Heroic Channelling']);h.will=will;h.powers=pw?[{name:'Renew',cast:2,range:12}]:[];const f=mkHero(2,'good',{W:5});f.hero=false;f.pos={x:3,y:0};f.wounds=1;const foe=mkHero(3,'evil');foe.hero=false;foe.pos={x:30,y:0};return {h,f,foe}};
+  for(const chan of [false,true])for(let d=2;d<=6;d++){
+    const {h,f,foe}=mk(3,true);let offered=false;
+    const S=world([h,f,foe],(k,c,o)=>{if(k==='heroicDeclare'){if(o.some(z=>z&&z.hero===h&&z.act==='channelling'))offered=true;return chan?o.find(z=>z&&z.act==='channelling')||null:null}
+      if(k==='castPower')return o.find(z=>z&&z.pw&&z.pw.name==='Renew')||o[0];return o[0]},'good');
+    S.rng.d6=()=>d;const m0=h.might;try{E.movePhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('channel');
+    const gain=f.wounds-1,want=chan?Math.ceil(d/2):1;
+    if(!offered)viol('CHAN-NOTOFFERED','Canalización Heroica no se ofrece a un Héroe con Will y Poderes [p72]');
+    else if(gain!==want)viol('CHAN-RENEW','Renew '+(chan?'Canalizado':'normal')+' con dado '+d+': cura '+gain+' y debía curar '+want+' [p72, p96-99]');
+    if(chan&&h.might!==m0-1)viol('CHAN-MIGHT','Canalización Heroica no gasta exactamente 1 Might ('+(m0-h.might)+')')}
+  for(const [will,pw] of [[0,true],[3,false]]){const {h,f,foe}=mk(will,pw);let offered=false;
+    const S=world([h,f,foe],(k,c,o)=>{if(k==='heroicDeclare'&&o.some(z=>z&&z.hero===h&&z.act==='channelling'))offered=true;return o[0]},'good');
+    try{E.movePhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('channelAvail');
+    if(offered)viol('CHAN-AVAIL','Canalización Heroica ofrecida a un Héroe sin '+(will?'Poderes':'Will')+' [p72]')}
+}
+
+fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();heroicCombatProbes();heroicMoveProbes();looseProbes();channelProbes();gameAudit();
 console.log('cobertura:',Object.entries(CNT).map(([k,v])=>k+'='+v).join(' '));
 let tot=0;for(const[k,v]of Object.entries(VIOL)){tot+=v.n;console.log('VIOLACIÓN',k,'x'+v.n,'\n   '+v.ex.join('\n   '))}
 console.log('violaciones totales:',tot);process.exit(tot?1:0);
