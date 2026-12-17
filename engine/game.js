@@ -423,9 +423,10 @@ function runHeroicMoves(S,decl){
   const sides=[...new Set(list.map(d=>d.hero.side))];
   let first=S.priority;
   if(sides.length>1){const r=S.rng.d6();
-    // Know All Paths [doc15-p95]: Prioridad gana con 4+ -> 3+; el otro bando gana con 1-3 -> 1-4 (si ambos lo tienen se anulan)
-    const kp=AB.knowAllPaths(S,S.priority),ko=AB.knowAllPaths(S,other(S.priority));let need=4;if(kp&&!ko)need=3;else if(ko&&!kp)need=5;
-    first=r>=need?S.priority:other(S.priority); // [01-p69] la Prioridad tira D6 para ver cuál va primero (4+ = Prioridad: criterio del motor, el libro no da el umbral)
+    // [01-p69] «El jugador con Prioridad tira un D6: 1-3 actúa primero el Malvado; 4-6, el Bueno.»
+    // Know All Paths [doc15-p91]: quien normalmente gana con 4+ gana con 3+; quien gana con 1-3 gana con 1-4 (si ambos lo tienen se anulan)
+    const kg=AB.knowAllPaths(S,'good'),ke=AB.knowAllPaths(S,'evil');let need=4;if(kg&&!ke)need=3;else if(ke&&!kg)need=5;
+    first=r>=need?'good':'evil';
     S.emit({e:'heroicOrder',dice:r,first,need},'01-p69')}
   list.sort((a,b)=>(a.hero.side===first?0:1)-(b.hero.side===first?0:1));
   // [06-p39] Movimiento y Marcha a 6" entre sí: mueve primero el del Movimiento Heroico (sin el bono de Marcha: la Marcha aún no ha llamado ¡A paso ligero!)
@@ -1632,7 +1633,7 @@ function fightPhaseX(S){SG.startFight(S);
   // [01-p70] Combate Heroico: su Combate se resuelve primero
   const hcFirst=new Map();{const hcs=decl.filter(d=>d.act==='combat');for(const d of hcs){const f=fights.find(f=>f.includes(d.hero));if(!f||hcFirst.has(f))continue;
       const sides=new Set(hcs.filter(x=>f.includes(x.hero)).map(x=>x.hero.side));
-      if(sides.size>1){let g,e;do{g=S.rng.d6();e=S.rng.d6()}while(g===e);S.emit({e:'hcRollOff',good:g,evil:e},'01-p69');hcFirst.set(f,g>e?'good':'evil')}else hcFirst.set(f,[...sides][0])}}   // [06-p38] dos Combates Heroicos opuestos: tirada, gana el mayor
+      if(sides.size>1){const r=S.rng.d6();S.emit({e:'hcRollOff',dice:r,first:r>=4?'good':'evil'},'01-p69');hcFirst.set(f,r>=4?'good':'evil')}else hcFirst.set(f,[...sides][0])}}   // [06-p38] dos Combates Heroicos opuestos: tirada, gana el mayor
   for(const d of decl.filter(d=>d.act==='combat').sort((a,b)=>{const fa=fights.find(f=>f.includes(a.hero)),fb=fights.find(f=>f.includes(b.hero));const pa=(hcFirst.get(fa)||a.hero.side)===a.hero.side?0:1,pb=(hcFirst.get(fb)||b.hero.side)===b.hero.side?0:1;return pa-pb||((a.hero.side===S.priority?0:1)-(b.hero.side===S.priority?0:1))})){
     const h=d.hero;const f=fights.find(f=>f.includes(h));if(!f||done.has(f)||!h.alive)continue;
     done.add(f);resolveFight(S,f);mark(f);

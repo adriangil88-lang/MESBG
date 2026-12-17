@@ -113,8 +113,9 @@ const game=(ms,dec)=>{const S=E.createGame({seed:1,models:ms,decider:dec||((k,c,
 {const AB=E.AB;const a=E.mkModel(1,'good','Theoden, King of Rohan',P({}),0,0,{hero:true,army:'Paths of the Druadan'}),b=E.mkModel(2,'evil','Orc Captain',P({}),20,0,{hero:true});
  const S=game([a,b]);assert(!AB.knowAllPaths(S,'good'));AB.activate(S,'good','Paths of the Druadan',['knowAllPaths'],true);assert(AB.knowAllPaths(S,'good')&&!AB.knowAllPaths(S,'evil'));
  const order=(S,r)=>{S.priority='evil';S.rng.d6=()=>r;let o=null;const em=S.emit;S.emit=(e,x)=>{if(e.e==='heroicOrder')o=e;return em.call(S,e,x)};E.runHeroicMovesT(S,[{hero:a,act:'resolve'},{hero:b,act:'resolve'}]);S.emit=em;return o};
- let o=order(S,3);assert.strictEqual(o.need,5);assert.strictEqual(o.first,'good');   // la Prioridad (malvados) ya no gana con 4
- o=order(S,5);assert.strictEqual(o.first,'evil');
+ let o=order(S,3);assert.strictEqual(o.need,3);assert.strictEqual(o.first,'good');   // [01-p69] el Bueno gana con 4-6; con Know All Paths, con 3-6 (da igual quién tenga Prioridad)
+ o=order(S,2);assert.strictEqual(o.first,'evil');
+ {const S3=game([a,b]);S3.priority='evil';S3.rng.d6=()=>4;let o3=null;const em3=S3.emit;S3.emit=(e,x)=>{if(e.e==='heroicOrder')o3=e;return em3.call(S3,e,x)};E.runHeroicMovesT(S3,[{hero:a,act:'resolve'},{hero:b,act:'resolve'}]);assert.strictEqual(o3.first,'good')}
  const S2=game([a,b]);S2.priority='good';AB.activate(S2,'good','Paths of the Druadan',['knowAllPaths'],true);S2.rng.d6=()=>3;let o2=null;const em=S2.emit;S2.emit=(e,x)=>{if(e.e==='heroicOrder')o2=e;return em.call(S2,e,x)};E.runHeroicMovesT(S2,[{hero:a,act:'resolve'},{hero:b,act:'resolve'}]);assert.strictEqual(o2.need,3);assert.strictEqual(o2.first,'good')}
 // Master of Reserves (Guritz) [doc14-p90]
 {const g=E.mkModel(1,'evil','Guritz, Master of Reserves',P({}),0,0,{hero:true,sr:{'Master of Reserves':true}}),c=mk(2,'evil',3,{},{hero:true});

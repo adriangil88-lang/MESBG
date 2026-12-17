@@ -204,3 +204,8 @@ Distinto de los cinco anteriores: fuerza los dados del motor en escenarios míni
 Mutaciones comprobadas: Destino 3+, Valor 9+, tope del Golpe Heroico 11, D3+1, orden de declaración, Resolución +2, ¡Apuntad! a todos, Defensa Heroica 6/x−1 y sin Defensa Heroica. Mutante equivalente: tope de 6 de la puja (el motor ya lo recorta al comparar).
 Nota de método: la primera versión de la Defensa Heroica era vacua (el Héroe ganaba el Duelo) y se corrigió con dados forzados que le hacen perder; se comprobó con mutación.
 No cubierto: Combate Heroico (mover/volver a cargar), Desafío Heroico, Canalización Heroica, Gritar «¡Soltad!», escenarios de libros 13–18.
+
+## Fase 33 — Sexto oráculo, cobertura ampliada (orden de Acciones Heroicas)
+- Hallazgo real: el orden de resolución con Acciones Heroicas de ambos bandos usaba un criterio propio (umbral 4+ del bando con Prioridad). El libro [01-p69] dice: el jugador con Prioridad tira un D6, 1-3 empieza el Malvado, 4-6 el Bueno. Know All Paths [doc15-p91]: el Bueno gana con 3+ / el Malvado con 1-4 (se anulan si ambos). Corregido en `runHeroicMoves`.
+- Hallazgo real: dos Combates Heroicos opuestos en el mismo Combate se decidían con dos dados que se repetían en empate; el libro [01-p69] usa el mismo D6 (1-3 Malvado, 4-6 Bueno). Corregido (`hcRollOff`).
+- Oráculo: EJE J `orderRollProbes` (48 + 12 casos). Mutación (umbral 4→5 del Combate Heroico) detectada.

@@ -195,7 +195,23 @@ function gameAudit(){
       }catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}};
     try{RN.run(rt,cfg);cnt('games')}catch(x){viol('CRASH',ga+' vs '+ea+': '+String(x.stack||x).split('\n').slice(0,3).join(' | '))}}}
 
-fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();gameAudit();
+// ================= EJE J: quién resuelve primero sus Acciones Heroicas [p69] =================
+function orderRollProbes(){const AB=E.AB;
+  for(const pri of ['good','evil'])for(const kg of [false,true])for(const ke of [false,true])for(let r=1;r<=6;r++){
+    const a=mkHero(1,'good'),b=mkHero(2,'evil');a.army=b.army='Paths of the Druadan';a.pos={x:0,y:0};b.pos={x:30,y:0};
+    const S=world([a,b],(k,c,o)=>o[0],pri);S.dice=[r];if(kg)AB.activate(S,'good','Paths of the Druadan',['knowAllPaths'],true);if(ke)AB.activate(S,'evil','Paths of the Druadan',['knowAllPaths'],true);
+    let o=null;const em=S.emit;S.emit=(e,x)=>{if(e.e==='heroicOrder')o=e;return em.call(S,e,x)};E.runHeroicMovesT(S,[{hero:a,act:'resolve'},{hero:b,act:'resolve'}]);cnt('orderRoll');
+    // texto: el jugador con Prioridad tira un D6: 1-3 empieza el Malvado, 4-6 el Bueno. Know All Paths [doc15-p91]: Bueno 3+ / Malvado 1-4 (si ambos, se anulan)
+    const goodMin=(kg&&!ke)?3:(ke&&!kg)?5:4,want=r>=goodMin?'good':'evil';
+    if(!o)viol('ORDER-NOROLL','sin tirada de orden');
+    else if(o.first!==want)viol('ORDER-FIRST','Prioridad '+pri+(kg?' +KAP bueno':'')+(ke?' +KAP malo':'')+', D6 '+r+': empieza '+want+' y el motor '+o.first+' [p69]')}
+  for(const pri of ['good','evil'])for(let r=1;r<=6;r++){ // dos Combates Heroicos opuestos en el mismo Combate [p69]
+    const a=mkHero(1,'good',{},['Heroic Combat']),b=mkHero(2,'evil',{},['Heroic Combat']);a.pos={x:0,y:0};b.pos={x:a.r+b.r,y:0};
+    const S=world([a,b],(k,c,o)=>{if(k==='heroicDeclare'){return o.find(z=>z&&z.act==='combat'&&!z.hero.hActs.fight)||null}return o[0]},pri);S.dice=[r,6,1,1,1];
+    let ro=null;const em=S.emit;S.emit=(e,x)=>{if(e.e==='hcRollOff')ro=e;return em.call(S,e,x)};try{E.fightPhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('hcRoll');
+    if(!ro)viol('HC-NOROLL','dos Combates Heroicos opuestos sin tirada');else if(ro.first!==(r>=4?'good':'evil'))viol('HC-ORDER','D6 '+r+': primero '+(r>=4?'good':'evil')+' y el motor '+ro.first+' [p69]')}}
+
+fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();gameAudit();
 console.log('cobertura:',Object.entries(CNT).map(([k,v])=>k+'='+v).join(' '));
 let tot=0;for(const[k,v]of Object.entries(VIOL)){tot+=v.n;console.log('VIOLACIÓN',k,'x'+v.n,'\n   '+v.ex.join('\n   '))}
 console.log('violaciones totales:',tot);process.exit(tot?1:0);
