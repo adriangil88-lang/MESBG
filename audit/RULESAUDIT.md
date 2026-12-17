@@ -189,3 +189,18 @@ Eje H (a petición del usuario): Tabla de Nadar completa (384 combinaciones de a
 - Resultado: 36 tramos endebles (los 20 objetos «Fence 2», 15 vallas de listones sin nombre y 3 piezas de escenario) frente a 693 resistentes y 1.884 muros. Se revisaron las siluetas a ojo (valla de dos barras en X, valla de tres listones).
 - Límite: el umbral (60% / 0,4" / 1,3") es mío; el mod no etiqueta la resistencia. Setos y cultivos no existen como barreras en los mapas.
 - Verificado: tests, `maps_valar` (39 mapas, 0 problemas; 741 s), EJE M con `fence` y `flimsy`.
+
+## Fase 32 · Sexto oráculo independiente (`audit/sixth_oracle.js`): Héroes, Might, Voluntad, Destino y Acciones Heroicas [p65-75]
+Distinto de los cinco anteriores: fuerza los dados del motor en escenarios mínimos y compara con lo que dice el TEXTO (tablas y topes escritos aparte). Ejes:
+- A · Fase de Lucha: Golpe Heroico (+D6 Pelea, tope 10, usado en el Duelo, cuesta 1 Might), Fuerza Heroica (+D3, tope 10, el herir usa esa Fuerza), Defensa Heroica (solo hiere un 6 natural; con 6/4+, 6/5+ y 6/6 ambos dados naturales: 108 casos), solo trabado, una vez por fase, sin Might no se ofrece.
+- B · Orden de declaración: empieza quien NO tiene Prioridad, una por Héroe y fase, 1 Might cada una.
+- C · Marcha Heroica (+3"/+5" caballería o volador), ¡A la carrera! (amigos a ≤6" sí, a 9" no) y sin carga para ellos; prueba de control (a 5,5" el Héroe sí puede cargar, a 8,6" no) para que no sea vacuo.
+- D · Disparo y Puntería Heroica: no si está trabado; sí si está libre.
+- E · Destino (todas las secuencias de dados con 1–3 puntos, con y sin gastar Might): 4+ salva, un punto cada vez, Might decidido antes de la siguiente tirada (2.064 casos).
+- F · Valor con Voluntad y Poder: opciones exactas Voluntad/Poder para llegar a 10 (1.512 casos).
+- G · Pujas de Poder en el Duelo [p67]: pierde primero, puja mínima, tope 6, vuelve a pujar el rival (600 casos).
+- H · Resolución Heroica (+1 dado de Resistir a ≤6°, también el Héroe; no a 9"; Resistente a la Magia suma otro) y Puntería Heroica (¡Apuntad! solo a ≤6").
+- I · Partidas IA vs IA: fase correcta de cada acción, una por Héroe y fase, no trabado para disparar, trabado para Golpe/Defensa/Fuerza, coste de 1 Might.
+Mutaciones comprobadas: Destino 3+, Valor 9+, tope del Golpe Heroico 11, D3+1, orden de declaración, Resolución +2, ¡Apuntad! a todos, Defensa Heroica 6/x−1 y sin Defensa Heroica. Mutante equivalente: tope de 6 de la puja (el motor ya lo recorta al comparar).
+Nota de método: la primera versión de la Defensa Heroica era vacua (el Héroe ganaba el Duelo) y se corrigió con dados forzados que le hacen perder; se comprobó con mutación.
+No cubierto: Combate Heroico (mover/volver a cargar), Desafío Heroico, Canalización Heroica, Gritar «¡Soltad!», escenarios de libros 13–18.
