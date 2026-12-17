@@ -209,3 +209,10 @@ No cubierto: Combate Heroico (mover/volver a cargar), Desafío Heroico, Canaliza
 - Hallazgo real: el orden de resolución con Acciones Heroicas de ambos bandos usaba un criterio propio (umbral 4+ del bando con Prioridad). El libro [01-p69] dice: el jugador con Prioridad tira un D6, 1-3 empieza el Malvado, 4-6 el Bueno. Know All Paths [doc15-p91]: el Bueno gana con 3+ / el Malvado con 1-4 (se anulan si ambos). Corregido en `runHeroicMoves`.
 - Hallazgo real: dos Combates Heroicos opuestos en el mismo Combate se decidían con dos dados que se repetían en empate; el libro [01-p69] usa el mismo D6 (1-3 Malvado, 4-6 Bueno). Corregido (`hcRollOff`).
 - Oráculo: EJE J `orderRollProbes` (48 + 12 casos). Mutación (umbral 4→5 del Combate Heroico) detectada.
+
+## Fase 34 — Desafío Heroico [01-p74]
+- Hallazgo real 1: con Desafío aceptado, los modelos sin pareja se unían al duelo de los dos Héroes (tiraban dados y daban Fuerza de Combate). El libro dice que los demás modelos del combate no tiran dados, no dan Fuerza ni golpean. Corregido en `buildFights` (no se unen a un duelo de Desafío).
+- Hallazgo real 2: faltaba «ambos Héroes deben Cargarse entre sí si pueden hasta que uno muera» y «otros modelos no pueden Cargar a ninguno de los dos». Añadido en `moveOptions`.
+- Verificado sin defecto: Rango Heroico (mismo o superior), D3 Might al matar (puede superar el nivel inicial), Desafío rechazado.
+- Oráculo: EJE K `challengeProbes`. Mutaciones detectadas: quitar el filtro de carga, quitar el aislamiento del duelo, D3→D6.
+- Pendiente de cubrir: Combate Heroico (nuevo movimiento tras matar), Conmigo!/Movimiento Heroico cancelado al ser cargado, Loose!, Channelling.

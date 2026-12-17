@@ -211,7 +211,40 @@ function orderRollProbes(){const AB=E.AB;
     let ro=null;const em=S.emit;S.emit=(e,x)=>{if(e.e==='hcRollOff')ro=e;return em.call(S,e,x)};try{E.fightPhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('hcRoll');
     if(!ro)viol('HC-NOROLL','dos Combates Heroicos opuestos sin tirada');else if(ro.first!==(r>=4?'good':'evil'))viol('HC-ORDER','D6 '+r+': primero '+(r>=4?'good':'evil')+' y el motor '+ro.first+' [p69]')}}
 
-fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();gameAudit();
+// ================= EJE K: Desafío Heroico [01-p74] =================
+function challengeProbes(){
+  const dec=(accept,who)=>(k,c,o)=>{if(k==='heroicDeclare')return o.find(z=>z&&z.act==='challenge'&&z.hero===who&&!z.hero.challenge)||null;if(k==='acceptChallenge')return accept;return o[0]};
+  // 1) Aceptado: los demás modelos del combate no tiran dados ni golpean; D3 Might al matar
+  for(const accept of [true,false])for(let d3=1;d3<=6;d3++){
+    const a=mkHero(1,'good',{F:6,S:8,A:3,W:4},['Heroic Challenge']),b=mkHero(2,'evil',{F:3,S:3,W:1}),c=mkHero(3,'evil',{F:6,S:6,A:3,W:3}),f=mkHero(4,'good',{F:5,S:5,A:3,W:3});
+    a.hero=b.hero=true;c.hero=false;f.hero=false;a.tier=b.tier=3;
+    a.pos={x:0,y:0};b.pos={x:a.r+b.r,y:0};c.pos={x:0,y:a.r+c.r};f.pos={x:-(a.r+f.r),y:0};
+    const S=world([a,b,c,f],dec(accept,a),'good');S.dice=[6,1,1,1,1,1,1,1,1,1,1,1,1];
+    S.rng.d6=()=>b.alive?6:d3*2;   // todo 6 hasta que muera el rival; después el D3 sale como d3
+    let ch=null,won=null;const em=S.emit;S.emit=(e,x)=>{S.ev.push(e);if(e.e==='challenge')ch=e;if(e.e==='challengeWon')won=e;return em.call(S,e,x)};
+    const m0=a.might;try{E.fightPhase(S)}catch(x){viol('ORACLE-ERR',String(x.stack).split('\n').slice(0,2).join(' '))}cnt('challenge');
+    if(!ch){viol('CH-NODECL','no se declaró el Desafío (héroes en contacto, mismo Rango)');continue}
+    if(accept){
+      const ids=[].concat(...S.ev.filter(e=>e.e==='duel').map(e=>(e.fight||[]).map(z=>z[0])));
+      if(!S.ev.some(e=>e.e==='duel'))viol('CH-NODUEL','sin tirada de Duelo en el Desafío aceptado');
+      if(ids.some(i=>i===c.id||i===f.id))viol('CH-OTHERS-FIGHT','con Desafío aceptado, otros modelos del combate participan en el Duelo (id '+ids.filter(i=>i===c.id||i===f.id)[0]+': tiran dados, dan Fuerza de Combate o golpean) [p74]')}
+    if(won&&!(won.id===a.id||won.id===b.id))viol('CH-WON-WHO','D3 Might a alguien que no es duelista');
+    if(accept&&won){cnt('challengeWon');const w=won.id===a.id?a:b,spent=won.id===a.id?1:0,gain=w.might-((won.id===a.id?m0:b.might0)-spent);if(won.id===a.id&&gain!==d3)viol('CH-D3','el vencedor ganó '+gain+' Might y el D3 era '+d3+' [p74]')}
+    if(accept&&!won&&!a.alive+!b.alive>0)viol('CH-NOWON','un duelista murió en el Desafío y no se concedió el D3 de Might [p74]');
+  }
+  // 2) Obligados a cargarse y otros no pueden cargarles
+  {const a=mkHero(1,'good',{},[]),b=mkHero(2,'evil',{},[]),c=mkHero(3,'evil',{},[]);c.hero=false;a.pos={x:0,y:0};b.pos={x:4,y:0};c.pos={x:0,y:3};
+   a.challenge=b;b.challenge=a;a.tier=b.tier=3;
+   const S=world([a,b,c],(k,x,o)=>o[0],'good');S.phase='move';a.moveAllow=a.P.Mv;a.moved=0;b.moveAllow=b.P.Mv;b.moved=0;c.moveAllow=c.P.Mv;c.moved=0;cnt('challengeMove');
+   const oa=E.moveOptionsT?E.moveOptionsT(S,a):null,oc=E.moveOptionsT?E.moveOptionsT(S,c):null;
+   if(!oa)viol('ORACLE-NOHOOK','falta E.moveOptionsT');
+   else{
+     if(oa.some(x=>x.kind!=='charge'))viol('CH-MUSTCHARGE','el duelista puede hacer algo distinto de cargar a su rival teniendo carga legal [p74]');
+     if(!oa.some(x=>x.kind==='charge'&&x.target===b))viol('CH-NOCHARGE','el duelista no tiene la carga a su rival');
+     if(oc.some(x=>x.kind==='charge'&&x.target===a))viol('CH-OTHERCHARGE','un tercero puede cargar al duelista [p74]')}}
+}
+
+fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();gameAudit();
 console.log('cobertura:',Object.entries(CNT).map(([k,v])=>k+'='+v).join(' '));
 let tot=0;for(const[k,v]of Object.entries(VIOL)){tot+=v.n;console.log('VIOLACIÓN',k,'x'+v.n,'\n   '+v.ex.join('\n   '))}
 console.log('violaciones totales:',tot);process.exit(tot?1:0);
