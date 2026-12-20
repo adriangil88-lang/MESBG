@@ -472,6 +472,24 @@ HOOK.urukRetreat={
       S.emit({e:'restlessTree',id:m.id},'15-p51');if(g.rollToWound(S,4,m.P.D,{victim:m}))g.inflictWound(S,m,'árboles inquietos',null)}},
   afterMove(S,sd){if(sd==='evil'&&S.turn===1)urArrive(S)}};   // al final del primer Movimiento Malvado (Refuerzos)
 
+// 16. Paths of the Drúadan [15-p53-54]: mismas reglas que el escenario del libro básico [02-p232-233]; el libro 15 fija la lista (todos montados, con armadura y escudo si pueden)
+PART.druadanWar={good:['Theoden, King of Rohan, with heavy armour, shield and armoured horse','Eomer, Marshal of the Riddermark with armoured horse and shield','Eowyn, Shield Maiden of Rohan with armour, shield and horse','Gamling, Captain of Rohan with horse (mounted)','12 Riders of Rohan: 4 with throwing spears, 8 with armour','Ghan-buri-Ghan','9 Woses Warriors'],
+  evil:['3 Morannon Orc Captains with shield','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear']};
+const isRohanDW=m=>m.side==='good'&&!m.isMount&&/^(Theoden|Eomer|Eowyn|Gamling|Rider of Rohan)/i.test(m.name||'');
+const dwSync=S=>{for(const m of S.models.filter(x=>x.side==='good'&&!x.isMount)){m.sr=m.sr||{};if(m.cav||m.mount){if(!m.sr.Fleetfoot){m.sr.Fleetfoot=true;m.dwFF=true}if(!m.sr['Woodland Creature']){m.sr['Woodland Creature']=true;m.dwWC=true}}
+    else{if(m.dwFF){delete m.sr.Fleetfoot;m.dwFF=false}if(m.dwWC){delete m.sr['Woodland Creature'];m.dwWC=false}}}};   // Wild Men Know all Paths: solo mientras sigan montados
+SC.druadanWar={name:'Sendas de los Drúedain (War in Rohan)',board:{w:48,h:48},turns:12,   // el libro no pone límite de turnos: 12 (asunción); sin la mitad fuera, gana el Mal
+  evaluate(S,when){const ro=S.models.filter(isRohanDW),n=ro.length,out=ro.filter(m=>m.exited&&m.exitEdge==='S').length,th=ro.find(m=>/^Theoden/i.test(m.name));
+    if(out*2>=n)return th&&!th.alive&&!th.exited?{winner:'draw',why:'la mitad salió pero Théoden cayó [15-p54]'}:{winner:'good',why:out+' de '+n+' Rohirrim salieron por el borde sur [15-p54]'};
+    const pot=out+ro.filter(m=>m.alive&&!m.exited).length;
+    if(pot*2<n)return{winner:'evil',why:'ya no pueden salir la mitad de los Rohirrim [15-p54]'};
+    return when==='final'?{winner:'evil',why:'no salió la mitad de los Rohirrim a tiempo [15-p54]'}:null}};
+HOOK.druadanWar={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};dwSync(S)},
+  moveStart(S,sd){dwSync(S)},
+  cannotMove(S,m){return m.side==='evil'&&S.turn===1},   // ¡Emboscada!: el Mal no se mueve en el primer turno [15-p54]
+  exitEdges(S,m){return isRohanDW(m)?['S']:null}};   // solo los Rohirrim salen, por el borde sur
+
 return PART};
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
 
@@ -508,6 +526,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // a ≤12" del borde sur
   DEPLOY.entsWar=DEPLOY.ents;
   DEPLOY.urukRetreat=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})}];   // a ≤6" del borde oeste (el Mal no se despliega)
+  DEPLOY.druadanWar=(S,W,H)=>[{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r>=12-1e-6&&p.y+m.r<=24+1e-6})},{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6})}];   // el Mal entre 12" y 24" del borde sur; el Bien a ≤12" del norte
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)

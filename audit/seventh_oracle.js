@@ -1590,6 +1590,30 @@ function batch15r(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const V=mk();S_=V;const uv=V.models.filter(m=>/^Uruk-hai/.test(m.name));for(const m of uv.slice(0,15)){m.reserve=false;m.alive=false}chk(sc.evaluate(V,'turnEnd').winner==='good','RULE-UR-10','quedan menos de 8 posibles: gana el Bien');
     const W=mk();S_=W;const uw=W.models.filter(m=>/^Uruk-hai/.test(m.name));for(const m of uw.slice(0,14)){m.reserve=false;m.alive=false}chk(sc.evaluate(W,'turnEnd')===null,'RULE-UR-10b','exactamente 8 posibles (en reserva): aún puede ganar el Mal') }
 }
+function batch15s(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='druadanWar';let S_;
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'&&!m.isMount),ev=S.models.filter(m=>m.side==='evil'),sc=X.SC[id],h=S.scenarioHooks;
+  const ro=gd.filter(m=>/^(Theoden|Eomer|Eowyn|Gamling|Rider of Rohan)/.test(m.name));
+  chk(ro.length===16&&ro.every(m=>m.cav)&&gd.length===26&&gd.filter(m=>/Woses/.test(m.name)).length===9&&gd.some(m=>/Ghan/.test(m.name)),'PART-DW-1','Bien: Théoden, Éomer, Éowyn, Gamling y 12 Jinetes, todos montados; Ghân-buri-Ghân y 9 Woses [15-p54]');
+  chk(ev.length===39&&ev.filter(m=>/Captain/.test(m.name)).length===3&&ev.filter(m=>/^Morannon Orc$/.test(m.name)).length===36,'PART-DW-2','Mal: 3 Capitanes y 36 Orcos de Morannon [15-p54]');
+  chk(S.__miss.length===0&&ev.every(m=>m.pos.y-m.r>=12-1e-6&&m.pos.y+m.r<=24+1e-6)&&gd.every(m=>m.pos.y+m.r>=36-1e-6),'RULE-DW-1','Mal entre 12" y 24" del borde sur; Bien a ≤12" del borde norte [15-p54]');
+  { const sp=DP.DEPLOY[id](S,48,48),ze=sp.find(z=>z.side==='evil').zone(S,ev[0]),zg=sp.find(z=>z.side==='good').zone(S,gd[0]),r=ev[0].r,g=gd[0].r;chk(ze.test({x:20,y:12+r+0.01})&&!ze.test({x:20,y:12+r-0.3})&&ze.test({x:20,y:24-r-0.01})&&!ze.test({x:20,y:24-r+0.3})&&zg.test({x:20,y:36-g+g+0.01})&&!zg.test({x:20,y:36-0.5}),'RULE-DW-1b','zonas: Mal entre 12" y 24" del borde sur, Bien a ≤12" del borde norte') }
+  chk(ro.every(m=>m.sr.Fleetfoot&&m.sr['Woodland Creature'])&&!gd.find(m=>/Woses/.test(m.name)).sr.Fleetfoot,'RULE-DW-2','Wild Men Know all Paths: los Buenos montados ganan Fleetfoot y Woodland Creature [15-p54]');
+  { const r=ro[4];r.cav=false;r.mount=null;h.moveStart(S,'good');chk(!r.sr.Fleetfoot&&!r.sr['Woodland Creature'],'RULE-DW-2b','…solo mientras sigan montados') }
+  chk(h.cannotMove(S,ev[0])===true&&h.cannotMove(S,gd[0])===false,'RULE-DW-3','Ambush!: el Mal no se mueve el primer turno [15-p54]');
+  S.turn=2;chk(h.cannotMove(S,ev[0])===false,'RULE-DW-3b','…solo el primero');S.turn=1;
+  chk(JSON.stringify(h.exitEdges(S,gd[0]))==='["S"]'&&h.exitEdges(S,ev[0])===null&&h.exitEdges(S,gd.find(m=>/Woses/.test(m.name)))===null,'RULE-DW-4','los Rohirrim salen por el borde sur');
+  { const T=mk();S_=T;const r2=T.models.filter(m=>/^(Theoden|Eomer|Eowyn|Gamling|Rider of Rohan)/.test(m.name)&&m.side==='good'&&!m.isMount),th=r2.find(m=>/^Theoden/.test(m.name));
+    chk(sc.evaluate(T,'turnEnd')===null,'RULE-DW-5','la partida sigue');
+    for(const m of r2.filter(m=>m!==th).slice(0,6)){m.alive=false;m.exited=true;m.exitEdge='S'}chk(sc.evaluate(T,'turnEnd')===null,'RULE-DW-5b','6 de 16 no bastan');
+    const q=r2.filter(m=>m!==th)[6];q.alive=false;q.exited=true;q.exitEdge='N';chk(sc.evaluate(T,'turnEnd')===null,'RULE-DW-5c','solo cuenta el borde sur');
+    q.exitEdge='S';chk(sc.evaluate(T,'turnEnd')===null,'RULE-DW-5d','7 de 16 (<mitad)');
+    const q2=r2.filter(m=>m!==th)[7];q2.alive=false;q2.exited=true;q2.exitEdge='S';let r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='good','RULE-DW-6','8 de 16 (la mitad): gana el Bien [15-p54]');
+    th.alive=false;th.exited=false;r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='draw','RULE-DW-6b','la mitad fuera pero Théoden abatido: empate [15-p54]');
+    const U=mk();S_=U;chk(sc.evaluate(U,'final').winner==='evil'&&sc.turns===12,'RULE-DW-7','sin la mitad fuera al acabar: gana el Mal [15-p54]');
+    const V=mk();S_=V;for(const m of V.models.filter(m=>m.side==='good'&&!m.isMount&&/^(Theoden|Eomer|Eowyn|Gamling|Rider of Rohan)/.test(m.name)).slice(0,9)){m.alive=false}chk(sc.evaluate(V,'turnEnd').winner==='evil','RULE-DW-8','ya no pueden salir 8: gana el Mal');
+    const W=mk();S_=W;for(const m of W.models.filter(m=>m.side==='good'&&!m.isMount&&/^(Theoden|Eomer|Eowyn|Gamling|Rider of Rohan)/.test(m.name)).slice(0,8)){m.alive=false}chk(sc.evaluate(W,'turnEnd')===null,'RULE-DW-8b','justo 8 posibles: sigue') }
+}
 function batch15n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='eomersReturn';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const eo=gd.find(m=>/^Eomer/.test(m.name)),ga=gd.find(m=>/^Gandalf/.test(m.name)),er=gd.find(m=>/^Erkenbrand/.test(m.name)),rid=gd.find(m=>/^Rider of Rohan/.test(m.name));
@@ -1883,6 +1907,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15o"))batch15o();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15p"))batch15p();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15q"))batch15q();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15r"))batch15r();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15s"))batch15s();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
