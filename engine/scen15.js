@@ -211,6 +211,34 @@ HOOK.retreatHornburg={
   spot:(S,m,l)=>whSpot(S,m,l),
   afterMove(S,sd){if(sd==='evil')nbcArrive(S)}};
 
+// 10. The Causeway [15-p36-37]
+PART.causeway={good:['Aragorn - Strider with armour','Gimli, son of Glóin'],evil:['20 Uruk-hai Warriors: 10 with shield, 10 with pike']};
+const CW_W=12,CW_H=6;   // tablero 1'x1'; la calzada mide 6" de ancho: el resto es un precipicio, así que el tablero jugable ES la calzada (asunción: lo que cae fuera muere)
+const cwOut=S=>S.models.filter(m=>m.side==='evil'&&m.exited&&m.exitEdge==='W').length;
+const cwAG=S=>['Aragorn','Gimli'].map(n=>S.models.find(m=>m.side==='good'&&new RegExp('^'+n,'i').test(m.name)));
+SC.causeway={name:'La Calzada',board:{w:CW_W,h:CW_H},turns:12,
+  evaluate(S,when){const ag=cwAG(S);const dead=ag.map(m=>!!m&&!m.alive&&!m.exited);
+    if(dead[0]&&dead[1])return{winner:'evil',why:'Aragorn y Gimli han muerto [15-p37]'};
+    if(cwOut(S)>=10)return{winner:'evil',why:cwOut(S)+' Uruk-hai salieron por las puertas [15-p37]'};
+    if(when==='final')return dead[0]||dead[1]?{winner:'draw',why:'resistieron 12 turnos pero uno de los dos cayó'}:{winner:'good',why:'resistieron 12 turnos'};
+    return null}};
+const cwFell=(S,m)=>{if(m&&m.alive&&m.pos&&(m.pos.y<-1e-9||m.pos.y>CW_H+1e-9||m.pos.x>CW_W+1e-9)){S.emit({e:'fellFromCauseway',id:m.id},'15-p36');require('./game').removeModel(S,m,'caída al precipicio');if(!m.alive)HOOK.causeway.onDeath(S,m)}};
+const cwAside=S=>S.cwAside||(S.cwAside=[]);
+const cwEnter=S=>{const asd=cwAside(S);for(const m of asd.slice()){
+    const ys=[];for(let y=m.r;y<=CW_H-m.r+1e-9;y+=m.r*2)ys.push(+y.toFixed(3));
+    const free=ys.filter(y=>S.models.every(o=>o===m||!o.alive||!o.pos||Math.hypot(o.pos.x-CW_W,o.pos.y-y)>=o.r+m.r-1e-6));
+    if(!free.length)continue;const y=free.length>1?S.decide('causewayEntry',{model:m,S},free):free[0];
+    asd.splice(asd.indexOf(m),1);m.wounds=m.P0.W;m.prone=false;m.fled=false;m.exited=false;m.reserve=false;m.deployed=true;m.charged=false;
+    H.enter(S,m,'E',y)}};
+HOOK.causeway={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.cwAside=[];
+    const FT=require('./fortress');S.cwGate=FT.addGate(S,{a:{x:0.001,y:0},b:{x:0.001,y:CW_H},D:8,W:1,owner:'good'})},   // La Puerta: Defensa 8 y una sola Herida [15-p37]
+  exitEdges(S,m){if(m.side!=='evil')return null;return S.cwGate&&S.cwGate.gate&&!S.cwGate.gate.destroyed?[]:['W']},   // solo por las puertas, una vez rotas
+  onDeath(S,m){if(m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name||'')&&!cwAside(S).includes(m))cwAside(S).push(m)},
+  afterHurl(S,m){cwFell(S,m)},
+  endPhase(S){for(const m of S.models)cwFell(S,m)},
+  afterMove(S,sd){if(sd==='evil')cwEnter(S)}};
+
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
   evil:['Vraskû','Thrydan Wolfsbane','24 Uruk-hai Scouts: 8 with Uruk-hai bow, 8 with shield, 8 with no additional equipment',...FORDS_EVIL_COMMON]};
@@ -289,6 +317,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>1+1e-6)})}]};   // sobre la Muralla y a más de 1" de todo enemigo
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
+  DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>=3-1e-6)})}];   // en la calzada, a ≥3" de todo Bueno
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;

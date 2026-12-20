@@ -383,3 +383,9 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Reglas: Numbers Beyond Count (Guerreros abatidos aparte, entran al final del Movimiento Malvado y pueden cargar), Leave None Alive (el Mal repite las Heridas fallidas en la Fase de Lucha), victoria del Bien con 10+ modelos incluidos 2 Héroes por el borde norte (empate si Aragorn ha muerto), victoria del Mal cuando el Bien ya no puede lograrlo.
 - Asunciones: el libro no fija límite de turnos: 15 y empate; escalas medidas del mapa (sin cotas); el Mal no sale del tablero.
 - Siguiente: La Muralla del Abismo ha sido rota (Deeping Wall Breached), texto 032-033.
+
+## Fase 58 — Libro 15, lote 6: La Calzada (The Causeway, [15-p36-37]) y salidas sin objeto
+- La Muralla del Abismo ha sido rota (libro 15, p32-33): el texto coincide palabra por palabra con el escenario del libro base [02-p228-229] (solo cambia la orientación del tablero: muralla al este, Bien al oeste), así que lo cubre el escenario deepingWall ya existente.
+- Escenario causeway (scen15.js; oráculo 15k, todas las mutaciones detectadas tras añadir sondas de zona): tablero jugable = calzada 12x6 (el resto es precipicio: quien cae muere), Puerta D8 con 1 Herida (fortress.addGate), Numbers Beyond Count por el borde este, 12 turnos, victoria del Mal con ambos héroes muertos o 10 salidas por las puertas rotas; el Bien gana resistiendo, empate si cae uno.
+- Motor: HALLAZGO — los modelos sin objeto nunca podían salir del tablero (exitOptions exigía llevar un objeto): afectaba a escenarios de los libros 13/14 con salida de Héroes/tropas y a retreatHornburg. Corregido (objects.js exitOptions/applyExit, game.js moveOptions0): si el escenario declara exitEdges, el modelo recibe la opción exitBoard y queda registrado (exitEdge).
+- Asunciones: el precipicio equivale al borde del tablero (los arrojados fuera mueren); el Mal puede entrar por cualquier punto libre del borde este.

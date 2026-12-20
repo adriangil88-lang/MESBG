@@ -1453,6 +1453,39 @@ function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
   { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
 }
+function batch15k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),FT=require('../engine/fortress');const id='causeway';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(X.SC[id].turns===12&&X.SC[id].board.w===12&&X.SC[id].board.h===6,'RULE-CW-0','12 turnos; tablero 1\'x1\' con calzada de 6" de ancho [15-p36-37]');
+  chk(gd.length===2&&/^Aragorn/.test(gd[0].name)&&/^Gimli/.test(gd[1].name)&&ev.length===20&&ev.every(m=>/^Uruk-hai Warriors?/.test(m.name)),'PART-CW-1','participantes: Aragorn y Gimli; 20 Guerreros Uruk-hai');
+  chk(gd.every(m=>m.pos.x-m.r<=2+1e-6),'RULE-CW-1','el Bien a ≤2" de las puertas (borde oeste) [15-p36]');
+  chk(ev.every(m=>m.alive&&gd.every(g=>G.dist(g.pos,m.pos)-g.r-m.r>=3-1e-6)),'RULE-CW-2','el Mal en la calzada a ≥3" de todo Bueno [15-p36]');
+  const gt=S.cwGate;chk(gt&&gt.gate.D===8&&gt.gate.W===1&&gt.gate.owner==='good','RULE-CW-3','La Puerta: Defensa 8 y una sola Herida [15-p37]');
+  { const spec=DP.DEPLOY[id](S,12,6);const zg=spec.find(z=>z.side==='good').zone(S,gd[0]),ze=spec.find(z=>z.side==='evil').zone(S,ev[0]);const r=gd[0].r;
+    chk(zg.test({x:2+r-0.01,y:3})&&!zg.test({x:2+r+0.05,y:3}),'RULE-CW-1b','zona del Bien: el borde está en 2" de las puertas');
+    const T0=mk();T0.models.filter(m=>m.side==='good').forEach((g,i)=>{g.pos={x:1,y:3+i};g.deployed=true});const ze2=DP.DEPLOY[id](T0,12,6).find(z=>z.side==='evil').zone(T0,ev[0]);const e0=ev[0].r,g0=T0.models.find(m=>m.side==='good');
+    chk(ze2.test({x:1+g0.r+e0+3+0.01,y:3})&&!ze2.test({x:1+g0.r+e0+2.5,y:3}),'RULE-CW-2b','zona del Mal: a 3" o más de todo Bueno')}
+  chk(S.scenarioHooks.exitEdges(S,ev[0]).length===0,'RULE-CW-4','con la puerta en pie el Mal no puede salir');
+  { const T=mk();S_=T;const w=T.models.find(m=>m.side==='evil');for(const m of T.models)if(m!==w&&m.side==='good')m.pos={x:11,y:3};for(const m of T.models)if(m.side==='evil'&&m!==w)m.pos={x:11,y:5.5};
+    w.pos={x:1.5,y:3};w.moved=0;w.moveAllow=w.P0.Mv;E.tryMove(T,w,{x:-1,y:3},{});chk(w.pos.x>=w.r-1e-6,'RULE-CW-5','la puerta cierra el paso');
+    T.cwGate.gate.W=0;FT.wound(T,T.cwGate,'prueba',w);chk(T.cwGate.gate.destroyed&&JSON.stringify(T.scenarioHooks.exitEdges(T,w))==='["W"]','RULE-CW-6','rota la puerta, el Mal sale por el borde oeste');
+    w.pos={x:0.6,y:3};w.moved=0;w.moveAllow=w.P0.Mv;w.charged=false;const ex=E.moveOptions(T,w).filter(a=>a.kind==='exitBoard');chk(ex.length===1&&ex[0].edge==='W','RULE-CW-7','un modelo SIN objeto puede salir por el borde permitido (motor genérico)');
+    E.applyMoveAction(T,w,ex[0]);chk(w.exited&&w.exitEdge==='W'&&!w.alive,'RULE-CW-7b','sale del tablero y queda registrado');
+    chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-CW-8a','1 salida: aún no');
+    const more=T.models.filter(m=>m.side==='evil'&&m.alive).slice(0,9);for(const m of more){m.alive=false;m.exited=true;m.exitEdge='W'}
+    const r=X.SC[id].evaluate(T,'turnEnd');chk(r&&r.winner==='evil','RULE-CW-8','10 Uruk-hai fuera por las puertas: gana el Mal [15-p37]');
+    const U=mk();S_=U;const o9=U.models.filter(m=>m.side==='evil').slice(0,9);for(const m of o9){m.alive=false;m.exited=true;m.exitEdge='W'}chk(X.SC[id].evaluate(U,'turnEnd')==null,'RULE-CW-8b','9 salidas: aún no');
+    const V=mk();S_=V;for(const m of V.models.filter(x=>x.side==='evil').slice(0,10)){m.alive=false;m.exited=true;m.exitEdge='N'}chk(X.SC[id].evaluate(V,'turnEnd')==null,'RULE-CW-8c','solo cuentan las salidas por las puertas')}
+  { const T=mk();S_=T;const [a,g]=T.models.filter(m=>m.side==='good');
+    chk(X.SC[id].evaluate(T,'final').winner==='good','RULE-CW-9','12 turnos con ambos vivos: gana el Bien');
+    KILL(a);chk(X.SC[id].evaluate(T,'turnEnd')==null&&X.SC[id].evaluate(T,'final').winner==='draw','RULE-CW-9b','si cae uno, lo mejor para el Bien es empate');
+    KILL(g);chk(X.SC[id].evaluate(T,'turnEnd').winner==='evil','RULE-CW-9c','si caen ambos, gana el Mal')}
+  { const T=mk();S_=T;const w=T.models.find(m=>m.side==='evil'&&/^Uruk-hai Warriors?/.test(m.name));KILL(w);chk(T.cwAside.includes(w),'RULE-CW-10','Guerrero abatido: se aparta [15-p37]');
+    T.scenarioHooks.afterMove(T,'good');chk(T.cwAside.includes(w),'RULE-CW-11','no entra al final del Movimiento del Bien');
+    for(const o of T.models)if(o.alive)o.pos={x:3,y:3};T.scenarioHooks.afterMove(T,'evil');chk(!T.cwAside.includes(w)&&w.alive&&w.wounds===w.P0.W&&w.pos.x>=12-5*w.r*0-9,'RULE-CW-12','al final del Movimiento Malvado entra por el borde este, entero');
+    const z=T.models.find(m=>m.side==='good');z.pos={x:5,y:6.6};T.scenarioHooks.endPhase(T);chk(!z.alive,'RULE-CW-13','quien acaba fuera de la calzada cae y muere')}
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-CW-14','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15j(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='retreatHornburg';const LAD=[20.0,15.2,12.0,8.3,4.3];let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
@@ -1587,6 +1620,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15g"))batch15g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15h"))batch15h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15i"))batch15i();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15j"))batch15j();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15k"))batch15k();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

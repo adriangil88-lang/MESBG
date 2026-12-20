@@ -581,7 +581,7 @@ function moveOptionsB(S,m){if(m.snared&&m.alive)return[{kind:'stay'}];if(m.noAct
   if(m.sr&&m.sr.Berserk&&o.some(x=>x.kind==='charge'))return o.filter(x=>x.kind==='charge');
   if(m.sr&&(m.sr['Reckless Charge']||(m.sr['The Price of Grief']&&S.models.some(x=>!x.alive&&x.side===m.side&&/^(Th[eé]oden|[EÉ]owyn)/i.test(x.name||''))))&&o.some(x=>x.kind==='charge'))return o.filter(x=>x.kind==='charge');   // Théodred / Éomer [02-p66]: deben cargar si pueden   // Berserk (Beorn oso) [doc10-p81]: debe cargar si puede
   return o}
-function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenarioHooks.moveOptions)o.push(...S.scenarioHooks.moveOptions(S,m));if(m.carrying){o.push(...OB.extraOptions(S,m),...OB.exitOptions(S,m))}   // [01-p110] soltar/pasar; salir del tablero
+function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenarioHooks.moveOptions)o.push(...S.scenarioHooks.moveOptions(S,m));if(m.carrying){o.push(...OB.extraOptions(S,m),...OB.exitOptions(S,m))}else if(S.scenarioHooks&&S.scenarioHooks.exitEdges){o.push(...OB.exitOptions(S,m))}   // [01-p110] soltar/pasar; salir del tablero
   for(const l of S.ladders||[])if(l.raised&&!l.destroyed&&l.top&&m.alive&&!m.prone&&!isEngaged(S,m)&&!l.climbers.some(c=>c.alive&&G.dist(c.pos,l.top)<=c.r+m.r+0.1)&&G.dist(m.pos,l.top)<=m.r+0.6)o.push({kind:'pushLadder',ladder:l});   // Empujar escalas [01-p123]
   if(!m.cavalry&&!m.carrying&&m.alive&&!m.prone&&!isEngaged(S,m))for(const l of S.ladders||[]){if(!l.raised||l.destroyed||!l.top)continue;   // Trepar por escalas [01-p123][01-p30]: el coste vertical cuenta como movimiento
     const mv=(m.moveAllow||0)-(m.moved||0),foot=FT.ladderFoot(l,m.pos);if(l.climbers.some(c=>c.alive&&c===m))continue;
