@@ -108,13 +108,13 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
         t.transfixed=false;t.paralysed=false;break}
       case 'Blessing of the Valar':{const n=ch?Math.ceil(S.rng.d6()/2):1,u=t.cav&&t.mount&&((t.mount.P.Fa||0)>0)?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.fate=Math.min(u.P.Fa||0,u.fate+n);else t.fate=Math.min(t.P0.Fa||0,t.fate+n);break}   // [01-p96] contra Caballería el lanzador elige jinete o montura
       case 'Bladewrath':t.bladewrath=ch?10:6;break;
-      case 'Enchanted Blades':t.rrWound=true;break;
-      case 'Shroud of Shadows':t.invisible=true;break;
+      case 'Enchanted Blades':t.rrWound=true;t.ebPlus=!!ch;break;   // [01-p99] Canalizado: además +1 a Herir (acumulable con arma a dos manos)
+      case 'Shroud of Shadows':t.invisible=true;t.shroudCh=!!ch;break;   // [01-p101] Canalizado: el enemigo Trabado con el objetivo reduce a la mitad su Fuerza de Combate en el Duelo
       case 'Fortify Spirit':t.fortify=true;t.fortifyBonus=ch;m.fortifyOwner=m;break;
       case 'Aura of Command':m.auraCommand=ch?12:6;break;
       case 'Aura of Dismay':m.auraDismay=ch?12:6;break;
-      case 'Blinding Light':m.blinding=true;break;
-      case 'Fury':m.furyOn=true;if(m.sr&&m.sr['Master of the Dark Wild'])m.furyAny=['Bat','Spider','Warg'];if(m.sr&&m.sr['Spider-kin'])m.furyKw=['Spider'];break;   // Drûzhag [02-p157]: él y Bat/Spider/Warg; Ashrâk: Fury (Spider)
+      case 'Blinding Light':m.blinding=true;m.blindingEx=!!ch;break;   // [01-p97] Canalizado: la duración pasa a Agotamiento
+      case 'Fury':m.furyOn=true;m.furyCh=!!ch;if(m.sr&&m.sr['Master of the Dark Wild'])m.furyAny=['Bat','Spider','Warg'];if(m.sr&&m.sr['Spider-kin'])m.furyKw=['Spider'];break;   // Drûzhag [02-p157]: él y Bat/Spider/Warg; Ashrâk: Fury (Spider)
       case 'Protection of the Valar':for(const x of tgts)x.noMagic=true;break
       case 'Terrifying Aura':m.terrorAura=true;m.tAuraCh=!!ch;break;
       case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);
@@ -171,13 +171,13 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
     if(m.alive&&m.ablaze){if(H.rollToWound(S,5,m.P.D,{victim:m}))H.inflictWound(S,m,'fuego')}   // [01-p107]
     // temporales terminan en la Fase Final [01-p96]
     if(m.alive&&m.enraged){m.enraged=false;hit3(S,m,10)}   // [01-p98] Enfurecer a la Bestia: impacto F10 en la Fase Final
-    m.transfixed=false;m.compelled=false;m.bladewrath=0;m.rrWound=false;m.invisible=false;m.noMagic=false;m.blinding=false;
+    m.transfixed=false;m.compelled=false;m.bladewrath=0;m.rrWound=false;m.invisible=false;m.noMagic=false;if(!(m.blindingEx&&m.will>0))m.blinding=false;m.ebPlus=false;m.shroudCh=false;
     if(m.paralysed&&m.alive){   // [01-p100] 1 dado + 1 por cada amigo en contacto que pasó la Fase de Lucha sin hacer nada más (no Trabado ni luchó; disparar en la Fase de Disparo no cuenta: «pasar la Fase de Lucha sin hacer nada más»)
       const helpers=S.models.filter(x=>x.alive&&x!==m&&x.side===m.side&&!x.paralysed&&G.touching(x,m)&&!isEngaged(S,x)&&!x.fought).length;
       const ds=[];for(let i=0;i<1+helpers;i++)ds.push(S.rng.d6());const r=Math.max(...ds);S.emit({e:'paralyseRecover',id:m.id,dice:r,all:ds},'01-p100');let rr=r;if(rr<6&&m.hero){const sp=mightBoost(S,m,'recuperar de Parálisis',6-rr);if(sp)rr=6}
       if(rr===6){m.paralysed=false;m.paraCh=false}else if(m.paraCh)hit3(S,m,5)}   // Canalizado: un impacto F5 al final de cada turno que siga Paralizado   // [06-p2] se puede usar Poder
     // Agotamiento: dura hasta que el lanzador llega a 0 de Voluntad o muere [01-p96]
-    if(m.will<=0||!m.alive){m.auraCommand=0;m.auraDismay=0;m.furyOn=false;m.terrorAura=false;m.tAuraCh=false}}
+    if(m.will<=0||!m.alive){m.auraCommand=0;m.auraDismay=0;m.furyOn=false;m.furyCh=false;m.terrorAura=false;m.tAuraCh=false;m.blinding=false;m.blindingEx=false}}
     for(const m of S.models)if(!S.models.some(c=>c.alive&&c.fortifyOwner===c&&c.will>0&&c.side===m.side&&dist(c.pos,m.pos)<=12))m.fortify=false}
   return {POW,castPhase,cast,castOptions,resist,endPhase,effect}}
 module.exports={install};

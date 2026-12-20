@@ -350,7 +350,47 @@ function channelProbes(){
     if(offered)viol('CHAN-AVAIL','Canalización Heroica ofrecida a un Héroe sin '+(will?'Poderes':'Will')+' [p72]')}
 }
 
-fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();heroicCombatProbes();heroicMoveProbes();looseProbes();channelProbes();gameAudit();
+// ================= EJE P: versiones Canalizadas de los Poderes Mágicos [01-p97..p101] =================
+function channelledPowers(){
+  const cast=(name,ch,setup,dice)=>{const C=mkHero(1,'good',{},[]);C.will=3;const T=mkHero(2,'evil',{W:6,D:3,F:4,A:2,S:4,C:5},[]);T.hero=false;T.pos={x:5,y:0};T.wounds=6;T.fate=0;T.P0.Fa=3;
+    const X=mkHero(3,'evil',{W:6,D:3},[]);X.hero=false;X.pos={x:5,y:-(T.r+X.r+1.5)};
+    const Y=mkHero(4,'good',{W:6,D:3},[]);Y.hero=false;Y.pos={x:5+T.r+Y.r+1.5,y:1.0};Y.pos={x:5,y:T.r+Y.r+1.5};
+    const Z=mkHero(5,'evil',{W:6,D:3},[]);Z.hero=false;Z.pos={x:5,y:-(T.r+Z.r+1.5+2*X.r+4)};   // a más de 2" del objetivo
+    const o={C,T,X,Y,Z};setup&&setup(o);const S=world([C,T,X,Y,Z],(k,c,oo)=>oo[0],'good');S.dice=(dice||[]).slice();
+    try{E.MG.effect(S,C,{name},[T],6,ch)}catch(x){viol('ORACLE-ERR',name+': '+String(x.stack).split('\n').slice(0,2).join(' '))}cnt('pow_'+name);return {S,...o}};
+  const chk=(cond,id,msg)=>{if(!cond)viol(id,msg)};
+  for(let d=1;d<=6;d++){const d3=Math.ceil(d/2);
+    for(const ch of [false,true]){const tag=(ch?'Canalizado':'normal')+' d'+d;
+      {const r=cast('Banishment',ch,o=>{o.T.kw=['Spirit']},[d]);chk(6-r.T.wounds===(ch?d3:1),'POW-BANISH','Banishment '+tag+': '+(6-r.T.wounds)+' heridas (esperadas '+(ch?d3:1)+') [p96]')}
+      {const r=cast('Black Dart',ch,null,[6,d]);chk(6-r.T.wounds===(ch?d3:1),'POW-DART','Black Dart '+tag+': '+(6-r.T.wounds)+' heridas (esperadas '+(ch?d3:1)+') [p97]')}
+      {const r=cast('Blessing of the Valar',ch,o=>{o.T.side='good';o.T.fate=0},[d]);chk(r.T.fate===Math.min(3,ch?d3:1),'POW-BLESS','Blessing '+tag+': Destino '+r.T.fate+' (esperado '+Math.min(3,ch?d3:1)+') [p97]')}
+      {const r=cast('Curse',ch,o=>{o.T.fate=3},[d]);chk(r.T.fate===(ch?0:2),'POW-CURSE','Curse '+tag+': Destino '+r.T.fate+' (esperado '+(ch?0:2)+') [p98]')}
+      {const r=cast('Drain Courage',ch,o=>{o.T.P.C=7;o.T.P0.C=7},[d]);chk(r.T.P.C===Math.max(1,7-(ch?d3:1)),'POW-DRAIN','Drain Courage '+tag+': Valor '+r.T.P.C+' (esperado '+Math.max(1,7-(ch?d3:1))+') [p98]')}
+      {const r=cast('Sap Will',ch,o=>{o.T.will=8},[d]);chk(r.T.will===8-(ch?d:d3),'POW-SAP','Sap Will '+tag+': Voluntad '+r.T.will+' (esperada '+(8-(ch?d:d3))+') [p101]')}
+      {const r=cast('Refreshing Song',ch,o=>{o.T.side='good';o.T.wounds=1},[d]);chk(r.T.wounds===(ch?6:2),'POW-SONG','Refreshing Song '+tag+': Heridas '+r.T.wounds+' (esperadas '+(ch?6:2)+') [p100]')}
+      {const r=cast('Renew',ch,o=>{o.T.side='good';o.T.wounds=1},[d]);chk(r.T.wounds===1+(ch?d3:1),'POW-RENEW','Renew '+tag+': Heridas '+r.T.wounds+' (esperadas '+(1+(ch?d3:1))+') [p101]')}
+      {const r=cast('Call Winds',ch,null,[d,d]);const dist=Math.hypot(r.T.pos.x-5,r.T.pos.y);chk(Math.abs(dist-(ch?2*d:d))<0.06,'POW-WINDS','Call Winds '+tag+': desplazado '+dist.toFixed(2)+'" (esperado '+(ch?2*d:d)+'") [p98]')}
+      {const r=cast('Enrage Beast',ch,o=>{o.T.side='good'},[]);const n=ch?3:2;chk(r.T.P.F===4+n&&r.T.P.A===2+n&&r.T.P.S===4+n&&r.T.P.C===5+n,'POW-ENRAGE','Enrage Beast '+tag+': F/A/S/C '+[r.T.P.F,r.T.P.A,r.T.P.S,r.T.P.C]+' (esperado +'+n+') [p99]')}
+      {const r=cast('Collapse Rocks',ch,null,[6,6,6,6,6,6,6,6]);const hurtX=r.X.wounds<6,hurtT=r.T.wounds<6,hurtY=r.Y.wounds<6,hurtZ=r.Z.wounds<6;chk(hurtT&&hurtX===ch&&hurtY===ch&&!hurtZ,'POW-ROCKS','Collapse Rocks '+tag+': objetivo '+hurtT+', cerca enemigo '+hurtX+', cerca amigo '+hurtY+', lejos '+hurtZ+' (Canalizado: todos a 2"; no a más) [p98]')}
+      {const r=cast('Shatter',ch,o=>{},[6,6]);chk((r.T.wounds<6)===ch,'POW-SHATTER','Shatter '+tag+': golpe F6 '+(r.T.wounds<6)+' [p101]')}
+      {const r=cast('Flameburst',ch,null,[1,1,1]);chk(!!r.T.ablaze===ch,'POW-FLAME','Flameburst '+tag+': en llamas '+!!r.T.ablaze+' [p99]')}
+      {const r=cast('Paralyse',ch,null,[]);chk(!!r.T.paraCh===ch,'POW-PARA','Paralyse '+tag+': golpe F5 final de turno '+!!r.T.paraCh+' [p100]')}
+      {const r=cast('Immobilise/Transfix',ch,null,[]);chk(!!r.T.transfixHalf===ch,'POW-IMMOB','Immobilise '+tag+': Fight/Ataques a la mitad '+!!r.T.transfixHalf+' [p99]')}
+    }}
+  // Auras: rango 6" / 12" [p97]
+  for(const [name,fld] of [['Aura of Command','auraCommand'],['Aura of Dismay','auraDismay']])for(const ch of [false,true]){const r=cast(name,ch,null,[]);chk(r.C[fld]===(ch?12:6),'POW-AURA',name+' '+(ch?'Canalizado':'normal')+': rango '+r.C[fld]+'" (esperado '+(ch?12:6)+'") [p97]')}
+  // Hojas Encantadas Canalizado: +1 a Herir [p99]. S4 contra D5 necesita 5+: con un 4 solo hiere el Canalizado
+  for(const ch of [false,true]){const r=cast('Enchanted Blades',ch,o=>{o.T.side='good';o.T.P.S=4},[]);const wm=require('../engine/special').woundMods(r.T,mkHero(9,'evil',{D:5},[]),false);chk(wm.rrAll===true&&wm.plus===(ch?1:0),'POW-BLADES','Enchanted Blades '+(ch?'Canalizado':'normal')+': repite fallos '+wm.rrAll+' y suma +'+wm.plus+' a Herir (Canalizado +1) [p99]')}
+  // Fury Canalizado: cada Herida se ignora con un 6 [p99]
+  for(const ch of [false,true])for(const d of [5,6]){const r=cast('Fury',ch,o=>{o.T=o.C;},[]);const F=mkHero(7,'good',{W:3,D:3},[]);F.hero=false;F.pos={x:3,y:0};F.fate=0;F.wounds=3;r.S.models.push(F);r.S.dice=[d,d];E.inflictWound(r.S,F,'combate',r.X);
+    const ign=F.wounds===3;chk(ign===(ch&&d===6),'POW-FURY','Fury '+(ch?'Canalizado':'normal')+' d'+d+': herida '+(ign?'ignorada':'sufrida')+' (Canalizado ignora con 6) [p99]')}
+  // Resplandor Cegador Canalizado: dura hasta Agotamiento [p97]
+  for(const ch of [false,true]){const r=cast('Blinding Light',ch,null,[]);E.MG.endPhase(r.S);chk(!!r.C.blinding===ch,'POW-BLIND','Blinding Light '+(ch?'Canalizado':'normal')+': tras la Fase Final sigue '+!!r.C.blinding+' (Canalizado: Agotamiento) [p97]')}
+  // Manto de Sombras Canalizado: el enemigo trabado reduce a la mitad su Lucha [p101]
+  for(const ch of [false,true]){const r=cast('Shroud of Shadows',ch,o=>{o.T.side='good'},[]);const e=mkHero(8,'evil',{F:6},[]);e.hero=false;r.S.models.push(e);require('../engine/ring').fightSetup(r.S,[r.T,e]);chk(!!e.fHalf===ch,'POW-SHROUD','Shroud of Shadows '+(ch?'Canalizado':'normal')+': enemigo trabado con Lucha a la mitad '+!!e.fHalf+' [p101]')}
+}
+
+fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();heroicCombatProbes();heroicMoveProbes();looseProbes();channelProbes();channelledPowers();gameAudit();
 console.log('cobertura:',Object.entries(CNT).map(([k,v])=>k+'='+v).join(' '));
 let tot=0;for(const[k,v]of Object.entries(VIOL)){tot+=v.n;console.log('VIOLACIÓN',k,'x'+v.n,'\n   '+v.ex.join('\n   '))}
 console.log('violaciones totales:',tot);process.exit(tot?1:0);

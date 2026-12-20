@@ -12,6 +12,7 @@ function woundMods(a,v,trapped){const o={plus:0,rr1:false,rrAll:false,defUsesC:f
   if(has(a,'Backstabbers')&&trapped)o.plus++;                                   // [01-p103] Traicioneros vs Atrapado
   for(const k of argList(a,'Ancient Enemies'))if(kw(v,k)){o.rr1=true}           // [01-p104] repite 1s
   if(has(a,'Bane of Kings')||has(a,'Venom'))o.rrAll=true;                       // [01-p104] repite todos los fallos
+  if(a.ebPlus)o.plus++;                                                         // Hojas Encantadas Canalizado [01-p99]: +1 a Herir
   if(a.rrWound)o.rrAll=true;                                                    // Hojas Encantadas
   if(a.poisonedMelee||has(a,'Poisoned Spear')||has(a,'Poisoned Sword')||has(a,'Poisoned War Spear'))o.rr1=true;                                                // [01-p107] Armas Envenenadas (cuerpo a cuerpo)
   if(has(a,'Mighty Blow'))o.wounds=2;                                           // [01-p106]
