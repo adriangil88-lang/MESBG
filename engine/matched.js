@@ -131,7 +131,8 @@ SC.contest={name:'Contienda de campeones',turnEnd:S=>quarter(S,'good')||quarter(
   vp(S){const v={good:0,evil:0},K=S.leaderKills||{good:0,evil:0};
     for(const s of ['good','evil']){const o=other(s),a=K[s],b=K[o];
       if(a>b){v[s]+=3;if(a>=2&&a>=2*b)v[s]+=2;if(a>=3&&a>=3*b)v[s]+=2}
-      const L=leaderOf(S,o);if(L&&!L.alive&&S.leaderKilledBy&&S.leaderKilledBy[o]===s)v[s]+=3;else if(S.leaderHitByLeader&&S.leaderHitByLeader[o])v[s]+=1;
+      const L=leaderOf(S,o),loc=!!L&&(L.kw||[]).includes('Gondor')&&!!L.hero&&S.models.some(h=>h.alive&&h.side===o&&!h.reserve&&!h.exited&&h.sr&&h.sr['Line of Command']);   // Hurin [doc14-p79]: el rival no puntúa por abatir al líder Héroe de Gondor mientras Hurin siga en el tablero
+      if(L&&!L.alive&&S.leaderKilledBy&&S.leaderKilledBy[o]===s&&!loc)v[s]+=3;else if(S.leaderHitByLeader&&S.leaderHitByLeader[o])v[s]+=1;
       if(broken(S,o))v[s]+=broken(S,s)?1:2}   // Ruptura: 1 PV; 2 si la propia no lo está [05-p19]
     return v}};
 // Escenario 9 – Capturar y controlar [05-p20]. S.objectives=[{x,y,owner:null|side}] ; se actualiza en la Fase Final

@@ -315,3 +315,14 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
   - ASUNCIONES: adyacente/opuesta sobre la corona (opuesta = a 6 cartas); se puede terminar sobre la ficha pero no atravesarla; Merry se mueve al menos 1; sin ficha el primer turno; las 3 Heridas de Éowyn terminan antes de mover Merry.
   - Pendiente: interfaz de ambos minijuegos en la app.
 - Oráculo VII: 746 comprobaciones, 0 violaciones; 13 mutaciones detectadas.
+
+## Fase 48 — Libro 14, lote 7b (p44-45)
+- La cabalgata de los Feudos [p44-45]: 30 Malvados abatidos = Bien; Imrahil abatido = empate; Mal = Imrahil+Húrin+Forlong abatidos; Orcos de Morannon abatidos reentran por E/N/S (N/S solo en la mitad este); Imrahil con Movimiento Heroico gratuito (gancho `freeHeroicMove`) y obligado a cargar.
+- Húrin el Alto: «En defensa del Rey» (repite el dado de Duelo, Intrépido junto a Denethor/Aragorn), «Línea de mando» (sin +3 PV por abatir a su líder Bueno) y Espada del Guardián; datos añadidos al manual y a los puntos.
+- Roster: soporta «with X and Y» y lanza. ASUNCIONES: posiciones «como en el mapa» = mitades del tablero a 12" del centro, Malvados a ≥6" de los Buenos; tope 40 turnos (empate).
+- Oráculo VII: 771 comprobaciones, 0 violaciones.
+
+## Fase 49 — Libro 14, lote 8 (p47-48)
+- La pena de Éomer [p47-48]: Furia de Éomer (carga obligatoria; repite heridas fallidas solo en la Fase de Lucha); el resto del Bien (Imrahil, Húrin, 12 Caballeros) se aparta y entra al final del primer Movimiento Bueno por el centro del borde oeste; Bien gana con el Mal en ≤25% (≤9 de 39), Mal con Éomer abatido, ambos = empate.
+  - ASUNCIONES: sin límite de turnos (tope 40: empate); entradas libres a ±12" del centro del borde oeste, una por modelo; Malvados a >6" de los bordes y ≥6" de Éomer.
+- Oráculo VII: 792 comprobaciones, 0 violaciones; 7 mutaciones (6 detectadas, 2 afinadas con sondeos nuevos 3c/4e).

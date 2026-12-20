@@ -86,6 +86,7 @@ function build(E,id,side,name,x,y,o={}){const e=profile(name);
     mm.marauder={n:3,shield:true,bows:2};mm.missile='Orc bow';mm.sr.Terror=true;mm.sr['Lethal Union']=true;mm.sr['On the Hunt']=true;   // Lethal Union: Terror y +1 Valor mientras haya Goblins montados
     mm.P.C+=1;mm.P0.C+=1;mm.P.D+=1;mm.P0.D+=1;mm.mount.P.D+=1}   // Defensa +1 a todas las partes mientras viva el Goblin con escudo
   if(/durin.?s axe/i.test([].concat(e.wargear||[]).join(' '))&&!(mm.sr&&mm.sr["Durin's Axe"])){mm.sr["Durin's Axe"]=true;Object.assign(mm.weapon,{kind:'axe',grip:'two',master:true})}   // Hacha de Durin (Balin) [02-p101/p103]
+  if(/warden.?s sword/i.test([].concat(e.wargear||[]).join(' '))&&mm.weapon)Object.assign(mm.weapon,{kind:'sword',grip:'hh',master:true});   // La Espada del Guardián: espada a una mano y media Maestra [doc14-p79]
   mm.armKind=armKindFromText([].concat(e.wargear||[]).join(' ').split(/\.\s/)[0]);   // [01-p92][01-p110] tipo de armadura (para mejoras y pruebas de Nadar)
   return mm}   // el escudo del equipo base ya cuenta en la Defensa del perfil: solo marca el Golpe Especial Escudo [doc10-p19]
 // Clasificador de opciones del equipo [02] -> efecto en el motor. kind: shield|armour|mount|missile|thrown|banner|horn|drum|cloak|weapon|swap|named

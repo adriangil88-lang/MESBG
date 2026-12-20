@@ -240,6 +240,43 @@ HOOK.deathOfKing={
     const o=[];if(by.might<by.P0.M)o.push('might');if(by.will<by.P0.Wi)o.push('will');if(by.fate<by.P0.Fa)o.push('fate');if(!o.length)return;
     const k=S.decide('theodenRegain',{model:by,S},o);by[k]++;S.emit({e:'theodenRegain',id:by.id,stat:k},'14-p41')}};
 
+// 16. The Ride of the Fiefdoms [14-p44-45]
+// ASUNCIONES: el texto no limita turnos (tope 40; al tope, empate); «los modelos apartados» son los Orcos Guerreros (Morannon Orcs) abatidos; entran por los bordes E, N o S de la mitad este (los puntos de entrada se eligen entre varios).
+PART.rideFiefdoms={good:['Prince Imrahil of Dol Amroth with lance and armoured horse','Forlong the Fat','Hurin the Tall, Warden of the Keys with horse','12 Knights of Dol Amroth with armoured horse and lance','12 Axemen of Lossarnach'],evil:['Gothmog, Lieutenant of Sauron',"Gothmog's Enforcer",'Morannon Orc Captain with shield','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear','Mordor Troll']};
+SC.rideFiefdoms={name:'La cabalgata de los Feudos',board:{w:48,h:48},turns:40,
+  evaluate(S,when){if(when==='immediate')return null;const im=get(S,/^Prince Imrahil/i),hu=get(S,/^Hurin/i),fo=get(S,/^Forlong/i);
+    const goodAch=(S.evilSlain||0)>=30,evilAch=!!im&&!!hu&&!!fo&&slain(im)&&slain(hu)&&slain(fo);
+    if(goodAch&&evilAch)return{winner:'draw',why:'Ambos cumplen su objetivo en el mismo turno'};
+    if(evilAch)return{winner:'evil',why:'Imrahil, Hurin y Forlong abatidos'};
+    if(goodAch)return im&&slain(im)?{winner:'draw',why:'30 Malvados abatidos pero Imrahil cayó: lo mejor para el Bien es empate'}:{winner:'good',why:'30 o más Malvados abatidos'};
+    return when==='final'?{winner:'draw',why:'Tope de turnos sin cumplir ningún objetivo'}:null}};
+HOOK.rideFiefdoms={
+  setup(S){S.evilSlain=0},
+  onDeath(S,m,by){if(m.side==='evil'){S.evilSlain=(S.evilSlain||0)+1}},                                                                       // cuenta cada Malvado abatido (también los que vuelven y caen otra vez)
+  freeHeroicMove(S,h){return/^Prince Imrahil/i.test(h.name)},                                                                                  // El deber del Príncipe: Movimiento Heroico gratis
+  mustCharge(S,m){return/^Prince Imrahil/i.test(m.name)},                                                                                      // ...y siempre debe cargar si puede
+  afterMove(S,sd){if(sd!=='evil')return;const b=board(S);                                                                                      // Las hordas de Mordor: al final de cada Movimiento Malvado los Orcos abatidos entran por un borde de la mitad malvada
+    for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&isOrcW(x)&&!x.hero)){
+      const opts=[];for(const f of [0.1,0.3,0.5,0.7,0.9]){opts.push({edge:'E',pt:b.h*f});opts.push({edge:'N',pt:b.w/2+b.w/2*f});opts.push({edge:'S',pt:b.w/2+b.w/2*f})}
+      const o=S.decide('hordeEntry',{model:m,S},opts);enterM(S,m,o.edge,o.pt);S.emit({e:'hordeEntry',id:m.id,edge:o.edge},'14-p45')}}};
+
+// 17. The Grief of Eomer [14-p47-48]
+// ASUNCIONES: el texto no limita turnos (tope 40; al tope, empate); los refuerzos Buenos entran «desde el centro del borde oeste»: cada uno elige un punto de entrada libre cercano al centro (±12") que esté libre; «reducir al 25%» = igual o menos.
+PART.griefEomer={good:['Eomer, Marshal of the Riddermark','Prince Imrahil of Dol Amroth with lance and armoured horse','Hurin the Tall, Warden of the Keys with horse','6 Warriors of Rohan with shield','12 Knights of Dol Amroth with lance and armoured horse'],evil:['Gothmog, Lieutenant of Sauron',"Gothmog's Enforcer",'36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear','Mordor Troll']};
+SC.griefEomer={name:'La pena de Eomer',board:{w:48,h:48},turns:40,
+  evaluate(S,when){if(when==='immediate')return null;const eo=get(S,/^Eomer/i);const st=startOf(S,'evil');
+    const goodAch=side(S,'evil').filter(m=>m.alive).length<=st*0.25+1e-9,evilAch=!!eo&&slain(eo);
+    if(goodAch&&evilAch)return{winner:'draw',why:'Ambos cumplen su objetivo en el mismo turno'};if(evilAch)return{winner:'evil',why:'Eomer abatido'};if(goodAch)return{winner:'good',why:'Fuerza Malvada reducida al 25% o menos'};
+    return when==='final'?{winner:'draw',why:'Tope de turnos sin cumplir ningún objetivo'}:null}};
+const EOMER_AWAY=m=>!/^Eomer/i.test(m.name)&&!/^Warriors? of Rohan/i.test(m.name);
+HOOK.griefEomer={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};for(const m of S.models.filter(x=>x.side==='good'&&EOMER_AWAY(x))){m.alive=false;m.reserve=true;m.exited=false}},   // el resto del Bien se aparta para más tarde
+  mustCharge(S,m){return/^Eomer/i.test(m.name)},                                                                                                  // Furia de Eomer: debe cargar si puede
+  woundReroll(S,m,t){return/^Eomer/i.test(m.name)&&S.phase==='fight'},                                                                            // ...y repite las heridas fallidas en la Fase de Lucha
+  afterMove(S,sd){if(sd!=='good'||S.turn!==1||S.rideDone)return;S.rideDone=true;const b=board(S);const used=[];                                   // Cabalgata de Dol Amroth: al final del primer Movimiento Bueno entran por el centro del borde oeste
+    const ride=S.models.filter(x=>x.side==='good'&&x.reserve&&!x.exited).sort((a,c)=>(c.hero?1:0)-(a.hero?1:0));
+    for(const m of ride){const pts=[];for(let k=0;k<=8;k++)for(const sg of (k?[1,-1]:[1]))pts.push(b.h/2+sg*k*1.5);const free=pts.filter(p=>!used.some(u=>Math.abs(u-p)<m.r*2+0.05));const pt=S.decide('rideEntry',{model:m,S},free.length?free:pts);used.push(pt);enterM(S,m,'W',pt);S.emit({e:'rideOfDolAmroth',id:m.id},'14-p47')}}};
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
@@ -277,6 +314,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.y>=H-m.r-0.3&&Math.abs(p.x-W/2)<=0.6})},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>within(gand.pos,1+gand.r+m.r)},
       {side:'good',match:m=>/^Beregond/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)}]};
   DEPLOY.deathOfKing=(S,W,H)=>[{side:'evil',match:any,zone:E.W(W,H,12)},{side:'good',match:any,zone:E.E(W,H,6)}];
+  DEPLOY.rideFiefdoms=(S,W,H)=>{const gs=S.models.filter(m=>m.side==='good');return[{side:'good',match:any,zone:{test:p=>p.x<=W/2&&G.dist(p,{x:W/2,y:H/2})<=12}},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>=W/2&&G.dist(p,{x:W/2,y:H/2})<=12&&gs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r+m.r)})}]};
+  DEPLOY.griefEomer=(S,W,H)=>{const eo=()=>S.models.find(m=>/^Eomer/i.test(m.name));return[{side:'good',match:m=>/^Eomer/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Warriors? of Rohan/i.test(m.name),zone:(S2,m)=>within(eo().pos,3+eo().r)},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>6&&p.x<W-6&&p.y>6&&p.y<H-6&&G.dist(p,eo().pos)>=6+eo().r+m.r})}]};
   DEPLOY.warBeastsSouth=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
   DEPLOY.horseAndSerpent=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:m=>/^Suladan/i.test(m.name),zone:within({x:W-6,y:H/2},0.6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
 };

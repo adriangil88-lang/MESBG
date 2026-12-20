@@ -38,6 +38,7 @@ function autoPass(S,m){
   if(m.hymnTurn!==undefined&&m.hymnTurn===S.turn)return true;
   if(S.scenarioHooks&&S.scenarioHooks.autoCourage&&S.scenarioHooks.autoCourage(S,m))return true;   // Girion [doc10-p135]   // The Hymn of Elbereth [doc10-p77]: supera todas las pruebas de Valor el resto del turno
   if(m.name&&/Iron Hills Dwarf/i.test(m.name)&&S.models.some(d=>d.alive&&d.side===m.side&&d.sr&&d.sr['Lord of the Iron Hills']&&D(d,m)<=12+1e-9))return true;   // Señor de las Colinas de Hierro [doc10-p27]
+  if(has(m,'In Defence of the King')&&S.models.some(o=>o.alive&&o.side===m.side&&/^(Denethor|Aragorn,? King Elessar)/i.test(o.name)&&D(o,m)<=3+1e-9))return true;   // Hurin [doc14-p79]: Fearless a ≤3" de Denethor o Aragorn, Rey Elessar
   if(has(m,'Fearless')||has(m,'Raging Beast')||((m.kw&&m.kw.includes('Wild Man')||/^Wild Man/i.test(m.name))&&S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr.Bloodoath&&D(o,m)<=6+1e-9))||m.fury||m.warBeast||m.inHowdah||require('./armybonus').fiefFearless(S,m))return true;
   if(S.scenario==='camp'&&S.camp&&S.camp[m.side]&&m.campStart)return true;   // [05-p24] dentro de su campamento al inicio del turno: pasa Valor   // [01-p81] la Bestia y su tripulación pasan las pruebas de Ruptura
   for(const e of S.models){if(!e.alive)continue;

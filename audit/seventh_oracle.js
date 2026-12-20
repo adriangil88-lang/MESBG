@@ -361,6 +361,79 @@ function batch14c(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};co
 }
 batch14c();
 
+// ---- Libro 14, lote 7b: La cabalgata de los Feudos [p44-45] + Hurin [p79] ----
+function batch14d(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const nm=(S,re)=>S.models.find(m=>re.test(m.name));const kill=m=>{m.alive=false;m.wounds=0};
+  const Wn=(id,S,when)=>{const r=X.SC[id].evaluate(S,when||'turnEnd');return r&&r.winner};
+  let S=mk('rideFiefdoms'),H=X.HOOK.rideFiefdoms;const im=nm(S,/^Prince Imrahil/),hu=nm(S,/^Hurin/),fo=nm(S,/^Forlong/);
+  chk(S.models.filter(m=>m.side==='good'&&!m.isMount).length===27&&S.models.filter(m=>m.side==='evil'&&!m.isMount).length===40&&S.models.filter(m=>/^Morannon Orc$/.test(m.name)).length===36&&!!nm(S,/Mordor Troll/)&&!!nm(S,/^Gothmog, /)&&!!nm(S,/^Gothmog's Enforcer/),'PART-RF-1','participantes [14-p45]');
+  chk(im.cav&&im.weapon.lance&&S.models.filter(m=>/Knight of Dol Amroth/.test(m.name)&&m.cav&&m.weapon.lance).length===12&&S.models.filter(m=>/Axemen of Lossarnach/.test(m.name)).length===12,'PART-RF-2','Imrahil y 12 Caballeros con lanza y caballo acorazado; 12 Hachas de Lossarnach');
+  chk(hu.cav&&hu.weapon.grip==='hh'&&hu.weapon.master&&!!hu.sr['In Defence of the King']&&!!hu.sr['Line of Command'],'PART-RF-3b','Hurin: caballo, espada maestra a mano y media y sus reglas [14-p79]');
+  chk(Wn('rideFiefdoms',S)===null,'OBJ-RF-0','sin cumplir: sigue');
+  const orcs=S.models.filter(m=>/^Morannon Orc$/.test(m.name));for(let i=0;i<29;i++)H.onDeath(S,orcs[i%36],null);chk(Wn('rideFiefdoms',S)===null&&S.evilSlain===29,'OBJ-RF-1','29 Malvados abatidos: sigue');H.onDeath(S,orcs[0],null);chk(Wn('rideFiefdoms',S)==='good','OBJ-RF-2','30 abatidos = Bien [14-p45] (se cuentan también los que vuelven y caen de nuevo)');
+  H.onDeath(S,hu,null);chk(S.evilSlain===30,'OBJ-RF-2b','los Buenos abatidos no cuentan');
+  kill(im);chk(Wn('rideFiefdoms',S)==='draw','OBJ-RF-3','30 abatidos pero Imrahil caído: lo mejor para el Bien es empate [14-p45]');
+  S=mk('rideFiefdoms');kill(nm(S,/^Hurin/));kill(nm(S,/^Forlong/));chk(Wn('rideFiefdoms',S)===null,'OBJ-RF-4','Hurin y Forlong sin Imrahil: sigue');kill(nm(S,/^Prince Imrahil/));chk(Wn('rideFiefdoms',S)==='evil','OBJ-RF-5','los tres abatidos = Mal');
+  S.evilSlain=30;chk(Wn('rideFiefdoms',S)==='draw','OBJ-RF-6','ambos objetivos el mismo turno = empate');
+  S=mk('rideFiefdoms');chk(H.mustCharge(S,nm(S,/^Prince Imrahil/))&&!H.mustCharge(S,nm(S,/^Forlong/))&&H.freeHeroicMove(S,nm(S,/^Prince Imrahil/))&&!H.freeHeroicMove(S,nm(S,/^Hurin/)),'RULE-RF-1','El deber del Príncipe: Movimiento Heroico gratis y siempre carga [14-p45]');
+  // Movimiento Heroico gratis de Imrahil (integración con la declaración de Acciones Heroicas)
+  {const mm=R.roster({good:['Prince Imrahil of Dol Amroth with lance and armoured horse'],evil:['Morannon Orc Captain with shield']});let picks=[];
+    const T=E.createGame({seed:2,models:mm,turnLimit:1,decider:(k,c,o)=>{if(k==='heroicDeclare'&&c.phase==='move'&&c.side==='good'){const x=o.find(z=>z&&z.act==='move'&&/Imrahil/.test(z.hero.name));if(x&&!picks.length){picks.push(x);return x}}return o[0]}});
+    T.board={w:48,h:48};T.scenario='book:rideFiefdoms';T.scenarioId='rideFiefdoms';mm[0].pos={x:10,y:10};mm[1].pos={x:40,y:40};mm.forEach(m=>m.deployed=true);X.setup('rideFiefdoms',T);mm[0].might=0;E.playGame(T);
+    chk(picks.length===1&&T.events.some(e=>e.e==='heroic'&&e.id===mm[0].id&&e.act==='move'),'RULE-RF-1c','Imrahil sin Poder aún puede declarar su Movimiento Heroico gratuito [14-p45]');}
+  {const mm=R.roster({good:['Prince Imrahil of Dol Amroth with lance and armoured horse','Hurin the Tall, Warden of the Keys with horse'],evil:['Morannon Orc Captain with shield']});let picks=[];
+    const T=E.createGame({seed:2,models:mm,turnLimit:1,decider:(k,c,o)=>{if(k==='heroicDeclare'&&c.phase==='move'&&c.side==='good'){const x=o.find(z=>z&&z.act==='move'&&/Imrahil/.test(z.hero.name));if(x&&!picks.length){picks.push(x);return x}}return o[0]}});
+    T.board={w:48,h:48};T.scenario='book:rideFiefdoms';T.scenarioId='rideFiefdoms';mm[0].pos={x:10,y:10};mm[1].pos={x:10,y:20};mm[2].pos={x:40,y:40};mm.forEach(m=>m.deployed=true);X.setup('rideFiefdoms',T);E.playGame(T);
+    const imm=T.models[0];chk(picks.length===1&&imm.might===imm.P0.M&&T.events.some(e=>e.e==='heroic'&&e.id===imm.id&&e.act==='move'),'RULE-RF-1b','Imrahil declara un Movimiento Heroico sin gastar Poder [14-p45]');}
+  // Las hordas de Mordor
+  S=mk('rideFiefdoms');const o3=S.models.filter(m=>/^Morannon Orc$/.test(m.name)).slice(0,3),trl=nm(S,/Mordor Troll/),cap=nm(S,/Morannon Orc Captain/),en=nm(S,/^Gothmog's Enforcer/);[...o3,trl,cap,en].forEach(kill);
+  H.afterMove(S,'good');chk(o3.every(m=>!m.alive),'RULE-RF-2a','solo al final del Movimiento Malvado');
+  H.afterMove(S,'evil');chk(o3.every(m=>m.alive&&m.wounds===m.P0.W)&&!trl.alive&&!cap.alive&&!en.alive,'RULE-RF-2b','los Orcos Guerreros abatidos vuelven al final del Movimiento Malvado; Trol, Capitán y Enforcer no [14-p45]');
+  chk(o3.every(m=>m.pos.x>=24-0.01),'RULE-RF-2c','entran por un borde de la mitad Malvada (este) [14-p45]');
+  {const T2=mk('rideFiefdoms');const o2=T2.models.filter(m=>/^Morannon Orc$/.test(m.name)).slice(0,4);o2.forEach(kill);const seen=new Set();let n=0;T2.decide=(k,c,o)=>{if(k!=='hordeEntry')return o[0];const x=o[(n++*7)%o.length];seen.add(x.edge);return x};H.afterMove(T2,'evil');
+    chk(o2.every(m=>m.alive&&m.pos.x>=24-0.01),'RULE-RF-2d','por cualquier borde elegido (E, N o S) la entrada queda en la mitad Malvada [14-p45]');
+    const T3=mk('rideFiefdoms');const o4=T3.models.filter(m=>/^Morannon Orc$/.test(m.name)).slice(0,1);o4.forEach(kill);let all=null;T3.decide=(k,c,o)=>{if(k!=='hordeEntry')return o[0];all=o;return o[0]};H.afterMove(T3,'evil');
+    chk(all&&all.some(x=>x.edge==='N')&&all.some(x=>x.edge==='S')&&all.some(x=>x.edge==='E')&&!all.some(x=>x.edge==='W')&&all.filter(x=>x.edge==='N'||x.edge==='S').every(x=>x.pt>=24-1e-9),'RULE-RF-2e','las entradas posibles son E, N y S, y N/S solo en la mitad este [14-p45]');}
+  // Hurin: En defensa del Rey
+  {const SP=require('../engine/special');const mm=R.roster({good:['Hurin the Tall, Warden of the Keys','Denethor, Steward of Gondor'],evil:[]});const SS=E.createGame({seed:1,models:mm,turnLimit:1,decider:(k,c,o)=>o[0]});const h=SS.models[0],d=SS.models[1];h.pos={x:10,y:10};d.pos={x:10,y:10+h.r+d.r+2.9};
+    chk(SP.autoPass(SS,h)===true,'RULE-HU-1a','Hurin a ≤3" de Denethor: Fearless [14-p79]');d.pos={x:10,y:10+h.r+d.r+3.1};chk(!SP.autoPass(SS,h),'RULE-HU-1b','a más de 3": no');
+    const duel=near=>{const m2=R.roster({good:['Hurin the Tall, Warden of the Keys','Denethor, Steward of Gondor'],evil:['Morannon Orc Captain with shield']});const T=E.createGame({seed:1,models:m2,turnLimit:1,decider:(k,c,o)=>o[0]});T.models.forEach(m=>m.deployed=true);const hh=T.models[0],dd=T.models[1],oo=T.models[2];hh.pos={x:20,y:20};oo.pos={x:20+hh.r+oo.r,y:20};dd.pos={x:20,y:near?17:12};const q=[1,1,4,3,3,3,3,3,3];T.rng.d6=()=>q.length?q.shift():3;E.resolveFightT(T,[hh,oo]);return T.events.filter(e=>e.e==='inDefenceOfTheKing')};
+    const ev=duel(true);chk(ev.length===1&&ev[0].from===1,'RULE-HU-2a','a ≤3" de Denethor repite UN D6 del Duelo (el más bajo) [14-p79]');chk(duel(false).length===0,'RULE-HU-2b','lejos de Denethor/Aragorn no hay repetición');}
+  // Línea de mando: el rival no puntúa por abatir al líder Héroe de Gondor mientras Hurin siga en el tablero
+  {const M=require('../engine/matched');const mm=R.roster({good:['Hurin the Tall, Warden of the Keys','Faramir, Captain of Gondor'],evil:['Morannon Orc Captain with shield']});const T=E.createGame({seed:1,models:mm,turnLimit:1,decider:(k,c,o)=>o[0]});const f=T.models[1],hh=T.models[0],oc=T.models[2];f.leader=true;oc.leader=true;
+    T.scenario='contest';T.leaderKilledBy={good:'evil'};f.alive=false;T.leaderKills={good:0,evil:0};const sc=M.SC.contest;
+    const v1=sc.vp(T);hh.alive=false;const v2=sc.vp(T);hh.alive=true;hh.reserve=true;const v3=sc.vp(T);
+    chk(v1.evil<v2.evil&&v2.evil-v1.evil===3,'RULE-HU-3','Línea de mando: con Hurin vivo el rival no puntúa los 3 PV por abatir al líder de Gondor [14-p79]');chk(v3.evil===v2.evil,'RULE-HU-3b','Hurin en reserva (no en el tablero) no lo impide');}
+}
+batch14d();
+
+// ---- Libro 14, lote 8: La pena de Eomer [p47-48] ----
+function batch14e(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const nm=(S,re)=>S.models.find(m=>re.test(m.name));const kill=m=>{m.alive=false;m.wounds=0};
+  const Wn=(id,S,when)=>{const r=X.SC[id].evaluate(S,when||'turnEnd');return r&&r.winner};const G2=require('../engine/geom');
+  let S=mk('griefEomer'),H=X.HOOK.griefEomer;const eo=nm(S,/^Eomer/);
+  chk(S.models.filter(m=>m.side==='good').length===21&&S.models.filter(m=>m.side==='evil').length===39&&S.models.filter(m=>/Warriors? of Rohan/.test(m.name)).length===6&&S.models.filter(m=>/Knight of Dol Amroth/.test(m.name)&&m.cav&&m.weapon.lance).length===12&&!!nm(S,/^Prince Imrahil/)&&!!nm(S,/^Hurin/),'PART-GE-1','participantes [14-p48]');
+  chk(S.models.filter(m=>m.reserve).length===14&&!eo.reserve&&S.models.filter(m=>/Warriors? of Rohan/.test(m.name)&&!m.reserve).length===6,'RULE-GE-0','el resto del Bien (Imrahil, Hurin y 12 Caballeros) se aparta; Eomer y los 6 Guerreros no [14-p48]');
+  chk(H.mustCharge(S,eo)&&!H.mustCharge(S,nm(S,/^Prince Imrahil/)),'RULE-GE-1','Furia de Eomer: debe cargar [14-p48]');
+  S.phase='fight';chk(H.woundReroll(S,eo,S.models.find(m=>m.side==='evil'))&&!H.woundReroll(S,nm(S,/^Hurin/),S.models.find(m=>m.side==='evil')),'RULE-GE-2a','Eomer repite las heridas fallidas en la Fase de Lucha');S.phase='shoot';chk(!H.woundReroll(S,eo,S.models.find(m=>m.side==='evil')),'RULE-GE-2b','solo en la Fase de Lucha');
+  S=mk('griefEomer');chk(Wn('griefEomer',S)===null,'OBJ-GE-0','sin cumplir: sigue');const ev=S.models.filter(m=>m.side==='evil');ev.slice(0,29).forEach(kill);chk(Wn('griefEomer',S)===null,'OBJ-GE-1','10 de 39 Malvados (>25%): sigue');kill(ev[29]);chk(Wn('griefEomer',S)==='good','OBJ-GE-2','9 de 39 (≤25%) = Bien [14-p48]');
+  kill(nm(S,/^Eomer/));chk(Wn('griefEomer',S)==='draw','OBJ-GE-3','ambos objetivos el mismo turno = empate');S=mk('griefEomer');kill(nm(S,/^Eomer/));chk(Wn('griefEomer',S)==='evil','OBJ-GE-4','Eomer abatido = Mal');
+  S=mk('griefEomer');chk(Wn('griefEomer',S,'final')==='draw','OBJ-GE-5','sin objetivo al tope: empate (asunción)');
+  // la cabalgata de Dol Amroth
+  S=mk('griefEomer');S.turn=1;const res=S.models.filter(m=>m.reserve);H.afterMove(S,'evil');chk(res.every(m=>m.reserve&&!m.alive),'RULE-GE-3a','no entran al final del Movimiento Malvado');
+  S.turn=2;H.afterMove(S,'good');chk(res.every(m=>m.reserve),'RULE-GE-3b','solo el primer turno');
+  S.turn=1;H.afterMove(S,'good');const arr=S.events.filter(e=>e.e==='arrive'&&e.edge==='W');
+  chk(res.every(m=>m.alive&&!m.reserve)&&arr.length===14&&arr.every(e=>Math.abs(e.at.y-24)<=12+1e-9&&e.at.x===0),'RULE-GE-3c','al final del primer Movimiento Bueno entran los 14 por el borde oeste, cerca del centro [14-p48]');
+  chk(new Set(arr.map(e=>e.at.y)).size===14,'RULE-GE-3d','cada uno por un punto de entrada distinto (asunción)');
+  const n0=S.events.filter(e=>e.e==='arrive').length;H.afterMove(S,'good');chk(S.events.filter(e=>e.e==='arrive').length===n0,'RULE-GE-3e','solo una vez');
+  // despliegue
+  {const id='griefEomer',sc=X.SC[id];const SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:1,decider:(k,c,o)=>o[0]});SS.board=Object.assign({},sc.board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;X.setup(id,SS);const miss=require('../engine/deploy').deploy(id,SS);
+    const e2=SS.models.find(m=>/^Eomer/.test(m.name));chk(miss.length===0&&Math.hypot(e2.pos.x-24,e2.pos.y-24)<=0.6+1e-9,'RULE-GE-4a','Eomer en el centro del tablero [14-p48]');
+    chk(SS.models.filter(m=>/Warriors? of Rohan/.test(m.name)).every(m=>G2.gap(m,e2)<=3+1e-9),'RULE-GE-4b','los Guerreros de Rohan a 3" de Eomer');
+    chk(SS.models.filter(m=>m.side==='evil').every(m=>G2.dist(m.pos,e2.pos)>=6+e2.r+m.r-1e-9&&m.pos.x>6&&m.pos.x<42&&m.pos.y>6&&m.pos.y<42),'RULE-GE-4c','Malvados a ≥6" de Eomer y a más de 6" de los bordes [14-p48]');
+    {const rules=require('../engine/deploy').DEPLOY.griefEomer(SS,48,48);const ev=rules.find(r=>r.side==='evil');const z=ev.zone(SS,SS.models.find(m=>m.side==='evil'));chk(!z.test({x:5,y:30})&&!z.test({x:30,y:5})&&!z.test({x:43,y:30})&&!z.test({x:30,y:43})&&z.test({x:38,y:38})&&!z.test({x:24,y:24+4}),'RULE-GE-4e','zona Malvada: a más de 6" de cada borde y a ≥6" de Eomer [14-p48]');}
+    chk(SS.models.filter(m=>m.reserve).every(m=>!m.deployed),'RULE-GE-4d','los demás Buenos no se despliegan');}
+}
+batch14e();
+
 // ---- Minijuego de cartas Gandalf vs Rey Brujo [14-p31] ----
 function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;S.clubs=[];S.pos={G:1,W:13,P:null};S.power={G:20,W:20};return S};
   const eff=(who,v,dice,pre)=>{const S=mkS(dice);if(pre)pre(S);M.effect(S,who,v);return S};
