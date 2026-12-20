@@ -415,8 +415,8 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
     if(e.chariotUnit)return mkChariot(army,wi,u,e,m);
     if(e.siegeUnit)return mkSiege(army,wi,u,e,m);
     // Bestias de Guerra en lista [02-p150,p198,p206][01-p81]: Comandante (conductor) + Bestia + tripulación dentro del Howdah
-    if(/\((War Mumak of Harad|Great Beast of Gorgoroth)\)/i.test(u.name)){
-      const gb=/Great Beast/i.test(u.name),bn=u.beast||(gb?'Great Beast of Gorgoroth (beast)':'Mumak of Harad (beast)'),be=profile(bn);
+    if(/\((War Mumak of Harad|Great Beast of Gorgoroth)\)|alternativo, War M[uû]mak|^The Mumak War ?leader/i.test(u.name)){
+      const gb=/Great Beast/i.test(u.name),bn=u.beast||(gb?'Great Beast of Gorgoroth (beast)':/Mumak War ?leader/i.test(u.name)?'Mumak of Far Harad (beast)':'Mumak of Harad (beast)'),be=profile(bn);
       if(!be){upErr.push(`${u.name}: Bestia desconocida ${bn}`);return m}
       const b=build(E,id++,side,bn,0,0,{army,warband:wi});b.r=2;b.pos={x:0,y:0};b.face=0;b.isBeast=true;
       const bo=applyOptions(b,bn,u.beastOptions||[]);if(bo.named.length)pending.push({unit:bn,why:'opciones con nombre sin implementar',names:bo.named});

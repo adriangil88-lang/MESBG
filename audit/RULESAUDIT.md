@@ -297,3 +297,13 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - Datos: perfil de Dernhelm leído de la imagen (p84) y opciones de Elfhelm/Déorwine/Dernhelm añadidas; perfiles del doc 14 ahora registrados.
 - LÍMITE: Dernhelm se modela como un solo modelo con Resistente a la Magia y A3; Merry como pasajero separado (gastar Poder, morir o desmontar reduciendo A a 2) NO está modelado.
 - Oráculo VII: 355 comprobaciones, 0 violaciones.
+
+## Fase 46 — Libro 14, lote 6
+- La locura de Denethor [p35-36]: Faramir inconsciente como Objeto Pesado (no es enemigo atacable ni traba); solo un Bueno en contacto con la pira lo retira y no se mueve más ese turno; un portador Malvado en contacto con la pira puede dejarlo Tumbado encima (sin más movimiento); Denethor inmóvil hasta que se retire; Terreno Sagrado (el Bien no dispara ni Golpea); Gandalf sin Bastón de Poder y con 1/1/1; Pippin pasajero de Sombragrís; pasillo de muros infranqueables; victoria a 1" de la pira al final del turno 8.
+  - ASUNCIONES: pira = círculo de radio 1,5" (el texto no da tamaño); tablero 48x48; N = y alto; un Malvado no puede coger a Faramir de la pira (solo el Bien lo «retira»); «hasta que se retire» se aplica una sola vez (permanente).
+- Bestias de guerra del sur [p37-38]: ¡Muerte! (los Buenos superan el Valor para cargar a un Mûmak), fin al 25% del Bien o aniquilación del Mal, recuento de Mûmakil (0 Bien / ≥2 Mal / 1 empate), si cae el War Leader lo mejor para el Mal es empate. Catálogo: «The Mumak War Leader» (Royal War Mûmak = Mûmak de Far Harad) y «Mahûd Beastmaster» como comandante de Mûmak de Harad; 12 Haradrim en cada Howdah.
+  - ASUNCIONES: Théoden en el centro de su zona; el texto no limita turnos (tope 40; al tope se aplica el recuento); «reducido al 25%» = igual o menos.
+- El caballo y la serpiente [p39-40]: Duelo de Reyes (Théoden y Suladan deben cargarse mutuamente si pueden: hook `restrictCharges` + `mustCharge`), Raza elige dos objetivos para El Arma de la Serpiente (selección en secreto por autoaprendizaje, +2 de Pelea al Trabarse con su objetivo; reglas de Raza añadidas a los datos: Bane of Kings, Sworn Protector (Suladan)); «Haradrim Captain» = Haradrim Chieftain del catálogo.
+  - ASUNCIONES: Suladan/Théoden en el centro de su zona; sin límite de turnos en el texto (tope 40: empate).
+- MOTOR (fallo encontrado por las partidas): en los escenarios del libro los modelos podían salir por los bordes norte/sur (solo se limitaba x). Ahora el tablero del libro está cerrado por los cuatro bordes (las salidas son solo por las reglas del escenario). Comprobado con mutación.
+- Oráculo VII: 401 comprobaciones, 0 violaciones; mutaciones (9) detectadas.

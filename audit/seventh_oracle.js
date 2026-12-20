@@ -275,6 +275,63 @@ function batch14(){let S,bo,fa;const mk=id=>{const w=world(id);w.scenarioId=id;r
 }
 batch14();
 
+// ---- Libro 14, lote 6: Denethor [p35-36], Bestias de guerra [p37-38], El caballo y la serpiente [p39-40] ----
+function batch14b(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const nm=(S,re)=>S.models.find(m=>re.test(m.name));const kill=m=>{m.alive=false;m.wounds=0};
+  const Wn=(id,S,when)=>{const r=X.SC[id].evaluate(S,when||'turnEnd');return r&&r.winner};const AB=require('../engine/abilities');
+  // Locura de Denethor
+  let S=mk('denethorsMadness'),H=X.HOOK.denethorsMadness;
+  chk(S.models.filter(m=>m.side==='good').length===4&&S.models.filter(m=>m.side==='evil').length===5&&!!nm(S,/^Denethor/)&&S.models.filter(m=>/Citadel Guard/.test(m.name)).length===4,'PART-DM-1','participantes [14-p36]');
+  const g=nm(S,/^Gandalf/);chk(!g.sr['Staff of Power']&&g.might===1&&g.will===1&&g.fate===1,'RULE-DM-1','Gandalf sin Bastón de Poder y con 1 Poder/Voluntad/Destino [14-p35]');
+  const wl=S.terrain.filter(f=>f.kind==='wall');chk(wl.length===2&&wl.every(f=>Math.abs(Math.abs(f.a.y-f.b.y)-12)<1e-9&&Math.max(f.a.y,f.b.y)===48&&!f.scalable)&&Math.abs(Math.abs(wl[0].a.x-wl[1].a.x)-6)<1e-9,'RULE-DM-2','muros infranqueables: pasillo de 12" desde el borde norte y 6" de ancho [14-p35]');
+  chk(Math.abs(S.pyre.x-24)<1e-9&&Math.abs(S.pyre.y-3)<1e-9,'RULE-DM-3','pira a 3" del centro del borde sur [14-p35]');
+  const setupDM=()=>{const W=mk('denethorsMadness');const f=nm(W,/^Faramir/);f.pos={x:24,y:3};H.gameStart(W);return W};
+  S=setupDM();let f=nm(S,/^Faramir/);chk(f.prone&&f.paralysed&&f.objectModel&&f.koObj&&f.koObj.heavy,'RULE-DM-4','Faramir empieza Tumbado, inconsciente y es un Objeto Pesado [14-p35]');
+  chk(!!nm(S,/^Peregrin/).riding&&nm(S,/^Gandalf/).passengers&&nm(S,/^Gandalf/).passengers[0]===nm(S,/^Peregrin/),'RULE-DM-5','Pippin empieza de pasajero en Sombragrís [14-p35]');
+  let b=nm(S,/^Beregond/);b.pos={x:24+1.5+b.r+0.01,y:3};b.moveAllow=6;b.moved=0;H.afterAction(S,b);
+  chk(b.carrying===f.koObj&&b.moved===6&&S.faramirRemoved,'RULE-DM-6','un Bueno en contacto con la pira retira a Faramir y no se mueve más ese turno [14-p35]');
+  S=setupDM();f=nm(S,/^Faramir/);let gu=S.models.find(m=>/Citadel Guard/.test(m.name));gu.pos={x:24+1.5+gu.r+0.01,y:3};gu.moveAllow=6;gu.moved=0;H.afterAction(S,gu);chk(!gu.carrying&&!S.faramirRemoved,'RULE-DM-7','un Malvado no retira a Faramir de la pira');
+  S=setupDM();f=nm(S,/^Faramir/);b=nm(S,/^Beregond/);b.pos={x:24+3+b.r,y:3};b.moveAllow=6;b.moved=0;H.afterAction(S,b);chk(!b.carrying,'RULE-DM-8','un Bueno fuera de contacto con la pira no lo retira');
+  S=setupDM();f=nm(S,/^Faramir/);f.pos={x:24,y:12};f.koObj.pos={x:24,y:12};gu=S.models.find(m=>/Citadel Guard/.test(m.name));gu.pos={x:24,y:12+gu.r+f.r};gu.moveAllow=6;gu.moved=0;H.afterAction(S,gu);
+  chk(gu.carrying===f.koObj,'RULE-DM-9a','fuera de la pira un Malvado puede cargar con Faramir (Objeto Pesado)');
+  gu.pos={x:24+1.5+gu.r+0.01,y:3};gu.moved=3;H.afterAction(S,gu);chk(!gu.carrying&&Math.abs(f.pos.x-24)<1e-9&&Math.abs(f.pos.y-3)<1e-9&&f.prone&&gu.moved===gu.moveAllow,'RULE-DM-9b','un portador Malvado en contacto con la pira lo deja Tumbado sobre ella y no se mueve más [14-p35]');
+  S=setupDM();const d=nm(S,/^Denethor/);chk(H.cannotMove(S,d)&&!H.cannotMove(S,nm(S,/Citadel Guard/)),'RULE-DM-10a','Denethor no se mueve mientras Faramir siga en la pira [14-p36]');S.faramirRemoved=true;chk(!H.cannotMove(S,d),'RULE-DM-10b','...hasta que se retire');
+  chk(H.noShoot(S,nm(S,/^Beregond/))&&!H.noShoot(S,d)&&H.cannotStrike(S,nm(S,/^Gandalf/),d)&&!H.cannotStrike(S,d,nm(S,/^Gandalf/)),'RULE-DM-11','Terreno Sagrado: el Bien no dispara ni Golpea; Denethor y su guardia sí [14-p36]');
+  S=setupDM();f=nm(S,/^Faramir/);gu=S.models.find(m=>/Citadel Guard/.test(m.name));gu.pos={x:24+f.r+gu.r,y:3};chk(!E.engagedWith(S,gu).includes(f)&&!E.enemies(S,gu).includes(f),'RULE-DM-12','Faramir es un objeto: no traba ni es enemigo atacable [14-p35]');
+  S=setupDM();f=nm(S,/^Faramir/);f.pos={x:24+1.5+f.r+1,y:3};chk(Wn('denethorsMadness',S,'final')==='evil','OBJ-DM-1','a exactamente 1" de la pira = Mal [14-p36]');
+  f.pos={x:24+1.5+f.r+1.02,y:3};chk(Wn('denethorsMadness',S,'final')==='good','OBJ-DM-2','a más de 1" = Bien');chk(Wn('denethorsMadness',S,'turnEnd')===null,'OBJ-DM-3','solo se decide al final del turno 8');
+  f.pos={x:24,y:3};chk(Wn('denethorsMadness',S,'final')==='evil','OBJ-DM-4','sobre la pira = Mal');
+  // Bestias de guerra del sur
+  S=mk('warBeastsSouth');H=X.HOOK.warBeastsSouth;
+  chk(S.models.filter(m=>m.side==='good').length===29&&S.models.filter(m=>m.side==='evil'&&m.alive).length===42&&S.models.filter(m=>m.alive&&m.isBeast&&/Mumak/i.test(m.name)).length===3,'PART-WB-1','participantes: 29 Buenos; Mal = War Leader+12+Mûmak y 2×(Mahûd+12+Mûmak) [14-p38]');
+  chk(!!nm(S,/Mumak War ?leader/i)&&S.models.filter(m=>/Mah[uû]d Beastmaster/i.test(m.name)).length===2&&S.models.filter(m=>m.inHowdah&&/Haradrim Warrior/.test(m.name)).length===36,'PART-WB-2','War Leader, 2 Mahûd Beastmaster y 36 Haradrim en los Howdah');
+  const stG=S.start.good,goodKill=n=>S.models.filter(m=>m.side==='good'&&m.alive).slice(0,n).forEach(kill),mum=()=>S.models.filter(m=>m.isBeast&&/Mumak/i.test(m.name));
+  chk(Wn('warBeastsSouth',S)===null,'OBJ-WB-0','sin cumplir: sigue');goodKill(21);chk(Wn('warBeastsSouth',S)===null,'OBJ-WB-1','8 de 29 Buenos (27%) siguen en pie: sigue');goodKill(1);chk(Wn('warBeastsSouth',S)==='evil','OBJ-WB-2','7 de 29 (≤25%) y 3 Mûmakil = Mal [14-p38]');
+  kill(mum()[0]);chk(Wn('warBeastsSouth',S)==='evil','OBJ-WB-3','2 Mûmakil vivos = Mal');kill(mum()[1]);chk(Wn('warBeastsSouth',S)==='draw','OBJ-WB-4','1 Mûmak vivo = empate');kill(mum()[2]);chk(Wn('warBeastsSouth',S)==='good','OBJ-WB-5','ningún Mûmak = Bien');
+  S=mk('warBeastsSouth');S.models.filter(m=>m.side==='evil').forEach(kill);chk(Wn('warBeastsSouth',S)==='good','OBJ-WB-6','Mal aniquilado: sin Mûmakil = Bien');
+  S=mk('warBeastsSouth');S.models.filter(m=>m.side==='good').slice(0,22).forEach(kill);kill(nm(S,/Mumak War ?leader/i));chk(Wn('warBeastsSouth',S)==='draw','OBJ-WB-7','War Leader abatido: lo mejor para el Mal es empate [14-p38]');
+  S=mk('warBeastsSouth');kill(nm(S,/Mumak War ?leader/i));chk(Wn('warBeastsSouth',S)===null,'OBJ-WB-8','el War Leader abatido por sí solo no termina la partida');
+  S=mk('warBeastsSouth');const mk1=S.models.find(m=>m.isBeast&&/Mumak/i.test(m.name));const gd=nm(S,/^Theoden/),ev=nm(S,/Haradrim Warrior/);
+  chk(X.HOOK.warBeastsSouth.courageToChargeSauron(S,gd,mk1)&&!X.HOOK.warBeastsSouth.courageToChargeSauron(S,gd,ev)&&!X.HOOK.warBeastsSouth.courageToChargeSauron(S,ev,mk1),'RULE-WB-1','¡Muerte!: los Buenos superan solos la prueba de Valor al cargar a un Mûmak [14-p38]');
+  // El caballo y la serpiente
+  S=mk('horseAndSerpent');H=X.HOOK.horseAndSerpent;const th=nm(S,/^Theoden/),su=nm(S,/^Suladan/),rz=nm(S,/^Raza/);
+  chk(S.models.filter(m=>m.side==='good').length===26&&S.models.filter(m=>m.side==='evil').length===39&&!!rz&&!!nm(S,/Haradrim Chieftain/)&&S.models.filter(m=>/Serpent Rider/.test(m.name)).length===12,'PART-HS-1','participantes [14-p40]');
+  chk(Wn('horseAndSerpent',S)===null,'OBJ-HS-0','sin cumplir: sigue');kill(su);chk(Wn('horseAndSerpent',S)==='good','OBJ-HS-1','Suladan abatido = Bien [14-p40]');
+  S=mk('horseAndSerpent');kill(nm(S,/^Theoden/));chk(Wn('horseAndSerpent',S)==='evil','OBJ-HS-2','Théoden abatido = Mal');kill(nm(S,/^Suladan/));chk(Wn('horseAndSerpent',S)==='draw','OBJ-HS-3','ambos abatidos = empate');
+  S=mk('horseAndSerpent');chk(H.mustCharge(S,nm(S,/^Theoden/))&&H.mustCharge(S,nm(S,/^Suladan/))&&!H.mustCharge(S,nm(S,/^Deorwine/)),'RULE-HS-1','Duelo de Reyes: ambos deben cargar [14-p40]');
+  const rid=S.models.find(m=>/Rider of Rohan/.test(m.name));const c1={kind:'charge',target:rid},c2={kind:'charge',target:nm(S,/^Suladan/)};
+  chk(H.restrictCharges(S,nm(S,/^Theoden/),[c1,c2]).length===1&&H.restrictCharges(S,nm(S,/^Theoden/),[c1,c2])[0]===c2&&H.restrictCharges(S,nm(S,/^Theoden/),[c1]).length===1&&H.restrictCharges(S,nm(S,/^Deorwine/),[c1,c2]).length===2,'RULE-HS-2','deben cargarse mutuamente si pueden; si no, cualquier carga');
+  chk(H.serpentTargets(S,nm(S,/^Raza/))===2,'RULE-HS-3','Raza elige dos objetivos [14-p40]');AB.serpentSelect(S);const rz2=nm(S,/^Raza/);chk(rz2.serpentTargets.length===2&&rz2.serpentTargets[0]!==rz2.serpentTargets[1]&&rz2.serpentTargets.every(id=>S.models.find(m=>m.id===id).hero&&S.models.find(m=>m.id===id).side==='good'),'RULE-HS-4','dos Héroes enemigos distintos');
+  // El Arma de la Serpiente: +2 de Pelea contra su objetivo
+  S=mk('horseAndSerpent');const rz3=nm(S,/^Raza/);rz3.serpentTargets=[nm(S,/^Theoden/).id];const t3=nm(S,/^Theoden/),o3=S.models.find(m=>/Rider of Rohan/.test(m.name));
+  rz3.pos={x:20,y:20};t3.pos={x:20+rz3.r+t3.r,y:20};o3.pos={x:20-rz3.r-o3.r,y:20};chk(AB.serpentFight(S,rz3)===2,'RULE-SW-1','Raza Trabado con su objetivo: Pelea +2 [14-p93]');
+  t3.pos={x:30,y:30};chk(AB.serpentFight(S,rz3)===0,'RULE-SW-2','sin Trabar con su objetivo: sin bono (un Jinete no lo es)');
+  // el tablero del libro está cerrado
+  {const SB=mk('horseAndSerpent');SB.scenario='book:horseAndSerpent';const q=SB.models.find(m=>/Rider of Rohan/.test(m.name));q.pos={x:20,y:46};const c=E.boardClampT(SB,q,{x:20,y:55});chk(Math.abs(c.y-(48-q.r))<1e-6,'RULE-BOARD-0','un escenario del libro no permite salir por el borde norte (se queda a una peana del borde)');q.pos={x:20,y:2};const c2=E.boardClampT(SB,q,{x:20,y:-8});chk(Math.abs(c2.y-q.r)<1e-6,'RULE-BOARD-0b','ni por el sur');SB.scenario='seize';SB.scenarioId=undefined;q.pos={x:20,y:46};chk(E.boardClampT(SB,q,{x:20,y:55}).y===55,'RULE-BOARD-0c','los escenarios del libro 02 y la Partida Igualada conservan las salidas por los bordes');}
+  {const sc=X.SC.horseAndSerpent;const models=R.roster(X.PART.horseAndSerpent);const SS=E.createGame({seed:3,models,turnLimit:6,decider:(k,c,o)=>o[0]});SS.board=Object.assign({},sc.board);SS.scenario='book:horseAndSerpent';SS.scenarioId='horseAndSerpent';for(const m of SS.models)m.deployed=false;require('../engine/deploy').deploy('horseAndSerpent',SS);X.setup('horseAndSerpent',SS);E.playGame(SS);
+    const bd=SS.board;chk(!SS.models.some(m=>m.alive&&!m.exited&&(m.pos.x<-0.01||m.pos.y<-0.01||m.pos.x>bd.w+0.01||m.pos.y>bd.h+0.01)),'RULE-BOARD-1','ningún modelo sale del tablero de un escenario del libro');}
+}
+batch14b();
+
 // ---- Minijuego de cartas Gandalf vs Rey Brujo [14-p31] ----
 function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;S.clubs=[];S.pos={G:1,W:13,P:null};S.power={G:20,W:20};return S};
   const eff=(who,v,dice,pre)=>{const S=mkS(dice);if(pre)pre(S);M.effect(S,who,v);return S};

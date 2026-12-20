@@ -84,6 +84,15 @@ function masterOfReserves(S,side,cap,r){
   if(!(g===cap||(!g.reserve&&!g.exited)))return r;
   const a=S.decide('masterOfReserves',{side,roll:r,S},[0,1,-1]);if(!a)return r;
   const n=Math.min(6,Math.max(1,r+a));if(n!==r)S.emit({e:'masterOfReserves',id:g.id,old:r,now:n},'doc14-p90');return n}
+// The Serpent's Weapon (Raza) [doc14-p93]: al inicio de la partida se elige EN SECRETO un Héroe rival como objetivo (un escenario puede pedir más: [14-p40] Raza elige dos);
+// al inicio de un Combate donde Raza está Trabado con su objetivo (se revela entonces) su Pelea sube +2 durante ese Combate.
+function serpentSelect(S){for(const r of S.models.filter(x=>x.alive&&sr(x,"The Serpent's Weapon"))){
+  const n=Math.max(1,(S.scenarioHooks&&S.scenarioHooks.serpentTargets&&S.scenarioHooks.serpentTargets(S,r))||1);r.serpentTargets=[];
+  for(let i=0;i<n;i++){const c=S.models.filter(x=>x.alive&&x.hero&&x.side!==r.side&&!r.serpentTargets.includes(x.id)&&!x.reserve);if(!c.length)break;
+    const t=S.decide('serpentTarget',{model:r,S},c);if(t){r.serpentTargets.push(t.id)}}}}
+function serpentFight(S,m){if(!m.alive||!m.serpentTargets||!m.serpentTargets.length)return 0;const eng=E().engagedWith(S,m);
+  const t=eng.find(x=>x.alive&&m.serpentTargets.includes(x.id));if(!t)return 0;
+  if(!m.serpentRevealed||!m.serpentRevealed.includes(t.id)){m.serpentRevealed=(m.serpentRevealed||[]).concat(t.id);S.emit({e:'serpentReveal',id:m.id,target:t.id},'doc14-p93')}return 2}
 // For Theoden! (Deorwine) [doc14-p85]; A Bond Forged in War / The Heirs to the Kingdoms (Defenders of Erebor) [doc16]:
 // Combate Heroico gratis (sin Poder) si el aliado esta en peligro; si tiene exito, el movimiento posterior debe ser para unirse al combate del aliado.
 // INTERPRETACION (texto ambiguo): el Heroe debe estar el mismo Trabado para declarar el Combate Heroico (como cualquier Combate Heroico).
@@ -307,4 +316,4 @@ function mercenaryAmbush(S,side){
     wb.models.forEach((m,i)=>{m.pos=placed[i];m.moved=m.moveAllow=m.P.Mv;m.noCharge=true;m.alive=true;if(!S.models.includes(m))S.models.push(m)});
     S.ambush[side]=S.ambush[side].filter(x=>x!==wb);S.emit({e:'ambushArrive',side,n:wb.models.length},'doc10-p97')}}
 
-module.exports={watcher,watcherN,inWater,draggedToDepths,livingLore,loremaster,loremasterEnd,mercenaryAmbush,afterPriority,placeOk,combatSynergy,dubiousCounsel,purseStart,purseEnd,goodSortLend,applyRaise,longbeard,freeJoin,joinOptions,masterOfReserves,lookToSunStart,lookToSunMod,stoicStart,stoicDuel,altPayer,payAlt,prognostication,chronicler,skinChange,moveOptions,applyHeal,coolHeaded,redirectWound,onDeath,phaseStart,readiedStance,onSurvive,woundPlus,rr1,rrAll,shootHitRr,shootWoundRr,shootItwRr,noMovePenalty,fightStart,fightEnd,onSlay};
+module.exports={serpentSelect,serpentFight,watcher,watcherN,inWater,draggedToDepths,livingLore,loremaster,loremasterEnd,mercenaryAmbush,afterPriority,placeOk,combatSynergy,dubiousCounsel,purseStart,purseEnd,goodSortLend,applyRaise,longbeard,freeJoin,joinOptions,masterOfReserves,lookToSunStart,lookToSunMod,stoicStart,stoicDuel,altPayer,payAlt,prognostication,chronicler,skinChange,moveOptions,applyHeal,coolHeaded,redirectWound,onDeath,phaseStart,readiedStance,onSurvive,woundPlus,rr1,rrAll,shootHitRr,shootWoundRr,shootItwRr,noMovePenalty,fightStart,fightEnd,onSlay};

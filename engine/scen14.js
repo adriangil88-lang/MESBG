@@ -162,6 +162,65 @@ HOOK.chargeRohirrim={
   mustCharge(S,m){return m.side==='good'},                                                              // los modelos Buenos siempre deben cargar si pueden
   exitEdges(S,m){if(m.side!=='evil'||!/^Gothmog(?!')/i.test(m.name))return[];const st=startOf(S,'evil');return side(S,'evil').filter(x=>x.alive).length<st*0.5-1e-9?['S']:[]}};   // Gothmog: solo con menos del 50% de la fuerza Malvada
 
+// 12. Denethor's Madness [14-p35-36]
+// ASUNCIONES: tablero 48x48; pira = círculo de radio 1.5" (el texto no da su tamaño); N = y alto; el pasillo (12" desde el borde norte, 6" de ancho, centrado) abre al sur.
+const PYRE_R=1.5;
+const pyreOf=S=>S.pyre||{x:24,y:3};
+const faramirOf=S=>S.models.find(m=>m.faramirObj);
+const faramirOnPyre=(S,f)=>f&&f.koObj&&!f.koObj.holder&&G.dist(f.pos,pyreOf(S))<=PYRE_R+1e-9;
+const touchPyre=(S,m)=>G.dist(m.pos,pyreOf(S))<=m.r+PYRE_R+0.02;
+PART.denethorsMadness={good:['Gandalf the White on Shadowfax','Peregrin Took, Guard of the Citadel','Beregond','Faramir, Captain of Gondor'],evil:['Denethor, Steward of Gondor','4 Citadel Guard']};
+SC.denethorsMadness={name:'La locura de Denethor',board:{w:48,h:48},turns:8,
+  evaluate(S,when){if(when!=='final')return null;const f=faramirOf(S);if(!f)return{winner:'evil',why:'Faramir perdido'};
+    const gap=G.dist(f.pos,pyreOf(S))-PYRE_R-f.r;return gap<=1+1e-9?{winner:'evil',why:'Faramir sobre la pira o a 1" de ella al final del turno 8'}:{winner:'good',why:'Faramir a más de 1" de la pira'}}};
+HOOK.denethorsMadness={
+  setup(S){const b=board(S);S.pyre={x:b.w/2,y:3,r:PYRE_R};
+    const W=(x,y0,y1)=>({type:'obstacle',kind:'wall',scalable:false,h:6,a:{x,y:y0},b:{x,y:y1}});
+    S.terrain=(S.terrain||[]).concat([W(b.w/2-3,b.h,b.h-12),W(b.w/2+3,b.h,b.h-12)]);                 // pasillo infranqueable [14-p35]
+    const g=get(S,/^Gandalf/i);if(g){if(g.sr)delete g.sr['Staff of Power'];g.noStaff=true;for(const [k,pk] of [['might','M'],['will','Wi'],['fate','Fa']]){g[k]=1;if(g.P)g.P[pk]=1;if(g.P0)g.P0[pk]=1}}},   // sin Bastón de Poder; 1 de Poder, Voluntad y Destino
+  gameStart(S){const g=get(S,/^Gandalf/i),p=get(S,/^Peregrin/i),f=get(S,/^Faramir/i);
+    if(g&&p&&g.cav&&g.mount){p.riding=true;p.inHowdah=true;p.cavRide=true;p.beastId=g.id;p.pos={x:g.pos.x,y:g.pos.y};g.passengers=[p];S.emit({e:'passengerMount',id:p.id,cav:g.id,res:'start'},'14-p35')}   // Pippin empieza de pasajero en Sombragrís
+    if(f){f.faramirObj=true;f.objectModel=true;f.paralysed=true;f.prone=true;f.koObj={id:'ko'+f.id,pos:{x:f.pos.x,y:f.pos.y},heavy:true,holder:null,model:f,ko:true};S.emit({e:'faramirPyre',id:f.id},'14-p35')}},   // Faramir inconsciente = Objeto Pesado
+  cannotMove(S,m){return /^Denethor/i.test(m.name)&&!S.faramirRemoved},                              // Denethor no se mueve hasta que se retire a Faramir de la pira
+  noShoot(S,m){return m.side==='good'},                                                               // Terreno Sagrado: el Bien no dispara
+  cannotStrike(S,a,t){return a.side==='good'},                                                        // ...ni Golpea al ganar un Duelo (Denethor y su guardia, Malvados, sí)
+  afterAction(S,m){const f=faramirOf(S);if(!f||!f.koObj)return;const o=f.koObj,OB=require('./game').OB;
+    for(const c of S.models)if(c.carrying===o&&c.alive)f.pos={x:c.pos.x,y:c.pos.y};
+    if(!m.alive||m.paralysed||m.cav&&!(m.sr&&m.sr['Expert Rider']))return;
+    if(m.carrying===o){                                                                               // portador Malvado en contacto con la pira: puede dejarlo tumbado sobre ella
+      if(m.side==='evil'&&touchPyre(S,m)&&S.decide('faramirPlace',{model:m,S},[true,false])){o.holder=null;m.carrying=null;const P=pyreOf(S);f.pos={x:P.x,y:P.y};f.prone=true;o.pos={x:P.x,y:P.y};m.moved=m.moveAllow;S.emit({e:'faramirPlaced',by:m.id},'14-p35')}return}
+    if(m.carrying||o.holder)return;
+    if(faramirOnPyre(S,f)){                                                                           // sobre la pira: solo un modelo Bueno en contacto con la pira puede retirarlo y no se mueve más
+      if(m.side==='good'&&!m.cav&&touchPyre(S,m)&&S.decide('pickUp',{model:m,S},[true,false])){OB.pickUp(S,m,o);o.heavy=true;S.faramirRemoved=true;f.pos={x:m.pos.x,y:m.pos.y};m.moved=m.moveAllow;S.emit({e:'faramirRemoved',by:m.id},'14-p35')}return}
+    if(OB.canPick(S,m,o)&&S.decide('pickUp',{model:m,S},[true,false])){OB.pickUp(S,m,o);o.heavy=true;f.pos={x:m.pos.x,y:m.pos.y}}}};
+
+// 13. War Beasts from the South [14-p37-38]
+// ASUNCIONES: «Théoden en el punto del mapa» = centro de la zona de despliegue Buena; el texto no fija límite de turnos (se pone 40 como tope de seguridad; al tope se aplica el recuento de Mûmakil).
+PART.warBeastsSouth={good:['Theoden, King of Rohan, with heavy armour, shield and armoured horse','Eomer, Marshall of the Riddermark, with armoured horse, shield and throwing spears','Dernhelm','Gamling, Captain of Rohan, with horse','Deorwine, Chief of the Kings Knights','24 Riders of Rohan: 16 with no additional wargear and 8 with throwing spears'],evil:['The Mumak War Leader, with 12 Haradrim Warriors in the Howdah','2 War Mumakil of Harad, each with a Mahud Beastmaster and 12 Haradrim Warriors in the Howdah']};
+const mumakAlive=S=>S.models.filter(m=>m.alive&&m.isBeast&&/Mumak/i.test(m.name)).length;
+SC.warBeastsSouth={name:'Bestias de guerra del sur',board:{w:48,h:48},turns:40,
+  evaluate(S,when){if(when==='immediate')return null;const stG=startOf(S,'good');const goodDown=side(S,'good').filter(m=>m.alive).length<=stG*0.25+1e-9;const evWiped=!side(S,'evil').some(m=>m.alive);
+    if(!goodDown&&!evWiped&&when!=='final')return null;
+    const n=mumakAlive(S),wl=get(S,/Mumak War ?leader/i),wlSlain=!!wl&&slain(wl);
+    let r=n===0?'good':n>=2?'evil':'draw';if(r==='evil'&&wlSlain)r='draw';                              // si el War Leader cae, lo mejor para el Mal es empate
+    return{winner:r,why:'Mûmakil vivos: '+n+(wlSlain?' (War Leader abatido)':'')}}};
+HOOK.warBeastsSouth={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  courageToChargeSauron(S,m,t){return m.side==='good'&&t&&t.isBeast&&/Mumak/i.test(t.name)}};           // ¡Muerte!: los Buenos superan solos la prueba de Valor para cargar a un Mûmak
+
+// 14. The Horse and the Serpent [14-p39-40]
+// ASUNCIONES: Théoden/Suladan en el centro de su zona de despliegue («punto del mapa»); sin límite de turnos en el texto (tope 40; al tope, empate).
+PART.horseAndSerpent={good:['Theoden, King of Rohan, with heavy armour, shield and armoured horse','Deorwine, Chief of the Kings Knights','24 Riders of Rohan: 16 with no additional wargear and 8 with throwing spears'],evil:['Suladan the Serpent Lord on armoured horse','Raza, Fang of the Serpent','Haradrim Captain','12 Serpent Riders','24 Haradrim Warriors: 12 with bow, 12 with spear']};
+SC.horseAndSerpent={name:'El caballo y la serpiente',board:{w:48,h:48},turns:40,
+  evaluate(S,when){if(when==='immediate')return null;const th=get(S,/^Theoden/i),su=get(S,/^Suladan/i);const t=!!th&&slain(th),u=!!su&&slain(su);
+    if(t&&u)return{winner:'draw',why:'Ambos señores abatidos'};if(u)return{winner:'good',why:'Suladan abatido'};if(t)return{winner:'evil',why:'Théoden abatido'};
+    return when==='final'?{winner:'draw',why:'Tope de turnos sin que caiga ningún señor'}:null}};
+const duelist=m=>/^Theoden/i.test(m.name)||/^Suladan/i.test(m.name);
+HOOK.horseAndSerpent={
+  serpentTargets(S,m){return 2},                                                                        // Proteged al Señor Serpiente: Raza elige dos objetivos
+  mustCharge(S,m){return duelist(m)},                                                                   // Duelo de Reyes: deben cargarse mutuamente si pueden
+  restrictCharges(S,m,c){if(!duelist(m))return c;const other=c.filter(x=>x.target&&duelist(x.target)&&x.target.side!==m.side);return other.length?other:c}};
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
@@ -194,4 +253,10 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'good',match:m=>A.has(m.id),zone:E.S(W,H,6)},{side:'good',match:any,zone:E.N(W,H,6)}]};
   DEPLOY.escapeOsgiliath=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil');const half=Math.ceil(ev.length/2);const east=new Set(ev.filter(m=>/Gothmog/i.test(m.name)).map(m=>m.id));for(const m of ev){if(east.size>=half)break;if(!/Guritz/i.test(m.name))east.add(m.id)}
     return[{side:'good',match:any,zone:within({x:W/2,y:H/2},6)},{side:'evil',match:m=>east.has(m.id),zone:E.E(W,H,12)},{side:'evil',match:any,zone:E.W(W,H,12)}]};
+  DEPLOY.denethorsMadness=(S,W,H)=>{const P={x:W/2,y:3};const gand=S.models.find(m=>/^Gandalf/i.test(m.name));
+    return[{side:'evil',match:m=>/^Denethor/i.test(m.name),zone:within(P,1.0)},{side:'good',match:m=>/^Faramir/i.test(m.name),zone:within(P,1.0)},{side:'evil',match:any,zone:(S2,m)=>within(P,4.5)},
+      {side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.y>=H-m.r-0.3&&Math.abs(p.x-W/2)<=0.6})},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>within(gand.pos,1+gand.r+m.r)},
+      {side:'good',match:m=>/^Beregond/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)}]};
+  DEPLOY.warBeastsSouth=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
+  DEPLOY.horseAndSerpent=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:m=>/^Suladan/i.test(m.name),zone:within({x:W-6,y:H/2},0.6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
 };
