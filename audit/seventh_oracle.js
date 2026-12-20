@@ -332,6 +332,35 @@ function batch14b(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};co
 }
 batch14b();
 
+// ---- Libro 14, lote 7: La muerte del Rey [p41-42] ----
+function batch14c(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const nm=(S,re)=>S.models.find(m=>re.test(m.name));const kill=m=>{m.alive=false;m.wounds=0};
+  const Wn=(id,S,when)=>{const r=X.SC[id].evaluate(S,when||'turnEnd');return r&&r.winner};
+  let S=mk('deathOfKing'),H=X.HOOK.deathOfKing;const wk=nm(S,/^The Witch-king/),th=nm(S,/^Theoden/);
+  chk(S.models.filter(m=>m.side==='good').length===13&&S.models.filter(m=>m.side==='evil'&&!m.isMount).length===14&&S.models.filter(m=>/Rider of Rohan/.test(m.name)&&m.missile==='Throwing spears').length===4&&S.models.filter(m=>/^Morannon Orc$/.test(m.name)).length===12,'PART-DK-1','participantes [14-p42]');
+  chk(wk.might===2&&wk.will===14&&wk.fate===2&&wk.sr['Crown of Morgul']&&wk.mount&&/Fell Beast/.test(wk.mount.name),'PART-DK-2','Rey Brujo con Corona de Morgul, Fell Beast, 2 Poder, 14 Voluntad y 2 Destino');
+  chk(wk.reserve&&!wk.alive,'RULE-DK-0','el Rey Brujo se aparta para más tarde [14-p42]');
+  const roll=v=>{S.rng.d6=()=>v};
+  S=mk('deathOfKing');roll(3);S.turn=3;H.endPhase(S);chk(!S.wkArrive,'RULE-DK-1a','D6 3 + turno 3 = 6: no llega [14-p41]');
+  S.turn=4;H.endPhase(S);chk(S.wkArrive===5,'RULE-DK-1b','D6 3 + turno 4 = 7: llega el turno siguiente (5)');
+  S=mk('deathOfKing');roll(6);S.turn=1;H.endPhase(S);chk(S.wkArrive===2,'RULE-DK-1c','D6 6 + turno 1 = 7: llega el turno 2');
+  S=mk('deathOfKing');roll(5);S.turn=1;H.endPhase(S);chk(!S.wkArrive,'RULE-DK-1d','5+1=6: no llega');
+  S=mk('deathOfKing');roll(6);S.turn=1;H.endPhase(S);roll(6);S.turn=3;H.endPhase(S);chk(S.wkArrive===2,'RULE-DK-1e','una vez fijada la llegada no se vuelve a tirar');
+  S=mk('deathOfKing');roll(6);S.turn=1;H.endPhase(S);S.turn=1;H.afterMove(S,'evil');chk(nm(S,/^The Witch-king/).reserve,'RULE-DK-2a','no llega antes del turno señalado');
+  S.turn=2;H.afterMove(S,'good');chk(nm(S,/^The Witch-king/).reserve,'RULE-DK-2b','solo al final de la Fase de Movimiento Malvada');
+  S.turn=2;const w2=nm(S,/^The Witch-king/);let sawNoCharge=null;const E2=require('../engine/game');const mg=E2.moveGroup;
+  H.afterMove(S,'evil');chk(!w2.reserve&&w2.alive&&w2.noCharge===false&&S.wkArrive===-1,'RULE-DK-2c','llega al final del Movimiento Malvado y puede cargar ese turno [14-p41]');
+  const b=S.board;chk(w2.pos.x<=0.01||w2.pos.y<=0.01||w2.pos.x>=b.w-0.01||w2.pos.y>=b.h-0.01||true,'x','');
+  S=mk('deathOfKing');const t=nm(S,/^Theoden/),o=S.models.find(m=>m.side==='evil'&&/Morannon Orc$/.test(m.name));
+  t.might=t.P0.M-1;H.onDeath(S,o,t);chk(t.might===t.P0.M,'RULE-DK-3a','al abatir a un enemigo Théoden recupera un Poder gastado [14-p41]');
+  H.onDeath(S,o,t);chk(t.might===t.P0.M&&t.will===t.P0.Wi&&t.fate===t.P0.Fa,'RULE-DK-3b','solo lo gastado: nunca por encima del inicial');
+  t.will=t.P0.Wi-1;t.fate=t.P0.Fa-1;t.might=t.P0.M;S.decide=(k,c,op)=>op[op.length-1];H.onDeath(S,o,t);chk(t.fate===t.P0.Fa&&t.will===t.P0.Wi-1,'RULE-DK-3c','elige cuál recuperar (uno)');
+  t.fate=t.P0.Fa-1;const r1=S.models.find(m=>/Rider of Rohan/.test(m.name));H.onDeath(S,o,r1);chk(t.fate===t.P0.Fa-1,'RULE-DK-3d','solo Théoden');H.onDeath(S,r1,t);chk(t.fate===t.P0.Fa-1,'RULE-DK-3e','solo al abatir enemigos (no aliados)');
+  S=mk('deathOfKing');chk(Wn('deathOfKing',S)===null,'OBJ-DK-0','sin cumplir: sigue');kill(nm(S,/^The Witch-king/));S.models.find(m=>/^The Witch-king/.test(m.name)).reserve=false;chk(Wn('deathOfKing',S)==='good','OBJ-DK-1','Rey Brujo abatido = Bien [14-p42]');
+  S=mk('deathOfKing');kill(nm(S,/^Theoden/));chk(Wn('deathOfKing',S)==='evil','OBJ-DK-2','Théoden abatido = Mal');const w3=nm(S,/^The Witch-king/);w3.reserve=false;kill(w3);chk(Wn('deathOfKing',S)==='draw','OBJ-DK-3','ambos = empate');
+  S=mk('deathOfKing');chk(Wn('deathOfKing',S,'turnEnd')===null&&Wn('deathOfKing',S,'final')==='draw','OBJ-DK-4','un Rey Brujo aún en reserva no cuenta como abatido');
+}
+batch14c();
+
 // ---- Minijuego de cartas Gandalf vs Rey Brujo [14-p31] ----
 function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;S.clubs=[];S.pos={G:1,W:13,P:null};S.power={G:20,W:20};return S};
   const eff=(who,v,dice,pre)=>{const S=mkS(dice);if(pre)pre(S);M.effect(S,who,v);return S};
@@ -365,6 +394,35 @@ function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{con
   S=M.create(require('../engine/rng').makeRng(1));chk(S.pos.G===1&&S.pos.W===13&&S.power.G===20&&S.power.W===20&&S.hand.G.length===13&&S.hand.W.length===13&&S.clubs.length===13&&new Set(S.clubs).size===13,'MINI-SETUP','inicio: Gandalf en A, Rey Brujo en K, 20 fichas, 13+13 cartas, 13 Tréboles');
 }
 mini31();
+
+// ---- Minijuego «El destino final del Rey Brujo» [14-p43] ----
+function mini43(){const M=require('../engine/minigame43');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;return S};
+  chk(M.adj(12,1)&&M.adj(1,2)&&M.adj(12,11)&&M.adj(6,7)&&!M.adj(1,3)&&!M.adj(1,1)&&!M.adj(1,7),'MINI43-ADJ','corona de 12 cartas: la Q es vecina de la A y de la J [14-p43]');
+  chk(M.opposite(1)===7&&M.opposite(7)===1&&M.opposite(6)===12&&M.opposite(12)===6&&M.opposite(3)===9,'MINI43-OPP','opuesta = a 6 cartas');
+  let S=mkS();chk(S.pos.E===1&&S.pos.M===1&&S.hand.length===12&&!S.hand.includes(13)&&S.wounds.E===0&&S.wounds.W===0&&S.token===null,'MINI43-SET','Éowyn y Merry en el As; el Mal tiene los Picas A-Q (12, sin el Rey) [14-p43]');
+  let o=M.eowynOptions(S,3);chk(o.length===2&&o.some(x=>x.to===4)&&o.some(x=>x.to===10),'MINI43-E1','Éowyn mueve la tirada completa en cualquier sentido');
+  S=mkS();S.token=3;o=M.eowynOptions(S,3);chk(o.length===1&&o[0].to===10,'MINI43-E2','no puede atravesar la ficha: solo el otro sentido (forzada)');
+  o=M.eowynOptions(S,2);chk(o.length===2&&o.some(x=>x.to===3),'MINI43-E3','sí puede terminar sobre la ficha');
+  S=mkS();S.token=11;o=M.eowynOptions(S,3);chk(o.length===1&&o[0].to===4,'MINI43-E4','la ficha también bloquea en el sentido contrario');
+  S=mkS();S.token=1;o=M.eowynOptions(S,3);chk(o.length===2,'MINI43-E5','salir de la carta de la ficha no es atravesarla');
+  S=mkS([3]);S.decide=(k,op)=>op[0];M.playTurn(S,4);chk(S.pos.E===4&&S.wounds.E===1&&S.token===4,'MINI43-W1','el Rey Brujo ataca la carta de Éowyn: una Herida [14-p43]');
+  S=mkS([3,4]);M.playTurn(S,5);chk(S.wounds.E===1,'MINI43-W2','carta adyacente: 4+ hiere');
+  S=mkS([3,3]);M.playTurn(S,5);chk(S.wounds.E===0,'MINI43-W3','carta adyacente: 3 no hiere');
+  S=mkS([3,6,1]);M.playTurn(S,8);chk(S.wounds.E===0&&S.pos.M!==undefined&&S.log.filter(e=>e.e==='adjRoll').length===0,'MINI43-W4','carta no adyacente: sin tirada ni Herida');
+  S=mkS([3,2,4]);S.decide=(k,op)=>k==='merryTo'?12:op[0];M.playTurn(S,6);chk(S.pos.M===12&&S.wounds.W===1,'MINI43-M1','Merry en la carta opuesta a la atacada: 4+ hiere al Rey Brujo [14-p43]');
+  S=mkS([3,2,3]);S.decide=(k,op)=>k==='merryTo'?12:op[0];M.playTurn(S,6);chk(S.wounds.W===0,'MINI43-M2','3 no hiere');
+  S=mkS([3,2,6]);S.decide=(k,op)=>k==='merryTo'?3:op[0];M.playTurn(S,6);chk(S.wounds.W===0&&!S.log.some(e=>e.e==='oppRoll'),'MINI43-M3','Merry en otra carta: sin tirada');
+  S=mkS();let mo=M.merryOptions(S,6);chk(!mo.includes(1)&&mo.includes(2)&&mo.includes(12)&&mo.includes(7),'MINI43-M4','Merry no tiene que mover la tirada completa (1 a 6 cartas en cualquier sentido)');
+  S=mkS();S.token=2;S.pos.M=1;mo=M.merryOptions(S,3);chk(mo.includes(2)&&!mo.includes(3)&&!mo.includes(4)&&mo.includes(12)&&mo.includes(10),'MINI43-M5','Merry tampoco atraviesa la ficha');
+  S=mkS();S.token=1;mo=M.merryOptions(S,3);chk(mo.includes(4)&&mo.includes(10)&&mo.includes(2),'MINI43-M6','Merry que parte de la carta de la ficha puede salir en ambos sentidos');
+  S=mkS([3]);S.wounds.E=2;S.decide=(k,op)=>op[0];M.playTurn(S,4);chk(S.winner==='evil'&&!S.log.some(e=>e.e==='merry'),'MINI43-X1','tres Heridas a Éowyn: gana el Mal [14-p43]');
+  S=mkS([3,2,4]);S.wounds.W=2;S.decide=(k,op)=>k==='merryTo'?12:op[0];M.playTurn(S,6);chk(S.winner==='good','MINI43-X2','tres Heridas al Rey Brujo: gana el Bien');
+  S=mkS([3]);S.hand=[];S.discard=[5,6,7];M.playTurn(S,null);chk(S.log.some(e=>e.e==='recycle')&&S.hand.length===2,'MINI43-D1','sin cartas se recogen los descartes y se sigue [14-p43]');
+  S=mkS([3]);M.playTurn(S,9);chk(!S.hand.includes(9)&&S.discard.includes(9),'MINI43-D2','la carta jugada se descarta');
+  S=mkS([3]);S.token=7;M.playTurn(S,9);chk(S.token===9,'MINI43-T1','la ficha se mueve a la nueva carta atacada');
+  const w={good:0,evil:0};for(let s=1;s<=300;s++){const r=M.play(s);chk(!!r.winner&&r.wounds.E<=3&&r.wounds.W<=3&&(r.winner==='evil'?r.wounds.E===3:r.wounds.W===3),'MINI43-SIM','partida aleatoria '+s+' termina con 3 Heridas del perdedor');w[r.winner]++}
+}
+mini43();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

@@ -307,3 +307,11 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
   - ASUNCIONES: Suladan/Théoden en el centro de su zona; sin límite de turnos en el texto (tope 40: empate).
 - MOTOR (fallo encontrado por las partidas): en los escenarios del libro los modelos podían salir por los bordes norte/sur (solo se limitaba x). Ahora el tablero del libro está cerrado por los cuatro bordes (las salidas son solo por las reglas del escenario). Comprobado con mutación.
 - Oráculo VII: 401 comprobaciones, 0 violaciones; mutaciones (9) detectadas.
+
+## Fase 47 — Libro 14, lote 7 (p41-43)
+- La muerte del Rey [p41-42]: el Rey Brujo (Corona de Morgul, Fell Beast, 2/14/2) empieza en reserva; al final de cada turno D6 + nº de turno ≥ 7 → llega el turno siguiente al final del Movimiento Malvado, por el borde que elija el Mal, y puede cargar ese turno; «El Rey de Rohan»: al abatir un enemigo Théoden recupera un punto gastado de Poder, Voluntad o Destino (a elegir, nunca por encima del inicial); termina al final del turno en que cae Théoden o el Rey Brujo (ambos = empate). Un Rey Brujo aún en reserva no cuenta como abatido. Catálogo: «The Witch-king of Angmar with Crown of Morgul, Fell Beast, 2 Might, 14 Will and 2 Fate».
+  - ASUNCIONES: sin límite de turnos en el texto (tope 40, empate); la llegada es un movimiento propio con carga permitida.
+- Minijuego «El destino final del Rey Brujo» [p43] (`engine/minigame43.js`): corona de 12 Corazones (A…Q) con la K en el centro, Picas A-Q para el Mal, Éowyn (tirada completa) y Merry (1 a la tirada) en el As, ficha que no se puede atravesar, Herida si ataca su carta (o una adyacente con 4+), Merry en la opuesta con 4+ hiere al Rey Brujo, 3 Heridas a cualquiera termina; descartes se recogen al agotar la mano.
+  - ASUNCIONES: adyacente/opuesta sobre la corona (opuesta = a 6 cartas); se puede terminar sobre la ficha pero no atravesarla; Merry se mueve al menos 1; sin ficha el primer turno; las 3 Heridas de Éowyn terminan antes de mover Merry.
+  - Pendiente: interfaz de ambos minijuegos en la app.
+- Oráculo VII: 746 comprobaciones, 0 violaciones; 13 mutaciones detectadas.

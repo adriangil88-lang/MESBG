@@ -221,6 +221,25 @@ HOOK.horseAndSerpent={
   mustCharge(S,m){return duelist(m)},                                                                   // Duelo de Reyes: deben cargarse mutuamente si pueden
   restrictCharges(S,m,c){if(!duelist(m))return c;const other=c.filter(x=>x.target&&duelist(x.target)&&x.target.side!==m.side);return other.length?other:c}};
 
+// 15. Death of the King [14-p41-42]
+// ASUNCIONES: el texto no limita turnos (tope 40; al tope, empate); el Rey Brujo llega «al final de la Fase de Movimiento Malvada del turno siguiente» y puede cargar (se le da un movimiento propio con carga permitida).
+PART.deathOfKing={good:['Theoden, King of Rohan, with heavy armour, shield and armoured horse','12 Riders of Rohan: 8 with no additional wargear and 4 with throwing spears'],evil:['The Witch-king of Angmar with Crown of Morgul, Fell Beast, 2 Might, 14 Will and 2 Fate','Morannon Orc Captain with shield','12 Morannon Orcs: 3 with shield, 3 with spear, 3 with spear & shield, 3 with no additional wargear']};
+SC.deathOfKing={name:'La muerte del Rey',board:{w:48,h:48},turns:40,
+  evaluate(S,when){if(when==='immediate')return null;const th=get(S,/^Theoden/i),wk=get(S,/^The Witch-king/i);const t=!!th&&slain(th),w=!!wk&&slain(wk);
+    if(t&&w)return{winner:'draw',why:'Théoden y el Rey Brujo abatidos'};if(w)return{winner:'good',why:'Rey Brujo abatido'};if(t)return{winner:'evil',why:'Théoden abatido'};
+    return when==='final'?{winner:'draw',why:'Tope de turnos sin que caiga ninguno'}:null}};
+HOOK.deathOfKing={
+  setup(S){const wk=get(S,/^The Witch-king/i);if(wk){wk.alive=false;wk.reserve=true;wk.exited=false;S.wkArrive=0}},                    // el Rey Brujo se aparta para más tarde
+  endPhase(S){const wk=get(S,/^The Witch-king/i);if(!wk||!wk.reserve||S.wkArrive)return;const r=D6(S);S.emit({e:'wkArrivalRoll',dice:r,turn:S.turn,total:r+S.turn},'14-p41');if(r+S.turn>=7)S.wkArrive=S.turn+1},   // al final de cada turno: D6 + nº de turno ≥ 7 → llega el turno siguiente
+  afterMove(S,sd){if(sd!=='evil'||!S.wkArrive||S.wkArrive!==S.turn)return;const wk=get(S,/^The Witch-king/i);if(!wk||!wk.reserve)return;
+    const b=board(S);const edge=S.decide('wkEdge',{model:wk,S},['N','S','E','W']);const pt=edge==='N'||edge==='S'?b.w/2:b.h/2;
+    wk.reserve=false;wk.wounds=wk.P0.W;wk.prone=false;wk.alive=true;wk.exited=false;if(!S.models.includes(wk))S.models.push(wk);
+    const pos=edge==='W'?{x:0,y:pt}:edge==='E'?{x:b.w,y:pt}:edge==='S'?{x:pt,y:0}:{x:pt,y:b.h};wk.pos=pos;wk.noCharge=false;wk.moved=0;wk.moveAllow=wk.P0.Mv;     // puede cargar el turno en que llega
+    S.emit({e:'arrive',side:'evil',id:wk.id,at:pos,edge},'14-p41');require('../engine/game').moveGroup(S,'evil',[wk]);S.wkArrive=-1},
+  onDeath(S,m,by){if(!by||!by.alive||!/^Theoden/i.test(by.name)||m.side===by.side)return;                                                    // El Rey de Rohan: al abatir a un enemigo recupera 1 Poder, Voluntad o Destino gastado
+    const o=[];if(by.might<by.P0.M)o.push('might');if(by.will<by.P0.Wi)o.push('will');if(by.fate<by.P0.Fa)o.push('fate');if(!o.length)return;
+    const k=S.decide('theodenRegain',{model:by,S},o);by[k]++;S.emit({e:'theodenRegain',id:by.id,stat:k},'14-p41')}};
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
@@ -257,6 +276,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     return[{side:'evil',match:m=>/^Denethor/i.test(m.name),zone:within(P,1.0)},{side:'good',match:m=>/^Faramir/i.test(m.name),zone:within(P,1.0)},{side:'evil',match:any,zone:(S2,m)=>within(P,4.5)},
       {side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.y>=H-m.r-0.3&&Math.abs(p.x-W/2)<=0.6})},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>within(gand.pos,1+gand.r+m.r)},
       {side:'good',match:m=>/^Beregond/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)}]};
+  DEPLOY.deathOfKing=(S,W,H)=>[{side:'evil',match:any,zone:E.W(W,H,12)},{side:'good',match:any,zone:E.E(W,H,6)}];
   DEPLOY.warBeastsSouth=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
   DEPLOY.horseAndSerpent=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:m=>/^Suladan/i.test(m.name),zone:within({x:W-6,y:H/2},0.6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
 };
