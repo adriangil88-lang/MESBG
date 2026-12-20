@@ -318,8 +318,89 @@ HOOK.deathGothmog={
   chargeTargetOk(S,m,t){return !(m.side==='evil'&&t&&/^Eowyn/i.test(t.name)&&!/^Gothmog/i.test(m.name))},                                                 // Déjamela a mí: solo Gothmog puede cargar contra Eowyn
   onDeath(S,m,by){if(!S.firstOver){if(/^Gothmog/i.test(m.name))S.firstOver='good';else if(/^Eowyn/i.test(m.name))S.firstOver='evil'}}};
 
+// 21. The Dead Arrive [14-p57-58]
+// ASUNCIONES: «25% de su número inicial» = modelos (los Mûmakil y sus tripulaciones cuentan como modelos; igual o menos); sin tope de turnos en el texto (tope 40: empate); el Rey de los Muertos puede llamar un Combate Heroico por turno gratis (una por Fase de Lucha).
+PART.deadArrive={good:['The King of the Dead','2 Heralds of the Dead','20 Warriors of the Dead: 14 with shield, 6 with spear'],evil:['2 War Mumakil of Harad, each with 12 Haradrim Warriors: 6 with bow, 6 with spear','24 Morannon Orcs: 6 with shield, 6 with spear, 6 with spear & shield, 6 with no additional wargear']};
+SC.deadArrive={name:'La llegada de los Muertos',board:{w:48,h:48},turns:40,
+  evaluate(S,when){if(when==='immediate')return null;const g=side(S,'good').filter(m=>m.alive).length<=startOf(S,'good')*0.25+1e-9,e=side(S,'evil').filter(m=>m.alive).length<=startOf(S,'evil')*0.25+1e-9;
+    if(g&&e)return{winner:'draw',why:'Ambos bandos reducidos al 25% en el mismo turno'};if(e)return{winner:'good',why:'Fuerza Malvada reducida al 25%'};if(g)return{winner:'evil',why:'Fuerza Buena reducida al 25%'};
+    return when==='final'?{winner:'draw',why:'Tope de turnos (asunción)'}:null}};
+HOOK.deadArrive={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  freeHeroicCombat(S,h){return/^The King of the Dead/i.test(h.name)}};                                                                                  // Marcha de los Muertos: Combate Heroico sin gastar Poder
+
+// 22. The Battle of Pelennor Fields [14-p58-61]
+// ASUNCIONES: «Blackroot Vale Archers» sin número impreso = 12 (como en p49); el comandante Haradrim de cada War Mûmak sin la figura impresa es necesario para llevarlo; la partida dura 12 turnos (el libro deja la duración a los jugadores); Heraldos de los Muertos sin opción de Pennant separada (el Pendón ya forma parte de su regla);
+// las puertas = hueco de 6" centrado en el borde norte (GATE); «medido a las puertas» = al segmento; entradas: el bando elige un punto de ancla y cada modelo se coloca en el punto libre más cercano a su alcance de Movimiento del borde de entrada; los refuerzos no pueden cargar el turno en que llegan;
+// marcadores de objetivo en las esquinas de la zona Mordor (24,24),(72,24),(24,48),(72,48) medidos desde el borde sur; el fin de partida se evalúa solo en 'final'.
+PART.pelennorFields={good:["Prince Imrahil of Dol Amroth with lance and armoured horse","Forlong the Fat","Duinhir","Hurin the Tall, Warden of the Keys with horse","Ingold, Warden of the Rammas Echor","12 Knights of Dol Amroth with lance and armoured horse","12 Axemen of Lossarnach","12 Blackroot Vale Archers","24 Warriors of Minas Tirith: 8 with shield, 8 with spear & shield, 8 with bow","Theoden, King of Rohan, with heavy armour, shield and armoured horse","Eomer, Marshal of the Riddermark, with throwing spears, shield and armoured horse","Dernhelm","Gamling, Captain of Rohan, with Royal Standard of Rohan and horse","Deorwine, Chief of the King's Knights, on horse","Elfhelm, Captain of Rohan, with horse","36 Riders of Rohan","Aragorn - Strider with Anduril, Flame of the West","Legolas Greenleaf with armour","Gimli, son of Gloin","Elladan & Elrohir","Halbarad with the banner of Arwen Evenstar","12 Rangers of the North","Angbor the Fearless","The King of the Dead","2 Heralds of the Dead","12 Clansmen of Lamedon","20 Warriors of the Dead"],evil:["The Witch-king of Angmar","Gothmog, Lieutenant of Sauron","Gothmog's Enforcer","Goroth, Captain of the Morannon","Guritz, Master of the Reserves","48 Morannon Orcs: 12 with shield, 12 with spear, 12 with spear & shield, 12 with no additional wargear","2 Mordor Trolls","Suladan the Serpent Lord with horse","The Mumak War Leader, with 12 Haradrim Warriors in the Howdah","2 War Mumaks of Harad each with 12 Haradrim Warriors in the Howdah","The Golden King of Abrakhan","Raza, Fang of the Haradrim","12 Serpent Riders","12 Haradrim Raiders","12 Abrakhan Guard","12 Mahud Raiders","Amdur, Lord of Blades, with armoured horse","2 Easterling Captains with shield","Khandish King on Chariot","Khandish Chieftain","12 Easterling Kataphrakts","20 Easterling Warriors: 8 with shield, 8 with bow, 4 with pike & shield","9 Khandish Warriors: 6 with two-handed axe, 3 with bow","6 Khandish Horsemen","2 Khandish Charioteers"]};
+const PF_HEROES_W=/^(Aragorn|Legolas|Gimli|Theoden|Eomer|Prince Imrahil|Hurin)/i;
+const PF_SERVANTS=/^(The Witch-king|Gothmog, Lieutenant|The Mumak War ?leader|Suladan|The Golden King|Amd[uû]r|Khandish King)/i;
+const PF_MARK=(S)=>{const b=board(S);return[{x:24,y:b.h-48},{x:72,y:b.h-48},{x:24,y:b.h-24},{x:72,y:b.h-24}]};
+const pfCount=m=>m.alive&&!m.noCount&&!m.reserve&&m.pos;
+const pfGateDist=(S,p)=>{const b=board(S);return G.dist(p,{x:Math.max(b.w/2-GATE,Math.min(b.w/2+GATE,p.x)),y:b.h})};
+const pfUp=m=>m.alive||(m.reserve&&!m.exited);   // «vivo» al final: también los que aún esperan en reserva
+function pfObjectives(S){const R={};const hw=S.models.filter(m=>m.side==='good'&&PF_HEROES_W.test(m.name)&&m.hero);const al=hw.filter(pfUp).length,de=hw.length-al;R.heroes=al>de?'good':de>al?'evil':null;
+  const sv=S.models.filter(m=>m.side==='evil'&&PF_SERVANTS.test(m.name)&&m.hero&&!/Enforcer/i.test(m.name));const sa=sv.filter(pfUp).length,sd=sv.length-sa;R.servants=sa>sd?'evil':sd>sa?'good':null;
+  R.mumakil=S.models.some(m=>pfUp(m)&&m.isBeast&&/Mumak/i.test(m.name))?'evil':'good';
+  const gc=sd=>S.models.filter(m=>m.side===sd&&pfCount(m)&&pfGateDist(S,m.pos)<=12+1e-9).length;const g=gc('good'),e=gc('evil');R.gates=g>e?'good':e>g?'evil':null;R.gatesCount={good:g,evil:e};
+  let mg=0,me=0;for(const k of PF_MARK(S)){const c=sd=>S.models.filter(m=>m.side===sd&&pfCount(m)&&G.dist(m.pos,k)<=3+1e-9).length;const a=c('good'),b2=c('evil');if(a>b2)mg++;else if(b2>a)me++}R.pelennor=mg>me?'good':me>mg?'evil':null;R.markers={good:mg,evil:me};return R}
+SC.pelennorFields={name:'La batalla de los campos del Pelennor',board:{w:96,h:72},turns:12,
+  evaluate(S,when){if(when!=='final')return null;const R=pfObjectives(S);const g=['heroes','servants','mumakil','gates','pelennor'].filter(k=>R[k]==='good').length,e=['heroes','servants','mumakil','gates','pelennor'].filter(k=>R[k]==='evil').length;
+    return g>e?{winner:'good',why:g+' objetivos contra '+e}:e>g?{winner:'evil',why:e+' objetivos contra '+g}:{winner:'draw',why:'Empate a objetivos ('+g+')'}}};
+const PFREACH={gate:(S,p,m)=>pfGateDist(S,p)<=m.P.Mv+1e-9,south:(S,p,m)=>p.y<=m.P.Mv+1e-9,north:(S,p,m)=>p.y>=board(S).h-m.P.Mv-1e-9};SC.pelennorFields.reach=PFREACH;
+SC.pelennorFields.objectives=pfObjectives;   // (para el oráculo)
+// entrada de un grupo: cada modelo en el punto libre más cercano al ancla dentro de su alcance de Movimiento del tramo de borde
+function pfBring(S,models,inReach,anchor){const b=board(S);for(const m of models){const pts=[];for(let x=m.r;x<=b.w-m.r+1e-9;x+=0.5)for(let y=m.r;y<=b.h-m.r+1e-9;y+=0.5){const p={x,y};if(inReach(p,m))pts.push(p)}
+    pts.sort((a,c)=>G.dist(a,anchor)-G.dist(c,anchor));const free=pts.filter(p=>S.models.every(o=>o===m||!o.alive||!o.pos||G.dist(o.pos,p)>=o.r+m.r+0.01));
+    if(!free.length){S.emit({e:'noEntry',id:m.id},'14-p60');continue}const opts=[free[0],free[Math.min(free.length-1,6)],free[Math.min(free.length-1,24)]];const p=S.decide('reinforceEntry',{model:m,S},opts)||opts[0];
+    m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.pos={x:p.x,y:p.y};m.noCharge=true;m.moved=m.moveAllow;S.emit({e:'arrive',side:m.side,id:m.id,at:p,edge:'reinforce'},'14-p60')}}
+HOOK.pelennorFields={
+  setup(S){S.start={good:side(S,'good').filter(m=>!m.noCount).length,evil:side(S,'evil').filter(m=>!m.noCount).length};S.pfMoves={good:0,evil:0};
+    for(const m of S.models){if((m.side==='good'&&PF_GONDOR.test(m.name))||(m.side==='evil'&&(PF_HARAD(m)||PF_WK.test(m.name)))){m.alive=false;m.reserve=true;m.exited=false}}},
+  freeHeroicCombat(S,h){return(h.army==='Rohan'||(h.kw||[]).includes('Rohan'))&&!!h.charged},                                                                                       // Carga de los Rohirrim: cualquier modelo de Rohan que cargó
+  exitEdges(S,m){return[]},
+  afterMove(S,sd){S.pfMoves[sd]=(S.pfMoves[sd]||0)+1;const b=board(S);
+    if(sd==='good'&&S.pfMoves.good===1){const grp=S.models.filter(m=>m.side==='good'&&m.reserve&&PF_GONDOR.test(m.name)).sort((a,c)=>(c.hero?1:0)-(a.hero?1:0));                       // ¡Dol Amroth por Gondor!: al final del primer Movimiento Bueno, por las Puertas
+      pfBring(S,grp,(p,m)=>PFREACH.gate(S,p,m),{x:b.w/2,y:b.h});S.emit({e:'dolAmroth'},'14-p60')}
+    if(sd==='evil'&&S.pfMoves.evil===5){const grp=S.models.filter(m=>m.side==='evil'&&m.reserve&&PF_HARAD(m)).sort((a,c)=>(c.hero?1:0)-(a.hero?1:0));                                      // Hombres del Sur: al final del quinto Movimiento Malvado, por el borde sur
+      const ax=S.decide('haradAnchor',{S},[b.w/2,b.w*0.25,b.w*0.75]);pfBring(S,grp,(p,m)=>PFREACH.south(S,p,m),{x:ax,y:0});S.emit({e:'menFromTheSouth'},'14-p60')}
+    if(sd==='evil'&&S.pfMoves.evil===7){const grp=S.models.filter(m=>m.side==='evil'&&m.reserve&&PF_WK.test(m.name));                                                              // El Rey Brujo: al final del séptimo Movimiento Malvado, por el borde norte
+      const ax=S.decide('wkAnchor',{S},[b.w/2,b.w*0.25,b.w*0.75]);pfBring(S,grp,(p,m)=>PFREACH.north(S,p,m),{x:ax,y:b.h});S.emit({e:'witchKingArrives'},'14-p61')}}};
+
+// 23-25. The Black Gate [14-p62-63], The Black Gate: The Left Hill [14-p64-65], The Black Gate: The Right Hill [14-p66-67]
+// ASUNCIONES: tablero 48"x48"; «Mordor Orc» (Teeming Hordes / Hordes of Mordor) = Orcos de Morannon rasos (no Capitanes); «supporting models do not count» = solo cuentan los modelos del Combate (S.curFight); las Colinas sin límite de turnos (tope 40: empate); si el Mal queda exactamente en el 50% (Colinas) = empate;
+// el hueco de la Puerta Negra = borde este a ≤6" del centro; los modelos apartados vuelven por él (si el jugador quiere) al final de cada Movimiento Malvado; «no pueden alejarse voluntariamente a más de 12" del centro» se mide al destino.
+PART.blackGate={good:["Aragorn - King Elessar","Legolas Greenleaf with armour","Gimli, son of Gloin","Gandalf the White","Eomer, Marshal of the Riddermark","Meriadoc, Knight of the Mark","Peregrin, Guard of the Citadel","24 Warriors of Minas Tirith: 8 with shield, 8 with spear & shield, 8 with bow","24 Warriors of Rohan: 8 with shield, 8 with throwing spear & shield, 8 with bow"],evil:["Mordor Troll Chieftain","The Mouth of Sauron on armoured horse","3 Morannon Orc Captains with shield","48 Morannon Orcs: 12 with shield, 12 with spear, 12 with shield and spear, 12 with no additional wargear"]};
+PART.blackGateLeft={good:["Aragorn - King Elessar","Legolas Greenleaf with armour","Gimli, son of Gloin","Gandalf the White","Peregrin Took, Guard of the Citadel","Beregond","Elladan & Elrohir","25 Warriors of Minas Tirith: 8 with shield, 8 with spear & shield, 8 with bow, 1 with banner"],evil:["Mordor Troll Chieftain","2 Morannon Orc Captains with shield","2 Haradrim Chieftains","24 Morannon Orcs: 6 with shield, 6 with spear, 6 with shield & spear, 6 with no additional wargear","24 Haradrim Warriors: 12 with bow, 12 with spear"]};
+PART.blackGateRight={good:["Prince Imrahil of Dol Amroth","Eomer, Marshal of the Riddermark","Captain of Dol Amroth","Captain of Rohan with shield","12 Knights of Dol Amroth: 1 with banner","13 Warriors of Rohan: 4 with shield, 4 with throwing spears, 4 with bow, 1 with banner"],evil:["2 Morannon Orc Captains with shield","2 Easterling Captains with shield","24 Morannon Orcs: 6 with shield, 6 with spear, 6 with shield & spear, 6 with no additional wargear","20 Easterling Warriors: 8 with shield, 8 with bow, 4 with pike & shield"]};
+const bgGoodLeft=(S)=>side(S,'good').filter(m=>m.alive&&!m.noCount).length;
+SC.blackGate={name:'La Puerta Negra',board:{w:48,h:48},turns:15,
+  evaluate(S,when){if(when!=='final')return null;const n=side(S,'good').filter(m=>m.alive&&!m.noCount).length,ar=get(S,/^Aragorn/i);
+    if(n>=10)return{winner:'good',why:n+' Buenos vivos al final del turno 15'};return ar&&ar.alive?{winner:'draw',why:'Menos de 10 Buenos pero Aragorn vive: lo mejor para el Mal es empate'}:{winner:'evil',why:'Menos de 10 Buenos y Aragorn caído'}}};
+const hillEval=(S,when)=>{const g=side(S,'good').filter(m=>m.alive&&!m.noCount).length,sg=startOf(S,'good');if(!(g<sg*0.25-1e-9))return when==='final'?{winner:'draw',why:'Tope de turnos (asunción)'}:null;
+  const e=side(S,'evil').filter(m=>m.alive&&!m.noCount).length,se=startOf(S,'evil');return e<se*0.5-1e-9?{winner:'good',why:'Bien <25% pero el Mal <50%'}:e>se*0.5+1e-9?{winner:'evil',why:'Bien <25% y el Mal >50%'}:{winner:'draw',why:'Mal exactamente al 50% (asunción)'}};
+SC.blackGateLeft={name:'La Puerta Negra: la colina izquierda',board:{w:48,h:48},turns:40,evaluate(S,when){return when==='immediate'?null:hillEval(S,when)}};
+SC.blackGateRight={name:'La Puerta Negra: la colina derecha',board:{w:48,h:48},turns:40,evaluate(S,when){return when==='immediate'?null:hillEval(S,when)}};
+const bgStaff=S=>{const g=get(S,/^Gandalf/i);if(g){if(g.sr)delete g.sr['Staff of Power'];g.noStaff=true}};
+const bgInit=S=>{S.start={good:side(S,'good').filter(m=>!m.noCount).length,evil:side(S,'evil').filter(m=>!m.noCount).length}};
+const bgIsOrc=m=>m.side==='evil'&&isOrcW(m)&&!m.hero;
+HOOK.blackGate={
+  setup(S){bgInit(S);bgStaff(S);S.aside=[];const t=get(S,/^Mordor Troll Chieftain/i);if(t){t.sr=t.sr||{};t.sr.Fearless=true;for(const [k,pk] of [['might','M'],['will','Wi'],['fate','Fa']]){t[k]=(t[k]||0)+1;if(t.P)t.P[pk]=(t.P[pk]||0)+1;if(t.P0)t.P0[pk]=(t.P0[pk]||0)+1}}},                   // El mayor de los Trolls: Intrépido y +1 Poder, Voluntad y Destino
+  onDeath(S,m,by){if(bgIsOrc(m)){S.aside=S.aside||[];if(!S.aside.includes(m))S.aside.push(m)}},                                                                                       // Hordas incontables: el Orco abatido se aparta
+  afterMove(S,sd){if(sd!=='evil')return;const b=board(S);for(const m of (S.aside||[]).slice()){if(m.alive)continue;
+      if(!S.decide('teemingReturn',{model:m,S},[true,false]))continue;const pt=S.decide('gateEntry',{model:m,S},[0,1,2,3,4].map(i=>b.h/2-6+(i+0.5)*12/5));enterM(S,m,'E',pt);S.aside.splice(S.aside.indexOf(m),1);S.emit({e:'teemingReturn',id:m.id},'14-p63')}},   // entra por la Puerta Negra (opcional)
+  woundPlus(S,wm,tgt){if(!bgIsOrc(wm)||!S.curFight||!S.curFight.includes(wm))return 0;const own=S.curFight.filter(x=>x.alive&&x.side===wm.side).length,opp=S.curFight.filter(x=>x.alive&&x.side!==wm.side).length;return own>opp?1:0},   // Las hordas de Mordor: +1 para herir si superan en número al oponente en el Combate
+  canEnter(S,m,dest){if(m.side!=='good')return true;const b=board(S);return G.dist(dest,{x:b.w/2,y:b.h/2})<=12+1e-9}};                                                                         // Mantened la posición: nada de alejarse voluntariamente a más de 12" del centro
+const bgHill=(S,names)=>{};
+HOOK.blackGateLeft={setup(S){bgInit(S);bgStaff(S)},bannerRangeBonus(S,m){return m.side==='good'?3:0}};                                                                                    // Gandalf sin Bastón; Heráldica inspiradora: +3" al alcance de los estandartes Buenos
+HOOK.blackGateRight={setup(S){bgInit(S)},bannerRangeBonus(S,m){return m.side==='good'?3:0}};
+
 return PART};
 const m0=S=>0.6;
+const PF_WK=/^The Witch-king/i;
+const PF_HARAD=m=>m.side==='evil'&&(/^(Suladan|The Golden King|Raza|Serpent Riders?|Haradrim (Warrior|Raiders?|Commander)|Abrakhan|Mah[uû]d|The Mumak War ?leader|Mumak)/i.test(m.name)||m.isBeast);
+const PF_GONDOR=/^(Prince Imrahil|Forlong|Duinhir|Hurin|Ingold|Knights? of Dol Amroth|Axemen of Lossarnach|Blackroot Vale Archers|Warriors? of Minas Tirith)/i;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
   DEPLOY.chargeRohirrim=(S,W,H)=>[{side:'evil',match:any,zone:E.S(W,H,12)},{side:'good',match:any,zone:E.N(W,H,12)}];
   DEPLOY.courtyardMT=(S,W,H)=>[{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:within({x:W,y:H/2},12)}];
@@ -361,6 +442,15 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
   DEPLOY.harlondDocks=(S,W,H)=>[{side:'evil',match:any,zone:{test:p=>p.y>=H/2}},{side:'good',match:any,zone:E.S(W,H,12)}];
   DEPLOY.deathGothmog=(S,W,H)=>{let x=W/4;for(const m of [S.models.find(q=>/^Aragorn/i.test(q.name)),S.models.find(q=>/^Gimli/i.test(q.name))]){if(!m)continue;m.pos={x:x+m.r,y:m.r};m.deployed=true;x+=2*m.r+0.02}   // Aragorn y Gimli tocando el borde sur (posición del mapa, a la izquierda; asunción)
     return[{side:'evil',match:m=>/^Gothmog/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y<=6&&p.y-m.r>=1-1e-9&&p.x-m.r>=1-1e-9&&p.x+m.r<=W-1+1e-9})},{side:'good',match:m=>/^Eowyn/i.test(m.name),zone:within({x:W/2,y:H-6},0.6)}]};
+  DEPLOY.deadArrive=(S,W,H)=>[{side:'evil',match:any,zone:E.N(W,H,24)},{side:'good',match:any,zone:E.S(W,H,12)}];
+  DEPLOY.pelennorFields=(S,W,H)=>{const mor=m=>m.side==='evil'&&/^(Gothmog|Goroth|Guritz|Morannon Orc|Mordor Troll)/i.test(m.name)&&!m.isBeast,eas=m=>m.side==='evil'&&!PF_HARAD(m)&&!PF_WK.test(m.name)&&!mor(m);
+    return[{side:'evil',match:mor,zone:{test:p=>p.x>=24&&p.x<=W-24&&p.y>=H-48&&p.y<=H-24}},{side:'evil',match:eas,zone:{test:p=>p.x>=24&&p.x<=W-24&&p.y>=12&&p.y<=24}},
+      {side:'good',match:m=>!PF_GONDOR.test(m.name)&&(m.army==='Rohan'||(m.kw||[]).includes('Rohan')||/^(Dernhelm|Gamling|Deorwine|Elfhelm|Eomer|Theoden|Riders? of Rohan)/i.test(m.name)),zone:{test:p=>p.x>=W-6}},
+      {side:'good',match:m=>!PF_GONDOR.test(m.name),zone:{test:p=>p.x<=6&&p.y>=24&&p.y<=H-24}}]};
+  const bgEvil=(S2)=>(m)=>({test:p=>S2.models.every(g=>g.side!=='good'||!g.deployed||G.dist(p,g.pos)-m.r-g.r>6)});
+  DEPLOY.blackGate=(S,W,H)=>[{side:'good',match:any,zone:within({x:W/2,y:H/2},6)},{side:'evil',match:any,zone:(S2,m)=>bgEvil(S2)(m)}];
+  DEPLOY.blackGateLeft=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=3+1e-9})},{side:'evil',match:any,zone:(S2,m)=>bgEvil(S2)(m)}];
+  DEPLOY.blackGateRight=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=3+1e-9})},{side:'evil',match:any,zone:(S2,m)=>bgEvil(S2)(m)}];
   DEPLOY.warBeastsSouth=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
   DEPLOY.horseAndSerpent=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:m=>/^Suladan/i.test(m.name),zone:within({x:W-6,y:H/2},0.6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
 };

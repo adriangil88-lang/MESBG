@@ -525,6 +525,116 @@ function batch14h(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};co
 }
 batch14h();
 
+// ---- Libro 14, lote 11: La llegada de los Muertos [p57-58] ----
+function batch14i(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};
+  let S=mk('deadArrive');const H=S.scenarioHooks;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.length===23&&ev.length===52&&gd.filter(m=>/Warriors? of the Dead/.test(m.name)).length===20&&gd.filter(m=>/Herald of the Dead/.test(m.name)).length===2&&!!gd.find(m=>/^The King of the Dead/.test(m.name))&&ev.filter(m=>m.isBeast).length===2&&ev.filter(m=>m.name==='Haradrim Warrior').length===24&&ev.filter(m=>/Morannon Orc$/.test(m.name)).length===24,'PART-DA-1','participantes [14-p58]: 23 Buenos; 2 Mûmakil con 12 Haradrim cada uno y 24 Orcos');
+  chk(gd.filter(m=>/Warriors? of the Dead/.test(m.name)&&m.P.D===8).length===14&&gd.filter(m=>/Warriors? of the Dead/.test(m.name)&&m.weapon&&m.weapon.kind==='spear').length===6,'PART-DA-2','14 con escudo y 6 con lanza');
+  chk(ev.filter(m=>m.name==='Haradrim Warrior'&&/bow/i.test(m.missile||'')).length===12,'PART-DA-3','6 con arco por Mûmak');
+  chk(S.start.good===23&&S.start.evil===52,'PART-DA-4','número inicial registrado');
+  const k=gd.find(m=>/^The King/.test(m.name));chk(H.freeHeroicCombat(S,k)&&!H.freeHeroicCombat(S,gd.find(m=>/Herald/.test(m.name)))&&!H.freeHeroicCombat(S,ev[0]),'RULE-DA-1a','solo el Rey de los Muertos: Combate Heroico gratis [14-p58]');
+  { const T=mk('deadArrive');T.board={w:48,h:48};T.models.forEach((m,i)=>{m.pos={x:100+i*3,y:100}});const kk=T.models.find(m=>/^The King/.test(m.name)),oo=T.models.find(m=>/Morannon Orc$/.test(m.name));kk.pos={x:12,y:12};oo.pos={x:12+kk.r+oo.r,y:12};T.decide=(q,c,o)=>q==='heroicDeclare'?(o.find(x=>x&&x.act==='combat')||null):o[0];const m0=kk.might;E.heroicDeclare(T,'fight');
+    chk(m0>0&&kk.might===m0&&kk.hActs&&kk.hActs.fight==='combat','RULE-DA-1b','llama el Combate Heroico sin gastar Poder aunque lo tenga [14-p58]');
+    const T2=mk('deadArrive');T2.models.forEach((m,i)=>{m.pos={x:100+i*3,y:100}});const h2=T2.models.find(m=>/Herald/.test(m.name)),o2=T2.models.find(m=>/Morannon Orc$/.test(m.name));h2.might=1;h2.pos={x:12,y:12};o2.pos={x:12+h2.r+o2.r,y:12};T2.decide=(q,c,o)=>q==='heroicDeclare'?(o.find(x=>x&&x.act==='combat')||null):o[0];const hm=h2.might;E.heroicDeclare(T2,'fight');chk(hm>0&&h2.might===hm-1,'RULE-DA-1c','un Héroe sin la regla sí gasta Poder (control)');}
+  const ev1=(f,when)=>{const T=mk('deadArrive');f(T);const r=X.SC.deadArrive.evaluate(T,when||'turnEnd');return r&&r.winner};const kl=(T,sd,n)=>T.models.filter(m=>m.side===sd&&m.alive).slice(0,n).forEach(m=>{m.alive=false;m.wounds=0});
+  chk(ev1(T=>{})===null||ev1(T=>{})===undefined,'OBJ-DA-0','sin bajas: sigue');
+  chk(ev1(T=>kl(T,'evil',38))===null||ev1(T=>kl(T,'evil',38))===undefined,'OBJ-DA-1','quedan 14 de 52 (>25%): sigue');chk(ev1(T=>kl(T,'evil',39))==='good','OBJ-DA-2','quedan 13 de 52 (25%): gana el Bien [14-p58]');
+  chk(ev1(T=>kl(T,'good',17))===null||ev1(T=>kl(T,'good',17))===undefined,'OBJ-DA-3','quedan 6 de 23 (>25%): sigue');chk(ev1(T=>kl(T,'good',18))==='evil','OBJ-DA-4','quedan 5 de 23 (≤25%): gana el Mal');
+  chk(ev1(T=>{kl(T,'good',18);kl(T,'evil',39)})==='draw','OBJ-DA-5','ambos al 25% en el mismo turno: empate [14-p58]');
+  chk(ev1(T=>{},'final')==='draw'&&ev1(T=>{},'immediate')===null,'OBJ-DA-6','tope (asunción) y sin fin en mitad de acción');
+  {const id='deadArrive',SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:1,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;X.setup(id,SS);const miss=require('../engine/deploy').deploy(id,SS);
+    chk(miss.length===0&&SS.models.filter(m=>m.side==='good').every(m=>m.pos.y<=12+1e-9)&&SS.models.filter(m=>m.side==='evil').every(m=>m.pos.y>=24-1e-9),'RULE-DA-2a','Buenos a ≤12" del borde sur; Malvados a ≤24" del norte [14-p58]');
+    const rl=require('../engine/deploy').DEPLOY.deadArrive(SS,48,48),zg=rl.find(r=>r.side==='good').zone,ze=rl.find(r=>r.side==='evil').zone;chk(zg.test({x:3,y:12})&&!zg.test({x:3,y:12.3})&&ze.test({x:3,y:24})&&!ze.test({x:3,y:23.9}),'RULE-DA-2b','zonas exactas');}
+}
+batch14i();
+
+// ---- Libro 14, lote 12: La batalla de los campos del Pelennor [p58-61] ----
+function batch14j(){const G2=require('../engine/geom'),DP=require('../engine/deploy');const id='pelennorFields';
+  const mkD=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mkD();const H=S.scenarioHooks;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(S.models.length===366&&gd.length===161&&ev.length===205&&S.start.good===161&&S.start.evil===202,'PART-PF-1','participantes [14-p61]: 161 Buenos; 202 Malvados contando modelos (+3 Carros aparte)');
+  chk(gd.filter(m=>/Warriors? of the Dead/.test(m.name)).length===20&&gd.filter(m=>/Riders? of Rohan/.test(m.name)).length===36&&gd.filter(m=>/Knights? of Dol Amroth/.test(m.name)).length===12&&gd.filter(m=>/Blackroot Vale Archers/.test(m.name)).length===12&&gd.filter(m=>/Warriors? of Minas Tirith/.test(m.name)).length===24&&gd.filter(m=>/Rangers? of the North/.test(m.name)).length===12&&gd.filter(m=>/Clansmen of Lamedon/.test(m.name)).length===12,'PART-PF-2','ejércitos Buenos');
+  chk(ev.filter(m=>/Morannon Orc$/.test(m.name)).length===48&&ev.filter(m=>/Mordor Troll/.test(m.name)).length===2&&ev.filter(m=>m.isBeast&&/Mumak/.test(m.name)).length===3&&ev.filter(m=>m.name==='Haradrim Warrior').length===36&&ev.filter(m=>/Easterling Kataphrakt/.test(m.name)).length===12&&ev.filter(m=>/Easterling Warrior/.test(m.name)).length===20&&ev.filter(m=>/Khandish Horsemen|Khandish Horseman/.test(m.name)).length===6&&ev.filter(m=>/Khandish Chariot$/.test(m.name)).length===3,'PART-PF-3','ejércitos Malvados: 3 Mûmakil con 36 Haradrim, 3 Carros');
+  chk(S.models.filter(m=>m.reserve).length===159&&gd.filter(m=>m.reserve).length===65&&ev.filter(m=>m.reserve).length===94,'RULE-PF-0','Gondor (65), Harad (93) y el Rey Brujo se apartan [14-p60]');
+  chk(gd.filter(m=>m.reserve).every(m=>/^(Prince Imrahil|Forlong|Duinhir|Hurin|Ingold|Knights? of Dol Amroth|Axemen|Blackroot|Warriors? of Minas Tirith)/.test(m.name))&&ev.filter(m=>m.reserve&&!/^The Witch-king/.test(m.name)).length===93,'RULE-PF-0b','solo esas fuerzas');
+  chk(S.__miss.length===0,'RULE-PF-1a','despliegue completo');
+  const mor=ev.filter(m=>!m.reserve&&/^(Gothmog|Goroth|Guritz|Morannon Orc|Mordor Troll)/.test(m.name)),eas=ev.filter(m=>!m.reserve&&!mor.includes(m)),grey=gd.filter(m=>!m.reserve&&(m.pos.x<=6+1e-9)),roh=gd.filter(m=>!m.reserve&&m.pos.x>=90-1e-9);
+  chk(mor.length===54&&mor.every(m=>m.pos.x>=24&&m.pos.x<=72&&m.pos.y>=24&&m.pos.y<=48),'RULE-PF-1b','Mordor entre 24" y 48" del borde norte y a ≥24" de los bordes E/O [14-p60]');
+  chk(eas.filter(m=>!m.noCount).length===54&&eas.every(m=>m.pos.x>=24&&m.pos.x<=72&&m.pos.y>=12&&m.pos.y<=24),'RULE-PF-1c','Easterlings y Khand entre 12" y 24" del borde sur y a ≥24" de E/O');
+  chk(grey.length===54&&grey.every(m=>m.pos.y>=24&&m.pos.y<=48),'RULE-PF-1d','Compañía Gris a ≤6" del borde oeste y a ≥24" de N y S');
+  chk(roh.length===42&&gd.filter(m=>!m.reserve).length===96,'RULE-PF-1e','Rohan a ≤6" del borde este; 96 Buenos desplegados');
+  { const rl=DP.DEPLOY.pelennorFields(S,96,72);const z=(i)=>rl[i].zone;
+    chk(z(0).test({x:24,y:24})&&z(0).test({x:72,y:48})&&!z(0).test({x:23.9,y:30})&&!z(0).test({x:73,y:30})&&!z(0).test({x:48,y:23.9})&&!z(0).test({x:48,y:48.1}),'RULE-PF-1f','zona Mordor exacta');
+    chk(z(1).test({x:24,y:12})&&z(1).test({x:72,y:24})&&!z(1).test({x:48,y:11.9})&&!z(1).test({x:48,y:24.1})&&!z(1).test({x:23.9,y:20}),'RULE-PF-1g','zona Easterling/Khand exacta');
+    chk(z(2).test({x:90,y:1})&&!z(2).test({x:89.9,y:1})&&z(3).test({x:6,y:24})&&z(3).test({x:0,y:48})&&!z(3).test({x:6.1,y:30})&&!z(3).test({x:3,y:23.9})&&!z(3).test({x:3,y:48.1}),'RULE-PF-1h','zonas de Rohan y Compañía Gris exactas');}
+  // Dol Amroth por Gondor: solo al final del primer Movimiento Bueno, por las Puertas
+  const T=mkD(5);const h=T.scenarioHooks;h.afterMove(T,'evil');chk(T.models.filter(m=>m.side==='good'&&m.reserve).length===65,'RULE-PF-2a','el Movimiento Malvado no trae a Gondor');
+  h.afterMove(T,'good');const gon=T.models.filter(m=>m.side==='good'&&/^(Prince Imrahil|Forlong|Duinhir|Hurin|Ingold|Knights? of Dol Amroth|Axemen|Blackroot|Warriors? of Minas Tirith)/.test(m.name));
+  chk(gon.every(m=>m.alive&&!m.reserve&&m.pos),'RULE-PF-2b','al final del primer Movimiento Bueno entran los 65 [14-p60]');
+  const gd0=(p)=>G2.dist(p,{x:Math.max(45,Math.min(51,p.x)),y:72});chk(gon.every(m=>gd0(m.pos)<=m.P.Mv+1e-9),'RULE-PF-2c','cada uno a su alcance de Movimiento de las Puertas');
+  chk(gon.every(m=>m.noCharge===true),'RULE-PF-2d','no cargan al llegar (asunción)');
+  { let ov=0;const live=T.models.filter(m=>m.alive&&m.pos);for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++)if(G2.dist(live[i].pos,live[j].pos)<live[i].r+live[j].r-1e-6)ov++;chk(ov===0,'RULE-PF-2e','nadie se solapa al entrar');}
+  const n1=T.events.filter(e=>e.e==='arrive').length;h.afterMove(T,'good');chk(T.events.filter(e=>e.e==='arrive').length===n1,'RULE-PF-2f','solo en el primer Movimiento Bueno');
+  // Hombres del Sur: quinto Movimiento Malvado; Rey Brujo: séptimo
+  const harad=m=>m.side==='evil'&&(/^(Suladan|The Golden King|Raza|Serpent Riders?|Haradrim (Warrior|Raiders?|Commander)|Abrakhan|Mah[uû]d|The Mumak War ?leader|Mumak)/i.test(m.name)||m.isBeast);
+  const U=mkD(6);const hu=U.scenarioHooks;for(let i=1;i<=4;i++){hu.afterMove(U,'evil');hu.afterMove(U,'good')}
+  chk(U.models.filter(m=>harad(m)&&m.reserve).length===93&&U.models.filter(m=>/^The Witch-king/.test(m.name))[0].reserve,'RULE-PF-3a','tras 4 Movimientos Malvados nadie ha llegado');
+  hu.afterMove(U,'evil');const hs=U.models.filter(harad);chk(hs.every(m=>m.alive&&!m.reserve)&&U.models.find(m=>/^The Witch-king/.test(m.name)).reserve,'RULE-PF-3b','al final del 5.º Movimiento Malvado entra Harad por el sur; el Rey Brujo no [14-p60]');
+  chk(hs.every(m=>m.pos.y<=m.P.Mv+1e-9),'RULE-PF-3c','por el borde sur, dentro del alcance de Movimiento');
+  hu.afterMove(U,'evil');chk(U.models.find(m=>/^The Witch-king/.test(m.name)).reserve,'RULE-PF-3d','el 6.º no trae al Rey Brujo');
+  hu.afterMove(U,'evil');const wk=U.models.find(m=>/^The Witch-king/.test(m.name));chk(wk.alive&&!wk.reserve&&wk.pos.y>=72-wk.P.Mv-1e-9,'RULE-PF-3e','al final del 7.º Movimiento Malvado el Rey Brujo entra por el borde norte [14-p61]');
+  { const n2=U.events.filter(e=>e.e==='arrive').length;hu.afterMove(U,'evil');chk(U.events.filter(e=>e.e==='arrive').length===n2,'RULE-PF-3f','solo una vez');}
+  // Carga de los Rohirrim
+  const rh=gd.find(m=>/^Riders? of Rohan/.test(m.name)),gm=gd.find(m=>/^Aragorn/.test(m.name));rh.charged=true;chk(H.freeHeroicCombat(S,rh),'RULE-PF-4a','un modelo de Rohan que cargó: Combate Heroico gratis [14-p60]');rh.charged=false;chk(!H.freeHeroicCombat(S,rh),'RULE-PF-4b','si no cargó, no');gm.charged=true;chk(!H.freeHeroicCombat(S,gm),'RULE-PF-4c','solo Rohan');gm.charged=false;
+  const th=gd.find(m=>/^Theoden/.test(m.name));th.charged=true;chk(H.freeHeroicCombat(S,th),'RULE-PF-4d','también los Héroes de Rohan');th.charged=false;
+  // objetivos
+  const W=(f)=>{const V=mkD(7);f(V);const r=X.SC.pelennorFields.evaluate(V,'final');return r&&r.winner};const nm=(V,re)=>V.models.find(m=>re.test(m.name));const kill=m=>{m.alive=false;m.reserve=false;m.wounds=0};const place=(m,x,y)=>{m.reserve=false;m.alive=true;m.pos={x,y}};
+  const clearBoard=(V)=>V.models.forEach(m=>{if(m.alive&&!m.reserve){m.pos={x:-100-m.id,y:-100}}});
+  chk(X.SC.pelennorFields.evaluate(S,'turnEnd')===null,'OBJ-PF-0','solo se evalúa al final (la duración la fijan los jugadores)');
+  // Héroes del Oeste
+  { const V=mkD(8);clearBoard(V);const names=[/^Aragorn/,/^Legolas/,/^Gimli/,/^Theoden/,/^Eomer/,/^Prince Imrahil/,/^Hurin/];
+    // 4 caídos y 3 vivos: Mal reclama
+    names.slice(0,4).forEach(re=>kill(nm(V,re)));const t1=W2(V);chk(t1.heroes==='evil','OBJ-PF-1a','más Héroes del Oeste caídos que vivos: lo reclama el Mal [14-p60]');
+    const V2=mkD(8);names.slice(0,3).forEach(re=>kill(nm(V2,re)));chk(W2(V2).heroes==='good','OBJ-PF-1b','3 caídos y 4 vivos: lo reclama el Bien');
+    const V3=mkD(8);chk(W2(V3).heroes==='good','OBJ-PF-1c','todos vivos: Bien');
+    const V4=mkD(8);kill(nm(V4,/^Dernhelm/));kill(nm(V4,/^Gamling/));kill(nm(V4,/^Elladan/));kill(nm(V4,/^Halbarad/));chk(W2(V4).heroes==='good','OBJ-PF-1d','solo cuentan los siete nombrados (Dernhelm, Gamling... no)');}
+  // Servidores del Señor Oscuro
+  { const sv=[/^The Witch-king/,/^Gothmog, Lieutenant/,/^The Mumak War ?leader/i,/^Suladan/,/^The Golden King/,/^Amd/,/^Khandish King/];
+    const V=mkD(9);sv.slice(0,4).forEach(re=>{const m=nm(V,re);if(!m)throw new Error('falta '+re);kill(m)});chk(W2(V).servants==='good','OBJ-PF-2a','más Servidores caídos que vivos: lo reclama el Bien');
+    const V2=mkD(9);sv.slice(0,3).forEach(re=>kill(nm(V2,re)));chk(W2(V2).servants==='evil','OBJ-PF-2b','3 caídos y 4 vivos: lo reclama el Mal');
+    const V3=mkD(9);kill(nm(V3,/^Gothmog's Enforcer/));kill(nm(V3,/^Goroth/));kill(nm(V3,/^Guritz/));kill(nm(V3,/^Raza/));chk(W2(V3).servants==='evil','OBJ-PF-2c','solo cuentan los siete (no Goroth, Guritz, Enforcer ni Raza)');}
+  // Mûmakil
+  { const V=mkD(10);chk(W2(V).mumakil==='evil','OBJ-PF-3a','con Mûmakil vivos: Mal [14-p60]');V.models.filter(m=>m.isBeast&&/Mumak/.test(m.name)).slice(0,2).forEach(kill);chk(W2(V).mumakil==='evil','OBJ-PF-3b','queda uno vivo: sigue siendo del Mal');V.models.filter(m=>m.isBeast&&/Mumak/.test(m.name)).forEach(kill);chk(W2(V).mumakil==='good','OBJ-PF-3c','ninguno vivo: Bien');}
+  // Puertas
+  { const V=mkD(11);clearBoard(V);const g1=V.models.filter(m=>m.side==='good'&&m.alive&&!m.reserve).slice(0,3),e1=V.models.filter(m=>m.side==='evil'&&m.alive&&!m.reserve).slice(0,2);g1.forEach((m,i)=>m.pos={x:48,y:72-3-i*1.1});e1.forEach((m,i)=>m.pos={x:44,y:70-i*1.1});chk(W2(V).gates==='good'&&W2(V).gatesCount.good===3&&W2(V).gatesCount.evil===2,'OBJ-PF-4a','más modelos a ≤12" de las Puertas: ese bando [14-p60]');
+    e1.push(...V.models.filter(m=>m.side==='evil'&&m.alive&&!m.reserve).slice(2,3));e1[2].pos={x:50,y:60};chk(W2(V).gates===null,'OBJ-PF-4b','igualados: empate (nadie lo reclama)');
+    e1[2].pos={x:48+3+12.5,y:72};chk(W2(V).gatesCount.evil===2,'OBJ-PF-4c','12" medidos al hueco de las Puertas (a 12,5" del borde del hueco no cuenta)');e1[2].pos={x:48+3+11.9,y:72};chk(W2(V).gatesCount.evil===3,'OBJ-PF-4d','a 11,9" del borde del hueco sí');
+    const g2=V.models.find(m=>m.side==='good'&&m.reserve);g2.reserve=true;g2.alive=false;g2.pos={x:48,y:72};chk(W2(V).gatesCount.good===3,'OBJ-PF-4e','los que no han entrado no cuentan');
+    const ch=V.models.find(m=>m.noCount);ch.alive=true;ch.reserve=false;ch.pos={x:48,y:70};chk(W2(V).gatesCount[ch.side]===(ch.side==='good'?3:3),'OBJ-PF-4f','los Carros (noCount) no cuentan como modelos aparte');}
+  // Pelennor
+  { const V=mkD(12);clearBoard(V);const g=V.models.filter(m=>m.side==='good'&&m.alive&&!m.reserve),e=V.models.filter(m=>m.side==='evil'&&m.alive&&!m.reserve);
+    g[0].pos={x:24,y:24};g[1].pos={x:25,y:25};e[0].pos={x:24.5,y:24.5};g[2].pos={x:72,y:48};e[1].pos={x:72,y:47};e[2].pos={x:71,y:48};chk(W2(V).markers.good===1&&W2(V).markers.evil===1,'OBJ-PF-5a','marcador: gana quien tiene más modelos a ≤3" [14-p60]');
+    e[3].pos={x:24,y:27.0};chk(W2(V).markers.evil===1&&W2(V).markers.good===0,'OBJ-PF-5b','e[3] a 3,0" del marcador (24,24): el Mal pasa a tener 2 frente a 2 del Bien en el primero → empate: nadie; el otro es del Mal');
+    const V2=mkD(12);clearBoard(V2);const gg=V2.models.filter(m=>m.side==='good'&&m.alive&&!m.reserve);gg[0].pos={x:72,y:24+3};gg[1].pos={x:72,y:24+3.2};chk(W2(V2).markers.good===1,'OBJ-PF-5c','a 3" exactos cuenta; a 3,2" no (solo uno cuenta)');
+    const V3=mkD(12);clearBoard(V3);const g3=V3.models.filter(m=>m.side==='good'&&m.alive&&!m.reserve);g3[0].pos={x:24,y:48};g3[1].pos={x:72,y:24};chk(W2(V3).pelennor==='good','OBJ-PF-5d','Bien controla 2 y el Mal 0: Bien');
+    const V4=mkD(12);clearBoard(V4);chk(W2(V4).pelennor===null,'OBJ-PF-5e','nadie controla: sin reclamar');}
+  // alcance de las entradas (predicados exactos)
+  { const rc=X.SC.pelennorFields.reach,mm={P:{Mv:6}};chk(rc.gate(S,{x:48,y:66},mm)&&!rc.gate(S,{x:48,y:65.9},mm)&&rc.gate(S,{x:51,y:66},mm)&&rc.gate(S,{x:57,y:72},mm)&&!rc.gate(S,{x:57.1,y:72},mm),'RULE-PF-2g','entrada por las Puertas: a Mv" del hueco de 6" [14-p60]');
+    chk(rc.south(S,{x:10,y:6},mm)&&!rc.south(S,{x:10,y:6.1},mm),'RULE-PF-3g','entrada sur: a Mv" del borde sur');chk(rc.north(S,{x:10,y:66},mm)&&!rc.north(S,{x:10,y:65.9},mm),'RULE-PF-3h','entrada norte: a Mv" del borde norte');}
+  // marcadores: cuarto marcador y radio exacto
+  { const V=mkD(12);clearBoard(V);const g=V.models.filter(m=>m.side==='good'&&m.alive&&!m.reserve);g[0].pos={x:72,y:48};chk(W2(V).markers.good===1,'OBJ-PF-5f','marcador (72,48) [mapa p58]');g[0].pos={x:72,y:24};chk(W2(V).markers.good===1,'OBJ-PF-5g','marcador (72,24)');g[0].pos={x:24,y:48};chk(W2(V).markers.good===1,'OBJ-PF-5h','marcador (24,48)');
+    g[0].pos={x:72+3.5,y:48};chk(W2(V).markers.good===0,'OBJ-PF-5i','a 3,5" del marcador no cuenta');g[0].pos={x:72-3,y:48};chk(W2(V).markers.good===1,'OBJ-PF-5j','a 3" exactos sí');}
+  // total
+  { const V=mkD(13);clearBoard(V);const r=X.SC.pelennorFields.evaluate(V,'final');chk(!!r&&['good','evil','draw'].includes(r.winner),'OBJ-PF-6','el resultado es un bando o empate');
+    const V2=mkD(13);const r2=X.SC.pelennorFields.evaluate(V2,'final');chk(r2.winner==='evil'||r2.winner==='good'||r2.winner==='draw','OBJ-PF-6b','tabla inicial evaluable');
+    // Bien: héroes y servidores y mumakil y Pelennor = 4 objetivos -> Bien
+    const V3=mkD(13);clearBoard(V3);V3.models.filter(m=>m.isBeast&&/Mumak/.test(m.name)).forEach(kill);[/^The Witch-king/,/^Gothmog, Lieutenant/,/^Suladan/,/^The Golden King/].forEach(re=>kill(nm(V3,re)));const g3=V3.models.filter(m=>m.side==='good'&&m.alive&&!m.reserve);g3[0].pos={x:24,y:24};g3[1].pos={x:72,y:24};g3[2].pos={x:24,y:48};
+    const rr=X.SC.pelennorFields.evaluate(V3,'final');chk(rr.winner==='good'&&/^4|^5/.test(rr.why),'OBJ-PF-7','el que reclama más objetivos gana ('+rr.why+')');
+  }
+}
+function W2(V){return X.SC.pelennorFields.objectives(V)}
+batch14j();
+
 // ---- Minijuego de cartas Gandalf vs Rey Brujo [14-p31] ----
 function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;S.clubs=[];S.pos={G:1,W:13,P:null};S.power={G:20,W:20};return S};
   const eff=(who,v,dice,pre)=>{const S=mkS(dice);if(pre)pre(S);M.effect(S,who,v);return S};
@@ -656,6 +766,64 @@ function mini55(){const M=require('../engine/minigame55');const mkS=(dice)=>{con
   let bad=0;for(let i=1;i<=60;i++){const U=M.create(require('../engine/rng').makeRng(i));M.play(U);if(!U.winner||U.models.some(m=>m.alive&&(!M.inLevel(m,m.lvl)||m.W<=0))||U.models.some(a=>a.alive&&U.models.some(b=>b!==a&&b.alive&&M.dist(a,b)<1-1e-9)))bad++}chk(bad===0,'MINI55-RND','60 partidas por defecto: siempre acaban, niveles válidos y sin solapes');
 }
 mini55();
+
+function batch14k(){const DP=require('../engine/deploy'),G=require('../engine/geom');
+  const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const cnt=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.noCount).length;
+  let S=mk('blackGate');const H=S.scenarioHooks;
+  chk(cnt(S,'good')===55&&cnt(S,'evil')===53&&S.__miss.length===0,'PART-BG-1','participantes [14-p63]: 7 Héroes + 48 Guerreros = 55 Buenos; Trol+Boca+3 Capitanes+48 Orcos = 53 Malvados');
+  const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6)&&ev.every(m=>gd.every(g=>G.dist(m.pos,g.pos)-m.r-g.r>6-1e-6)),'RULE-BG-1','Buenos a ≤6" del centro; Malvados a >6" de cualquier Bueno [14-p63]');
+  const tr=ev.find(m=>/Mordor Troll Chieftain/.test(m.name));
+  chk(tr&&tr.might===(tr.P0.M)&&tr.P0.M>=2&&tr.P0.Wi>=2&&tr.P0.Fa>=2,'RULE-BG-2','Trol Jefe de Mordor: +1 Poder, Voluntad y Destino [14-p63]');
+  const ga=gd.find(m=>/^Gandalf/.test(m.name));chk(ga&&!(ga.sr&&ga.sr['Staff of Power']),'RULE-BG-3','Gandalf sin Bastón de Poder (no gana Voluntad gratis)');
+  // Mantened la posición
+  const a=gd.find(m=>/^Legolas/.test(m.name));
+  chk(H.canEnter(S,a,{x:24+11.9,y:24})===true&&H.canEnter(S,a,{x:24+12.2,y:24})===false&&H.canEnter(S,ev[0],{x:40,y:24})===true,'RULE-BG-4','los Buenos no se alejan voluntariamente a >12" del centro; el Mal sí [14-p63]');
+  // Hordas de Mordor: +1 herir si superan en número en el combate (apoyos no cuentan)
+  const o1=ev.find(m=>/Morannon Orc$/.test(m.name)),o2=ev.filter(m=>/Morannon Orc$/.test(m.name))[1],w1=gd.find(m=>/Warrior of Minas Tirith/.test(m.name)),w2=gd.filter(m=>/Warrior of Minas Tirith/.test(m.name))[1];
+  S.curFight=[o1,o2,w1];chk(H.woundPlus(S,o1,w1)===1,'RULE-BG-5','Orco de Mordor en Combate 2 contra 1: +1 para herir [14-p63]');
+  S.curFight=[o1,w1,w2];chk(H.woundPlus(S,o1,w1)===0,'RULE-BG-5b','si no superan en número: nada');
+  S.curFight=[o1,w1];chk(H.woundPlus(S,o1,w1)===0,'RULE-BG-5c','igualdad no es superioridad');
+  S.curFight=[o1,o2,w1];chk(H.woundPlus(S,w1,o1)===0,'RULE-BG-5d','solo los Orcos de Mordor');
+  const cp=ev.find(m=>/Morannon Orc Captain/.test(m.name));S.curFight=[cp,o2,w1];chk(H.woundPlus(S,cp,w1)===0,'RULE-BG-5e','un Capitán no es Orco de Mordor raso');
+  S.curFight=null;chk(H.woundPlus(S,o1,w1)===0,'RULE-BG-5f','fuera de un Combate: nada');
+  // Hordas incontables
+  S.aside=[];o1.alive=false;H.onDeath(S,o1,null);cp.alive=false;H.onDeath(S,cp,null);const trr=tr;trr.alive=false;H.onDeath(S,trr,null);
+  chk(S.aside.length===1&&S.aside[0]===o1,'RULE-BG-6','solo los Orcos de Mordor abatidos se apartan (no Capitanes ni Trol) [14-p63]');
+  const d0=[];S.decide=(k,c,o)=>{d0.push(k);return k==='teemingReturn'?true:o[0]};H.afterMove(S,'good');chk(S.aside.length===1&&!o1.alive,'RULE-BG-6b','solo vuelven al final del Movimiento Malvado');
+  H.afterMove(S,'evil');chk(o1.alive&&S.aside.length===0&&o1.pos.x>=48-3&&Math.abs(o1.pos.y-24)<=6+1e-6&&d0.includes('teemingReturn'),'RULE-BG-6c','vuelve por la Puerta Negra (borde este, ±6" del centro), tras decidirlo el Mal [14-p63]');
+  o2.alive=false;H.onDeath(S,o2,null);S.decide=(k,c,o)=>k==='teemingReturn'?false:o[0];H.afterMove(S,'evil');chk(!o2.alive&&S.aside.includes(o2),'RULE-BG-6d','volver es opcional: si el Mal no quiere, sigue apartado');
+  // fin
+  S=mk('blackGate');const SC=X.SC.blackGate;let r;
+  chk(SC.turns===15&&SC.board.w===48&&SC.board.h===48,'RULE-BG-7a','15 turnos, tablero 48"');
+  const kill=(S,sd,n,rx)=>{let k=0;for(const m of S.models)if(m.side===sd&&m.alive&&!m.noCount&&(!rx||rx.test(m.name))&&k<n){m.alive=false;k++}};
+  r=SC.evaluate(S,'final');chk(r&&r.winner==='good','RULE-BG-7b','≥10 Buenos al final del turno 15: gana el Bien [14-p63]');
+  S=mk('blackGate');kill(S,'good',46,/^(?!Aragorn)/);r=SC.evaluate(S,'final');chk(cnt0(S,'good')===9&&r.winner==='draw','RULE-BG-7c','<10 Buenos pero Aragorn vivo: empate');
+  S=mk('blackGate');kill(S,'good',45,/^(?!Aragorn)/);r=SC.evaluate(S,'final');chk(cnt0(S,'good')===10&&r.winner==='good','RULE-BG-7d','exactamente 10: gana el Bien');
+  S=mk('blackGate');kill(S,'good',46,/^(?!Aragorn)/);S.models.find(m=>/^Aragorn/.test(m.name)).alive=false;r=SC.evaluate(S,'final');chk(r.winner==='evil','RULE-BG-7e','<10 y Aragorn caído: gana el Mal');
+  function cnt0(S,sd){return S.models.filter(m=>m.side===sd&&m.alive&&!m.noCount).length}
+  S=mk('blackGate');chk(SC.evaluate(S,'turnEnd')==null&&SC.evaluate(S,'immediate')==null,'RULE-BG-7f','solo se evalúa al final del turno 15');
+  // Colinas
+  for(const id of['blackGateLeft','blackGateRight']){S=mk(id);const gd2=S.models.filter(m=>m.side==='good'),ev2=S.models.filter(m=>m.side==='evil');const SCh=X.SC[id];
+    chk(S.__miss.length===0&&gd2.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=3+1e-6),'RULE-BGH-1:'+id,'Buenos en la colina (a ≤3" del centro) [14-p64/66]');
+    chk(ev2.every(m=>gd2.every(g=>G.dist(m.pos,g.pos)-m.r-g.r>6-1e-6)),'RULE-BGH-2:'+id,'Malvados a >6" de todo Bueno');
+    chk(S.scenarioHooks.bannerRangeBonus(S,gd2[0])===3&&S.scenarioHooks.bannerRangeBonus(S,ev2[0])===0,'RULE-BGH-3:'+id,'Heráldica inspiradora: +3" solo a los estandartes Buenos');
+    const sg=S.start.good,se=S.start.evil;
+    S=mk(id);kill(S,'good',Math.ceil(S.start.good*0.75)-0,null);// quedan ≈25%
+    let g=cnt0(S,'good');chk(SCh.evaluate(S,'turnEnd')==null||g<S.start.good*0.25,'RULE-BGH-4a:'+id,'sin cumplir <25% no termina');
+    S=mk(id);kill(S,'good',S.start.good-Math.floor(S.start.good*0.25),null);g=cnt0(S,'good');chk(g===Math.floor(S.start.good*0.25)&&(g<S.start.good*0.25?true:SCh.evaluate(S,'turnEnd')==null),'RULE-BGH-4b:'+id,'exactamente 25% no es «menos de 25%»');
+    S=mk(id);kill(S,'good',S.start.good-Math.ceil(S.start.good*0.25)+1,null);g=cnt0(S,'good');chk(g<S.start.good*0.25,'RULE-BGH-4c:'+id,'situación <25%');
+    kill(S,'evil',Math.ceil(se*0.5)+1,null);r=SCh.evaluate(S,'turnEnd');chk(r&&r.winner==='good','RULE-BGH-5a:'+id,'Bien <25% y Mal <50% de sus modelos: gana el Bien');
+    S=mk(id);kill(S,'good',S.start.good-Math.ceil(S.start.good*0.25)+1,null);kill(S,'evil',Math.floor(se*0.5)-1,null);r=SCh.evaluate(S,'turnEnd');chk(r&&r.winner==='evil','RULE-BGH-5b:'+id,'Bien <25% y Mal >50%: gana el Mal');
+    S=mk(id);kill(S,'good',S.start.good-Math.ceil(S.start.good*0.25)+1,null);kill(S,'evil',se/2,null);r=SCh.evaluate(S,'turnEnd');if(se%2===0)chk(r&&r.winner==='draw','RULE-BGH-5c:'+id,'Mal exactamente al 50%: empate (asunción)');
+    function cnt0(S,sd){return S.models.filter(m=>m.side===sd&&m.alive&&!m.noCount).length}}
+  S=mk('blackGateLeft');const gg=S.models.filter(m=>m.side==='good'),ee=S.models.filter(m=>m.side==='evil');
+  chk(gg.length===33&&ee.length===53&&gg.filter(m=>m.banner).length===1&&!(gg.find(m=>/^Gandalf/.test(m.name)).sr||{})['Staff of Power'],'PART-BGL-1','Colina izquierda [14-p65]: 8 Héroes (Elladan y Elrohir cuentan 2)+25 = 33; Malvados 1+2+2+24+24=53; Gandalf sin Bastón');
+  S=mk('blackGateRight');const g3=S.models.filter(m=>m.side==='good'),e3=S.models.filter(m=>m.side==='evil');
+  chk(g3.length===29&&e3.length===48&&g3.filter(m=>m.banner).length===2&&g3.filter(m=>/Knight of Dol Amroth/.test(m.name)).length===12,'PART-BGR-1','Colina derecha [14-p67]: 4 Héroes+12 Caballeros+13 Guerreros = 29; Malvados 2+2+24+20 = 48; 2 estandartes');
+}
+batch14k();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

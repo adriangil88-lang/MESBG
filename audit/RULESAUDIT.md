@@ -336,3 +336,10 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
   - ASUNCIONES (sin medidas en el texto): geometría del Howdah (elipse 3"x4,5", A=(0,0), B=(0,4), X=(0,8), 3 niveles por anillos), peanas de 1", «a 1"» = hueco entre peanas, todos se ven, «repite todas» = repite las fallidas, llegar al frente = a ≤1" de X en el nivel 1.
   - Pendiente: interfaz del minijuego.
 - Oráculo VII: 907 comprobaciones, 0 violaciones; mutaciones (≈45) detectadas tras afinar sondeos.
+
+## Fase 51 — Libro 14, lote 10 (p57-61)
+- La llegada de los Muertos [p57-58]: Marcha de los Muertos (el Rey de los Muertos llama un Combate Heroico por turno SIN gastar Poder; MOTOR: la regla de escenario `freeHeroicCombat` ahora se aplica aunque el héroe tenga Poder —antes solo sin Poder—, lo que corrige también La carga de los Rohirrim), fin al 25% de modelos (Bien ≤5 de 23, Mal ≤13 de 52), ambos = empate. Roster: «N War Mumaks of Harad, each with 12 Haradrim Warriors: k with bow, k with spear».
+- La batalla de los campos del Pelennor [p58-61] (tablero 96"x72", 366 modelos): 5 objetivos (Héroes del Oeste, Servidores del Señor Oscuro, Mûmakil, Puertas a ≤12", Pelennor 4 marcadores a ≤3"), Carga de los Rohirrim, ¡Dol Amroth por Gondor! (primer Movimiento Bueno, por las Puertas), Hombres del Sur (5.º Movimiento Malvado, borde sur), Rey Brujo (7.º, borde norte). Despliegue exacto de Mordor/Easterlings y Khand/Compañía Gris/Rohan.
+  - Roster nuevo: Éomer, Gamling, Déorwine, Halbarad (estandarte de Arwen), Rey de Khand en Carro y Aurigas (Carros como modelos aparte vía assembleForce), Guardia de Abrakhân, «Guritz, Master of the Reserves».
+  - ASUNCIONES: Blackroot Vale Archers sin número impreso = 12; la duración (12 turnos) la fijan los jugadores en el libro; marcadores en las esquinas de la zona Mordor; los modelos aún en reserva cuentan como vivos para los objetivos; entradas por punto libre más cercano a un ancla y sin poder cargar; comandante Haradrim de cada Mûmak.
+- Oráculo VII: 985 comprobaciones, 0 violaciones; ≈40 mutaciones detectadas (los supervivientes eran equivalentes o dieron sondeos nuevos 2g/3g/3h/5f-5j).

@@ -63,7 +63,7 @@ function srBanner(S,f){return haldirNear(S,f)||(((f.kw||[]).includes('Warrior'))
 const balrogNear=(S,m)=>!!(kwOf(m,'Moria Goblin')||/^Moria Goblin/i.test(m.name||''))&&S.models.some(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Goblin Mastery']&&gap(x,m)<=12+1e-9);   // Balrog [02]
 const haldirNear=(S,m)=>!!(m.sr&&m.sr["Allies 'til the End"]&&S.models.some(x=>x.alive&&x.side===m.side&&/^(Aragorn|Th[eé]oden)/i.test(x.name||'')&&gap(x,m)<=12+1e-9));   // Haldir [02-p89]
 const auraFearless=(S,m)=>haldirNear(S,m)||balrogNear(S,m)||/^Clansmen of Lamedon/i.test(m.name||'')&&S.models.some(x=>x.alive&&x.side===m.side&&/^Angbor/i.test(x.name||'')&&gap(x,m)<=6+1e-9);   // Angbor [02-p52]
-function bannerRange(S,m){return (has(S,m,'dunlendingPride')||(m.sr&&m.sr['The Serpent Banner']))?6:3}
+function bannerRange(S,m){return ((has(S,m,'dunlendingPride')||(m.sr&&m.sr['The Serpent Banner']))?6:3)+((S.scenarioHooks&&S.scenarioHooks.bannerRangeBonus)?S.scenarioHooks.bannerRangeBonus(S,m):0)}   // + regla de escenario (Inspiring Heraldry [14-p66])
 // The Beornings — Great Resilience: cada Herida a un Oso amigo se ignora con 5+ como si se gastara Destino [16]
 function bearIgnoreWound(S,m){return has(S,m,'greatResilience')&&kwHas(m,'Bear')?5:0}
 function easterlingDuelReroll(S,m){return m.hero&&kwHas(m,'Easterling')&&has(S,m,'easterlingHeroesDuel')}
