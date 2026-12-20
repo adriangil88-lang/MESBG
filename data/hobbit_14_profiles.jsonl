@@ -11,3 +11,4 @@
 {"doc": "14", "idx": 36, "name": "Raza, Fang of the Haradrim", "kw": ["Man", "Haradrim", "Infantry", "Hero", "Hero of Fortitude"], "Mv": 6, "F": "4/4+", "S": 4, "D": 5, "A": 3, "W": 2, "C": 5, "M": 3, "Wi": 1, "Fa": 1}
 {"doc": "14", "idx": 37, "name": "The Mumak Warleader", "kw": ["Man", "Mahud", "Infantry", "Hero", "Hero of Legend"], "Mv": 6, "F": "5/3+", "S": 5, "D": 5, "A": 3, "W": 3, "C": 6, "M": 3, "Wi": 2, "Fa": 2}
 {"doc": "14", "idx": 38, "name": "Delga Mar, Gatemaster of Umbar", "kw": ["Man", "Corsair", "Infantry", "Hero", "Hero of Valour"], "Mv": 6, "F": "5/3+", "S": 4, "D": 5, "A": 3, "W": 2, "C": 4, "M": 3, "Wi": 1, "Fa": 1}
+{"doc": "14", "idx": 39, "name": "Dernhelm", "kw": ["Woman", "Rohan", "Infantry", "Hero", "Minor Hero"], "Mv": 6, "F": "5/4+", "S": 3, "D": 5, "A": 3, "W": 2, "C": 5, "M": 2, "Wi": 2, "Fa": 2}

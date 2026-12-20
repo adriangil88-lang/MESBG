@@ -259,8 +259,55 @@ function batch14(){let S,bo,fa;const mk=id=>{const w=world(id);w.scenarioId=id;r
    S=mk('streetsMT');kill(nm(S,/^Gandalf/));S.models.filter(m=>m.side==='good'&&!/Gandalf/.test(m.name)).slice(0,21).forEach(kill);chk(Wn('streetsMT',S)==='draw','OBJ-ST-3b','Bien al 50% (más del 25%) = tablas');
    S=mk('streetsMT');kill(nm(S,/^Peregrin/));chk(Wn('streetsMT',S)==='draw','OBJ-ST-4','Pippin retirado sin objetivos cumplidos = tablas');
    S=mk('streetsMT');chk(Wn('streetsMT',S)===null,'OBJ-ST-5','sin ninguno retirado sigue');}
+  // Carga de los Rohirrim [14-p33-34]
+  S=mk('chargeRohirrim');chk(cnt(S,'good',/Rider of Rohan/)===24&&S.models.filter(m=>/Rider of Rohan/.test(m.name)&&m.missile==='Throwing spears').length===8&&!!nm(S,/^Theoden/)&&!!nm(S,/^Eomer/)&&!!nm(S,/^Dernhelm/)&&!!nm(S,/^Gamling/)&&!!nm(S,/^Deorwine/)&&!!nm(S,/^Elfhelm/)&&cnt(S,'evil',/^Morannon Orc$/)===36&&cnt(S,'evil',/Morannon Orc Captain/)===2&&!!nm(S,/^Gothmog, /)&&!!nm(S,/Enforcer/),'PART14-17','Carga: participantes impresos [14-p34]');
+  chk(/Armoured Horse/.test(nm(S,/^Theoden/).mount.name)&&nm(S,/^Theoden/).weapon.shield&&/Armoured Horse/.test(nm(S,/^Eomer/).mount.name)&&/Horse/.test(nm(S,/^Gamling/).mount.name)&&nm(S,/^Gamling/).missile!=='x'&&!nm(S,/^Deorwine/).mount&&/Horse/.test(nm(S,/^Elfhelm/).mount.name)&&/Horse/.test(nm(S,/^Dernhelm/).mount.name),'PART14-18','Monturas impresas: Théoden/Éomer caballo acorazado, Gamling/Elfhelm/Dernhelm caballo, Déorwine a pie');
+  chk(nm(S,/^Dernhelm/).P.A===3&&nm(S,/^Dernhelm/).sr['Resistant to Magic']&&nm(S,/^Dernhelm/).P.M===2&&nm(S,/^Dernhelm/).P.Wi===2&&nm(S,/^Dernhelm/).P.Fa===2,'PART14-19','Dernhelm [14-p84]: A3, M/W/F 2/2/2, Resistente a la Magia con Merry a bordo (Merry no se modela aparte)');
+  H=X.HOOK.chargeRohirrim;H.setup(S);S.turn=1;chk(H.priority(S)==='good'&&H.mustCharge(S,nm(S,/^Theoden/))&&!H.mustCharge(S,nm(S,/^Gothmog, /)),'RULE-CR-1','Prioridad siempre del Bien; los Buenos deben cargar [14-p34]');
+  const goth=nm(S,/^Gothmog, /);chk(!(H.exitEdges(S,goth)||[]).length,'RULE-CR-2','Gothmog no puede huir con la fuerza Malvada intacta');
+  const evl=S.models.filter(m=>m.side==='evil'&&m!==goth);evl.slice(0,20).forEach(kill);chk(!(H.exitEdges(S,goth)||[]).length,'RULE-CR-3','con 22 de 41 (>50%) vivos aún no');   // 41 inicial: 21 muertos -> quedan 21 (<50% de 41 = 20.5? 21>20.5)
+  evl.slice(20,22).forEach(kill);chk((H.exitEdges(S,goth)||[]).includes('S')&&!(H.exitEdges(S,nm(S,/Enforcer/))||[]).length,'RULE-CR-4','con menos del 50%: solo Gothmog, por el borde sur');
+  S=mk('chargeRohirrim');H=X.HOOK.chargeRohirrim;H.setup(S);const stE=S.models.filter(m=>m.side==='evil');chk(Wn('chargeRohirrim',S)===null,'OBJ-CR-0','sin cumplir: sigue');
+  stE.slice(0,Math.floor(stE.length*0.75)+1).forEach(kill);chk(Wn('chargeRohirrim',S)==='good','OBJ-CR-1','Malvados por debajo del 25% = Bien [14-p34]');
+  S=mk('chargeRohirrim');H.setup(S);const e2=S.models.filter(m=>m.side==='evil');e2.slice(0,Math.floor(e2.length*0.75)).forEach(kill);chk(Wn('chargeRohirrim',S)===null,'OBJ-CR-1b','justo el 25% no es "menos del 25%"');
+  S=mk('chargeRohirrim');H.setup(S);kill(nm(S,/^Theoden/));chk(Wn('chargeRohirrim',S)===null,'OBJ-CR-2','solo uno de los dos: sigue');kill(nm(S,/^Eomer/));chk(Wn('chargeRohirrim',S)==='evil','OBJ-CR-3','Théoden y Eomer abatidos = Mal');S.models.filter(m=>m.side==='evil').slice(0,40).forEach(kill);chk(Wn('chargeRohirrim',S)==='draw','OBJ-CR-4','ambos en el mismo turno = empate');
+  S=mk('chargeRohirrim');H.setup(S);const gg=nm(S,/^Gothmog, /);gg.alive=false;gg.exited=true;gg.exitEdge='S';S.models.filter(m=>m.side==='evil'&&m!==gg).slice(0,38).forEach(kill);chk(Wn('chargeRohirrim',S)==='draw','OBJ-CR-5','Gothmog escapó: lo mejor para el Bien es empate');
 }
 batch14();
+
+// ---- Minijuego de cartas Gandalf vs Rey Brujo [14-p31] ----
+function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;S.clubs=[];S.pos={G:1,W:13,P:null};S.power={G:20,W:20};return S};
+  const eff=(who,v,dice,pre)=>{const S=mkS(dice);if(pre)pre(S);M.effect(S,who,v);return S};
+  chk(M.adj(1,2)&&M.adj(1,5)&&M.adj(1,6)&&!M.adj(1,3)&&!M.adj(1,9)&&M.adj(13,10)&&M.adj(13,9)&&M.adj(13,11)&&!M.adj(13,12)&&!M.adj(13,8)&&!M.adj(5,5),'MINI-GRID','rejilla [A 5 9/2 6 10 K/3 7 J/4 8 Q], adyacencia con diagonal [14-p31]');
+  let S=eff('G',1);chk(S.power.G===23,'MINI-A','As: ganas 3');
+  S=eff('G',2);chk(S.power.W===19&&S.power.G===20,'MINI-2','2: el rival pierde 1');
+  S=eff('G',3,[],S=>{S.pos.G=7;S.pos.W=11});chk(S.power.W===17,'MINI-3a','3: rival adyacente (diagonal) pierde 3');S=eff('G',3,[],S=>{S.pos.G=1;S.pos.W=13});chk(S.power.W===19,'MINI-3b','3: no adyacente pierde 1');
+  for(const [d,g] of [[1,1],[2,1],[3,2],[4,2],[5,3],[6,3]]){S=eff('G',4,[d]);chk(S.power.G===20+g,'MINI-4-'+d,'4: D3 ('+d+'→'+g+')')}
+  S=eff('G',5,[6]);chk(S.power.G===23&&S.power.W===17,'MINI-5a','5: roba D3 (3)');S=eff('G',5,[6],S=>{S.power.W=2});chk(S.power.W===0&&S.power.G===22&&S.winner==='good','MINI-5b','5: solo roba lo que tiene el rival y gana al dejarlo a 0');
+  S=eff('G',6,[3]);chk(S.power.G===22,'MINI-6a','6: 3+ gana 2');S=eff('G',6,[2]);chk(S.power.G===18,'MINI-6b','6: 1-2 pierde 2');S=eff('G',6,[1]);chk(S.power.G===18,'MINI-6c','6: 1 pierde 2');
+  S=eff('G',7,[],S=>{S.pos.W=13;S.decide=(k,o)=>o[o.length-1]});chk(S.power.W===19&&S.pos.W===11,'MINI-7','7: pierde 1 y se le mueve a una casilla adyacente (elige el jugador)');
+  S=eff('G',8,[]);chk(S.hand.W.length===12&&S.hand.G.length===13,'MINI-8','8: el rival descarta una carta al azar de su mano');
+  S=eff('G',9,[4,3,6,1]);chk(S.power.W===18,'MINI-9','9: cuatro dados, 1 por cada 4+');S=eff('G',9,[1,2,3,3]);chk(S.power.W===20,'MINI-9b','9: ninguno 4+');
+  S=eff('G',10,[3]);chk(S.power.G===18&&S.power.W===20,'MINI-10a','10: 1-3 Gandalf pierde 2');S=eff('W',10,[4]);chk(S.power.W===18&&S.power.G===20,'MINI-10b','10: 4+ el Rey Brujo pierde 2 (aunque la juegue el Mal)');
+  S=eff('G',11);chk(S.power.W===18,'MINI-J','J: el rival pierde 2');S=eff('G',13,[5]);chk(S.power.W===15,'MINI-K','K: el rival pierde D6');
+  S=eff('G',12);chk(S.immune===true,'MINI-Q0','Q: Gandalf ignora los efectos hasta el final del turno');
+  // un turno completo
+  S=mkS([]);S.hand={G:[12,2],W:[11,11]};M.playTurn(S,12,11);chk(S.power.G===20&&S.power.W===20,'MINI-Q1','Q de Gandalf anula el J del Rey Brujo ese turno');M.playTurn(S,2,11);chk(S.power.G===18&&S.power.W===19,'MINI-Q2','al turno siguiente los efectos vuelven (G:2 quita 1; J del Rey Brujo quita 2)');
+  S=mkS([]);S.hand={G:[2],W:[2]};M.playTurn(S,2,2);chk(S.pos.G===2&&S.pos.W===2,'MINI-MOV','Gandalf y el Rey Brujo se mueven a la carta jugada');
+  // reglas extra
+  S=mkS([]);S.hand={G:[1],W:[1]};S.power.G=20;M.playTurn(S,1,1);chk(S.power.G===11,'MINI-X1','Gandalf y el Rey Brujo en la misma carta sin Pippin: Gandalf pierde la mitad [14-p31]');
+  S=mkS([]);S.hand={G:[1],W:[1]};S.power.G=14;M.playTurn(S,1,1);chk(S.power.G===8,'MINI-X2','la mitad se redondea hacia arriba (17→pierde 9) [asunción]');
+  S=mkS([]);S.hand={G:[1],W:[1]};S.clubs=[5];S.power.G=20;M.playTurn(S,1,1);chk(S.power.G===11,'MINI-X2b','la pérdida de la mitad ocurre una vez al coincidir, no de nuevo al colocar a Pippin en otra carta');
+  S=mkS([]);S.hand={G:[1],W:[1]};S.clubs=[1];M.playTurn(S,1,1);chk(S.power.W===11&&S.power.G===11,'MINI-X3','los tres en la misma carta: el Rey Brujo pierde la mitad (Pippin llega al final)');
+  S=mkS([]);S.hand={G:[1],W:[2]};S.clubs=[2];M.playTurn(S,1,2);chk(S.pippinSlain===true&&S.pos.P===null,'MINI-X4','Pippin y el Rey Brujo juntos sin Gandalf al final del turno: Pippin muere');
+  S=mkS([]);S.hand={G:[1,1],W:[2,3]};S.clubs=[2,7];M.playTurn(S,1,2);chk(S.pippinSlain&&S.clubs.length===1,'MINI-X6','con Pippin muerto ya no se roban cartas de Tréboles (se robó 1 de 2)');S.hand={G:[1],W:[3]};M.playTurn(S,1,3);chk(S.clubs.length===1&&S.pos.P===null,'MINI-X7','tras morir Pippin no se roba más');
+  // victoria inmediata
+  S=mkS([]);S.hand={G:[11],W:[11]};S.power.W=2;M.playTurn(S,11,11);chk(S.winner==='good'&&S.power.W===0,'MINI-WIN1','el primero que reduce al rival a 0 gana inmediatamente (Bien) y el Mal ya no juega');
+  S=mkS([]);S.hand={G:[2],W:[2]};S.power.G=1;S.power.W=1;M.playTurn(S,2,2);chk(S.winner==='good'&&S.power.W===0&&S.power.G===1,'MINI-ORD','el Bien juega primero: si deja al Rey Brujo a 0 gana antes de que él actúe');
+  // el Rey Brujo empieza en K y Gandalf en A, 20 fichas
+  S=M.create(require('../engine/rng').makeRng(1));chk(S.pos.G===1&&S.pos.W===13&&S.power.G===20&&S.power.W===20&&S.hand.G.length===13&&S.hand.W.length===13&&S.clubs.length===13&&new Set(S.clubs).size===13,'MINI-SETUP','inicio: Gandalf en A, Rey Brujo en K, 20 fichas, 13+13 cartas, 13 Tréboles');
+}
+mini31();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

@@ -147,9 +147,25 @@ HOOK.streetsMT={
   endPhase(S){const g=get(S,/^Gandalf/i),p=get(S,/^Peregrin/i);if(!g||!p||!g.alive||!p.alive)return;if(G.touching(g,p))S.pipReached=true;
     if(g.cav&&g.mount&&!p.riding&&G.touching(g,p)&&!g.passengers&&S.decide('pippinMount',{model:p,carrier:g,S},[true,false])){p.riding=true;p.inHowdah=true;p.cavRide=true;p.beastId=g.id;p.pos={x:g.pos.x,y:g.pos.y};g.passengers=[p];S.emit({e:'passengerMount',id:p.id,cav:g.id,res:'free'},'14-p30')}}};     // Fase Final: Pippin monta en Sombragrís como pasajero
 
+// 11. Charge of the Rohirrim [14-p33-34]
+PART.chargeRohirrim={good:['Theoden, King of Rohan, with heavy armour, shield and armoured horse','Eomer, Marshall of the Riddermark, with armoured horse, shield and throwing spears','Dernhelm','Gamling, Captain of Rohan, with horse and Royal Standard of Rohan','Deorwine, Chief of the Kings Knights','Elfhelm, Captain of Rohan, with horse','24 Riders of Rohan: 16 with no additional wargear and 8 with throwing spears'],evil:['Gothmog, Lieutenant of Sauron',"Gothmog's Enforcer",'2 Morannon Orc Captains with shield','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear']};
+SC.chargeRohirrim={name:'La carga de los Rohirrim',board:{w:48,h:48},
+  evaluate(S,when){if(when==='immediate')return null;const th=get(S,/^Theoden/i),eo=get(S,/^Eomer/i),go=get(S,/^Gothmog(?!'s)/i);const st=startOf(S,'evil');
+    const evAlive=side(S,'evil').filter(m=>m.alive).length;const goodAch=evAlive<st*0.25-1e-9,evilAch=!!th&&!!eo&&slain(th)&&slain(eo);
+    const esc=!!go&&go.exited&&go.exitEdge==='S';
+    if(goodAch&&evilAch)return{winner:'draw',why:'Ambos cumplen su objetivo en el mismo turno'};
+    if(goodAch)return esc?{winner:'draw',why:'Gothmog escapó: lo mejor para el Bien es empate'}:{winner:'good',why:'Fuerza Malvada por debajo del 25%'};
+    if(evilAch)return{winner:'evil',why:'Théoden y Eomer abatidos'};return null}};
+HOOK.chargeRohirrim={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  priority(S){return 'good'},                                                                           // el Bien siempre cuenta como con Prioridad
+  mustCharge(S,m){return m.side==='good'},                                                              // los modelos Buenos siempre deben cargar si pueden
+  exitEdges(S,m){if(m.side!=='evil'||!/^Gothmog(?!')/i.test(m.name))return[];const st=startOf(S,'evil');return side(S,'evil').filter(x=>x.alive).length<st*0.5-1e-9?['S']:[]}};   // Gothmog: solo con menos del 50% de la fuerza Malvada
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
+  DEPLOY.chargeRohirrim=(S,W,H)=>[{side:'evil',match:any,zone:E.S(W,H,12)},{side:'good',match:any,zone:E.N(W,H,12)}];
   DEPLOY.courtyardMT=(S,W,H)=>[{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:within({x:W,y:H/2},12)}];
   DEPLOY.streetsMT=(S,W,H)=>{const far=(S2,m)=>({test:p=>S.models.every(o=>!o.alive||o.side===m.side||!o.deployed||G.dist(o.pos,p)>=3+o.r+m.r)});const sec={A:{x0:W*2/3,x1:W},B:{x0:W/3,x1:W*2/3},C:{x0:0,x1:W/3}};   // ASUNCIÓN: secciones A/B/C = tres franjas de este a oeste
     const inS=k=>(S2,m)=>({test:p=>p.x>=sec[k].x0&&p.x<=sec[k].x1&&far(S2,m).test(p)});

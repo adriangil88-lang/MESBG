@@ -288,3 +288,12 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - Motor: gancho `chargeTargetOk(S,m,target)` en las opciones de movimiento.
 - ASUNCIONES: secciones A/B/C de las calles = tres franjas este-oeste (el mapa no está en el texto); los 3 Troles de las calles no tienen sección en el texto, se reparten uno por sección; la fuente del patio (agua poco profunda, 3") no se modela como terreno.
 - Oráculo VII: 303 comprobaciones; mutaciones detectadas (6" del centro, 6 natural, 25%, mismo turno, mitad oeste).
+
+## Fase 45 — Libro 14, lote 5
+- Minijuego «Gandalf contra el Rey Brujo» [p31] (`engine/minigame31.js`, reglas propias, fuera del motor de batalla): rejilla de Corazones con adyacencia diagonal, 20 fichas de Poder, efectos de las 13 cartas, Q (Gandalf ignora efectos), reglas extra (mitad de fichas al coincidir, Pippin muere, Tréboles), victoria inmediata a 0. Oráculo `MINI-*` (≈40 comprobaciones; mutaciones detectadas: adyacencia, redondeo, Q, +3, 6 con 3+, disparo repetido de la mitad).
+  - ASUNCIONES (el libro no las fija): la mitad se redondea hacia arriba; la carta jugada sale de la mano; con la mano vacía no se juega carta; las reglas extra disparan al cambiar a cumplirse; Q se aplica literalmente («Gandalf ignora…») aunque la juegue el Mal; el Bien aplica antes que el Mal.
+  - Pendiente: interfaz del minijuego en la app (por ahora solo motor + oráculo + partidas aleatorias de prueba).
+- La carga de los Rohirrim [p33-34]: Prioridad siempre del Bien, Buenos deben cargar, Gothmog huye por el sur con <50% de la fuerza, Bien gana con <25%, Mal gana con Théoden y Eomer abatidos, empate si ambos el mismo turno o si Gothmog escapó y el Bien cumple.
+- Datos: perfil de Dernhelm leído de la imagen (p84) y opciones de Elfhelm/Déorwine/Dernhelm añadidas; perfiles del doc 14 ahora registrados.
+- LÍMITE: Dernhelm se modela como un solo modelo con Resistente a la Magia y A3; Merry como pasajero separado (gastar Poder, morir o desmontar reduciendo A a 2) NO está modelado.
+- Oráculo VII: 355 comprobaciones, 0 violaciones.
