@@ -239,3 +239,11 @@ No cubierto: Combate Heroico (mover/volver a cargar), Desafío Heroico, Canaliza
   - Sorcerous Blast / Call Winds: ahora se detienen ante terreno (Obstáculos), los modelos F6+ solo detienen y hacen sufrir un impacto F3 al objetivo, y el objetivo Trabado derriba a todo su Combate (con impacto F3/F4 a los demás en Blast).
 - Verificados sin defecto: Nature's Wrath (6", impacto F2 Canalizado), Fortify Spirit (+2 dados sin gastar Voluntad, +1 Canalizado).
 - Oráculo: EJE Q `powersMore`. Con el motor anterior detecta 13 de las infracciones.
+
+## Fase 38 — Libros 13-17 (escenarios): lote 1 del libro 13 «Scouring of the Shire»
+Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 del libro 02. Se construyó la infraestructura y se empezó por el libro 13.
+- Nuevo `engine/scen13.js` (escenarios + despliegue), `engine/scenroster.js` (participantes impresos → modelos), `audit/scen_play.js` (partida IA vs IA de un escenario) y `audit/seventh_oracle.js` (séptimo oráculo: PARTICIPANTES del texto vs motor, sondas de objetivos y de reglas especiales).
+- Ganchos nuevos de motor: `woundPlus`, `mustCharge`, `shootNeed`, `moveStart`, `endPhase`, `sentryRange`, `hit3T`.
+- Hechos (9/18): Skirmish in Bree, The Ruffians Arrive, Maggot's Farm, The Old Mill, The Mayor's Arrest, The Death of Lotho (SIN los 4 marcadores de Worm), Burning of Woody End, Uprooting of Bagshot Row, Arrest of Folco Boffin.
+- PENDIENTE: marcadores de Worm (p21), río Brandywine (Hobbits no nadan), Lotho «Considerable Wealth»; escenarios 10-18 del libro 13 (Old Storehouse, Bounders Strike Back, Brockenborings, Lockholes, Tuckborough, Old Cotton's Farm, Bywater ya está) y los libros 14-17 (~100 escenarios).
+- Oráculo: 93 comprobaciones, 0 violaciones; mutaciones detectadas (prender 5+, arresto 4+, Will inmóvil T1, umbral 25%).
