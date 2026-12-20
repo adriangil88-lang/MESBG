@@ -281,3 +281,10 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - Motor: gancho `courageMod` de escenario en las pruebas de Valor.
 - LÍMITES honestos: (1) **Harbarad** (Pelargir) no tiene perfil en los datos entregados: no se inventa y queda fuera del reparto (oráculo LIMIT-HARBARAD). (2) «Zagdish» del texto es «Zagdush» en los perfiles transcritos. (3) Murallas: tablero y rampas por suposición (24"x24"; la medida de 9"/3" del texto es ambigua); el empuje/caída de las murallas y la regla de que un modelo empujado desde la torre muere NO están implementados. (4) Punto X: pasarela de 3" centrada.
 - Oráculo VII: 278 comprobaciones; mutaciones detectadas (punto X, radio del Rey, 30 Orcos, 12" de Gandalf, mínimo de 3 fugitivos).
+
+## Fase 44 — Libro 14, lote 4
+- El patio de Minas Tirith [p27-28]: 8 turnos, gana quien tenga más modelos a ≤6" del centro (Gandalf abatido: como mucho tablas); Hordas por el centro del borde este; «¡Mantendréis vuestra posición!»: los Buenos no hacen prueba de Valor para cargar a un Trol de Mordor.
+- Las calles de Minas Tirith [p29-30]: Pippin con capa élfica y los Malvados solo le cargan con un 6 natural (una tirada por modelo y turno); Gandalf no entra en la mitad oeste hasta que Pippin lo alcance; Pippin monta como pasajero en la Fase Final; ambos por el oeste el mismo turno = Bien; Bien ≤25% = Mal; ambos o ninguno = tablas.
+- Motor: gancho `chargeTargetOk(S,m,target)` en las opciones de movimiento.
+- ASUNCIONES: secciones A/B/C de las calles = tres franjas este-oeste (el mapa no está en el texto); los 3 Troles de las calles no tienen sección en el texto, se reparten uno por sección; la fuente del patio (agua poco profunda, 3") no se modela como terreno.
+- Oráculo VII: 303 comprobaciones; mutaciones detectadas (6" del centro, 6 natural, 25%, mismo turno, mitad oeste).

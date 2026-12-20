@@ -550,7 +550,7 @@ function moveGroup(S,side,models){const pending=models.filter(m=>m.alive&&!m.ine
 const EOWYN='I Shall Kill You if You Touch Him';
 const eowynMark=(S,m)=>{const k=m.sr&&m.sr[EOWYN]&&S.theodenMark&&S.theodenMark[m.side];return k||null};
 const eowynNear=(S,m)=>{const k=eowynMark(S,m);return !!k&&Math.hypot(m.pos.x-k.pos.x,m.pos.y-k.pos.y)<=3+1e-9};
-function moveOptions(S,m){let o0=moveOptionsB(S,m);const H=S.scenarioHooks;if(H&&H.noCharge&&H.noCharge(S,m))o0=o0.filter(x=>x.kind!=='charge');if(H&&H.mustCharge&&H.mustCharge(S,m)){const c=o0.filter(x=>x.kind==='charge');if(c.length)return c}return o0}
+function moveOptions(S,m){let o0=moveOptionsB(S,m);const H=S.scenarioHooks;if(H&&H.noCharge&&H.noCharge(S,m))o0=o0.filter(x=>x.kind!=='charge');if(H&&H.chargeTargetOk)o0=o0.filter(x=>x.kind!=='charge'||!x.target||H.chargeTargetOk(S,m,x.target));if(H&&H.mustCharge&&H.mustCharge(S,m)){const c=o0.filter(x=>x.kind==='charge');if(c.length)return c}return o0}
 function moveOptionsB(S,m){if(m.snared&&m.alive)return[{kind:'stay'}];if(m.noActiveTurn===S.turn&&!m._nat){m._nat=true;try{return moveOptionsB(S,m).filter(x=>!['heal','raiseSpirits','fellLight'].includes(x.kind))}finally{m._nat=false}}   // A Fell Light is in Them [02-p56]: no puede usar habilidades Activas el resto de la fase de Movimiento
   if(m.sr&&m.sr['Water Dweller']){const iw=ABL.inWater(S,m);if(iw)m.moveAllow=Math.max(m.moveAllow,m.P0.Mv*2);m.sr['Monstrous Charge']=iw?true:undefined}   // Watcher: en agua Movimiento doble y Carga Monstruosa [02-p163]
   const mk=eowynMark(S,m);if(mk&&m.alive){const o=moveOptions0(S,m),d=Math.hypot(m.pos.x-mk.pos.x,m.pos.y-mk.pos.y);   // Éowyn [02-p67]: debe avanzar hacia el marcador; a 3" no puede alejarse más de 3"

@@ -118,9 +118,48 @@ HOOK.atopWalls={
   afterMove(S,sd){if(sd!=='evil')return;const b=board(S);for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&/Orc Warrior/i.test(x.name)&&!x.hero)){
       const pt=S.decide('hordeEntry',{model:m,S},[0,1,2,3,4].map(i=>(i+0.5)*b.h/5));enterM(S,m,'E',pt)}}};              // Hordas de Mordor: vuelven por el borde este
 
+// 9. The Courtyard of Minas Tirith [14-p27-28] (título en p27)
+PART.courtyardMT={good:['Gandalf the White on Shadowfax','Hurin the Tall, Warden of the Keys','Ingold, Warden of the Rammas Echor','Irolas, Captain of the Guard','Beregond','36 Warriors of Minas Tirith: 12 with shield, 12 with spear & shield, 12 with bow'],evil:['Goroth, Captain of the Morannon','Zagdish, Orc Captain','2 Morannon Orc Captains with shield','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear','3 Mordor Trolls']};
+SC.courtyardMT={name:'El patio de Minas Tirith',board:{w:48,h:48},turns:8,
+  evaluate(S,when){if(when!=='final')return null;const b=board(S),c={x:b.w/2,y:b.h/2};const near=sd=>S.models.filter(m=>m.alive&&m.side===sd&&G.dist(m.pos,c)<=6+m.r*0).length;
+    const g=near('good'),e=near('evil'),ga=get(S,/^Gandalf/i);let w=g>e?'good':e>g?'evil':'draw';if(w==='good'&&ga&&slain(ga))w='draw';return{winner:w,why:`Modelos a ≤6" del centro: Bien ${g}, Mal ${e}`+(ga&&slain(ga)?' (Gandalf abatido)':'')}}};
+HOOK.courtyardMT={
+  courageToChargeSauron(S,m,t){return m.side==='good'&&t&&/Mordor Troll/i.test(t.name)},                  // ¡Mantendréis vuestra posición!: sin prueba de Valor para cargar a un Trol de Mordor
+  afterMove(S,sd){if(sd!=='evil')return;const b=board(S);for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&/Orc Warrior|Morannon Orc(?! Captain)/i.test(x.name)&&!x.hero&&!/Captain/i.test(x.name)))enterM(S,m,'E',b.h/2)}};   // Hordas: desde el centro del borde este
+
+// 10. The Streets of Minas Tirith [14-p29-30] (título en p29)
+PART.streetsMT={good:['Gandalf the White on Shadowfax','Peregrin Took, Guard of the Citadel','Hurin the Tall, Warden of the Keys','Ingold, Warden of the Rammas Echor','Irolas, Captain of the Guard','36 Warriors of Minas Tirith: 12 with shield, 12 with spear & shield, 12 with bow'],evil:['Goroth, Captain of the Morannon','Zagdish, Orc Captain','1 Morannon Orc Captain with shield','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear','3 Mordor Trolls']};
+const removed=m=>!!m&&(!m.alive);
+const pipOut=(S,p,g)=>!!p&&(p.exited||(p.riding&&g&&g.exited));
+SC.streetsMT={name:'Las calles de Minas Tirith',board:{w:48,h:48},
+  evaluate(S,when){const g=get(S,/^Gandalf/i),p=get(S,/^Peregrin/i);S.exitT=S.exitT||{};
+    if(g&&g.exited&&S.exitT.g==null)S.exitT.g=S.turn;if(pipOut(S,p,g)&&S.exitT.p==null)S.exitT.p=S.turn;
+    if(when==='immediate')return null;
+    const rem=removed(g)||removed(p);if(!rem&&when!=='final')return null;
+    const goodAch=!!(g&&g.exited&&g.exitEdge==='W'&&pipOut(S,p,g)&&(p.exitEdge==='W'||(p.riding&&g.exitEdge==='W'))&&S.exitT.g===S.exitT.p);
+    const gd=S.models.filter(m=>m.side==='good'),alive=gd.filter(m=>m.alive).length;const evilAch=alive<=Math.floor(gd.length*0.25+1e-9);
+    if(goodAch===evilAch)return{winner:'draw',why:goodAch?'Ambos cumplen':'Ninguno cumple'};return goodAch?{winner:'good',why:'Gandalf y Pippin salen por el oeste el mismo turno'}:{winner:'evil',why:'Bien reducido al 25%'}}};
+HOOK.streetsMT={
+  setup(S){const p=get(S,/^Peregrin/i);if(p){p.sr=p.sr||{};p.sr['Stalk Unseen']=true}},                    // Pippin cuenta como con capa élfica
+  chargeTargetOk(S,m,t){if(!(m.side==='evil'&&t&&/^Peregrin/i.test(t.name)))return true;S.pipCh=S.pipCh||{};const k=m.id+':'+S.turn;if(!(k in S.pipCh)){const r=D6(S);S.emit({e:'pippinCharge',id:m.id,dice:r,need:6},'14-p30');S.pipCh[k]=r===6}return S.pipCh[k]},
+  canEnter(S,m,dest){if(!/^Gandalf/i.test(m.name)||m.side!=='good')return true;const b=board(S);return S.pipReached||dest.x>=b.w/2},   // Gandalf no entra en la mitad oeste hasta que Pippin lo alcance
+  afterMove(S){const g=get(S,/^Gandalf/i),p=get(S,/^Peregrin/i);if(g&&p&&g.alive&&p.alive&&G.touching(g,p))S.pipReached=true},
+  endPhase(S){const g=get(S,/^Gandalf/i),p=get(S,/^Peregrin/i);if(!g||!p||!g.alive||!p.alive)return;if(G.touching(g,p))S.pipReached=true;
+    if(g.cav&&g.mount&&!p.riding&&G.touching(g,p)&&!g.passengers&&S.decide('pippinMount',{model:p,carrier:g,S},[true,false])){p.riding=true;p.inHowdah=true;p.cavRide=true;p.beastId=g.id;p.pos={x:g.pos.x,y:g.pos.y};g.passengers=[p];S.emit({e:'passengerMount',id:p.id,cav:g.id,res:'free'},'14-p30')}}};     // Fase Final: Pippin monta en Sombragrís como pasajero
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
+  DEPLOY.courtyardMT=(S,W,H)=>[{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:within({x:W,y:H/2},12)}];
+  DEPLOY.streetsMT=(S,W,H)=>{const far=(S2,m)=>({test:p=>S.models.every(o=>!o.alive||o.side===m.side||!o.deployed||G.dist(o.pos,p)>=3+o.r+m.r)});const sec={A:{x0:W*2/3,x1:W},B:{x0:W/3,x1:W*2/3},C:{x0:0,x1:W/3}};   // ASUNCIÓN: secciones A/B/C = tres franjas de este a oeste
+    const inS=k=>(S2,m)=>({test:p=>p.x>=sec[k].x0&&p.x<=sec[k].x1&&far(S2,m).test(p)});
+    const goods=S.models.filter(m=>m.side==='good'&&/Warrior of Minas Tirith/.test(m.name)),ev=S.models.filter(m=>m.side==='evil'&&/Morannon Orc$/.test(m.name)||false);
+    const gi={},ei={};goods.forEach((m,i)=>gi[m.id]=['A','B','C'][Math.floor(i/12)]);const orcs=S.models.filter(m=>m.side==='evil'&&/^Morannon Orc$/.test(m.name));orcs.forEach((m,i)=>ei[m.id]=['A','B','C'][Math.floor(i/12)]);
+    const trolls=S.models.filter(m=>m.side==='evil'&&/Mordor Troll/.test(m.name));trolls.forEach((m,i)=>ei[m.id]=['A','B','C'][i%3]);
+    const R=[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.x>=W-m.r-0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})}];
+    for(const k of ['A','B','C']){const lead={A:'Ingold',B:'Irolas',C:'Hurin'}[k],el={A:/Morannon Orc Captain/,B:/^Goroth/,C:/^Zagdush/}[k];
+      R.push({side:'good',match:m=>new RegExp('^'+lead,'i').test(m.name),zone:inS(k)},{side:'good',match:m=>gi[m.id]===k,zone:inS(k)},{side:'evil',match:m=>el.test(m.name),zone:inS(k)},{side:'evil',match:m=>ei[m.id]===k,zone:inS(k)})}
+    return R};
   DEPLOY.pelargirRout=(S,W,H)=>{const kd=m=>/^The King of the Dead|Herald of the Dead|Warrior of the Dead/i.test(m.name);const evs=S.models.filter(m=>m.side==='evil');
     return[{side:'evil',match:any,zone:{test:p=>Math.abs(p.x-W/2)<=3}},{side:'good',match:kd,zone:(S2,m)=>({test:p=>p.x>=W/2&&evs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r)})},{side:'good',match:any,zone:E.W(W,H,12)}]};
   DEPLOY.atopWalls=(S,W,H)=>{const ramp=i=>({x0:W-3-1,x1:W,y0:i*H/5+(H/5-3)/2-1,y1:i*H/5+(H/5-3)/2+3+1});S.ramps=[0,1,2,3,4].map(ramp);const inR=(p,r)=>r.x0<=p.x&&p.x<=r.x1&&r.y0<=p.y&&p.y<=r.y1;
