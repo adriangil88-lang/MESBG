@@ -417,3 +417,7 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Reglas: Defend Edoras (hook fightRr1: el Bien repite las Heridas de 1 contra Malvados totalmente dentro de las murallas); fin al acabar el turno en que un bando queda al 25% o menos (40 y 39 modelos; ambos = empate); la montura sin jinete no cuenta como modelo.
 - Asunciones: tablero 48x48 y casas de Rohan/atalaya omitidas (el libro no da medidas ni obligatoriedad); sin límite de turnos en el libro: 20 (empate); «totalmente dentro» = al norte de la Muralla tratada como línea; portadores de escalas: Hombres Salvajes y luego Dunlendings.
 - Límite: la partida completa IA vs IA (Jinetes de Warg y búsqueda de caminos) no terminó en 15 minutos con el IA aleatorio; verificado por sondas y arranque.
+
+## Fase 64 — Libro 15, lote 12: La Última Marcha de los Ents (Last March of the Ents, [15-p49-50])
+- El texto coincide con el escenario del libro básico [02-p230-231] (Flechas ardientes, Derribarlos, Liberar el río, mapa y despliegue); solo cambia la lista de participantes. Se reutilizan SC/HOOK/DEPLOY de `ents` como `entsWar` y se añade el roster: Treebeard con Merry y Pippin (pasajeros reales vía assembleForce, nueva entrada en scenroster.js), Quickbeam, Beechbone y 3 Ents contra 4 Capitanes Orcos y 48 Orcos. Oráculo 15q (10 comprobaciones; las 5 mutaciones detectadas).
+- Asunciones heredadas: radio de la presa 2" en el centro del borde oeste; golpes contra la presa aciertan automáticamente; sin límite de turnos (la partida queda sin resultado si ninguno cumple su objetivo).

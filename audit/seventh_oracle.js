@@ -1546,6 +1546,20 @@ function batch15p(){const DP=require('../engine/deploy'),G=require('../engine/ge
     KILL(g2[29]);r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='evil','RULE-ED-7b','10 Buenos vivos (25%): gana el Mal [15-p47]');
     for(const m of T.models.filter(m=>m.side==='evil'&&!m.isMount).slice(0,30))KILL(m);r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='draw','RULE-ED-8','ambos al 25% en el mismo turno: empate [15-p47]') }
 }
+function batch15q(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='entsWar';let S_;
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.filter(m=>!m.passenger).length===6&&gd.filter(m=>m.passenger).length===2&&gd.some(m=>m.name==='Treebeard')&&gd.some(m=>m.name==='Quickbeam')&&gd.some(m=>m.name==='Beechbone')&&gd.filter(m=>m.name==='Ents').length===3,'PART-EW-1','Bien: Treebeard con Merry y Pippin, Quickbeam, Beechbone y 3 Ents [15-p49]');
+  chk(ev.length===52&&ev.filter(m=>/Orc Captain/.test(m.name)).length===4&&ev.filter(m=>/^Orc Warriors?/.test(m.name)).length===48,'PART-EW-2','Mal: 4 Capitanes Orcos y 48 Orcos [15-p49]');
+  chk(S.__miss.length===0&&S.dam&&S.dam.D===10&&S.dam.wounds===5,'RULE-EW-1','todos desplegados; presa D10 y 5 Heridas');
+  chk(gd.filter(m=>!m.passenger).every(m=>m.pos.x>=42-1e-6)&&ev.every(m=>m.pos.x<=24+1e-6),'RULE-EW-2','Bien a ≤6" del borde este; Mal en la mitad oeste [15-p49]');
+  chk(X.HOOK[id]===X.HOOK.ents&&X.SC[id].evaluate!==undefined,'RULE-EW-3','mismas reglas especiales que el escenario del libro básico');
+  const h=S.scenarioHooks,ent=gd.find(m=>m.name==='Beechbone'),orc=ev.find(m=>/^Orc Warriors?/.test(m.name));
+  chk(h.flamingArrow(S,orc,ent)===true&&h.flamingArrow(S,orc,gd.find(m=>m.name==='Treebeard'))===true&&h.flamingArrow(S,orc,gd.find(m=>m.passenger))!==true,'RULE-EW-4','Flechas ardientes: Orcos contra Ents (Beechbone incluido), no contra los pasajeros [15-p50]');
+  chk(!X.SC[id].evaluate(S,'turnEnd'),'RULE-EW-5','sin presa destruida ni Buenos muertos, sigue');
+  S.damDestroyed=true;chk(X.SC[id].evaluate(S,'turnEnd').winner==='good','RULE-EW-5b','presa destruida: gana el Bien [15-p50]');
+  const T=mk();S_=T;for(const m of T.models.filter(m=>m.side==='good')){m.alive=false}chk(X.SC[id].evaluate(T,'turnEnd').winner==='evil','RULE-EW-5c','todos los Buenos abatidos: gana el Mal [15-p50]');
+}
 function batch15n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='eomersReturn';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const eo=gd.find(m=>/^Eomer/.test(m.name)),ga=gd.find(m=>/^Gandalf/.test(m.name)),er=gd.find(m=>/^Erkenbrand/.test(m.name)),rid=gd.find(m=>/^Rider of Rohan/.test(m.name));
@@ -1837,6 +1851,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15m"))batch15m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15n"))batch15n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15o"))batch15o();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15p"))batch15p();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15q"))batch15q();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

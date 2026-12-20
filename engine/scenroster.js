@@ -41,6 +41,9 @@ function roster(part,startId=1){const out=[];let id=startId;
         const off=id-1;for(const m of f.models){m.id+=off;if(m.beastId!=null)m.beastId+=off;if(m.chariotCrew!=null)m.chariotCrew+=off;if(m.siegeOf!=null)m.siegeOf+=off;m.side=side;out.push(m)}
         id+=f.models.length;
       }continue}
+    // [15-p49] Treebeard with Merry & Pippin: pasajeros reales (assembleForce)
+    if(/^Treebeard with Merry (&|and) Pippin$/i.test(s)){const f=A.assembleForce(E,side,{contingents:[{army:'Fangorn',warbands:[{captain:{name:'Treebeard',options:['Merry & Pippin']},followers:[]}]}]});
+      const off=id-1;for(const m of f.models){m.id+=off;if(m.beastId!=null)m.beastId+=off;m.side=side;out.push(m)}id+=f.models.length;continue}
     // [14-p61] Khandish King on Chariot / N Khandish Charioteers: el Carro es un modelo aparte (assembleForce)
     let kc=/^Khandish King on Chariot$/i.exec(s)||/^(\d+) Khandish Charioteers$/i.exec(s);
     if(kc){const n=kc[1]?+kc[1]:1;for(let q=0;q<n;q++){const cap=kc[1]?{name:'Khandish Charioteer'}:{name:'Khandish King',options:['Khandish Chariot (see page 189)']};

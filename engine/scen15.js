@@ -442,6 +442,12 @@ HOOK.edoras={
     for(let k=0;k<n;k++){const c=car.slice(k*4,k*4+4);if(c.length<4)break;const l=FTL.newLadder(S,{side:'evil',h:4,need:4,noDef:true,pos:{x:c[0].pos.x,y:c[0].pos.y}});FTL.carryTogether(S,l,c)}   // 4 portadores por escala (primero Hombres Salvajes y luego Dunlendings; asunción)
   }};
 
+// 14. Last March of the Ents [15-p49-50]: mismas reglas y mapa que el escenario del libro básico [02-p230-231] (Flechas ardientes, Derribarlos, Liberar el río); solo cambia la lista de participantes
+PART.entsWar={good:['Treebeard with Merry & Pippin','Quickbeam','Beechbone','3 Ents'],
+  evil:['4 Orc Captains with shield','48 Orc Warriors: 16 with shield, 16 with spear, 8 with two-handed weapon, 8 with Orc bow']};
+SC.entsWar=Object.assign({},SC.ents,{name:'La Última Marcha de los Ents (War in Rohan)'});
+HOOK.entsWar=HOOK.ents;
+
 return PART};
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
 
@@ -476,6 +482,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})}]};   // a ≤12" del borde este
   DEPLOY.edoras=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6&&p.y-m.r>=24+1e-6})},   // a ≤12" del borde norte (dentro de la ciudad)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // a ≤12" del borde sur
+  DEPLOY.entsWar=DEPLOY.ents;
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)
