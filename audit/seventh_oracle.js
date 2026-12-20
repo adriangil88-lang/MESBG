@@ -1288,5 +1288,163 @@ function batch15d(){const DP=require('../engine/deploy'),G=require('../engine/ge
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15d"))batch15d();
 
+function batch15e(){const M=require('../engine/minigame15a'),G=require('../engine/geom');
+  const mk=(seed)=>M.create(seed||1,(k,c,o)=>o[0]);const nm=(S,re)=>S.models.find(m=>re.test(m.name));
+  const D=M.newDeck({}.x||(()=>0.3));
+  chk(D.length===52&&D.filter(c=>c.v==='J'||c.v==='Q'||c.v==='K').length===12&&new Set(D.map(c=>c.s+c.v)).size===52,'MG-GE-1','baraja de 52 cartas con 12 figuras (J, Q, K) [15-p20]');
+  chk([1,2,3,4,5,6,7,8,9,10].map(M.half).join()==='1,1,2,2,3,3,4,4,5,5','MG-GE-2','la mitad del número, redondeando hacia arriba');
+  chk(M.cardVal({v:'A'})===1,'MG-GE-2b','el As vale 1 (asunción documentada)');
+  let S=mk();const me=nm(S,/^Meriadoc/),pi=nm(S,/^Peregrin/),tb=nm(S,/^Treebeard/),gr=nm(S,/^Grishn/);
+  chk(Math.abs(tb.pos.x+tb.r-24)<1e-6&&Math.abs(tb.pos.y-12)<1e-6,'MG-GE-3a','Treebeard tocando el centro del borde este');
+  chk(Math.abs(gr.pos.x-gr.r)<1e-6&&Math.abs(gr.pos.y-12)<1e-6,'MG-GE-3b','Grishnákh tocando el centro del borde oeste');
+  chk(Math.abs((me.pos.x+pi.pos.x)/2-12)<1e-6&&Math.abs(me.pos.y-12)<1e-6&&Math.abs(pi.pos.y-12)<1e-6,'MG-GE-3c','Merry y Pippin en el centro del tablero 24"x24"');
+  chk(gr.might===1&&gr.P.M===1,'MG-GE-4','Grishnákh herido: un solo punto de Poder');
+  chk(tb.asleep&&tb.noCZ,'MG-GE-5','Treebeard empieza dormido y no traba');
+  const stack=(S,cards)=>{S.deck=cards.map(v=>({s:'H',v})).reverse()};   // la última del array se roba primero... (pop)
+  // Movimiento de un Hobbit: carta 7 -> 4"
+  S=mk();stack(S,[7]);let me0=S.models[0];let x0=me0.pos.x;S.decide=(k,c,o)=>k==='miniMove'?o.reduce((b,p)=>p.x<b.x?p:b,o[0]):o[0];M.hobbitTurn(S,S.models[0]);
+  chk(Math.abs(G.dist({x:x0,y:12},S.models[0].pos)-4)<1e-6,'MG-GE-6a','carta 7: el Hobbit se mueve hasta 4" (7/2 redondeado hacia arriba)');
+  S=mk();stack(S,[7]);S.decide=(k,c,o)=>k==='miniMove'?o.reduce((b,p)=>p.x>b.x?p:b,o[0]):o[0];M.grishTurn(S);
+  chk(Math.abs(S.models[3].pos.x-(S.models[3].r+5))<1e-6,'MG-GE-6b','carta 7: Grishnákh se mueve hasta 5" (4" +1")');
+  S=mk();stack(S,[1]);S.decide=(k,c,o)=>k==='miniMove'?o.reduce((b,p)=>p.x>b.x?p:b,o[0]):o[0];M.grishTurn(S);chk(Math.abs(S.models[3].pos.x-(S.models[3].r+2))<1e-6,'MG-GE-6c','As: Grishnákh 1"+1" = 2"');
+  // Figura sin acción posible: vuelve al mazo (barajada) y se roba otra
+  S=mk();stack(S,['K',4]);const before=S.deck.length;S.decide=(k,c,o)=>o[0];M.hobbitTurn(S,S.models[0]);
+  chk(S.deck.length===before-1&&S.deck.some(c=>c.v==='K')&&!S.deck.some(c=>c.v===4),'MG-GE-7','una figura sin acción útil se baraja otra vez en el mazo y se roba otra carta');
+  // acciones: Lanzar Piedra requiere Grishnákh a ≤8"
+  S=mk();me.pos;const a0=M.hobbitActions(S,S.models[0]);chk(!a0.includes('throw')&&!a0.includes('climb')&&!a0.includes('wake'),'MG-GE-8a','sin Grishnákh a ≤8" ni Treebeard en contacto no hay acciones de Hobbit');
+  S.models[3].pos={x:S.models[0].pos.x-7,y:12};chk(M.hobbitActions(S,S.models[0]).includes('throw'),'MG-GE-8b','Lanzar Piedra con Grishnákh a 7"');
+  S.models[3].pos={x:S.models[0].pos.x-9.1,y:12};chk(!M.hobbitActions(S,S.models[0]).includes('throw'),'MG-GE-8c','no a más de 8" (peana a peana)');
+  S.models[3].pos={x:S.models[0].pos.x-7,y:12};S.models[3].pos={x:S.models[0].pos.x-7,y:12};
+  const h=S.models[0],t=S.models[2];h.pos={x:t.pos.x-t.r-h.r,y:12};chk(M.hobbitActions(S,h).includes('climb')&&!M.hobbitActions(S,h).includes('wake'),'MG-GE-9a','Trepar a Treebeard solo en contacto de peana; despertar exige haber trepado');
+  h.pos={x:t.pos.x-t.r-h.r-0.5,y:12};chk(!M.hobbitActions(S,h).includes('climb'),'MG-GE-9b','sin contacto no se puede trepar');
+  h.pos={x:t.pos.x-t.r-h.r,y:12};M.doClimb(S,h);chk(h.climbed&&M.hobbitActions(S,h).includes('wake')&&!M.hobbitActions(S,h).includes('climb'),'MG-GE-9c','trepado: puede despertar a Treebeard');
+  M.doWake(S,h);chk(!t.asleep&&!t.noCZ,'MG-GE-9d','Despertar a Treebeard: pasa a actuar con las reglas normales');
+  // un Hobbit trepado no puede ser atacado
+  S=mk();{const h2=S.models[0],t2=S.models[2],g2=S.models[3];h2.pos={x:t2.pos.x-t2.r-h2.r,y:12};M.doClimb(S,h2);g2.pos={x:t2.pos.x-t2.r-g2.r-0.01,y:12};
+    chk(!require('../engine/game').isEngaged(S,h2)&&!require('../engine/game').isEngaged(S,g2),'MG-GE-10','Grishnákh no puede atacar a un Hobbit mientras esté en el árbol');
+    chk(M.grishActions(S).includes('grab')&&M.grishActions(S).includes('sprint'),'MG-GE-11a','Agarrar Hobbit: Grishnákh en contacto con Treebeard y un Hobbit trepado');
+    g2.pos={x:5,y:5};chk(!M.grishActions(S).includes('grab')&&M.grishActions(S).includes('sprint'),'MG-GE-11b','sin contacto con Treebeard no agarra');
+    g2.pos={x:t2.pos.x-t2.r-g2.r-0.01,y:12};M.doGrab(S,g2);chk(!h2.climbed&&G.dist(h2.pos,g2.pos)-h2.r-g2.r<=0.05&&require('../engine/game').isEngaged(S,h2),'MG-GE-11c','Agarrar: el Hobbit baja al suelo y queda en contacto con Grishnákh para luchar');}
+  S=mk();{const a=S.models[0],g=S.models[3];g.pos={x:a.pos.x-8,y:12};const ds=M.destinations(S,g,12,[a]);const gap=Math.min(...ds.map(p=>G.dist(p,a.pos)-a.r-g.r));chk(Math.abs(gap)<1e-6,'MG-GE-6d','un destino hacia el objetivo termina en contacto de peana (no solapado)');
+    const d2=M.destinations(S,g,2,[a]);chk(d2.some(p=>Math.abs(G.dist(p,g.pos)-2)<1e-6&&p.x>g.pos.x),'MG-GE-6e','con poco alcance el destino hacia el objetivo avanza exactamente lo permitido');}
+  // Sprint 6"
+  S=mk();stack(S,['Q']);S.decide=(k,c,o)=>k==='miniSpecial'?'sprint':k==='miniMove'?o.reduce((b,p)=>p.x>b.x?p:b,o[0]):o[0];M.grishTurn(S);
+  chk(Math.abs(S.models[3].pos.x-(S.models[3].r+6))<1e-6,'MG-GE-12','Correr (Sprint): Grishnákh se mueve hasta 6"');
+  // Treebeard dormido no se mueve
+  S=mk();const px=S.models[2].pos.x;M.treebeardMove(S);chk(S.models[2].pos.x===px,'MG-GE-13','Treebeard dormido no actúa');
+  // mazo vacío: se baraja de nuevo
+  S=mk();S.deck=[];const c=M.draw(S);chk(!!c&&S.deck.length===51,'MG-GE-14','sin cartas en el mazo se baraja de nuevo');
+  // fin de partida
+  S=mk();S.models[3].alive=false;let r=M.result(S);chk(r&&r.winner==='good','MG-GE-15a','Grishnákh muerto y ningún Hobbit caído: gana el Bien');
+  S.models[0].alive=false;r=M.result(S);chk(r&&r.winner==='draw','MG-GE-15b','Grishnákh muerto con un Hobbit caído: empate');
+  S=mk();S.models[0].alive=false;S.models[1].alive=false;r=M.result(S);chk(r&&r.winner==='evil','MG-GE-15c','Grishnákh mata a los dos Hobbits: gana el Mal');
+  S=mk();S.models[0].alive=false;chk(M.result(S)===null,'MG-GE-15d','con un Hobbit caído y Grishnákh vivo la partida sigue');
+  // trabado: no se mueve con carta
+  S=mk();stack(S,[9]);{const a=S.models[0],g=S.models[3];g.pos={x:a.pos.x-a.r-g.r,y:12};S.decide=(k,c,o)=>o[0];const p0={...a.pos};M.hobbitTurn(S,a);chk(a.pos.x===p0.x&&a.pos.y===p0.y,'MG-GE-16','un Hobbit trabado con Grishnákh no se mueve con la carta (regla básica)');}
+  // partidas completas
+  let ok=true,fin=0;for(let sd=1;sd<=12;sd++){const Q=M.play(sd);if(!Q.result||!['good','evil','draw'].includes(Q.winner)||Q.turn>M.TURN_CAP)ok=false;else fin++;
+    const dead=Q.models.filter(m=>/^(Meri|Pere)/.test(m.name)&&!m.alive).length;if(Q.winner==='evil'&&dead!==2)ok=false;if(Q.winner==='good'&&(Q.models[3].alive||dead))ok=false}
+  chk(ok&&fin===12,'MG-GE-17','12 partidas IA vs IA terminan con un resultado coherente con el objetivo');
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15e"))batch15e();
+
+function batch15f(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='wargAttack';
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,re)=>S.models.find(m=>re.test(m.name));
+  let S=mk();const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.length===12&&ev.length===20&&gd.filter(m=>m.hero).length===6,'PART-WA-1','participantes [15-p23]: Bien 6 Héroes + 6 Jinetes; Mal Sharku, Capitán Orco y 18 Jinetes de Warg');
+  const ham=nm(S,/^H[aá]ma/),gam=nm(S,/^Gamling/),oc=nm(S,/^Orc Captain/);
+  chk(ham.prone&&ham.might===1&&ham.P.M===1&&Math.hypot(ham.pos.x-24,ham.pos.y-24)<=0.61,'RULE-WA-1','Háma en el centro, tumbado y con un solo punto de Poder');
+  const bb=(a,b)=>G.dist(a.pos,b.pos)-a.r-b.r;
+  chk(bb(gam,ham)<=3+1e-6&&gam.pos.x-gam.r>=24-1e-6,'RULE-WA-2','Gamling a ≤3" de Háma, en la mitad este');
+  const onb=S.models.filter(m=>m.deployed&&m.alive);const evb=onb.filter(m=>m.side==='evil');
+  chk(evb.length===3&&evb.includes(oc)&&evb.filter(m=>/^Warg Riders/.test(m.name)).length===2&&evb.every(m=>bb(m,ham)<=3+1e-6&&m.pos.x+m.r<=24+1e-6),'RULE-WA-3','el Capitán Orco y dos Jinetes de Warg a ≤3" de Háma, en la mitad oeste');
+  chk(onb.filter(m=>m.side==='good').length===2,'RULE-WA-4','del Bien solo Háma y Gamling empiezan en el tablero');
+  const res=S.models.filter(m=>m.reserve&&!m.alive);chk(res.length===12+17-2+0&&res.filter(m=>m.side==='good').length===10&&res.filter(m=>m.side==='evil').length===17,'RULE-WA-5','el resto de modelos queda fuera del tablero (10 del Bien, 17 del Mal)');
+  const H=S.scenarioHooks;
+  S.turn=1;const hp1=H.priority(S);S.turn=0;const pp=E.priorityPhase(S);chk(hp1==='evil'&&pp==='evil'&&S.priority==='evil'&&S.turn===1,'RULE-WA-6a','Prioridad automática del Mal en el turno 1 (el motor la aplica)');S.turn=2;chk(!H.priority(S),'RULE-WA-6b','en el turno 2 se tira normalmente');S.turn=1;
+  const th=nm(S,/^Th[eé]oden/);chk(H.noHeroic(S,th)&&!H.noHeroic(S,nm(S,/^Sharku/)),'RULE-WA-7a','el Bien no declara Acciones Heroicas el turno 1; el Mal sí');S.turn=2;chk(!H.noHeroic(S,th),'RULE-WA-7b','el turno 2 sí');S.turn=1;
+  {const hp=nm(S,/^Sharku/),ar=S.models.find(m=>/^Aragorn/.test(m.name));S.phase='move';const e1=E.heroicOptionsT?E.heroicOptionsT(S,th,'move').length:0;chk(e1===0,'RULE-WA-7c','el motor no ofrece Acciones Heroicas al Bien en el turno 1');S.turn=2;const e2=E.heroicOptionsT(S,th,'move').length;chk(e2>0,'RULE-WA-7d','pero sí a partir del turno 2');S.turn=1}
+  const wg=nm(S,/^Warg Riders/);wg.charged=true;oc.charged=true;chk(H.fightBonus(S,wg)===1&&H.fightBonus(S,oc)===1,'RULE-WA-8a','la Caballería maligna +1 al Combate si carga');wg.charged=false;oc.charged=false;chk(H.fightBonus(S,wg)===0,'RULE-WA-8b','no si no cargó');
+  const gc=nm(S,/^Gamling/);gc.charged=true;chk(H.fightBonus(S,gc)===0,'RULE-WA-8c','la Caballería buena no recibe el bono');gc.charged=false;
+  {const gc2=S.models.find(m=>/^Gamling/.test(m.name));S=mk();const rules=DP.rulesFor?DP.rulesFor(id,S):null;
+    const DEPLOYR=require('../engine/deploy').DEPLOY||null;
+    const zr=(DEPLOYR&&DEPLOYR.wargAttack)?DEPLOYR.wargAttack(S,48,48):null;
+    if(zr){const hm=S.models.find(m=>/^H[aá]ma/.test(m.name)),ga=S.models.find(m=>/^Gamling/.test(m.name)),oc2=S.models.find(m=>/^Orc Captain/.test(m.name));
+      const zg=zr[1].zone(S,ga),zo=zr[2].zone(S,oc2);const d=hm.r+ga.r+3;
+      chk(zg.test({x:hm.pos.x+d-0.01,y:hm.pos.y})&&!zg.test({x:hm.pos.x+d+0.2,y:hm.pos.y})&&!zg.test({x:hm.pos.x-ga.r-0.1,y:hm.pos.y}),'RULE-WA-2b','Gamling: límite exacto de 3" y solo en la mitad este');
+      const d2=hm.r+oc2.r+3;chk(zo.test({x:hm.pos.x-d2+0.01,y:hm.pos.y})&&!zo.test({x:hm.pos.x-d2-0.2,y:hm.pos.y})&&!zo.test({x:hm.pos.x+oc2.r+0.1,y:hm.pos.y}),'RULE-WA-3b','Capitán Orco: límite exacto de 3" y solo en la mitad oeste');}
+    chk(H.fightBonus(S,{side:'evil',cav:false,charged:true})===0&&H.fightBonus(S,{side:'evil',cav:true,charged:true})===1,'RULE-WA-8d','solo la Caballería maligna recibe el bono de carga')}
+  // To Battle!: entradas
+  S=mk();const dice=q=>{S.rng.d6=()=>q.length?q.shift():1};const H2=S.scenarioHooks;
+  const rs=S.models.filter(m=>m.side==='good'&&m.reserve&&!m.alive&&!/^Gimli/.test(m.name));
+  dice(rs.map(()=>2));H2.afterMove(S,'good');chk(rs.every(m=>!m.alive&&m.reserve),'RULE-WA-9a','un 2 no basta: el modelo no entra');
+  dice(rs.map(()=>3));H2.afterMove(S,'good');chk(rs.every(m=>m.alive&&!m.reserve&&Math.abs(m.pos.x-(48-m.r))<0.6),'RULE-WA-9b','un 3+ entra por el borde este (Bien)');
+  const ev0=S.models.filter(m=>m.side==='evil'&&m.reserve&&!m.alive);dice(ev0.map(()=>3));H2.afterMove(S,'good');chk(ev0.every(m=>!m.alive),'RULE-WA-9c','el Mal no tira al final del Movimiento del Bien');
+  dice(ev0.map((m,i)=>i===0?2:3));H2.afterMove(S,'evil');chk(!ev0[0].alive&&ev0.slice(1).every(m=>m.alive&&m.pos.x<=m.r+0.6),'RULE-WA-9d','el Mal entra por el borde oeste con 3+ y el resto sigue fuera con un 2');
+  const leg=nm(S,/^Legolas/),gim=nm(S,/^Gimli/);chk(gim.alive&&gim.riding&&gim.cavRide&&leg.passengers&&leg.passengers[0]===gim&&G.dist(gim.pos,leg.pos)<1e-6,'RULE-WA-10','Gimli entra como pasajero sobre el caballo de Legolas');
+  S=mk();{const d=[];S.rng.d6=()=>{d.push(1);return 1};S.scenarioHooks.afterMove(S,'good');chk(d.length===S.models.filter(m=>m.side==='good'&&m.reserve&&!m.alive).length-1,'RULE-WA-11','Gimli no tira aparte: un dado por modelo fuera del tablero, menos Gimli')}
+  // final
+  S=mk();const SC=X.SC[id];const heroes=S.models.filter(m=>m.side==='good'&&m.hero);
+  chk(SC.evaluate(S,'immediate')===null&&SC.evaluate(S,'final').winner==='good','RULE-WA-12a','sin héroes abatidos: gana el Bien al final');
+  heroes.forEach(h=>{h.alive=false;h.reserve=true});chk(SC.evaluate(S,'immediate')===null,'RULE-WA-12b','los Héroes aún fuera del tablero no cuentan como abatidos');
+  heroes.slice(0,2).forEach(h=>{h.reserve=false});chk(SC.evaluate(S,'immediate')===null&&SC.evaluate(S,'final').winner==='good','RULE-WA-12c','dos Héroes abatidos: aún no gana el Mal');
+  heroes[2].reserve=false;let r=SC.evaluate(S,'immediate');chk(r&&r.winner==='evil','RULE-WA-12d','tres Héroes abatidos: gana el Mal en cuanto ocurre');
+  S=mk();{const g=S.models.find(m=>/^Gimli/.test(m.name));g.reserve=false;g.alive=false;const o=S.models.filter(m=>m.hero&&m.side==='good'&&m!==g).slice(0,2);o.forEach(h=>{h.alive=false;h.reserve=false});r=SC.evaluate(S,'immediate');chk(r&&r.winner==='evil','RULE-WA-12e','Gimli abatido cuenta como Héroe (tres en total)')}
+  { const {playScenario}=require('./scen_play');const q=playScenario(id,5);chk(!!q.res&&q.S.turn<=12,'RULE-WA-13','la partida IA vs IA termina y se evalúa'); }
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15f"))batch15f();
+
+function batch15g(){const DP=require('../engine/deploy'),G=require('../engine/geom'),FT=require('../engine/fortress');const id='raiseLadders';
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.length===42&&ev.length===52&&S.__miss.length===0&&gd.filter(m=>m.hero).length===6,'PART-RL-1','participantes [15-p27]: Bien 6 Héroes + 24 Rohirrim + 12 Galadhrim; Mal 4 Capitanes, 32 Guerreros, 16 Berserkers');
+  chk(S.ladders.length===5&&S.ladders.every(l=>l.need===4&&l.noDef&&l.carriers.length===4&&l.h===4&&!l.raised),'RULE-RL-1','5 Escalas de asedio, Objetos Pesados que exigen 4 portadores, sin Defensa');
+  {const ids=S.ladders.flatMap(l=>l.carriers.map(c=>c.id));chk(new Set(ids).size===20&&S.ladders.every(l=>l.carriers.every(c=>c.carrying===l&&/^Uruk-hai Warriors?/.test(c.name))),'RULE-RL-1b','20 portadores distintos (4 por escala), todos Guerreros Uruk-hai que cargan su escala')}
+  chk(gd.every(m=>m.pos.x+m.r<=6+1e-6)&&gd.every(m=>m.onWall),'RULE-RL-2','el Bien sobre el Muro (a ≤6" del borde oeste) [15-p26]');
+  chk(ev.every(m=>m.pos.x-m.r>=24-1e-6),'RULE-RL-3','el Mal en la mitad este');
+  const wall=S.terrain.find(f=>f.type==='obstacle'&&f.kind==='wall');chk(wall&&wall.a.x===6&&wall.b.x===6&&Math.abs(wall.b.y-wall.a.y)===48&&wall.scalable===false,'RULE-RL-4','el Muro ocupa la franja de 6" del borde oeste (línea en x=6, no escalable)');
+  // 4 portadores: velocidad completa; 3: mitad
+  const l0=S.ladders[0],c0=l0.carriers[0];S.phase='move';c0.moveAllow=c0.P.Mv;c0.moved=0;E.moveOptions(S,c0);chk(c0.moveAllow===c0.P.Mv,'RULE-RL-5a','con 4 portadores la escala se mueve a velocidad completa');
+  l0.carriers[3].alive=false;c0.moveAllow=c0.P.Mv;c0.moved=0;E.moveOptions(S,c0);chk(c0.moveAllow===c0.P.Mv/2,'RULE-RL-5b','con 3 portadores solo a la mitad (hacen falta cuatro)');l0.carriers[3].alive=true;
+  {const Q=mk();const l=FT.newLadder(Q,{side:'evil',h:4});const cs=Q.models.filter(m=>m.side==='evil'&&!m.carrying).slice(0,2);FT.carryTogether(Q,l,cs);Q.phase='move';cs[0].moveAllow=cs[0].P.Mv;cs[0].moved=0;E.moveOptions(Q,cs[0]);
+    chk(cs[0].moveAllow===cs[0].P.Mv,'RULE-RL-5c','(control) una escala de las reglas básicas sigue necesitando solo 2 portadores');}
+  {const zr=DP.DEPLOY.raiseLadders(S,48,48);const gm=S.models.find(m=>m.side==='good'),em=S.models.find(m=>m.side==='evil');const zg=zr[0].zone(S,gm),ze=zr[1].zone(S,em);
+    chk(zg.test({x:6-gm.r,y:20})&&!zg.test({x:6-gm.r+0.05,y:20}),'RULE-RL-2b','límite exacto: el Bien a ≤6" del borde oeste');
+    chk(ze.test({x:24+em.r,y:20})&&!ze.test({x:24+em.r-0.05,y:20}),'RULE-RL-3b','límite exacto: el Mal en la mitad este');}
+  // Alzar a ≤3" del muro
+  const raised=(gap,dec)=>{const Q=mk(3,(k,c,o)=>k==='raiseLadder'?dec:o[0]);const l=Q.ladders[0],c=l.carriers[0];const y=30;for(const k of l.carriers)k.pos={x:60,y:k.pos.y};c.pos={x:6+c.r+gap,y};FT.afterMove(Q,c);return{Q,l,c}};
+  let r=raised(3.0,true);chk(r.l.raised&&!r.c.carrying&&r.l.carriers.length===0&&r.l.top&&Math.abs(r.l.top.x-6)<1e-6&&Math.abs(r.l.top.y-30)<1e-6,'RULE-RL-6a','una escala movida a exactamente 3" del muro puede alzarse contra él; los portadores la sueltan');
+  r=raised(3.1,true);chk(!r.l.raised&&!!r.c.carrying,'RULE-RL-6b','a más de 3" no se puede alzar');
+  r=raised(1.0,false);chk(!r.l.raised&&!!r.c.carrying,'RULE-RL-6c','alzarla es una opción: si el Mal no quiere, sigue siendo portada');
+  r=raised(0.03,true);chk(r.l.raised,'RULE-RL-6d','en contacto con el muro también');
+  // Berserkers
+  const berserk=(setup,pick)=>{const Q=mk(3,(k,c,o)=>{if(k==='raiseLadder')return true;if(k==='ladderBerserker'){Q.__opts=o;return pick?pick(o):o[1]||o[0]}return o[0]});const l=Q.ladders[0],c=l.carriers[0];for(const k of l.carriers)k.pos={x:60,y:k.pos.y};c.pos={x:6+c.r+2,y:30};
+    const bs=Q.models.filter(m=>/Berserker/.test(m.name));bs.forEach((b,i)=>{b.pos={x:40,y:5+i*2}});if(setup)setup(Q,l,c,bs);FT.afterMove(Q,c);return{Q,l,c,bs}};
+  let b=berserk((Q,l,c,bs)=>{bs[0].pos={x:c.pos.x+c.r+bs[0].r+1,y:30};bs[1].pos={x:c.pos.x+c.r+bs[1].r+1.2,y:31}});
+  chk(b.l.raised&&b.Q.__opts&&b.Q.__opts.length===2&&b.Q.__opts[0]===null,'RULE-RL-7a','un solo Berserker a ≤1" de la escala puede subir con ella (el Mal elige; candidatos a ≤1")');
+  const top=b.l.top,chosen=b.bs.find(x=>Math.abs(x.pos.x-(top.x-x.r-0.02))<1e-6);chk(chosen&&chosen.onWall&&Math.abs(chosen.pos.y-top.y)<1e-6&&b.bs.filter(x=>x.pos.x<6).length===1,'RULE-RL-7b','el Berserker queda en la Muralla en contacto de peana con el muro junto al punto de la escala');
+  b=berserk((Q,l,c,bs)=>{bs[0].pos={x:c.pos.x+c.r+bs[0].r+1.02,y:30}});chk(!b.Q.__opts&&b.bs[0].pos.x>6,'RULE-RL-7c','más allá de 1" no es candidato (no se ofrece)');
+  b=berserk((Q,l,c,bs)=>{bs[0].pos={x:c.pos.x+c.r+bs[0].r+1,y:30};const go=Q.models.filter(m=>m.side==='good');go.forEach((m,i)=>{m.pos={x:6-m.r-0.01-(i%2)*0.0,y:30+((i%23)-11)*0.98};if(i>=23)m.pos={x:1,y:2+(i-23)*1.0}})});
+  {const z=b.bs[0];chk(b.l.climbers.includes(z)&&Math.abs(z.pos.x-b.l.top.x)<1e-6&&z.onLadder===b.l&&z.elevatedDef&&!z.onWall,'RULE-RL-7d','si no cabe en el Muro, queda en lo alto de la escala (defiende una posición elevada)')}
+  b=berserk((Q,l,c,bs)=>{bs[0].pos={x:c.pos.x+c.r+bs[0].r+1,y:30}},()=>null);chk(b.bs[0].pos.x>6&&b.l.climbers.length===0,'RULE-RL-7e','subir con la escala es opcional');
+  // escala sin Defensa: no puede ser atacada
+  S=mk();{const l=S.ladders[1];const crew=l.carriers.slice();for(const k of crew){k.carrying=null}l.carriers=[];l.holder=null;l.pos={x:20,y:20};const gm=S.models.find(m=>m.side==='good'&&!m.hero);gm.pos={x:20.9,y:20};gm.gateDone=false;let asked=0;S.decide=(k,c,o)=>{if(k==='attackLadder')asked++;return false};FT.fightGates(S,{isEngaged:()=>false,fx:()=>({A:1,S:3}),rollToWound:()=>false});
+    chk(asked===0,'RULE-RL-8a','una escala sin Defensa no puede ser atacada en combate');l.noDef=false;gm.gateDone=false;FT.fightGates(S,{isEngaged:()=>false,fx:()=>({A:1,S:3}),rollToWound:()=>false});chk(asked>0,'RULE-RL-8b','(control: con Defensa normal sí se ofrece atacarla)')}
+  // final
+  S=mk();const SCr=X.SC[id];const setR=n=>S.ladders.forEach((l,i)=>{l.raised=i<n;l.destroyed=false});
+  const win=n=>{setR(n);return SCr.evaluate(S,'final').winner};chk(SCr.evaluate(S,'immediate')===null,'RULE-RL-9a','solo se evalúa al final del turno 12');
+  chk(win(0)==='good'&&win(2)==='good','RULE-RL-9b','con dos o menos escalas apoyadas gana el Bien');chk(win(3)==='draw','RULE-RL-9c','con tres: empate');chk(win(4)==='evil'&&win(5)==='evil','RULE-RL-9d','con cuatro o más gana el Mal');
+  setR(5);S.ladders[0].destroyed=true;S.ladders[1].raised=false;chk(SCr.evaluate(S,'final').winner==='draw','RULE-RL-9e','las escalas derribadas o destruidas no cuentan (5 → 3 apoyadas = empate)');
+  // el muro: nadie lo cruza andando
+  S=mk();{const a=S.models.find(m=>m.side==='evil'&&/Berserker/.test(m.name));a.pos={x:8,y:5};a.moveAllow=6;a.moved=0;const r=E.tryMove(S,a,{x:4,y:5});chk(!r.ok&&a.pos.x===8,'RULE-RL-10','el Muro no se cruza andando (solo por escalas)')}
+  // trepar una escala alzada
+  S=mk();{const l=S.ladders[0];for(const k of l.carriers)k.pos={x:60,y:k.pos.y};const c=l.carriers[0];c.pos={x:6+c.r+0.5,y:40};FT.afterMove(S,c);const bz=S.models.find(m=>/Berserker/.test(m.name));bz.pos={x:l.top.x+1.2,y:l.top.y};bz.moveAllow=bz.P.Mv;bz.moved=0;S.phase='move';
+    const o=E.moveOptions(S,bz).find(a=>a.kind==='climbLadder');chk(!!o,'RULE-RL-11a','un Uruk-hai al pie de una escala alzada puede trepar');
+    if(o){E.applyMoveAction(S,bz,o);chk(Math.abs(bz.pos.x-l.top.x)<1.01&&bz.moved<=bz.moveAllow,'RULE-RL-11b','…y sube con su movimiento')}}
+  if(!process.env.NOGAME15){ const {playScenario}=require('./scen_play');const q=playScenario(id,2);chk(!!q.res&&q.S.turn<=12,'RULE-RL-12','la partida IA vs IA termina y se evalúa'); }
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15g"))batch15g();
+
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

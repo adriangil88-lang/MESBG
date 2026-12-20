@@ -11,7 +11,7 @@ function fightGates(S,d){
   for(const r of S.rams||[]){const cs=(r.carriers||[]).filter(c=>c.alive);if(!cs.length||r.done===S.turn)continue;   // Ariete: debe acabar su movimiento tocando la puerta; golpea automáticamente 1 vez [01-p124]
     const f=gates(S).find(g=>cs.every(c=>touchesGate(c,g))&&g.gate.owner!==cs[0].side);if(f){r.done=S.turn;ramAttack(S,f,cs,d)}}
   // Escalas no portadas (en el suelo, sin levantar) pueden ser atacadas: Defensa 8, 2 Heridas, pierden automáticamente los Duelos [01-p123]
-  for(const l of S.ladders||[]){if(l.destroyed||l.raised||l.holder||(l.carriers&&l.carriers.length))continue;
+  for(const l of S.ladders||[]){if(l.destroyed||l.raised||l.holder||(l.carriers&&l.carriers.length)||l.noDef)continue;   // l.noDef: sin Defensa, no se la puede atacar [15-p26]
     for(const m of S.models.filter(x=>x.alive&&!x.inert&&x.side!==l.side&&!x.prone&&!x.cav&&G.dist(x.pos,l.pos)<=x.r+0.5&&!d.isEngaged(S,x)&&!x.gateDone)){if(l.destroyed)break;if(!S.decide('attackLadder',{model:m,ladder:l,S},[true,false]))continue;
       m.gateDone=true;const q=d.fx(m);for(let a=0;a<q.A&&!l.destroyed;a++)if(d.rollToWound(S,q.S,l.def,{by:m})){l.wounds--;S.emit({e:'ladderWound',left:l.wounds},'01-p123');if(l.wounds<=0){l.destroyed=true;S.emit({e:'ladderDestroyed',id:l.id},'01-p123')}}}}
   for(const f of gates(S)){
@@ -30,7 +30,7 @@ function newLadder(S,o){S.ladders=S.ladders||[];const l=Object.assign({id:'ladde
 function raise(S,l,pos){l.raised=true;l.pos=pos;l.holder=null;S.emit({e:'ladderRaised',id:l.id},'01-p123')}
 
 // Objetos Pesados de asedio con varios portadores [01-p110/p123/p124]: `carriers` mueven juntos sin penalización; la escala se levanta sola al llegar al muro
-const togetherCarry=o=>!!(o&&o.carriers&&o.carriers.filter(c=>c.alive).length>=2);
+const togetherCarry=o=>!!(o&&o.carriers&&o.carriers.filter(c=>c.alive).length>=(o.need||2));   // Objeto Pesado: 2 o más portadores; la Escala de asedio de «Raise the Ladders» exige 4 [15-p26]
 function carryTogether(S,o,models){o.carriers=models.slice();o.holder=models[0];for(const m of models)m.carrying=o;S.emit({e:'carryTogether',obj:o.id,n:models.length},'01-p110')}
 const isWall=f=>f.type==='obstacle'&&/wall|muro|battlement/i.test(f.kind||'');
 // Trepar [01-p123][01-p30]: pie de la escala = a 1" del muro hacia el lado del modelo; subir cuesta la altura; si hay un defensor en contacto con lo alto, es una Carga como Combate a través de Barrera [01-p48]
@@ -54,6 +54,11 @@ function contactDests(S,m,A){const out=[];const o=m.carrying;const feats=S.terra
     for(const f of gates(S)){if(f.gate.owner===m.side)continue;const d=place(f,(k+0.5)/cs.length);if(ok(d))out.push(d)}}
   return out}
 function afterMove(S,m){const o=m.carrying;if(!o||!o.ladder||o.raised||!m.alive)return;
+  const RR=S.scenarioHooks&&S.scenarioHooks.ladderRaiseRange;   // «Raise the Ladders» [15-p26]: una escala movida a ≤3" del muro PUEDE alzarse contra él
+  if(RR){const w=(S.terrain||[]).find(f=>isWall(f)&&segDist(m.pos,f)-m.r<=RR+1e-9);if(!w)return;if(o.raiseDeclined===S.turn&&o.raiseDeclinedBy===m.id)return;
+    if(!S.decide('raiseLadder',{model:m,ladder:o,S},[true,false])){o.raiseDeclined=S.turn;o.raiseDeclinedBy=m.id;return}
+    const dx=w.b.x-w.a.x,dy=w.b.y-w.a.y,L2=dx*dx+dy*dy||1;let t=((m.pos.x-w.a.x)*dx+(m.pos.y-w.a.y)*dy)/L2;t=Math.max(0,Math.min(1,t));const top={x:w.a.x+t*dx,y:w.a.y+t*dy};
+    const cr=(o.carriers||[m]).slice();raise(S,o,top);o.top=top;o.wall=w;for(const c of cr){c.carrying=null}o.carriers=[];o.holder=null;if(S.scenarioHooks.afterRaise)S.scenarioHooks.afterRaise(S,o,cr);return}
   const w=(S.terrain||[]).find(f=>isWall(f)&&segDist(m.pos,f)<=m.r+0.08);if(!w)return;
   raise(S,o,{x:m.pos.x,y:m.pos.y});o.top={x:m.pos.x,y:m.pos.y};o.wall=w;for(const c of (o.carriers||[m])){c.carrying=null}o.carriers=[];o.holder=null}   // alzada automáticamente en contacto con el muro [01-p123]
 // Empujar una escala abajo [01-p123]: en la Fase de Movimiento, si no hay atacante en lo alto; gasta el movimiento restante; D6 4+, +1 por cada ayudante, -1 por cada modelo en la escala; los Monstruos modifican en 3

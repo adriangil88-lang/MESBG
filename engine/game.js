@@ -332,7 +332,8 @@ function sbProt(S,h){S.sbProt=S.sbProt||{};let p=S.sbProt[h.id];if(p)return p;  
 function sbFree(S,h){if(!h.alive||!h.sr||!h.sr['In Defence of the King']||h.hero||!isEngaged(S,h))return false;const p=sbProt(S,h);
   return !!(p&&p.alive&&isEngaged(S,p)&&G.gap(h,p)<=3+1e-9)}
 function scFree(S,h){if(sbFree(S,h)){h.joinAlly=sbProt(S,h);return true}return !!(S.scenarioHooks&&S.scenarioHooks.freeHeroicCombat&&S.scenarioHooks.freeHeroicCombat(S,h))}
-function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];const o=[];if(!h.hero){if(ph==='fight'&&isEngaged(S,h))o.push({hero:h,act:'combat'});return o}   // Guerrero con Combate Heroico gratis (Pelennor)
+function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];if(S.scenarioHooks&&S.scenarioHooks.noHeroic&&S.scenarioHooks.noHeroic(S,h))return[];   // escenario: sin Acciones Heroicas (p. ej. Ataque de Wargos, turno 1) [15-p22]
+  const o=[];if(!h.hero){if(ph==='fight'&&isEngaged(S,h))o.push({hero:h,act:'combat'});return o}   // Guerrero con Combate Heroico gratis (Pelennor)
   const inv=!!h.invisible;   // [06-p41] un Héroe invisible no puede llamar acciones que arrastren a aliados
   const hn=(h.actions||[]).map(x=>String(x).replace(/^\s*Heroic\s+/i,'').trim().toLowerCase());   // el catálogo guarda 'Heroic Strike'; el motor usa 'strike' [01-p71]
   const has=a=>PH[a]===ph&&(BASIC.includes(a)||hn.includes(a));

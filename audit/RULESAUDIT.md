@@ -358,3 +358,9 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 Westfold ardiendo, Vados del Isen (1.ª y 2.ª batalla), Emboscada nocturna y minijuego del Mago Blanco (duelo de ingenios). Oráculo: lotes 15a-15d (1295 comprobaciones, 0 violaciones); mutaciones detectadas.
 Asunciones documentadas: perfil provisional de Elfhelm (Capitán de Rohan; no hay perfil en los archivos), «en el vado» = cualquier parte de la peana sobre el vado, Helmingas 12/12, mitades 8/9 en la Emboscada, tope de 15 turnos en la Emboscada, hoguera de radio 1", el Mal no se despliega a menos de 3" de los Hobbits.
 Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguientes; libros 16-18; hechizos Canalizados; UI de los minijuegos.
+
+## Fase 54 — Libro 15, lote 2
+- Minijuego "El fin de Grishnákh" (engine/minigame15a.js, oráculo 15e), "Ataque de Wargos" (15f), "Alzad las escalas" (15g; fortress.js: need por escala, noDef, ladderRaiseRange/afterRaise; game.js: hook noHeroic).
+- Mutaciones: todas detectadas (con sondas añadidas para zonas de despliegue, need por defecto y tripulación de escalas).
+- Suposiciones a señalar: tablero 48x48 donde el libro no da tamaño, muro de 4" y tripulaciones de escalas, el As vale 1, Bárbol dormido no lucha, perfil de Elfhelm provisional.
+- Pendiente: UI de minijuegos/campañas, Murallas de Helm's Deep, Plant the Charges y resto del libro 15, libros 16-18, hechizos (Protección de los Valar, Panic Steed, Chill Soul, versiones Canalizadas).

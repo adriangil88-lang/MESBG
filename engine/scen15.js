@@ -18,6 +18,11 @@ const onFord=(S,m)=>{const b=S.board||{w:48,h:48};const x0=b.w/2-3,x1=b.w/2+3,y0
   const cx=Math.max(x0,Math.min(x1,m.pos.x)),cy=Math.max(y0,Math.min(y1,m.pos.y));return Math.hypot(m.pos.x-cx,m.pos.y-cy)<m.r-1e-9||(m.pos.x>=x0&&m.pos.x<=x1&&m.pos.y>=y0&&m.pos.y<=y1)};
 const FORDS_GOOD=['12 Riders of Rohan: 4 with throwing spears, 8 with no additional equipment','12 Warriors of Rohan: 4 with shield, 4 with throwing spear & shield, 4 with bow','12 Helmingas: 4 with shield, 4 with throwing spear & shield, 4 with bow','3 Rohan Outriders on horse'];   // «24 Warriors of Rohan: 8/8/8 (la mitad pueden ser Helmingas)»: 12 Guerreros + 12 Helmingas, mitad de cada equipo (asunción)
 const FORDS_EVIL_COMMON=['9 Dunlending Warriors: 3 with shield, 3 with two-handed axe, 3 with bow','6 Warg Riders: 2 with shield, 2 with Orc bow, 2 with throwing spears'];
+const isWg=m=>m.side==='evil'&&m.cav&&/Warg/i.test(m.name||'');
+const isHama=m=>m.side==='good'&&/^H[aá]ma/i.test(m.name||'');
+const isGam=m=>m.side==='good'&&/^Gamling/i.test(m.name||'');
+const isGimli=m=>m.side==='good'&&/^Gimli/i.test(m.name||'');
+const isLeg=m=>m.side==='good'&&/^Legolas/i.test(m.name||'');
 const isTheo=m=>/^Th[eé]odred/i.test(m.name||'');
 const isHelm=m=>/^Helminga/i.test(m.name||'');
 const isGrim=m=>/^Grimbold/i.test(m.name||'');
@@ -62,6 +67,51 @@ HOOK.burningWestfold={
     else for(const m of S.models.filter(x=>x.alive&&x.side==='good'&&x.putTurn!==S.turn)){   // Put the Fires Out!
       const b=S.houses.find(q=>q.alight&&!q.consumed&&touchB(m,q));if(!b)continue;if(!S.decide('putOut',{model:m,S,house:b},[true,false]))continue;
       m.putTurn=S.turn;const r=D6(S);S.emit({e:'putOut',id:m.id,house:b.i,dice:r},'15-p11');if(r===6)b.alight=false;else if(r===1)b.consumed=true}}};
+
+// 5. Warg Attack [15-p22-23]
+PART.wargAttack={good:['Théoden, King of Rohan with horse','Aragorn - Strider with horse','Legolas Greenleaf with horse','Gimli, son of Glóin','Gamling, Captain of Rohan with horse','Háma, Captain of Rohan','6 Riders of Rohan: 2 with shield, 2 with throwing spear, 2 with no additional equipment'],
+  evil:['Sharku with Warg','Orc Captain on Warg','18 Warg Riders: 6 with shield, 6 with Orc bow, 6 with throwing spear']};
+SC.wargAttack={name:'Ataque de Wargos',board:{w:48,h:48},turns:12,
+  evaluate(S,when){const slain=S.models.filter(m=>m.side==='good'&&m.hero&&!m.alive&&!m.reserve).length;   // los que aún no han entrado no cuentan como abatidos
+    if(slain>=3)return{winner:'evil',why:slain+' Héroes del Bien abatidos'};
+    return when==='final'?{winner:'good',why:'solo '+slain+' Héroes del Bien abatidos en 12 turnos'}:null}};
+HOOK.wargAttack={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};
+    const h=get(S,/^H[aá]ma/i);if(h){h.prone=true;h.might=1;h.P.M=1;h.P0.M=1}   // Háma: tumbado y con un solo punto de Poder
+    for(const m of S.models.filter(x=>!x.deployed||x.deployed===false)){m.alive=false;m.reserve=true;m.exited=false}},   // el resto, fuera del tablero («To Battle!»)
+  priority(S){return S.turn===1?'evil':null},                       // Surprise Attack: Prioridad automática del Mal en el turno 1
+  noHeroic(S,h){return S.turn===1&&h.side==='good'},                // …y el Bien no declara Acciones Heroicas en el turno 1
+  fightBonus(S,m){return m.side==='evil'&&m.cav&&m.charged?1:0},   // los Jinetes malignos +1 al Combate en un turno en que cargan
+  afterMove(S,sd){const b=board(S);const edge=sd==='good'?'E':'W';   // To Battle!: al final del Movimiento de cada jugador, D6 por modelo fuera del tablero: 3+ entra por su borde
+    for(const m of S.models.filter(x=>x.side===sd&&x.reserve&&!x.alive&&!x.exited&&!isGimli(x))){const r=D6(S);S.emit({e:'toBattleRoll',id:m.id,dice:r,need:3},'15-p22');if(r<3)continue;
+      const pts=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9].map(f=>b.h*f);const pt=S.decide('reinfEntry',{model:m,S},pts);enterM(S,m,edge,pt);S.emit({e:'arrive',side:sd,id:m.id,edge},'15-p22');
+      if(isLeg(m)){const g=S.models.find(isGimli);if(g&&g.reserve&&!g.alive){g.alive=true;g.reserve=false;g.exited=false;g.wounds=g.P0.W;g.riding=true;g.inHowdah=true;g.cavRide=true;g.beastId=m.id;g.pos={x:m.pos.x,y:m.pos.y};m.passengers=[g]}}}}};
+
+// 6. Raise the Ladders [15-p26-27]
+const FTL=require('./fortress');
+const isUrukBers=m=>m.side==='evil'&&/Berserker/i.test(m.name||'');
+const isUrukWar=m=>m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name||'');
+PART.raiseLadders={good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Glóin','Aldor','Haleth, son of Háma','Haldir with heavy armour and Elf bow','24 Warriors of Rohan: 8 with shield, 8 with throwing spear, 8 with bow','12 Galadhrim Warriors: 4 with spear & shield, 4 with Elf bow, 4 with no additional equipment'],
+  evil:['4 Uruk-hai Captains with shield','32 Uruk-hai Warriors: 10 with shield, 10 with pike, 12 with crossbow','16 Uruk-hai Berserkers']};   // + 5 Escalas de asedio (se crean en la preparación)
+const RL_WALL=6;
+SC.raiseLadders={name:'Alzad las escalas',board:{w:48,h:48},turns:12,
+  evaluate(S,when){if(when!=='final')return null;const n=(S.ladders||[]).filter(l=>l.raised&&!l.destroyed).length;
+    return{winner:n<=2?'good':n>=4?'evil':'draw',why:n+' escalas apoyadas contra el muro'}}};
+HOOK.raiseLadders={
+  ladderRaiseRange:3,   // una escala movida a ≤3" del Muro del Abismo puede alzarse contra él
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};const b=board(S);
+    S.terrain=(S.terrain||[]).concat([{type:'obstacle',kind:'wall',scalable:false,h:4,a:{x:RL_WALL,y:0},b:{x:RL_WALL,y:b.h},elevated:true}]);   // la Muralla: altura = la de las escalas (4", asunción)
+    for(const m of S.models.filter(x=>x.side==='good'))m.onWall=true;
+    const crew=S.models.filter(isUrukWar).sort((a,b2)=>a.id-b2.id);S.ladders=[];
+    for(let k=0;k<5;k++){const c=crew.slice(k*4,k*4+4);const l=FTL.newLadder(S,{side:'evil',h:4,need:4,noDef:true,pos:{x:c[0].pos.x,y:c[0].pos.y}});FTL.carryTogether(S,l,c)}   // 5 escalas, cada una con 4 portadores (asunción: así empiezan)
+    S.objectives=[{x:RL_WALL+1.5,y:b.h/2,owner:null}]},
+  afterRaise(S,l,carriers){   // Berserkers: uno a ≤1" de la escala sube con ella [15-p26]
+    const cand=S.models.filter(m=>isUrukBers(m)&&m.alive&&!m.carrying&&!m.prone&&!m.riding&&carriers.concat([]).some(c=>G.dist(c.pos,m.pos)-c.r-m.r<=1+1e-9));if(!cand.length)return;
+    const bz=S.decide('ladderBerserker',{ladder:l,S},[null,...cand]);if(!bz)return;
+    const top=l.top;let spot=null;const ys=[0];for(let k=1;k<12;k++){ys.push(k*bz.r*2,-k*bz.r*2)}
+    for(const dy of ys){const p={x:top.x-bz.r-0.02,y:top.y+dy};if(p.y<bz.r||p.y>board(S).h-bz.r)continue;if(S.models.every(o=>o===bz||!o.alive||G.dist(o.pos,p)>=o.r+bz.r-1e-6)){spot=p;break}}
+    if(spot){bz.pos=spot;bz.onWall=true;S.emit({e:'berserkerRaised',id:bz.id,ladder:l.id,onWall:true},'15-p26')}
+    else{bz.pos={x:top.x,y:top.y};l.climbers.push(bz);bz.onLadder=l;bz.onWall=false;bz.elevatedDef=true;S.emit({e:'berserkerRaised',id:bz.id,ladder:l.id,onWall:false},'15-p26')}}};
 
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
@@ -125,6 +175,15 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>G.dist(p,cen)-m.r-1<=6+1e-6&&hobs.every(h=>G.dist(p,h.pos)-m.r-h.r>=3-1e-6)})},   // el Mal no se coloca pegado a los Hobbits (asunción: dejar hueco para que puedan gatear)   // la hoguera del centro: radio 1" (asunción)
       {side:'good',match:m=>A.has(m.id),zone:(S2,m)=>({test:p=>p.x+m.r>=W-6-1e-6})},
       {side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=6+1e-6})}]};
+  DEPLOY.wargAttack=(S,W,H)=>{const ham=()=>S.models.find(isHama);
+    const wg=S.models.filter(m=>m.side==='evil'&&m.cav&&/^Warg Riders?/i.test(m.name)),kindOf=m=>m.missile||(m.weapon&&m.weapon.shield?'Shield':'None');   // 2 Jinetes de Warg «a elección» del Mal
+    const chosen=[];for(let k=0;k<2;k++){const left=wg.filter(m=>!chosen.includes(m.id));if(!left.length)break;const kinds=[...new Set(left.map(kindOf))];const kd=kinds.length>1?S.decide('wargChoice',{S,n:k},kinds):kinds[0];chosen.push(left.find(m=>kindOf(m)===kd).id)}
+    return[{side:'good',match:isHama,zone:within({x:W/2,y:H/2},0.6)},
+      {side:'good',match:isGam,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})},
+      {side:'evil',match:m=>/^Orc Captain/i.test(m.name),zone:(S2,m)=>({test:p=>p.x+m.r<=W/2+1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})},
+      {side:'evil',match:m=>chosen.includes(m.id),zone:(S2,m)=>({test:p=>p.x+m.r<=W/2+1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})}]};
+  DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;
   const nearEdgeW=(d,m)=>p=>p.x-m.r<=d+1e-6, nearEdgeE=(d,m)=>p=>p.x+m.r>=W0-d-1e-6;
   let W0=48;
