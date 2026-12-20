@@ -33,6 +33,10 @@ const isGrish=m=>m.side==='evil'&&/^Grishn/i.test(m.name||'');
 
 const FK_S=24,FK_DOOR=[9,15],FK_STAIRS={x0:0,x1:3,y0:9,y1:15};   // tablero 2'x2'; puertas del torreón en el centro del borde oeste (6" de ancho, medido del mapa); escalera 3"x6" delante
 const fkRect=(p,R)=>Math.hypot(Math.max(R.x0-p.x,0,p.x-R.x1),Math.max(R.y0-p.y,0,p.y-R.y1));
+const HD=48,HD_WALL=24,HD_WALK=18,HD_CUL=[9,15],HD_GATE=[33,39],HD_CAUSE={x0:24,x1:36,y0:33,y1:39};   // Muralla en x=24 (y 0-24; pasarela de 6"); torreón = cuadrado 24"x24" del NO; culvert en el centro de la Muralla (6"); puertas en la cara este del torreón; calzada = tira de 12"x6" delante de las puertas (medidas del mapa, asunciones)
+const hdInHorn=m=>m.pos.x<=HD_WALL+1e-9&&m.pos.y>=24-1e-9;
+const hdOnCause=m=>m.pos.x>=HD_CAUSE.x0-1e-9&&m.pos.x<=HD_CAUSE.x1+1e-9&&m.pos.y>=HD_CAUSE.y0-1e-9&&m.pos.y<=HD_CAUSE.y1+1e-9;
+const HD_HEROES=/^(Aragorn|Legolas|Gimli|Theoden|Théoden|Gamling|Aldor|Haleth|Haldir)/i;
 module.exports=function install(SC,HOOK,H){
 const {byName,slain,side,board,exitModel,enter}=H;
 const D6=S=>S.rng.d6();
@@ -351,6 +355,70 @@ HOOK.ambushNight={
   exitEdges(S,m){return isHob(m)?['N']:[]},                                               // los Hobbits escapan por el borde norte
   afterMove(S,sd){if(sd!=='good')return;for(const m of S.models.filter(x=>isHob(x)&&x.alive&&x.bound)){const r=D6(S);S.emit({e:'cutBonds',id:m.id,dice:r,ok:r===6},'15-p19');if(r===6){m.bound=false;m.prone=false}}}};   // Sus ataduras se cortaron: un 6 al final de su movimiento
 
+// 12. The Battle of Helm's Deep [15-p43-46]
+PART.helmsDeep={good:['Théoden, King of Rohan with heavy armour and shield','Gamling, Captain of Rohan','25 Warriors of Rohan: 8 with shield, 8 with throwing spears and shield, 8 with bow, 1 with banner',
+    'Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Glóin','Haldir with heavy armour and Elf bow','Haleth, son of Háma','Aldor','25 Warriors of Rohan: 8 with shield, 8 with throwing spears and shield, 8 with bow, 1 with banner','25 Galadhrim Warriors: 8 with spear & shield, 8 with Elf bow, 8 with no additional equipment, 1 with banner',
+    'Eomer, Marshal of the Riddermark with horse','Erkenbrand, Captain of Rohan with horse','Gandalf the White with Shadowfax','24 Riders of Rohan: 8 with throwing spears, 16 with no additional equipment'],
+  evil:['5 Uruk-hai Captains with shield','85 Uruk-hai Warriors: 35 with shield, 35 with pike, 12 with crossbow, 3 with banner','16 Uruk-hai Berserkers','Isengard Assault Ballista',
+    '10 Uruk-hai Warriors','5 Uruk-hai Berserkers','3 Uruk-hai Warriors']};   // + 5 Equipos de Demolición (2 Guerreros + 1 Berserker + Carga: los 10 Guerreros y 5 Berserkers finales), la tripulación de la Ballista (3 Guerreros finales) y 10 Escalas (se crean en la preparación)
+const hdAside=S=>S.hdAside||(S.hdAside=[]);
+const hdHeroes=S=>S.models.filter(m=>m.side==='good'&&m.hero&&!m.isMount&&HD_HEROES.test(m.name||'')&&!/Eomer|Erkenbrand|Gandalf/i.test(m.name||''));
+const hdTheo=S=>S.models.find(m=>m.side==='good'&&/^Theoden/i.test(m.name||'')&&!m.isMount);
+function hdScore(S){const th=hdTheo(S),hs=hdHeroes(S),dead=hs.filter(m=>!m.alive).length,alive=hs.length-dead;
+  const live=S.models.filter(m=>m.alive&&m.pos&&!m.isMount&&!m.inert);const hg=live.filter(m=>hdInHorn(m)),cg=live.filter(m=>hdOnCause(m));
+  const cnt=(a,sd)=>a.filter(m=>m.side===sd).length;
+  const o={theoden:th&&th.alive?'good':'evil',wall:S.hdWallDown?'evil':'good',
+    hornburg:cnt(hg,'good')>cnt(hg,'evil')?'good':cnt(hg,'good')<cnt(hg,'evil')?'evil':null,
+    heroes:alive>dead?'good':dead>alive?'evil':null,
+    causeway:cnt(cg,'good')>cnt(cg,'evil')?'good':cnt(cg,'good')<cnt(cg,'evil')?'evil':null};
+  let g=0,e=0;for(const k of Object.keys(o)){if(o[k]==='good')g++;else if(o[k]==='evil')e++}return{o,good:g,evil:e}}
+SC.helmsDeep={name:'La Batalla de Helm\'s Deep',board:{w:HD,h:HD},turns:20,   // el libro deja la duración a los jugadores: 20 turnos (asunción); gana quien tenga más objetivos
+  evaluate(S,when){if(when!=='final')return null;const v=hdScore(S);return{winner:v.good>v.evil?'good':v.evil>v.good?'evil':'draw',why:'objetivos '+v.good+'-'+v.evil,vp:{good:v.good,evil:v.evil}}},score:hdScore};
+const hdWallFeat=(a,b,extra)=>Object.assign({type:'obstacle',kind:'wall',scalable:false,h:4,a:{x:HD_WALL,y:a},b:{x:HD_WALL,y:b},elevated:true},extra||{});
+function hdBlow(S,c){S.hdWallDown=true;S.terrain=(S.terrain||[]).filter(f=>!f.culvert);S.emit({e:'wallBreach',id:c.id},'15-p44');
+  const g=require('./game'),TRm=require('./terrain');
+  for(const m of S.models.filter(x=>x.alive&&x.pos&&x.onWall&&x.pos.y>=HD_CUL[0]-1e-9&&x.pos.y<=HD_CUL[1]+1e-9)){   // «cualquier modelo sobre esa parte»: impacto de F9 y luego daño por caída
+    S.emit({e:'wallHit',id:m.id},'15-p44');if(g.rollToWound(S,9,m.P.D,{victim:m}))g.inflictWound(S,m,'muralla',null);
+    if(m.alive){m.onWall=false;TRm.fallDamage(S,m,4,g.fallHit)}}}
+HOOK.helmsDeep={
+  ladderRaiseRange:3,   // una escala a ≤3" de la Muralla puede alzarse [15-p44]
+  detonationBonus(){return 0},
+  onDetonate(S,c){if(!S.hdWallDown&&G.dist(c.pos,{x:HD_WALL,y:(HD_CUL[0]+HD_CUL[1])/2})-c.r<=3+1e-9)hdBlow(S,c)},   // Bomba de asedio detonada a ≤3" del culvert: la sección se retira
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.hdAside=[];S.hdWallDown=false;S.chargeObjs=[];
+    const FT=require('./fortress');S.terrain=(S.terrain||[]).concat([hdWallFeat(0,HD_CUL[0]),hdWallFeat(HD_CUL[0],HD_CUL[1],{culvert:true}),hdWallFeat(HD_CUL[1],24),
+      {type:'obstacle',kind:'keep',scalable:false,h:5,a:{x:HD_WALL,y:24},b:{x:HD_WALL,y:HD_GATE[0]}},{type:'obstacle',kind:'keep',scalable:false,h:5,a:{x:HD_WALL,y:HD_GATE[1]},b:{x:HD_WALL,y:HD}}]);
+    S.hdGate=FT.addGate(S,{a:{x:HD_WALL,y:HD_GATE[0]},b:{x:HD_WALL,y:HD_GATE[1]},D:8,W:1,owner:'good'});   // Puertas del Hornburg (D8/W1 como en «La Calzada»; asunción: el libro no da perfil)
+    S.siegeLadders=[];
+    for(const m of S.models.filter(x=>x.side==='good'&&x.deployed!==true)){m.alive=false;m.reserve=true;m.deployed=false;hdAside(S).push(m)}   // la Fuerza de Socorro espera aparte
+    for(const m of S.models.filter(x=>x.alive&&x.pos&&x.pos.x>=HD_WALK&&x.pos.x<=HD_WALL&&x.pos.y<24))m.onWall=true;
+    const wars=S.models.filter(m=>m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name)).sort((a,b)=>a.id-b.id),bers=S.models.filter(m=>m.side==='evil'&&/Berserker/i.test(m.name)).sort((a,b)=>a.id-b.id);
+    const SGm=require('./game').SGT(),FTL=require('./fortress');
+    for(let k=0;k<5;k++){const w1=wars[85+2*k],w2=wars[86+2*k],bz=bers[16+k];w1.team=w2.team=bz.team=k;bz.brand=true;
+      const c=SGm.mkCharge(S,1000+k,'evil',w1.army||null,{x:w1.pos.x,y:w1.pos.y},1);c.deployed=true;
+      let best=null;for(let rad=w1.r+c.r+0.02;rad<14&&!best;rad+=0.25)for(let i=0;i<72&&!best;i++){const an=i*Math.PI/36,p={x:w1.pos.x+Math.cos(an)*rad,y:w1.pos.y+Math.sin(an)*rad};   // la Carga junto a su Equipo: el hueco libre más cercano a ≤12" del borde este
+        if(p.x-c.r>=36-1e-6&&p.x+c.r<=HD&&p.y>=c.r&&p.y<=HD-c.r&&S.models.every(n=>!n.alive||n===c||G.dist(n.pos,p)>=n.r+c.r-1e-6)){best=p}}
+      c.pos=best||{x:w1.pos.x,y:w1.pos.y};S.chargeObjs.push({id:'chargeobj'+k,heavy:true,charge:true,need:2,def:7,wounds:3,pos:{x:c.pos.x,y:c.pos.y},holder:null,carriers:[],model:c,side:'evil'})}
+    const bal=S.models.find(m=>m.side==='evil'&&/Assault Ballista/i.test(m.name));
+    if(bal){bal.engine=true;bal.r=1.5;bal.P.D=10;bal.siege={large:true,str:9,range:48,hp:4,volley:false,family:'i'};
+      const crew=wars.slice(95,98);for(const c of crew){c.siegeOf=bal.id;c.crewFamily='i';c.pts=0}}
+    S.ladders=[];const carr=wars.slice(0,40);
+    for(let k=0;k<10;k++){const c=carr.slice(k*4,k*4+4);const l=FTL.newLadder(S,{side:'evil',h:4,need:4,noDef:true,pos:{x:c[0].pos.x,y:c[0].pos.y}});FTL.carryTogether(S,l,c)}},   // 10 Escalas (4 portadores cada una: asunción)
+  afterRaise(S,l,carriers){},
+  afterMove(S,sd){const g=require('./game');
+    for(const m of S.models)if(m.alive&&m.pos&&!m.onLadder)m.onWall=m.pos.x>=HD_WALK-1e-9&&m.pos.x<HD_WALL+1e-9&&m.pos.y<24;
+    if(sd==='good'&&S.turn===10&&hdAside(S).length){const xs=[];for(let k=0;k<22;k++)xs.push(26+k*2.2);   // Look to my Coming: fin de la Fase de Movimiento del Bien del turno 10 [15-p44]
+      const rel=hdAside(S).slice();hdAside(S).length=0;
+      for(const m of rel){m.wounds=m.P0.W;m.prone=false;m.fled=false;m.exited=false;m.reserve=false;m.deployed=true;m.charged=false;m.alive=true;
+        let x=xs.find(x=>S.models.every(o=>o===m||!o.alive||!o.pos||Math.hypot(o.pos.x-x,o.pos.y-m.r)>=o.r+m.r-1e-6));if(x==null)x=xs[0];
+        S.emit({e:'arrive',side:'good',id:m.id,why:'Look to my Coming'},'15-p44');
+        H.enter(S,m,'S',x);m.noCharge=false}}},   // pueden Cargar el turno que llegan
+  moveStart(S,sd){if(sd!=='good'||S.turn<8)return;   // Ride Out: desde el turno 8, cada Héroe Bueno a ≤6" de las puertas que pudiera montar un caballo puede montarlo [15-p44]
+    const A=require('./armies');
+    for(const m of S.models.filter(x=>x.alive&&x.side==='good'&&x.hero&&!x.isMount&&!x.cav&&x.pos&&G.dist(x.pos,{x:HD_WALL,y:(HD_GATE[0]+HD_GATE[1])/2})-x.r<=6+1e-9)){
+      const prof=(()=>{for(const n of [m.name,m.name.replace(/^Theoden/,'Théoden')]){try{const e=A.find(n);if(e)return{n,e}}catch(e){}}return null})();
+      if(!prof||!(prof.e.options||[]).some(o=>/^Horse$/i.test(o.name)))continue;   // solo quien «pudiera ir montado» (Gimli, Haldir, Haleth y Aldor no)
+      if(S.decide('rideOutMount',{S,model:m},[false,true])){A.applyOptions(m,prof.n,['Horse']);S.emit({e:'mountUp',id:m.id},'15-p44')}}}};
+
 return PART};
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
 
@@ -376,6 +444,13 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     return[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&p.y-m.r>=12-1e-6&&p.y+m.r<=36+1e-6})},   // recuadro del mapa: a ≤12" del centro de la Muralla
       {side:'evil',match:m=>team.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})},   // Equipos de Demolición: a ≤12" del borde este
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>1+1e-6)})}]};   // sobre la Muralla y a más de 1" de todo enemigo
+  DEPLOY.helmsDeep=(S,W,H)=>{for(const m of S.models)if(m.side==='evil'&&/Assault Ballista/i.test(m.name))m.r=1.5;   // peana grande de la Ballista (antes del despliegue)
+    const gd=S.models.filter(m=>m.side==='good'&&!m.isMount).sort((a,b)=>a.id-b.id);
+    const horn=new Set(gd.filter(m=>/^Theoden|^Gamling/i.test(m.name)).map(m=>m.id)),wr=gd.filter(m=>/^Warriors? of Rohan/i.test(m.name));wr.slice(0,25).forEach(m=>horn.add(m.id));
+    const wall=new Set(gd.filter(m=>!horn.has(m.id)&&!/Eomer|Erkenbrand|Gandalf|Rider of Rohan/i.test(m.name)).map(m=>m.id));
+    return[{side:'good',match:m=>wall.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=HD_WALK-1e-6&&p.x+m.r<=HD_WALL+1e-6&&p.y-m.r>=0&&p.y+m.r<=24+1e-6})},   // sobre la Muralla (pasarela de 6")
+      {side:'good',match:m=>horn.has(m.id),zone:(S2,m)=>({test:p=>p.x+m.r<=HD_WALL+1e-6&&p.y-m.r>=24-1e-6})},   // dentro del Hornburg
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})}]};   // a ≤12" del borde este
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)

@@ -1453,6 +1453,73 @@ function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
   { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
 }
+function batch15o(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='helmsDeep';let S_;
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'&&!m.isMount),ev=S.models.filter(m=>m.side==='evil');const th=gd.find(m=>/^Theoden/.test(m.name));
+  const sc=X.SC[id];const sco=()=>sc.score(S);
+  chk(sc.board.w===48&&sc.board.h===48,'RULE-HD-0','tablero 4\'x4\' [15-p43]');
+  chk(gd.length===110&&gd.filter(m=>m.hero).length===11&&gd.filter(m=>/^Warriors? of Rohan/.test(m.name)).length===50&&gd.filter(m=>/Galadhrim/.test(m.name)).length===25&&gd.filter(m=>/^Rider of Rohan/.test(m.name)).length===24,'PART-HD-1','Bien: 11 Héroes, 50 Guerreros de Rohan, 25 Galadhrim, 24 Jinetes [15-p45]');
+  chk(ev.filter(m=>!m.inert).length===125&&ev.filter(m=>/Captain/.test(m.name)).length===5&&ev.filter(m=>/Berserker/.test(m.name)).length===21&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===98&&ev.filter(m=>/Assault Ballista/.test(m.name)).length===1,'PART-HD-2','Mal: 5 Capitanes, 98 Guerreros (85+10 de Demolición+3 de la Ballista), 21 Berserkers (16+5), Ballista, 5 Cargas [15-p45]');
+  chk(S.ladders.length===10&&S.ladders.every(l=>l.carriers.length===4&&l.need===4&&l.noDef),'RULE-HD-1','10 Escalas de asedio, Objetos Pesados de 4 portadores y sin Defensa [15-p44]');
+  chk(S.chargeObjs.length===5,'RULE-HD-2','5 Equipos de Demolición con su Carga');
+  chk(S.__miss.length===0,'RULE-HD-3','todos desplegados');
+  const aside=S.hdAside||[];chk(aside.length===27&&aside.every(m=>m.side==='good'&&!m.alive&&m.reserve)&&aside.some(m=>/^Gandalf/.test(m.name))&&aside.some(m=>/^Eomer/.test(m.name))&&aside.some(m=>/^Erkenbrand/.test(m.name)),'RULE-HD-4','la Fuerza de Socorro (Éomer, Erkenbrand, Gandalf y 24 Jinetes) se guarda aparte [15-p44]');
+  const live=gd.filter(m=>m.alive);const horn=live.filter(m=>m.pos.x<=24+1e-6&&m.pos.y>=24-1e-6),wall=live.filter(m=>m.onWall);
+  chk(horn.length===27&&horn.some(m=>m===th)&&horn.some(m=>/^Gamling/.test(m.name))&&wall.length===56&&wall.every(m=>m.pos.x>=18-1e-6&&m.pos.x<=24+1e-6&&m.pos.y<=24+1e-6),'RULE-HD-5','Defensores del Hornburg (27) dentro del torreón; Defensores de la Muralla (56) sobre la Muralla [15-p43]');
+  chk(ev.every(m=>m.pos.x-m.r>=36-1e-6),'RULE-HD-6','el Mal a ≤12" del borde este [15-p43]');
+  chk(S.models.every(m=>S.models.every(o=>o===m||!m.alive||!o.alive||G.dist(o.pos,m.pos)>=o.r+m.r-1e-6)),'RULE-HD-6b','sin solapes');
+  { const f=S.terrain.filter(t=>t.culvert);chk(f.length===1&&f[0].a.y===9&&f[0].b.y===15,'RULE-HD-7','sección extraíble de ~6" en el centro de la Muralla [15-p43]');
+    const gt=S.terrain.find(t=>t.gate);chk(gt&&gt.gate.owner==='good'&&gt.gate.W===1&&gt.gate.D===8,'RULE-HD-7b','puertas del Hornburg') }
+  { chk(JSON.stringify(sco().o)===JSON.stringify({theoden:'good',wall:'good',hornburg:'good',heroes:'good',causeway:null})&&sco().good===4&&sco().evil===0,'RULE-HD-8','estado inicial: Théoden vivo, Muralla íntegra, Hornburg y Héroes del Bien, Calzada vacía (nadie) [15-p43]');
+    th.alive=false;chk(sco().o.theoden==='evil','RULE-HD-8b','Théoden abatido: objetivo del Mal');th.alive=true;
+    S.hdWallDown=true;chk(sco().o.wall==='evil','RULE-HD-8c','Muralla destruida: objetivo del Mal');S.hdWallDown=false;
+    const hs=gd.filter(m=>m.hero&&/^(Aragorn|Legolas|Gimli|Theoden|Gamling|Aldor|Haleth|Haldir)/.test(m.name));chk(hs.length===8,'RULE-HD-9','los 8 Héroes de Helm\'s Deep');
+    for(const m of hs.slice(0,4)){m.alive=false}chk(sco().o.heroes===null,'RULE-HD-9b','4 vivos y 4 abatidos: nadie');hs[4].alive=false;chk(sco().o.heroes==='evil','RULE-HD-9c','más abatidos que vivos: el Mal');for(const m of hs)m.alive=true;
+    chk(sco().o.heroes==='good','RULE-HD-9d','más vivos que abatidos: el Bien');
+    const w=ev.find(m=>/^Uruk-hai Warriors?/.test(m.name));const o0=w.pos;w.pos={x:30,y:36};chk(sco().o.causeway==='evil'&&sco().good===4&&sco().evil===1,'RULE-HD-10','Calzada: más modelos sobre ella [15-p43]');
+    const g1=gd.find(m=>/^Warriors? of Rohan/.test(m.name)&&m.alive);const gp=g1.pos;g1.pos={x:28,y:36};chk(sco().o.causeway===null,'RULE-HD-10b','empate en la Calzada: nadie');g1.pos={x:28.2,y:36};const w2=ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name))[1];const p2=w2.pos;chk(sco().o.causeway===null,'RULE-HD-10c','1 y 1');g1.pos=gp;w.pos=o0;
+    const hw=ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).slice(0,30);const sv=hw.map(m=>m.pos);hw.forEach((m,i)=>{m.pos={x:5+i*0.2,y:30+i*0.1}});chk(sco().o.hornburg==='evil'||sco().o.hornburg===null,'RULE-HD-11','Hornburg: gana quien tenga más modelos dentro');hw.forEach((m,i)=>{m.pos=sv[i]});
+    chk(sc.evaluate(S,'turnEnd')===null&&sc.evaluate(S,'final').winner==='good','RULE-HD-12','solo se decide al final: más objetivos [15-p43]') }
+  { // el culvert: bomba a ≤3" retira la sección; sobre ella F9 + caída
+    const T=mk();S_=T;const h=T.scenarioHooks;const c=T.chargeObjs[0].model;c.pos={x:30,y:12};h.onDetonate(T,c);chk(!T.hdWallDown,'RULE-HD-13','a más de 3" del culvert no pasa nada');
+    c.pos={x:24+3+c.r+0.01,y:12};h.onDetonate(T,c);chk(!T.hdWallDown,'RULE-HD-13b','a 3" y un poco más no');
+    const v=T.models.find(m=>m.side==='good'&&m.alive&&m.onWall&&m.pos.y>9&&m.pos.y<15);const v0=v&&v.wounds;c.pos={x:24+3+c.r-0.01,y:12};h.onDetonate(T,c);
+    chk(T.hdWallDown===true&&!T.terrain.some(t=>t.culvert),'RULE-HD-14','bomba a ≤3" del culvert: la sección de la Muralla se retira [15-p44]');
+    chk(!v||!v.onWall,'RULE-HD-14b','los modelos sobre esa parte caen');
+    const U=mk();S_=U;const cu=U.chargeObjs[0].model;cu.pos={x:27,y:21};U.scenarioHooks.onDetonate(U,cu);chk(!U.hdWallDown,'RULE-HD-14c','a 9" del centro del culvert (y=21) no retira la sección') }
+  { // sondas de límites
+    const spec=DP.DEPLOY[id](S,48,48),zw=spec.find(z=>z.side==='good'&&z.match(gd.find(m=>/^Aragorn/.test(m.name)))).zone(S,gd.find(m=>/^Aragorn/.test(m.name))),r=0.49;
+    chk(zw.test({x:18+r+0.01,y:10})&&!zw.test({x:17.4,y:10})&&!zw.test({x:24,y:10})&&!zw.test({x:20,y:24.2})&&!zw.test({x:20,y:r-0.2}),'RULE-HD-20','zona de la Muralla: pasarela de 6" (x 18-24) y y 0-24');
+    const gt=S.terrain.find(t=>t.gate);chk(gt.a.y===33&&gt.b.y===39&&gt.a.x===24,'RULE-HD-20b','puertas de 6" en la cara este del torreón (y 33-39)');
+    const T=mk();S_=T;const a=T.models.find(m=>!m.isMount&&/^Aragorn/.test(m.name));a.pos={x:20,y:23.7};T.scenarioHooks.afterMove(T,'good');const o1=a.onWall;a.pos={x:20,y:24.6};T.scenarioHooks.afterMove(T,'good');const o2=a.onWall;a.pos={x:17.5,y:10};T.scenarioHooks.afterMove(T,'good');const o3=a.onWall;
+    chk(o1===true&&o2===false&&o3===false,'RULE-HD-20c','estar sobre la Muralla = pasarela x 18-24, y<24');
+    const w=T.models.filter(m=>m.side==='evil'&&/^Uruk-hai Warriors?/.test(m.name)).slice(0,28),gi=T.models.filter(m=>m.side==='good'&&m.alive&&m.pos.x<=24&&m.pos.y>=24);
+    const sv=w.map(m=>m.pos);w.slice(0,27).forEach((m,i)=>{m.pos={x:1+(i%9)*2,y:25+Math.floor(i/9)*2}});const T0=gi.length;
+    chk(T0===27&&X.SC[id].score(T).o.hornburg===null,'RULE-HD-11b','27 contra 27 dentro del Hornburg: nadie reclama el objetivo');
+    w[27].pos={x:19,y:45};chk(X.SC[id].score(T).o.hornburg==='evil','RULE-HD-11c','28 contra 27: el Mal');
+    const p0=w[27].pos;w[27].pos={x:30,y:38.5};w[26].pos={x:30,y:39.4};chk(X.SC[id].score(T).o.causeway==='evil','RULE-HD-10d','Calzada y 33-39');w[27].pos={x:30,y:39.4};chk(X.SC[id].score(T).o.causeway===null,'RULE-HD-10e','fuera de la Calzada (y>39)');w[27].pos={x:23.5,y:36};chk(X.SC[id].score(T).o.causeway===null,'RULE-HD-10f','la Calzada empieza en x=24');w[27].pos={x:36.5,y:36};chk(X.SC[id].score(T).o.causeway===null,'RULE-HD-10g','…y acaba en x=36');
+    const U=mk();S_=U;const g=require('../engine/game'),TRm=require('../engine/terrain');const oR=g.rollToWound,oF=TRm.fallDamage;let strs=[],falls=[];g.rollToWound=(Sx,str,...r)=>{strs.push(str);return false};TRm.fallDamage=(Sx,m,d,...r)=>{falls.push(d)};
+    const vv=U.models.find(m=>m.side==='good'&&m.alive&&m.onWall);vv.pos={x:21,y:12};vv.onWall=true;const cu=U.chargeObjs[0].model;cu.pos={x:25,y:12};try{U.scenarioHooks.onDetonate(U,cu)}finally{g.rollToWound=oR;TRm.fallDamage=oF}
+    chk(strs.length>=1&&strs.every(x=>x===9)&&falls.length>=1&&falls.every(d=>d===4),'RULE-HD-14d','sobre la sección retirada: impacto de F9 y luego daño por caída (4") [15-p44]') }
+  { // Ride Out
+    const asked=[];const dec=(v)=>(q,c,o)=>q==='rideOutMount'?(asked.push(c.model.name),v):(q==='selectMovingModel'?null:o[0]);
+    const T=mk(3,dec(true));S_=T;const f=n=>T.models.find(m=>!m.isMount&&n.test(m.name));const ar=f(/^Aragorn/),gi=f(/^Gimli/),tt=f(/^Theoden/),ga=f(/^Gamling/),hl=f(/^Haleth/),ld=f(/^Legolas/);
+    ar.pos={x:22,y:36};gi.pos={x:22,y:34};tt.pos={x:30-tt.r+0.01,y:36};ga.pos={x:10,y:36};hl.pos={x:23,y:37};ld.pos={x:30+ld.r+0.5,y:36};
+    T.turn=7;T.scenarioHooks.moveStart(T,'good');chk(!ar.cav&&!tt.cav,'RULE-HD-18','antes del turno 8 no se puede montar [15-p44]');
+    T.turn=8;T.scenarioHooks.moveStart(T,'evil');chk(!ar.cav,'RULE-HD-18b','solo en el Movimiento del Bien');
+    T.scenarioHooks.moveStart(T,'good');chk(ar.cav&&ar.mount&&ar.P.Mv===10,'RULE-HD-19','turno 8: Aragorn a ≤6" de las puertas monta un caballo (Mv 10) [15-p44]');
+    chk(tt.cav&&!ga.cav&&!ld.cav,'RULE-HD-19b','Théoden (a 6") monta; Gamling (lejos) y Legolas (a más de 6") no');
+    chk(!gi.cav&&!hl.cav&&asked.length>0&&!asked.some(n=>/Gimli|Haleth/.test(n)),'RULE-HD-19c','Gimli y Haleth no pueden ir a caballo: ni siquiera se les pregunta');
+    chk(T.scenarioHooks.ladderRaiseRange===3,'RULE-HD-1b','una Escala movida a ≤3" de la Muralla puede alzarse [15-p44]');
+    const U=mk(3,dec(false));S_=U;const au=U.models.find(m=>!m.isMount&&/^Aragorn/.test(m.name));au.pos={x:22,y:36};U.turn=9;U.scenarioHooks.moveStart(U,'good');chk(!au.cav,'RULE-HD-19d','es opcional: el Bien decide');
+    const V=mk(3,dec(true));S_=V;const av=V.models.find(m=>!m.isMount&&/^Aragorn/.test(m.name));av.pos={x:22,y:36};V.turn=12;V.scenarioHooks.moveStart(V,'good');chk(av.cav,'RULE-HD-19e','«y cualquier turno posterior»') }
+  { // Look to my Coming: fin del Movimiento del Bien del turno 10
+    const T=mk();S_=T;T.turn=9;T.scenarioHooks.afterMove(T,'good');chk(T.hdAside.length===27,'RULE-HD-15','antes del turno 10 no llega');
+    T.turn=10;T.scenarioHooks.afterMove(T,'evil');chk(T.hdAside.length===27,'RULE-HD-15b','solo al final del Movimiento del Bien');
+    T.scenarioHooks.afterMove(T,'good');const rel=T.models.filter(m=>m.side==='good'&&/^(Eomer|Erkenbrand|Gandalf|Rider of Rohan)/.test(m.name)&&!m.isMount);
+    chk(T.hdAside.length===0&&rel.every(m=>m.alive&&m.pos.x>=24-1e-6&&m.pos.y<=40),'RULE-HD-16','la Fuerza de Socorro entra por el borde sur, mitad este [15-p44]');
+    chk(rel.every(m=>m.noCharge===false),'RULE-HD-17','pueden Cargar el turno que llegan [15-p44]') }
+}
 function batch15n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='eomersReturn';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const eo=gd.find(m=>/^Eomer/.test(m.name)),ga=gd.find(m=>/^Gandalf/.test(m.name)),er=gd.find(m=>/^Erkenbrand/.test(m.name)),rid=gd.find(m=>/^Rider of Rohan/.test(m.name));
@@ -1742,6 +1809,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15k"))batch15k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15l"))batch15l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15m"))batch15m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15n"))batch15n();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15o"))batch15o();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
