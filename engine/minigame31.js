@@ -7,8 +7,8 @@ const GRID={1:[0,0],2:[0,1],3:[0,2],4:[0,3],5:[1,0],6:[1,1],7:[1,2],8:[1,3],9:[2
 const adj=(a,b)=>{const p=GRID[a],q=GRID[b];return a!==b&&Math.abs(p[0]-q[0])<=1&&Math.abs(p[1]-q[1])<=1};
 const neighbours=c=>Object.keys(GRID).map(Number).filter(k=>adj(c,k));
 const NAME={1:'A',11:'J',12:'Q',13:'K'};const nm=v=>NAME[v]||String(v);
-function create(rng){const d6=()=>rng.d6();const clubs=[1,2,3,4,5,6,7,8,9,10,11,12,13];for(let i=clubs.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[clubs[i],clubs[j]]=[clubs[j],clubs[i]]}
-  return{rng,d6,pos:{G:1,W:13,P:null},power:{G:20,W:20},hand:{G:[1,2,3,4,5,6,7,8,9,10,11,12,13],W:[1,2,3,4,5,6,7,8,9,10,11,12,13]},clubs,turn:0,pippinSlain:false,winner:null,log:[],trig:{gw:false,all:false},immune:false,decide:(k,o)=>o[0]}}
+function create(rng,opts){opts=opts||{};const d6=()=>rng.d6();const clubs=[1,2,3,4,5,6,7,8,9,10,11,12,13];for(let i=clubs.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[clubs[i],clubs[j]]=[clubs[j],clubs[i]]}
+  return{rng,d6,pos:{G:1,W:13,P:null},power:{G:opts.gandalfPower||20,W:20},hand:{G:[1,2,3,4,5,6,7,8,9,10,11,12,13],W:[1,2,3,4,5,6,7,8,9,10,11,12,13]},clubs,turn:0,pippinSlain:false,winner:null,log:[],trig:{gw:false,all:false},immune:false,decide:(k,o)=>o[0]}}
 const lose=(S,who,n)=>{S.power[who]=Math.max(0,S.power[who]-n);if(S.power[who]===0&&!S.winner)S.winner=who==='G'?'evil':'good'};
 const other=w=>w==='G'?'W':'G';
 function extra(S){const{G,W,P}=S.pos;const gw=G===W&&P!==G;const all=G===W&&P===G;
@@ -42,7 +42,7 @@ function playTurn(S,cG,cW){if(S.winner)return S.winner;S.turn++;S.immune=false;
   if(S.winner)return S.winner;
   if(!S.pippinSlain&&S.pos.P!=null&&S.pos.P===S.pos.W&&S.pos.G!==S.pos.W){S.pippinSlain=true;S.pos.P=null;S.log.push({e:'pippinSlain'});extra(S)}   // al final del turno
   S.immune=false;return S.winner}
-function play(seed,pol){const rng=require('./rng').makeRng(seed);const S=create(rng);pol=pol||{};
+function play(seed,pol,opts){const rng=require('./rng').makeRng(seed);const S=create(rng,opts);pol=pol||{};
   for(let t=0;t<40&&!S.winner;t++){const cG=S.hand.G.length?(pol.G?pol.G(S):S.hand.G[Math.floor(rng()*S.hand.G.length)]):null,cW=S.hand.W.length?(pol.W?pol.W(S):S.hand.W[Math.floor(rng()*S.hand.W.length)]):null;if(cG==null&&cW==null)break;playTurn(S,cG,cW)}
   return S}
 module.exports={GRID,adj,neighbours,create,playTurn,play,effect,extra,nm};

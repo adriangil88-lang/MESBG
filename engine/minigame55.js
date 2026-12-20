@@ -12,7 +12,7 @@ const inLevel=(p,lv)=>{const r=rho(p),[lo,hi]=bandOf(lv);return r<=hi+1e-9&&(lv=
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const PROF={legolas:{ap:6,shoot:3,C:2,W:3,bow:3,melee:4},bow:{ap:1,shoot:4,C:1,W:1,bow:5,melee:6},spear:{ap:1,shoot:null,C:1,W:1,bow:null,melee:5},chief:{ap:3,shoot:null,C:2,W:2,bow:null,melee:5}};
 function mk(id,type,side,x,y,lvl){const P=PROF[type];return{id,type,side,x,y,lvl,ap:0,W:P.W,alive:true}}
-function create(rng){const S={rng,d6:()=>rng.d6(),turn:0,winner:null,log:[],models:[]};
+function create(rng,opts){opts=opts||{};const S={rng,d6:()=>rng.d6(),turn:0,winner:null,log:[],models:[],legolasAP:opts.legolasAP||0};
   S.models.push(mk('L','legolas','good',A.x,A.y,1),mk('C','chief','evil',B.x,B.y,3));
   const bows=[0,1,2,3,4,5].map(i=>{const a=Math.PI/2+ (i+0.5)*Math.PI/3;return[B.x+0.45*AX*Math.cos(a),B.y+0.45*AY*Math.sin(a)]});
   const spears=[0,1,2,3,4,5].map(i=>{const a=Math.PI/2+Math.PI/6+i*Math.PI/3;return[B.x+0.8*AX*Math.cos(a),B.y+0.8*AY*Math.sin(a)]});
@@ -45,7 +45,7 @@ function apply(S,m,a){m.ap--;
   else if(a.k==='fight'){const P=PROF[m.type];const rr=m.type==='spear'?'1':m.type==='chief'?'all':null;for(let i=0;i<P.C&&a.t.alive;i++)if(woundRoll(S,m,P.melee,rr))suffer(S,a.t,m)}
   if(!S.models[0].alive)S.winner='evil';else if(!live(S).some(x=>x.side==='evil')&&S.models[0].lvl===1&&dist(S.models[0],X)<=1+1e-9)S.winner='good'}
 // un turno: se reparten los AP; alterna empezando por el Bien; cada activación gasta ≥1 AP
-function playTurn(S){if(S.winner)return S.winner;S.turn++;for(const m of live(S))m.ap=PROF[m.type].ap;
+function playTurn(S){if(S.winner)return S.winner;S.turn++;for(const m of live(S))m.ap=(m.type==='legolas'&&S.legolasAP)?S.legolasAP:PROF[m.type].ap;   // campaña [14-p72]: 7 PA en lugar de 6
   let side='good';
   while(!S.winner){const can=s=>live(S).filter(m=>m.side===s&&m.ap>=1&&actions(S,m).length);if(!can('good').length&&!can('evil').length)break;
     if(!can(side).length){side=side==='good'?'evil':'good'}

@@ -155,15 +155,18 @@ function install(H){
     if(S.scenarioHooks&&S.scenarioHooks.castCheck&&S.scenarioHooks.castCheck(S,m)){const r=S.rng.d6();S.emit({e:'staffRoll',id:m.id,dice:r},'doc10-p156');if(r<=2)return true}   // Radagast's Staff: con 1-2 el Poder no se lanza y la Voluntad se pierde
     const necroFree=spend>=1&&/^The Necromancer of Dol Guldur/i.test(m.name||'')&&require('./armybonus').has(S,m,'necroFreeWill')?1:0;   // «His Spirit has lost none of its potency» [doc10-p108]: +1 punto de Voluntad gratis en la tirada
     const dice=[];let best=0;for(let i=0;i<spend+necroFree;i++){const r=S.rng.d6();dice.push(r);best=Math.max(best,r)}
-    if(best<pw.cast&&m.sr&&m.sr['Lord of the Istari']&&dice.length&&S.decide('istariReroll',{model:m,pw,S},[true,false])){   // Señor de los Istari [doc10-p85]: repite un dado al Lanzar
+    const cb=((S.scenarioHooks&&S.scenarioHooks.castBonus?S.scenarioHooks.castBonus(S,m):0)|0);   // campaña [14-p69-72]: +1 a la tirada de Lanzamiento
+    if(best+cb<pw.cast&&m.sr&&m.sr['Lord of the Istari']&&dice.length&&S.decide('istariReroll',{model:m,pw,S},[true,false])){   // Señor de los Istari [doc10-p85]: repite un dado al Lanzar
       let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'istariReroll',id:m.id,dice:dice.slice()},'doc10-p85')}
     if(free){dice.push(6);best=6;S.emit({e:'circlet',id:m.id,power:pw.name},'doc10-p72')}   // Circlet of Kings: se lanza automáticamente contando como 6
-    if(best<pw.cast&&m.sr&&m.sr['Crown of Morgul']&&dice.length&&S.decide('crownReroll',{model:m,pw,S},[true,false])){let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'crownReroll',id:m.id,dice:dice.slice()},'02-p114')}   // Corona de Morgul: repite un dado de Lanzar
-    let ok=best>=pw.cast;
+    if(best+cb<pw.cast&&m.sr&&m.sr['Crown of Morgul']&&dice.length&&S.decide('crownReroll',{model:m,pw,S},[true,false])){let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'crownReroll',id:m.id,dice:dice.slice()},'02-p114')}   // Corona de Morgul: repite un dado de Lanzar
+    if(best+cb<pw.cast&&dice.length&&S.scenarioHooks&&S.scenarioHooks.castRr&&S.scenarioHooks.castRr(S,m)&&S.decide('campCastRr',{model:m,pw,S},[true,false])){   // campaña [14-p71]: repite UN D6 al fallar el Lanzamiento
+      let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'campCastRr',id:m.id,dice:dice.slice()},'14-p71')}
+    let ok=best+cb>=pw.cast;
     // Assault on Lothlorien — Dark Magics: repetir cualquier número de D6 de la tirada de Lanzamiento (decide el jugador) [16-p98]
     if(!ok&&require('./armybonus').legionCastReroll(S,m)&&S.decide('darkMagics',{model:m,pw,dice:dice.slice(),S},[false,true])){
-      for(let i=0;i<dice.length;i++)if(dice[i]<pw.cast)dice[i]=S.rng.d6();best=Math.max(...dice);ok=best>=pw.cast;S.emit({e:'castReroll',id:m.id,dice:dice.slice(),ok},'16-dark-magics')}
-    let cmb=0;if(!ok&&m.hero){const sp=mightBoost(S,m,'lanzar',pw.cast-best);if(sp){ok=true;best=pw.cast;cmb=sp}}
+      for(let i=0;i<dice.length;i++)if(dice[i]<pw.cast)dice[i]=S.rng.d6();best=Math.max(...dice);ok=best+cb>=pw.cast;S.emit({e:'castReroll',id:m.id,dice:dice.slice(),ok},'16-dark-magics')}
+    let cmb=0;if(!ok&&m.hero){const sp=mightBoost(S,m,'lanzar',pw.cast-best-cb);if(sp){ok=true;best=pw.cast;cmb=sp}}
     S.emit({e:'cast',id:m.id,power:pw.name,cast:pw.cast,dice,ok,spend,mightBonus:cmb,targets:tg.map(x=>x.id)},'01-p95');
     if(ok)for(const u of S.models)if(u.alive&&u!==m&&u.leechTurn===S.turn&&u.will<u.P0.Wi&&G.dist(u.pos,m.pos)-u.r-m.r<=6+1e-9){u.will++;S.emit({e:'arcanaLeechGain',id:u.id,from:m.id},'02-p142')}   // The Undying [02-p142]
     if(m.sr&&m.sr['Sorcerous Adept']&&dice.includes(6)&&m.will<m.P0.Wi){m.will++;S.emit({e:'sorcerousAdept',id:m.id},'doc16-p74')}   // recupera 1 Voluntad (se aplica al lanzar, antes de resolver el efecto; el efecto no usa Voluntad)

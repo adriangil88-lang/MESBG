@@ -10,7 +10,7 @@ const wrap=c=>((c-1)%N+N)%N+1;
 const step=(c,d)=>wrap(c+d);
 const adj=(a,b)=>a!==b&&(wrap(a+1)===b||wrap(a-1)===b);
 const opposite=c=>wrap(c+6);
-function create(rng){const d6=()=>rng.d6();return{rng,d6,pos:{E:1,M:1},token:null,hand:[1,2,3,4,5,6,7,8,9,10,11,12],discard:[],wounds:{E:0,W:0},turn:0,winner:null,log:[],decide:(k,o)=>o[0]}}
+function create(rng,opts){opts=opts||{};const d6=()=>rng.d6();return{rng,d6,merryPlus2:!!opts.merryPlus2,wkNeed:opts.wkWound5?5:4,merryUsed:false,pos:{E:1,M:1},token:null,hand:[1,2,3,4,5,6,7,8,9,10,11,12],discard:[],wounds:{E:0,W:0},turn:0,winner:null,log:[],decide:(k,o)=>o[0]}}
 // no se puede ATRAVESAR la ficha: si en algún paso (salvo el primero) se parte de la carta de la ficha, el movimiento queda bloqueado
 function blockedPath(S,from,n,d){let c=from;for(let i=1;i<=n;i++){const prev=c;c=step(c,d);if(i>1&&prev===S.token&&S.token!=null)return true}return false}
 function eowynOptions(S,n){const r=[];for(const d of [1,-1]){if(!blockedPath(S,S.pos.E,n,d))r.push({d,to:S.pos.E+d*n})}return r.map(o=>({d:o.d,to:wrap(o.to)}))}
@@ -25,8 +25,8 @@ function playTurn(S,cw){if(S.winner)return S.winner;S.turn++;
   if(cw===S.pos.E)wound(S,'E');else if(adj(cw,S.pos.E)){const r=S.d6();S.log.push({e:'adjRoll',r});if(r>=4)wound(S,'E')}
   if(S.winner)return S.winner;
   const rm=S.d6();const mo=merryOptions(S,rm);if(mo.length){const to=mo.length===1?mo[0]:S.decide('merryTo',mo);S.pos.M=to}S.log.push({e:'merry',roll:rm,to:S.pos.M});
-  if(S.pos.M===opposite(cw)&&mo.length){const r=S.d6();S.log.push({e:'oppRoll',r});if(r>=4)wound(S,'W')}
+  if(S.pos.M===opposite(cw)&&mo.length){const r=S.d6();const pl=(S.merryPlus2&&!S.merryUsed)?2:0;S.merryUsed=true;S.log.push({e:'oppRoll',r,bonus:pl,need:S.wkNeed});if(r+pl>=S.wkNeed)wound(S,'W')}   // campaña [14-p71]: Merry +2 la primera vez; el Rey Brujo solo se hiere con 5+
   return S.winner}
-function play(seed,pol){const rng=require('./rng').makeRng(seed);const S=create(rng);pol=pol||{};
+function play(seed,pol,opts){const rng=require('./rng').makeRng(seed);const S=create(rng,opts);pol=pol||{};
   for(let t=0;t<200&&!S.winner;t++){playTurn(S,pol.W?pol.W(S):S.hand.length?S.hand[Math.floor(rng()*S.hand.length)]:null)}return S}
 module.exports={N,adj,opposite,step,create,playTurn,play,eowynOptions,merryOptions,nm};

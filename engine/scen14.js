@@ -2,6 +2,8 @@
 // Escenarios del libro 14 «Gondor at War» (pp.10-57). Cada uno cita su página [14-pNN].
 // ASUNCIONES documentadas: las posiciones de objetivos/puntos de refuerzo "como muestra el mapa" no están en el texto; se usan posiciones simétricas sobre el tablero.
 const G=require('./geom');
+const C14=require('./campaign14');
+const FIEF_FW=m=>/^(Prince Imrahil|Hurin|Knights? of Dol Amroth)/i.test(m.name);   // campaña, Cabalgata de los Feudos ganada por el Bien: pueden desplegarse tocando el borde oeste [14-p72]
 module.exports=function install(SC,HOOK,H){
 const {byName,slain,side,board,exitModel,enter}=H;
 const D6=S=>S.rng.d6();
@@ -38,7 +40,7 @@ HOOK.retakingOsgiliath={
   woundReroll(S,m,t){return t&&/^(Boromir|Faramir)/i.test(t.name)&&m.side==='evil'},                                   // los Malvados repiten las heridas fallidas contra Boromir/Faramir
   woundPlus(S,att,def){if(att.side!=='good'||!/Warrior of Minas Tirith/i.test(att.name))return 0;
     const lead=S.models.filter(l=>l.alive&&l.side==='good'&&/^(Boromir|Faramir)/i.test(l.name)&&l.charged);
-    return lead.length&&att.charged&&lead.some(l=>G.dist(l.pos,att.pos)<=3+l.r+att.r)?1:0}};            // ¡Por Gondor!
+    return lead.length&&att.charged&&lead.some(l=>G.dist(l.pos,att.pos)<=(C14.has(S,'forGondor6')?6:3)+l.r+att.r)?1:0}};            // ¡Por Gondor! (campaña, Defensa de Osgiliath ganada por el Bien: 6" [14-p69])
 
 // 3. Ambush in Ithilien [14-p14-15]
 PART.ambushIthilien={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','24 Rangers of Gondor: 16 with no additional wargear, 8 with spear'],evil:['2 War Mumakil of Harad each with 12 Haradrim Warriors with bow','24 Haradrim Warriors with spear']};
@@ -107,9 +109,9 @@ const EXIT_X=1.5;                                                               
 // 8. Atop the Walls [14-p25-26]
 PART.atopWalls={good:['Gandalf the White','Peregrin Took, Guard of the Citadel','Irolas, Captain of the Guard','Beregond','24 Warriors of Minas Tirith: 8 with shield, 8 with spear & shield, 8 with bow'],evil:['Zagdish, Orc Captain','2 Orc Captains with shield','36 Mordor Orc Warriors: 12 with shield, 12 with spear, 6 with Orc bow, 6 with two-handed weapon']};
 SC.atopWalls={name:'Sobre las murallas',board:{w:24,h:24},
-  evaluate(S,when){if(when==='immediate')return null;const g=get(S,/^Gandalf/i),dead=g&&slain(g),n=(S.orcsSlain||0)>=30;
+  evaluate(S,when){if(when==='immediate')return null;const g=get(S,/^Gandalf/i),dead=g&&slain(g),n=(S.orcsSlain||0)>=(C14.has(S,'slay35')?35:30);
     if(dead&&n)return{winner:'draw',why:'Ambos cumplen su objetivo en el mismo turno'};
-    if(n)return{winner:'good',why:'30 Orcos abatidos'};if(dead)return{winner:'evil',why:'Gandalf abatido'};return null}};
+    if(n)return{winner:'good',why:(C14.has(S,'slay35')?35:30)+' Orcos abatidos'};if(dead)return{winner:'evil',why:'Gandalf abatido'};return null}};
 HOOK.atopWalls={
   setup(S){S.orcsSlain=0},
   onDeath(S,m,by){if(m.side==='evil'&&(m.kw||[]).includes('Orc'))S.orcsSlain=(S.orcsSlain||0)+1},
@@ -230,7 +232,7 @@ SC.deathOfKing={name:'La muerte del Rey',board:{w:48,h:48},turns:40,
     return when==='final'?{winner:'draw',why:'Tope de turnos sin que caiga ninguno'}:null}};
 HOOK.deathOfKing={
   setup(S){const wk=get(S,/^The Witch-king/i);if(wk){wk.alive=false;wk.reserve=true;wk.exited=false;S.wkArrive=0}},                    // el Rey Brujo se aparta para más tarde
-  endPhase(S){const wk=get(S,/^The Witch-king/i);if(!wk||!wk.reserve||S.wkArrive)return;const r=D6(S);S.emit({e:'wkArrivalRoll',dice:r,turn:S.turn,total:r+S.turn},'14-p41');if(r+S.turn>=7)S.wkArrive=S.turn+1},   // al final de cada turno: D6 + nº de turno ≥ 7 → llega el turno siguiente
+  endPhase(S){const wk=get(S,/^The Witch-king/i);if(!wk||!wk.reserve||S.wkArrive)return;const r=D6(S);const cb=C14.has(S,'wkArrival1')?1:0;S.emit({e:'wkArrivalRoll',dice:r,turn:S.turn,total:r+S.turn+cb},'14-p41');if(r+S.turn+cb>=7)S.wkArrive=S.turn+1},   // al final de cada turno: D6 + nº de turno ≥ 7 → llega el turno siguiente
   afterMove(S,sd){if(sd!=='evil'||!S.wkArrive||S.wkArrive!==S.turn)return;const wk=get(S,/^The Witch-king/i);if(!wk||!wk.reserve)return;
     const b=board(S);const edge=S.decide('wkEdge',{model:wk,S},['N','S','E','W']);const pt=edge==='N'||edge==='S'?b.w/2:b.h/2;
     wk.reserve=false;wk.wounds=wk.P0.W;wk.prone=false;wk.alive=true;wk.exited=false;if(!S.models.includes(wk))S.models.push(wk);
@@ -270,10 +272,10 @@ SC.griefEomer={name:'La pena de Eomer',board:{w:48,h:48},turns:40,
     return when==='final'?{winner:'draw',why:'Tope de turnos sin cumplir ningún objetivo'}:null}};
 const EOMER_AWAY=m=>!/^Eomer/i.test(m.name)&&!/^Warriors? of Rohan/i.test(m.name);
 HOOK.griefEomer={
-  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};for(const m of S.models.filter(x=>x.side==='good'&&EOMER_AWAY(x))){m.alive=false;m.reserve=true;m.exited=false}},   // el resto del Bien se aparta para más tarde
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};for(const m of S.models.filter(x=>x.side==='good'&&EOMER_AWAY(x)&&!(S.campFW&&FIEF_FW(x)))){m.alive=false;m.reserve=true;m.exited=false}},   // el resto del Bien se aparta para más tarde
   mustCharge(S,m){return/^Eomer/i.test(m.name)},                                                                                                  // Furia de Eomer: debe cargar si puede
   woundReroll(S,m,t){return/^Eomer/i.test(m.name)&&S.phase==='fight'},                                                                            // ...y repite las heridas fallidas en la Fase de Lucha
-  afterMove(S,sd){if(sd!=='good'||S.turn!==1||S.rideDone)return;S.rideDone=true;const b=board(S);const used=[];                                   // Cabalgata de Dol Amroth: al final del primer Movimiento Bueno entran por el centro del borde oeste
+  afterMove(S,sd){if(sd!=='good'||S.turn!==(C14.has(S,'reinf2')?2:1)||S.rideDone)return;S.rideDone=true;const b=board(S);const used=[];                                   // Cabalgata de Dol Amroth: al final del primer Movimiento Bueno entran por el centro del borde oeste
     const ride=S.models.filter(x=>x.side==='good'&&x.reserve&&!x.exited).sort((a,c)=>(c.hero?1:0)-(a.hero?1:0));
     for(const m of ride){const pts=[];for(let k=0;k<=8;k++)for(const sg of (k?[1,-1]:[1]))pts.push(b.h/2+sg*k*1.5);const free=pts.filter(p=>!used.some(u=>Math.abs(u-p)<m.r*2+0.05));const pt=S.decide('rideEntry',{model:m,S},free.length?free:pts);used.push(pt);enterM(S,m,'W',pt);S.emit({e:'rideOfDolAmroth',id:m.id},'14-p47')}}};
 
@@ -396,8 +398,32 @@ const bgHill=(S,names)=>{};
 HOOK.blackGateLeft={setup(S){bgInit(S);bgStaff(S)},bannerRangeBonus(S,m){return m.side==='good'?3:0}};                                                                                    // Gandalf sin Bastón; Heráldica inspiradora: +3" al alcance de los estandartes Buenos
 HOOK.blackGateRight={setup(S){bgInit(S)},bannerRangeBonus(S,m){return m.side==='good'?3:0}};
 
+// 4. The Raiding of Pelargir [14-p16-17]
+// ASUNCIONES: 8 edificios circulares (r=2.5) en la mitad oeste, repartidos entre las calles; «contacto de peana» = distancia entre bordes ≤0.02"; el edificio no es un blanco de En medio ni de Combate;
+// solo flechas/virotes (arco, ballesta) lo hieren; los demás proyectiles (cuchillos) no tienen efecto; cada Corsario puede intentar incendiar una vez por turno; apagar: un Bueno en contacto, una vez por turno.
+PART.raidingPelargir={good:['Angbor the Fearless','24 Clansmen of Lamedon'],evil:['Dalamyr, Fleetmaster of Umbar','Delgamar, Gatemaster of Umbar','24 Corsairs of Umbar: 8 with shield, 8 with spear, 8 with bow','6 Corsair Arbalesters','6 Corsair Reavers']};
+const bldTouch=(m,b)=>G.dist(m.pos,b.pos)<=m.r+b.r+0.02;
+SC.raidingPelargir={name:'La incursión en Pelargir',board:{w:48,h:48},turns:10,
+  evaluate(S,when){if(when!=='final')return null;const sel=(S.bld||[]).filter(b=>b.sel),al=sel.filter(b=>b.alight||b.consumed).length,no=sel.length-al;
+    return al>no?{winner:'evil',why:al+' edificios en llamas de '+sel.length}:no>al?{winner:'good',why:no+' edificios sin arder de '+sel.length}:{winner:'draw',why:'igualdad'}}};
+HOOK.raidingPelargir={
+  setup(S){S.bld=PELB.map((q,i)=>({i,pos:{x:q[0],y:q[1]},r:2.5,sel:false,alight:false,consumed:false}));let turn='evil';
+    while(S.bld.filter(b=>b.sel).length<5){const free=S.bld.filter(b=>!b.sel);const b=S.decide('selectBuilding',{side:turn,S},free);(b&&free.includes(b)?b:free[0]).sel=true;turn=turn==='evil'?'good':'evil'}},   // empieza el Mal; se eligen 5 edificios de la mitad oeste, alternando
+  afterMove(S,sd){
+    if(sd==='evil'){for(const m of S.models.filter(x=>x.alive&&x.side==='evil'&&/Corsair|Dalamyr|Delga/i.test(x.name)&&x.torchTurn!==S.turn)){   // Torching Buildings: el Corsario que acaba su movimiento en contacto
+        const b=S.bld.find(q=>q.sel&&!q.alight&&!q.consumed&&bldTouch(m,q));if(!b)continue;if(!S.decide('torch',{model:m,S,building:b},[true,false]))continue;
+        m.torchTurn=S.turn;const r=S.rng.d6();S.emit({e:'torch',id:m.id,bld:b.i,dice:r,ok:r>=6},'14-p16');if(r>=6)b.alight=true}}
+    else for(const m of S.models.filter(x=>x.alive&&x.side==='good'&&x.putTurn!==S.turn)){   // Put the Fires Out!
+      const b=S.bld.find(q=>q.sel&&q.alight&&!q.consumed&&bldTouch(m,q));if(!b)continue;if(!S.decide('putOut',{model:m,S,building:b},[true,false]))continue;
+      m.putTurn=S.turn;const r=S.rng.d6();S.emit({e:'putOut',id:m.id,bld:b.i,dice:r},'14-p16');if(r===6)b.alight=false;else if(r===1)b.consumed=true}},
+  buildingTargets(S,m){if(m.side!=='evil'||!/Corsair|Dalamyr|Delga/i.test(m.name)||!/bow|crossbow/i.test(m.missile||''))return[];const w=require('./tables').MISSILE[m.missile];
+    return (S.bld||[]).filter(b=>b.sel&&!b.alight&&!b.consumed&&G.dist(m.pos,b.pos)-m.r-b.r<=w.range+1e-9)},   // Flaming Arrows: sin En medio
+  shootBuilding(S,m,b,F){const w=F.T.MISSILE[m.missile];let need=m.P.Sh;if(m.moved>0&&!m._tc)need+=1;need=Math.min(6,need);const r=S.rng.d6(),hit=r===6||(r!==1&&r>=need);m.fired=true;m.shotTurn=S.turn;
+    S.emit({e:'shootRoll',id:m.id,target:'bld'+b.i,need,dice:r,hit},'14-p16');if(!hit)return;if(F.rollToWound(S,w.str,8,{by:m}))b.alight=true}};   // Defensa 8; herido = incendiado
+
 return PART};
 const m0=S=>0.6;
+const PELB=[[6,8],[6,24],[6,40],[14,16],[14,32],[20,8],[20,24],[20,40]];   // edificios de la mitad oeste de Pelargir (asunción)
 const PF_WK=/^The Witch-king/i;
 const PF_HARAD=m=>m.side==='evil'&&(/^(Suladan|The Golden King|Raza|Serpent Riders?|Haradrim (Warrior|Raiders?|Commander)|Abrakhan|Mah[uû]d|The Mumak War ?leader|Mumak)/i.test(m.name)||m.isBeast);
 const PF_GONDOR=/^(Prince Imrahil|Forlong|Duinhir|Hurin|Ingold|Knights? of Dol Amroth|Axemen of Lossarnach|Blackroot Vale Archers|Warriors? of Minas Tirith)/i;
@@ -414,12 +440,12 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       R.push({side:'good',match:m=>new RegExp('^'+lead,'i').test(m.name),zone:inS(k)},{side:'good',match:m=>gi[m.id]===k,zone:inS(k)},{side:'evil',match:m=>el.test(m.name),zone:inS(k)},{side:'evil',match:m=>ei[m.id]===k,zone:inS(k)})}
     return R};
   DEPLOY.pelargirRout=(S,W,H)=>{const kd=m=>/^The King of the Dead|Herald of the Dead|Warrior of the Dead/i.test(m.name);const evs=S.models.filter(m=>m.side==='evil');
-    return[{side:'evil',match:any,zone:{test:p=>Math.abs(p.x-W/2)<=3}},{side:'good',match:kd,zone:(S2,m)=>({test:p=>p.x>=W/2&&evs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r)})},{side:'good',match:any,zone:E.W(W,H,12)}]};
+    return[{side:'evil',match:any,zone:{test:p=>Math.abs(p.x-W/2)<=3}},{side:'good',match:kd,zone:(S2,m)=>({test:p=>p.x>=W/2&&evs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r)})},{side:'good',match:C14.has(S,'pelargirWestHalf')||C14.has(S,'pelargirWestEdge')?(m=>!kd(m)):any,zone:C14.has(S,'pelargirWestEdge')?((S2,m)=>({test:p=>p.x<=m.r+0.3})):C14.has(S,'pelargirWestHalf')?((S2,m)=>({test:p=>p.x<=W/2&&evs.every(o=>!o.deployed||G.dist(o.pos,p)-o.r-m.r>=6)})):E.W(W,H,12)},...(C14.has(S,'pelargirWestHalf')||C14.has(S,'pelargirWestEdge')?[{side:'good',match:any,zone:E.W(W,H,12)}]:[])]};
   DEPLOY.atopWalls=(S,W,H)=>{const ramp=i=>({x0:W-3-1,x1:W,y0:i*H/5+(H/5-3)/2-1,y1:i*H/5+(H/5-3)/2+3+1});S.ramps=[0,1,2,3,4].map(ramp);const inR=(p,r)=>r.x0<=p.x&&p.x<=r.x1&&r.y0<=p.y&&p.y<=r.y1;
-    const gand=S.models.find(m=>/^Gandalf/i.test(m.name));return[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>within(gand.pos,1+gand.r+m.r)},
+    const gand=S.models.find(m=>/^Gandalf/i.test(m.name));const wallsZ={test:p=>p.x<=W-3&&S.ramps.every(r=>!(p.x>=r.x0-1&&p.x<=r.x1+1&&p.y>=r.y0-1&&p.y<=r.y1+1)||!inR({x:p.x+2,y:p.y},{x0:r.x0,x1:W+9,y0:r.y0-2,y1:r.y1+2}))};return[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:C14.has(S,'gandalfWalls')?wallsZ:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>within(gand.pos,1+gand.r+m.r)},
       {side:'good',match:any,zone:{test:p=>p.x<=W-3&&S.ramps.every(r=>!(p.x>=r.x0-1&&p.x<=r.x1+1&&p.y>=r.y0-1&&p.y<=r.y1+1)||!inR({x:p.x+2,y:p.y},{x0:r.x0,x1:W+9,y0:r.y0-2,y1:r.y1+2}))}},
       {side:'evil',match:any,zone:{test:p=>S.ramps.some(r=>inR(p,r))}}]};
-  DEPLOY.whiteRider=(S,W,H)=>[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:within({x:W,y:H/2},6)}];
+  DEPLOY.whiteRider=(S,W,H)=>[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:C14.has(S,'goodEastEdge')?((S2,m)=>({test:p=>p.x>=W-m.r-0.3})):within({x:W,y:H/2},6)}];
   DEPLOY.faramirsCharge=(S,W,H)=>[{side:'good',match:m=>/^Faramir/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x<=m.r+0.3})},{side:'evil',match:any,zone:E.E(W,H,6)}];
   const nm=re=>m=>re.test(m.name);
   const half=(S,pred)=>{const ev=S.models.filter(m=>m.side==='evil');return ev};
@@ -437,7 +463,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'good',match:m=>/^Beregond/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)}]};
   DEPLOY.deathOfKing=(S,W,H)=>[{side:'evil',match:any,zone:E.W(W,H,12)},{side:'good',match:any,zone:E.E(W,H,6)}];
   DEPLOY.rideFiefdoms=(S,W,H)=>{const gs=S.models.filter(m=>m.side==='good');return[{side:'good',match:any,zone:{test:p=>p.x<=W/2&&G.dist(p,{x:W/2,y:H/2})<=12}},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>=W/2&&G.dist(p,{x:W/2,y:H/2})<=12&&gs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r+m.r)})}]};
-  DEPLOY.griefEomer=(S,W,H)=>{const eo=()=>S.models.find(m=>/^Eomer/i.test(m.name));return[{side:'good',match:m=>/^Eomer/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Warriors? of Rohan/i.test(m.name),zone:(S2,m)=>within(eo().pos,3+eo().r)},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>6&&p.x<W-6&&p.y>6&&p.y<H-6&&G.dist(p,eo().pos)>=6+eo().r+m.r})}]};
+  DEPLOY.griefEomer=(S,W,H)=>{const eo=()=>S.models.find(m=>/^Eomer/i.test(m.name));S.campFW=C14.has(S,'fiefdomsWest')&&!!S.decide('campFiefdomsWest',{S},[true,false]);return[...(S.campFW?[{side:'good',match:FIEF_FW,zone:(S2,m)=>({test:p=>p.x<=m.r+0.3})}]:[]),{side:'good',match:m=>/^Eomer/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Warriors? of Rohan/i.test(m.name),zone:(S2,m)=>within(eo().pos,3+eo().r)},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>6&&p.x<W-6&&p.y>6&&p.y<H-6&&G.dist(p,eo().pos)>=6+eo().r+m.r})}]};
   DEPLOY.defendGate=(S,W,H)=>[{side:'good',match:any,zone:within({x:0,y:H/2},12)},{side:'evil',match:any,zone:{test:p=>p.x>=W/2}}];
   DEPLOY.harlondDocks=(S,W,H)=>[{side:'evil',match:any,zone:{test:p=>p.y>=H/2}},{side:'good',match:any,zone:E.S(W,H,12)}];
   DEPLOY.deathGothmog=(S,W,H)=>{let x=W/4;for(const m of [S.models.find(q=>/^Aragorn/i.test(q.name)),S.models.find(q=>/^Gimli/i.test(q.name))]){if(!m)continue;m.pos={x:x+m.r,y:m.r};m.deployed=true;x+=2*m.r+0.02}   // Aragorn y Gimli tocando el borde sur (posición del mapa, a la izquierda; asunción)
@@ -451,6 +477,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
   DEPLOY.blackGate=(S,W,H)=>[{side:'good',match:any,zone:within({x:W/2,y:H/2},6)},{side:'evil',match:any,zone:(S2,m)=>bgEvil(S2)(m)}];
   DEPLOY.blackGateLeft=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=3+1e-9})},{side:'evil',match:any,zone:(S2,m)=>bgEvil(S2)(m)}];
   DEPLOY.blackGateRight=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=3+1e-9})},{side:'evil',match:any,zone:(S2,m)=>bgEvil(S2)(m)}];
+  DEPLOY.raidingPelargir=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x<=12&&PELB.every(q=>G.dist(p,{x:q[0],y:q[1]})>2.5+m.r+0.02)})},{side:'evil',match:any,zone:E.E(W,H,12)}];
   DEPLOY.warBeastsSouth=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
   DEPLOY.horseAndSerpent=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:m=>/^Suladan/i.test(m.name),zone:within({x:W-6,y:H/2},0.6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
 };

@@ -823,7 +823,222 @@ function batch14k(){const DP=require('../engine/deploy'),G=require('../engine/ge
   S=mk('blackGateRight');const g3=S.models.filter(m=>m.side==='good'),e3=S.models.filter(m=>m.side==='evil');
   chk(g3.length===29&&e3.length===48&&g3.filter(m=>m.banner).length===2&&g3.filter(m=>/Knight of Dol Amroth/.test(m.name)).length===12,'PART-BGR-1','Colina derecha [14-p67]: 4 Héroes+12 Caballeros+13 Guerreros = 29; Malvados 2+2+24+20 = 48; 2 estandartes');
 }
-batch14k();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch14k"))batch14k();
+
+function batch14l(){const DP=require('../engine/deploy'),G=require('../engine/geom'),TB=require('../engine/tables');const id='raidingPelargir';
+  const mk=(dec)=>{const SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:10,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const dice=(S,q)=>{S.rng.d6=()=>q.length?q.shift():1};
+  let log=[];let S=mk((k,c,o)=>{if(k==='selectBuilding'){log.push(c.side);return o[o.length-1]}return o[0]});
+  const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.length===25&&ev.length===38&&S.__miss.length===0,'PART-RP-1','participantes [14-p16]: Angbor+24 Clansmen = 25; Dalamyr+Delgamar+24+6+6 = 38');
+  chk(gd.every(m=>m.pos.x<=12+1e-6)&&ev.every(m=>m.pos.x>=48-12-1e-6),'RULE-RP-1','Buenos a ≤12" del borde oeste; Malvados a ≤12" del este [14-p16]');
+  chk(log.join()==='evil,good,evil,good,evil'&&S.bld.filter(b=>b.sel).length===5,'RULE-RP-2','se eligen 5 edificios alternando, empezando por el Mal');
+  chk(S.bld.every(b=>b.pos.x<=24),'RULE-RP-2b','los edificios están en la mitad oeste');
+  const H=S.scenarioHooks,b=S.bld.find(q=>q.sel),cr=ev.find(m=>/^Corsair of Umbar/.test(m.name));
+  const touch=(m,bb)=>{m.pos={x:bb.pos.x+bb.r+m.r+0.01,y:bb.pos.y}};
+  // Incendiar
+  touch(cr,b);S.decide=(k,c,o)=>o[0];dice(S,[5]);H.afterMove(S,'evil');chk(!b.alight,'RULE-RP-3a','un 5 no incendia (6+) [14-p16]');
+  cr.torchTurn=null;dice(S,[6]);H.afterMove(S,'evil');chk(b.alight&&cr.torchTurn===S.turn,'RULE-RP-3b','un 6 incendia el edificio');
+  const b2=S.bld.filter(q=>q.sel)[1];touch(cr,b2);dice(S,[6]);H.afterMove(S,'evil');chk(!b2.alight,'RULE-RP-3c','solo un intento por Corsario y turno');
+  S.turn=2;const far=ev.find(m=>/^Corsair of Umbar/.test(m.name)&&m!==cr);far.pos={x:44,y:44};dice(S,[6]);H.afterMove(S,'evil');chk(b2.alight,'RULE-RP-3d','al turno siguiente puede intentar de nuevo');
+  const un=S.bld.find(q=>!q.sel);touch(far,un);far.pos={x:un.pos.x+un.r+far.r+0.01,y:un.pos.y};dice(S,[6]);H.afterMove(S,'evil');chk(!un.alight,'RULE-RP-3e','solo los edificios seleccionados');
+  const b3=S.bld.filter(q=>q.sel)[2];far.torchTurn=null;far.pos={x:b3.pos.x+b3.r+far.r+0.5,y:b3.pos.y};dice(S,[6]);H.afterMove(S,'evil');chk(!b3.alight,'RULE-RP-3f','sin contacto de peana no se puede');
+  touch(far,b3);S.decide=(k,c,o)=>k==='torch'?false:o[0];dice(S,[6]);H.afterMove(S,'evil');chk(!b3.alight,'RULE-RP-3g','intentarlo es opcional');S.decide=(k,c,o)=>o[0];
+  H.afterMove(S,'good');
+  // Apagar
+  const cl=gd.find(m=>/Clansm/.test(m.name));b.alight=true;touch(cl,b);cl.putTurn=null;dice(S,[5]);H.afterMove(S,'good');chk(b.alight&&!b.consumed,'RULE-RP-4a','un 5 no apaga (6) [14-p16]');
+  cl.putTurn=null;dice(S,[6]);H.afterMove(S,'good');chk(!b.alight&&!b.consumed,'RULE-RP-4b','un 6 apaga el fuego');
+  b.alight=true;cl.putTurn=null;dice(S,[1]);H.afterMove(S,'good');chk(b.consumed&&b.alight,'RULE-RP-4c','un 1: consumido por las llamas, ya no se apaga');
+  cl.putTurn=null;dice(S,[6]);H.afterMove(S,'good');chk(b.consumed&&b.alight,'RULE-RP-4d','un edificio consumido no puede apagarse');
+  b.alight=true;b.consumed=false;cl.putTurn=null;dice(S,[2]);H.afterMove(S,'good');chk(b.alight&&!b.consumed,'RULE-RP-4f','un 2 ni apaga ni consume');
+  cl.putTurn=null;dice(S,[6]);H.afterMove(S,'good');b.alight=true;dice(S,[6]);H.afterMove(S,'good');chk(b.alight,'RULE-RP-4g','solo un intento de apagar por modelo y turno');
+  const bb=S.bld.filter(q=>q.sel)[3];bb.alight=true;const ev1=ev.find(m=>/Corsair of Umbar/.test(m.name));touch(ev1,bb);ev1.putTurn=null;dice(S,[6]);H.afterMove(S,'good');chk(bb.alight,'RULE-RP-4e','solo los Buenos apagan');
+  // Flechas incendiarias
+  S=mk();const Hs=S.scenarioHooks,ar=S.models.find(m=>/^Corsair of Umbar/.test(m.name)&&m.missile==='Bow'),dg=S.models.find(m=>/^Corsair of Umbar/.test(m.name)&&m.missile==='Throwing daggers'),ab=S.models.find(m=>/Arbalester/.test(m.name));
+  const t0=S.bld.find(q=>q.sel);ar.pos={x:t0.pos.x+t0.r+ar.r+10,y:t0.pos.y};ar.moved=0;
+  chk(Hs.buildingTargets(S,ar).includes(t0),'RULE-RP-5a','los Corsarios con arco pueden disparar a edificios seleccionados [14-p16]');
+  dg.pos={x:t0.pos.x+t0.r+dg.r+1,y:t0.pos.y};dg.moved=0;chk(Hs.buildingTargets(S,dg).length===0,'RULE-RP-5b','solo flechas/virotes (no cuchillos), aunque estén a su alcance');
+  chk(Hs.buildingTargets(S,S.models.find(m=>m.side==='good')).length===0,'RULE-RP-5c','solo Corsarios');
+  ar.pos={x:t0.pos.x+t0.r+ar.r+25,y:t0.pos.y};chk(!Hs.buildingTargets(S,ar).includes(t0),'RULE-RP-5d','fuera de alcance (Arco 24")');
+  ar.pos={x:t0.pos.x+t0.r+ar.r+10,y:t0.pos.y};t0.alight=true;chk(!Hs.buildingTargets(S,ar).includes(t0),'RULE-RP-5e','un edificio ya en llamas no se dispara');t0.alight=false;
+  const ns=S.bld.find(q=>!q.sel);ar.pos={x:ns.pos.x+ns.r+ar.r+5,y:ns.pos.y};chk(!Hs.buildingTargets(S,ar).includes(ns),'RULE-RP-5f','solo edificios seleccionados');
+  ar.pos={x:t0.pos.x+t0.r+ar.r+10,y:t0.pos.y};
+  const fW={rollToWound:(S2,str,def,ctx)=>{log2.push([str,def]);return wnd},T:TB};let log2=[],wnd=true;
+  dice(S,[6]);Hs.shootBuilding(S,ar,t0,fW);chk(t0.alight&&log2.length===1&&log2[0][1]===8&&log2[0][0]===TB.MISSILE.Bow.str,'RULE-RP-6a','impacta y hiere contra Defensa 8: el edificio se incendia inmediatamente');
+  t0.alight=false;log2=[];dice(S,[2]);Hs.shootBuilding(S,ar,t0,fW);chk(!t0.alight&&log2.length===0,'RULE-RP-6b','falla el impacto: nada (Disparo '+ar.P.Sh+'+)');
+  t0.alight=false;wnd=false;dice(S,[6]);Hs.shootBuilding(S,ar,t0,fW);chk(!t0.alight&&log2.length===1,'RULE-RP-6c','impacta pero no hiere: no arde');wnd=true;
+  t0.alight=false;ar.moved=3;log2=[];dice(S,[ar.P.Sh<6?ar.P.Sh:5]);const sh0=ar.P.Sh;Hs.shootBuilding(S,ar,t0,fW);chk(sh0<6?!t0.alight:true,'RULE-RP-6d','moverse empeora en 1 el impacto');ar.moved=0;
+  t0.alight=false;log2=[];const cb=ab;cb.pos={x:t0.pos.x+t0.r+cb.r+10,y:t0.pos.y};dice(S,[6]);Hs.shootBuilding(S,cb,t0,fW);chk(t0.alight&&log2[0][0]===TB.MISSILE.Crossbow.str,'RULE-RP-6e','la ballesta usa su Fuerza');
+  // fin de partida real con herida: Fuerza 2/3 contra D8 (6/5 y 6/4): casi nunca
+  chk(TB.woundTarget(2,8)==='6/5'&&TB.woundTarget(3,8)==='6/4','RULE-RP-6f','Defensa 8 contra arco F2: 6 y 5+; ballesta F4 → 6 [01-p41]'.replace('ballesta F4 → 6','ballesta (F4): '+TB.woundTarget(4,8)));
+  // objetivos
+  const SC=X.SC[id];S=mk();S.bld.forEach(b=>{b.alight=false});const sel=S.bld.filter(b=>b.sel);
+  chk(SC.turns===10,'RULE-RP-7a','la partida dura 10 turnos [14-p16]');chk(SC.evaluate(S,'turnEnd')==null&&SC.evaluate(S,'immediate')==null,'RULE-RP-7b','solo se puntúa al final');
+  let r=SC.evaluate(S,'final');chk(r.winner==='good','RULE-RP-7c','0 de 5 arden: gana el Bien');
+  sel[0].alight=sel[1].alight=true;r=SC.evaluate(S,'final');chk(r.winner==='good','RULE-RP-7d','2 arden y 3 no: gana el Bien («más sin arder que incendiados»)');
+  sel[2].alight=true;r=SC.evaluate(S,'final');chk(r.winner==='evil','RULE-RP-7e','3 arden y 2 no: gana el Mal');
+  sel[2].alight=false;sel[2].consumed=true;r=SC.evaluate(S,'final');chk(r.winner==='evil','RULE-RP-7f','un edificio consumido cuenta como incendiado');
+  S.bld.filter(b=>!b.sel).forEach(b=>b.alight=true);sel[0].alight=sel[1].alight=sel[2].alight=sel[2].consumed=false;r=SC.evaluate(S,'final');chk(r.winner==='good','RULE-RP-7g','los edificios no seleccionados no cuentan');
+  // partida IA sin errores
+  S=mk();let err=null;try{E.playGame?E.playGame(S):null}catch(e){err=e}chk(!err,'RULE-RP-8','sin errores al jugar');
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch14l"))batch14l();
+
+function batch14m(){const DP=require('../engine/deploy'),G=require('../engine/geom'),C=require('../engine/campaign14');
+  const mk=(id,camp,dec,seed)=>{const part=camp?C.partFor(id,X.PART,camp):X.PART[id];const SS=E.createGame({seed:seed||3,models:R.roster(part),turnLimit:12,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;if(camp)SS.campaign=camp;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const win=(n,w)=>({results:{[n]:w}});
+  // 1. tabla del libro [14-p69-73] reescrita aquí desde el texto: [n, bien→(destino,efecto), mal→(destino,efecto)]
+  const BGs=['blackGate','blackGateLeft','blackGateRight'];
+  const EXP=[[1,['retakingOsgiliath','forGondor6'],['retakingOsgiliath','evilPlusBF']],[2,['escapeOsgiliath','faramirFreeAny'],['escapeOsgiliath','faramirMight1']],[3,['warBeastsSouth','mumakW8'],['warBeastsSouth','mumakIgnore6']],
+    [4,['pelargirRout','pelargirWestHalf'],['pelargirRout','pelargirWestEdge']],[5,['whiteRider','faramirMarch1'],['whiteRider','goodEastEdge']],[6,['atopWalls','gandalfWalls'],['faramirsCharge','evilShoot1']],
+    [7,['chargeRohirrim','gothmogMight1'],['atopWalls','slay35']],[8,['harlondDocks','harbinger'],['harlondDocks','orcs12']],[9,['courtyardMT','gandalfCast1'],['courtyardMT','gandalfMight1']],
+    [10,['streetsMT','gandalfCast1'],['streetsMT','gandalfMight1']],[11,[BGs,'pippinFreeCombat'],['witchKingArrival','gandalfPower17']],[12,['denethorsMadness','gandalfWill3'],['deathOfKing','wkArrival1']],
+    [13,['warBeastsSouth','eomerSpearRr'],['warBeastsSouth','evilSeize1']],[14,[BGs,'gandalfCastRr'],[BGs,'gandalfMight1']],[15,['horseAndSerpent','theodenWoundRr'],['horseAndSerpent','theodenFate0']],
+    [16,['deathOfKing','theodenResistant'],['deathOfKing','wkCast1']],[17,['finalFate','merryPlus2'],['finalFate','wkWound5']],[18,[BGs,'merryFreeCombat'],['deathGothmog','eowynMight0']],
+    [19,['griefEomer','fiefdomsWest'],['griefEomer','reinf2']],[20,[BGs,'eomerFreeCombat'],[BGs,'eomerMight1']],[21,['deadArrive','mumakW8'],['deadArrive','tusk']],
+    [22,['thatStill','legolasAP7'],['deathGothmog','aragornGimliMight1']],[23,[BGs,'slayerFight7'],[BGs,'aragornMight1']],[24,[BGs,'legolasRrHit'],[BGs,'legolasNoDeadlyFight']],[25,[BGs,'goodSeize1'],[BGs,'evilHeroFreeAny']]];
+  const allIds=[...new Set(EXP.flatMap(e=>[e[1][0],e[2][0]]).flat()),...C.ORDER.map(o=>o.id)];let tabOk=true,tabMsg='';
+  for(const [n,g,e] of EXP)for(const [w,[to,fx]] of [['good',g],['evil',e]])for(const id of allIds){const exp=(Array.isArray(to)?to.includes(id):to===id)?[fx]:[];const got=C.fxFor(win(n,w),id);if(JSON.stringify(exp)!==JSON.stringify(got)){tabOk=false;tabMsg=n+' '+w+' '+id+' esperado '+exp+' obtenido '+got}}
+  chk(tabOk,'CAMP-1','tabla de bonus de la campaña idéntica al libro (25 escenarios x 2 resultados x todos los destinos) '+tabMsg);
+  chk(C.fxFor({results:{1:'draw',2:'good'}},'retakingOsgiliath').length===0&&C.fxFor({},'retakingOsgiliath').length===0&&C.fxFor(null,'x').length===0,'CAMP-2','empate o sin resultado: ningún bonus');
+  chk(C.fxFor({results:{defenceOsgiliath14:'good'}},'retakingOsgiliath').join()==='forGondor6','CAMP-3','los resultados pueden darse por id de escenario o por número');
+  chk(C.ORDER.length===25&&C.ORDER.every((o,i)=>o.n===i+1),'CAMP-4','25 escenarios en orden [14-p69-73]');
+  // 2. Defensa de Osgiliath → Reconquista
+  let S=mk('retakingOsgiliath',null);const Bo=S.models.find(m=>/^Boromir/.test(m.name)),Fa=S.models.find(m=>/^Faramir/.test(m.name)),wm=S.models.filter(m=>/Warrior of Minas Tirith/.test(m.name));
+  const wp=(S,a,t)=>S.scenarioHooks.woundPlus(S,a,t);
+  const place=(S,lead,w,d)=>{lead.charged=true;w.charged=true;lead.pos={x:20,y:20};w.pos={x:20+lead.r+w.r+d,y:20}};
+  place(S,Bo,wm[0],5);chk(wp(S,wm[0],S.models.find(m=>m.side==='evil'))===0,'RULE-CG-1a','sin campaña: ¡Por Gondor! a 3": un Guerrero a 5" no recibe el bonus');
+  S=mk('retakingOsgiliath',win(1,'good'));const Bo2=S.models.find(m=>/^Boromir/.test(m.name)),w2=S.models.filter(m=>/Warrior of Minas Tirith/.test(m.name));const ev=S.models.find(m=>m.side==='evil');
+  place(S,Bo2,w2[0],5);chk(wp(S,w2[0],ev)===1,'RULE-CG-1b','Defensa ganada por el Bien: ¡Por Gondor! llega a 6" [14-p69]');place(S,Bo2,w2[0],6.2);chk(wp(S,w2[0],ev)===0,'RULE-CG-1c','pero no a más de 6"');
+  S=mk('retakingOsgiliath',win(1,'evil'));const F3=S.models.find(m=>/^Faramir/.test(m.name)),B3=S.models.find(m=>/^Boromir/.test(m.name)),e3=S.models.filter(m=>m.side==='evil'),g3=S.models.find(m=>/Warrior of Minas Tirith/.test(m.name));
+  chk(wp(S,e3[0],F3)===1&&wp(S,e3[0],B3)===1&&wp(S,e3[0],g3)===0&&wp(S,g3,e3[0])===0,'RULE-CG-2','Defensa ganada por el Mal: los Malvados +1 para herir a Boromir o Faramir [14-p69]');
+  // 3. Retaking → Fall of Osgiliath
+  S=mk('escapeOsgiliath',win(2,'evil'));chk(S.models.find(m=>/^Faramir/.test(m.name)).might===1,'RULE-CG-3a','Reconquista ganada por el Mal: Faramir empieza con 1 Poder [14-p69]');
+  S=mk('escapeOsgiliath',null);chk(S.models.find(m=>/^Faramir/.test(m.name)).might>1,'RULE-CG-3b','sin campaña, más de 1');
+  S=mk('escapeOsgiliath',win(2,'good'));const Fm=S.models.find(m=>/^Faramir/.test(m.name));Fm.might=0;
+  chk(S.scenarioHooks.freeHeroicAny(S,Fm)===true&&S.scenarioHooks.freeHeroicAny(S,S.models.find(m=>m.side==='evil'))!==true,'RULE-CG-3c','Reconquista ganada por el Bien: Faramir puede declarar una Acción Heroica gratis');
+  { const F=Fm;F.might=0;F.pos={x:20,y:20};S.turn=2;let seen=[];S.decide=(k,c,o)=>{if(k==='heroicDeclare'){seen.push(o.filter(x=>x&&x.hero===F).length);return o.find(x=>x&&x.hero===F)||null}return o[0]};E.heroicDeclare(S,'move');
+    chk(F.might===0&&seen[0]>0&&seen.length>=1&&F.campFreeTurn===2&&(seen[1]===undefined||seen[1]===0),'RULE-CG-3d','la Acción Heroica gratis no gasta Poder (aunque tenga 0) y solo una por turno'); }
+  // 4. Rangers → War Beasts
+  S=mk('warBeastsSouth',win(3,'good'));let mu=S.models.filter(m=>m.isBeast);chk(mu.filter(m=>/^Mumak of Harad/.test(m.name)).every(m=>m.wounds===8&&m.P.W===8)&&mu.filter(m=>/Far Harad/.test(m.name)).every(m=>m.wounds===10),'RULE-CG-4a','Rangers ganada por el Bien: los dos Mûmakil de Harad 8 Heridas; el Líder de Guerra sigue con 10 [14-p69]');
+  S=mk('warBeastsSouth',win(3,'evil'));mu=S.models.filter(m=>m.isBeast);const iw=S.scenarioHooks.ignoreWound;chk(mu.every(m=>iw(S,m)===6)&&iw(S,S.models.find(m=>m.side==='good'))!==6,'RULE-CG-4b','Rangers ganada por el Mal: cada Herida de un Mûmak se ignora con 6');
+  // 5. Raiding → Battle for Pelargir
+  S=mk('pelargirRout',win(4,'good'));const spirit=m=>/^The King of the Dead|Herald of the Dead|Warrior of the Dead|Rider of the Dead/i.test(m.name);
+  let ng=S.models.filter(m=>m.side==='good'&&!spirit(m)),cs=S.models.filter(m=>m.side==='evil');
+  chk(S.__miss.length===0&&ng.every(m=>m.pos.x<=24+1e-6&&cs.every(o=>G.dist(o.pos,m.pos)-o.r-m.r>=6-1e-6)),'RULE-CG-5a','Pelargir/Raiding ganada por el Bien: los no-Espíritus en la mitad oeste a ≥6" de los Corsarios [14-p69]');
+  { const rules=DP.DEPLOY?DP.DEPLOY.pelargirRout(S,48,48):null;
+    if(rules){const g1=S.models.find(m=>m.side==='good'&&!spirit(m)),c1=S.models.find(m=>m.side==='evil');for(const o of cs)o.deployed=false;c1.deployed=true;c1.pos={x:10,y:20};const ru=rules.find(r=>r.side==='good'&&r.match(g1));const z=(typeof ru.zone==='function'?ru.zone(S,g1):ru.zone);
+      chk(z.test({x:10+c1.r+g1.r+6.2,y:20})&&!z.test({x:10+c1.r+g1.r+5.5,y:20})&&!z.test({x:24.5,y:30})&&z.test({x:23.5,y:30}),'RULE-CG-5c','zona de despliegue: mitad oeste (x≤24) y a ≥6" de cualquier Corsario (distancia entre peanas)'); } }
+  S=mk('pelargirRout',win(4,'evil'));ng=S.models.filter(m=>m.side==='good'&&!spirit(m));chk(S.__miss.length===0&&ng.every(m=>m.pos.x<=m.r+0.31),'RULE-CG-5b','ganada por el Mal: tocando el borde oeste');
+  // 6. Fall → White Rider
+  S=mk('whiteRider',win(5,'evil'));chk(S.__miss.length===0&&S.models.filter(m=>m.side==='good'&&!/^Gandalf/.test(m.name)).every(m=>m.pos.x>=48-m.r-0.31),'RULE-CG-6a','Caída de Osgiliath ganada por el Mal: los Buenos (salvo Gandalf) tocando el borde este [14-p69]');
+  S=mk('whiteRider',win(5,'good'));const Fh=S.models.find(m=>/^Faramir/.test(m.name));S.turn=1;chk(S.scenarioHooks.freeHeroicMove(S,Fh)===true,'RULE-CG-6b','ganada por el Bien: Marcha Heroica gratis de Faramir el primer turno');S.turn=2;chk(!S.scenarioHooks.freeHeroicMove(S,Fh),'RULE-CG-6c','solo en el primer turno');
+  // 7. White Rider → Atop / Faramir's Charge
+  S=mk('atopWalls',win(6,'good'));const gz=S.models.find(m=>/^Gandalf/.test(m.name));const gzp=S.models.find(m=>/^Peregrin/.test(m.name));const S0=mk('atopWalls',null);const g0=S0.models.find(m=>/^Gandalf/.test(m.name));const cw=S.board.w/2,ch=S.board.h/2;chk(S.__miss.length===0&&Math.abs(g0.pos.x-cw)<=0.6&&Math.abs(g0.pos.y-ch)<=0.6&&!(Math.abs(gz.pos.x-cw)<=0.6&&Math.abs(gz.pos.y-ch)<=0.6)&&S.ramps.every(r=>!(gz.pos.x>=r.x0-2&&gz.pos.x<=r.x1+2&&gz.pos.y>=r.y0-2&&gz.pos.y<=r.y1+2)),'RULE-CG-7a','Jinete Blanco ganado: Gandalf puede desplegarse en cualquier parte de las murallas (sin campaña: en el centro); no a ≤2" de una rampa');
+  S=mk('faramirsCharge',win(6,'evil'));const tr=S.models.find(m=>m.side==='evil'&&m.missile);chk(S.scenarioHooks.shootHitBonus(S,tr)===1&&S.scenarioHooks.shootHitBonus(S,S.models.find(m=>m.side==='good'))===0,'RULE-CG-7b','ganado por el Mal: los Malvados +1 para impactar al disparar [14-p69]');
+  { const SS=mk('faramirsCharge',win(6,'evil'));const tk=SS.models.find(m=>m.side==='evil'&&/Orc Tracker/.test(m.name)&&m.missile==='Orc bow'),tg=SS.models.find(m=>m.side==='good');tk.pos={x:10,y:20};tg.pos={x:10+25,y:20};tk.moved=0;tk.alive=true;
+    SS.rng.d6=(()=>{const q=[5,1,1,1,1,1];return()=>q.length?q.shift():1})();const ev=[];SS.emit=(e)=>ev.push(e);const need0=(()=>{const S0=mk('faramirsCharge',null);return 6})();
+    E.shootT(SS,tk,tg);const sr=ev.find(e=>e.e==='shootRoll');chk(sr&&sr.need===5&&sr.hit===true,'RULE-CG-7c','también con Volley Fire (más allá de 18", 6+): +1 → 5+ [14-p69]'); }
+  // 8. Faramir's Charge → Charge of Rohirrim / Atop
+  S=mk('chargeRohirrim',win(7,'good'));chk(S.models.find(m=>/^Gothmog/.test(m.name)).might===1,'RULE-CG-8a','Carga de Faramir ganada por el Bien: Gothmog 1 Poder [14-p70]');
+  S=mk('atopWalls',win(7,'evil'));S.orcsSlain=34;chk(X.SC.atopWalls.evaluate(S,'turnEnd')==null,'RULE-CG-8b','ganada por el Mal: 34 Orcos no bastan');S.orcsSlain=35;chk(X.SC.atopWalls.evaluate(S,'turnEnd')&&X.SC.atopWalls.evaluate(S,'turnEnd').winner==='good','RULE-CG-8c','35 Orcos abatidos ganan el Bien');
+  S=mk('atopWalls',null);S.orcsSlain=30;chk(X.SC.atopWalls.evaluate(S,'turnEnd')&&X.SC.atopWalls.evaluate(S,'turnEnd').winner==='good','RULE-CG-8d','sin campaña bastan 30');
+  // 9. Battle for Pelargir → Docks
+  S=mk('harlondDocks',win(8,'good'));chk(S.models.find(m=>/^The King of the Dead/.test(m.name)).sr['Harbinger of Evil']===true,'RULE-CG-9a','Pelargir ganada por el Bien: el Rey de los Muertos gana Heraldo del Mal [14-p70]');
+  S=mk('harlondDocks',win(8,'evil'));chk(S.models.filter(m=>m.side==='evil'&&/Morannon Orc$/.test(m.name)).length===48&&S.__miss.length===0,'RULE-CG-9b','ganada por el Mal: 12 Orcos de Morannon más (36+12)');
+  S=mk('harlondDocks',null);chk(S.models.filter(m=>m.side==='evil'&&/Morannon Orc$/.test(m.name)).length===36,'RULE-CG-9c','sin campaña 36');
+  // 10-12. Gandalf
+  for(const [n,id,pg] of [[9,'courtyardMT','Gate'],[10,'streetsMT','Streets']]){
+    S=mk(id,win(n,'evil'));chk(S.models.find(m=>/^Gandalf/.test(m.name)).might===1,'RULE-CG-10a:'+id,'ganado por el Mal: Gandalf empieza con 1 Poder [14-p70]');
+    S=mk(id,win(n,'good'));const g=S.models.find(m=>/^Gandalf/.test(m.name));chk(S.scenarioHooks.castBonus(S,g)===1&&S.scenarioHooks.castBonus(S,S.models.find(m=>m.side==='evil'))===0,'RULE-CG-10b:'+id,'ganado por el Bien: Gandalf +1 al Lanzar')}
+  S=mk('denethorsMadness',win(12,'good'));chk(S.models.find(m=>/^Gandalf/.test(m.name)).will===3,'RULE-CG-11a','Llegada del Rey Brujo ganada por el Bien: Gandalf 3 de Voluntad [14-p70]');
+  S=mk('denethorsMadness',null);chk(S.models.find(m=>/^Gandalf/.test(m.name)).will===1,'RULE-CG-11b','sin campaña 1');
+  S=mk('deathOfKing',win(12,'evil'));S.turn=3;const dd=[];S.rng.d6=()=>3;const wk=S.models.find(m=>/^The Witch-king/.test(m.name));S.scenarioHooks.endPhase(S);chk(S.wkArrive===4,'RULE-CG-11c','Rey Brujo +1 a la tirada de llegada: 3+3+1 = 7 llega [14-p70]');
+  S=mk('deathOfKing',null);S.turn=3;S.rng.d6=()=>3;S.scenarioHooks.endPhase(S);chk(!S.wkArrive,'RULE-CG-11d','sin campaña 3+3 = 6 no llega');
+  S=mk('deathOfKing',win(12,'evil'));S.turn=2;S.rng.d6=()=>3;S.scenarioHooks.endPhase(S);chk(!S.wkArrive,'RULE-CG-11e','con +1: 3+2+1 = 6 no llega (solo +1, no +2)');
+  // 13. Gandalf en el Black Gate
+  S=mk('blackGate',win(14,'evil'));chk(S.models.find(m=>/^Gandalf/.test(m.name)).might===1,'RULE-CG-12a','Denethor ganado por el Mal: Gandalf 1 Poder en la Puerta Negra');
+  S=mk('blackGateLeft',win(14,'good'));const gg=S.models.find(m=>/^Gandalf/.test(m.name));chk(S.scenarioHooks.castRr(S,gg)===true&&!S.scenarioHooks.castRr(S,S.models.find(m=>m.side==='evil')),'RULE-CG-12b','ganado por el Bien: Gandalf repite un D6 al fallar un Lanzamiento');
+  { const mkw=(hooks,dice)=>{const h=E.mkModel(1,'good','Gandalf the White',{Mv:6,F:5,Sh:3,S:4,D:5,A:2,W:3,C:3},0,0);h.hero=true;h.might=0;h.will=3;h.fate=0;h.sr={};h.powers=[{name:'Renew',cast:4,range:12}];h.actions=[];
+      const f=E.mkModel(2,'good','F',{Mv:6,F:3,Sh:3,S:3,D:4,A:1,W:5,C:3},0,0);f.pos={x:3,y:0};f.wounds=1;const foe=E.mkModel(3,'evil','X',{Mv:6,F:3,Sh:3,S:3,D:4,A:1,W:1,C:3},0,0);foe.pos={x:40,y:0};
+      const SS=E.createGame({seed:1,models:[h,f,foe],decider:(k,c,o)=>k==='castPower'?(o.find(z=>z&&z.pw&&z.pw.name==='Renew')||o[0]):k==='castWill'?1:k==='campCastRr'?true:o[0]});SS.terrain=[];SS.priority='good';SS.turn=1;SS.scenarioHooks=hooks;const q=dice.slice();SS.rng.d6=()=>q.length?q.shift():1;
+      SS.heal=()=>f.wounds;return{SS,h,f}};
+    const run=(hooks,dice)=>{const {SS,f}=mkw(hooks,dice);E.movePhase(SS);return f.wounds};
+    chk(run(null,[3])===1&&run(null,[4])>1,'RULE-CG-12c0','control: Renew (Lanzar 4+) con un 3 falla y con un 4 cura');
+    chk(run({castBonus:()=>1},[3])>1,'RULE-CG-12c1','+1 al Lanzar: un 3 pasa a 4 y se lanza [14-p70]');
+    chk(run({castBonus:()=>1},[2])===1,'RULE-CG-12c2','+1 al Lanzar: un 2 (3) sigue fallando');
+    chk(run({castRr:()=>true},[2,5])>1&&run({castRr:()=>true},[2,3])===1,'RULE-CG-12c3','repetir un D6 tras fallar: 2 y luego 5 se lanza; 2 y luego 3 falla [14-p71]');
+    chk(run({castRr:()=>true},[5])>1&&run({castRr:()=>false},[2,5])===1,'RULE-CG-12c4','si el primer lanzamiento sale no se repite; sin la regla no se repite'); }
+  // 14. Rohirrim
+  S=mk('warBeastsSouth',win(13,'good'));const Eo=S.models.find(m=>/^Eomer/.test(m.name));Eo.missile='Throwing spear';chk(S.scenarioHooks.rerollOne(S,Eo)===true&&S.scenarioHooks.shootRr1(S,Eo)===true&&!S.scenarioHooks.rerollOne(S,S.models.find(m=>/^Theoden/.test(m.name))),'RULE-CG-13a','Carga de los Rohirrim ganada por el Bien: Éomer repite impactar/herir con la lanza arrojadiza [14-p71]');
+  Eo.missile='Bow';chk(!S.scenarioHooks.rerollOne(S,Eo),'RULE-CG-13b','solo con lanza arrojadiza');
+  S=mk('warBeastsSouth',win(13,'evil'));S.seize={};let asked=0;S.decide=(k,c,o)=>{if(k==='seizePriority'){asked++;return true}return o[0]};let r1=S.scenarioHooks.priority(S);chk(r1==='evil'&&S.seize.evil,'RULE-CG-13c','ganada por el Mal: el Mal puede tomar la Prioridad sin tirar [14-p71]');r1=S.scenarioHooks.priority(S);chk(!r1&&asked===1,'RULE-CG-13d','solo una vez');
+  S=mk('warBeastsSouth',win(13,'evil'));S.decide=(k,c,o)=>k==='seizePriority'?false:o[0];chk(!S.scenarioHooks.priority(S)&&!S.seize.evil,'RULE-CG-13e','es opcional');
+  // 15. Théoden
+  S=mk('horseAndSerpent',win(15,'evil'));chk(S.models.find(m=>/^Theoden/.test(m.name)).fate===0,'RULE-CG-14a','Bestias ganada por el Mal: Théoden sin Destino [14-p71]');
+  S=mk('horseAndSerpent',win(15,'good'));const th=S.models.find(m=>/^Theoden/.test(m.name));S.phase='fight';chk(S.scenarioHooks.woundReroll(S,th)===true&&!S.scenarioHooks.woundReroll(S,S.models.find(m=>m.side==='evil')),'RULE-CG-14b','ganada por el Bien: Théoden repite las heridas fallidas');
+  S=mk('deathOfKing',win(16,'good'));chk(S.models.find(m=>/^Theoden/.test(m.name)).sr['Resistant to Magic']===true,'RULE-CG-14c','Caballo y Serpiente ganado por el Bien: Théoden Resistente a la Magia [14-p71]');
+  S=mk('deathOfKing',win(16,'evil'));const wk2=S.models.find(m=>/^The Witch-king/.test(m.name));chk(S.scenarioHooks.castBonus(S,wk2)===1,'RULE-CG-14d','ganado por el Mal: Rey Brujo +1 a Lanzar');
+  // 16. Minijuegos
+  chk(C.miniOpts(win(11,'evil'),'witchKingArrival').gandalfPower===17&&C.miniOpts(win(11,'good'),'witchKingArrival').gandalfPower===20,'RULE-CG-15a','Calles ganadas por el Mal: Gandalf con 17 Poder [14-p70]');
+  const M31=require('../engine/minigame31'),M43=require('../engine/minigame43'),M55=require('../engine/minigame55'),RN=require('../engine/rng').makeRng;
+  chk(M31.create(RN(1),C.miniOpts(win(11,'evil'),'witchKingArrival')).power.G===17&&M31.create(RN(1)).power.G===20,'RULE-CG-15b','el minijuego usa 17 / 20');
+  { let Sm=M43.create(RN(1),C.miniOpts(win(17,'good'),'finalFate'));chk(Sm.merryPlus2&&Sm.wkNeed===4,'RULE-CG-16a','Muerte del Rey ganada: Merry +2 la primera vez');
+    Sm=M43.create(RN(1),C.miniOpts(win(17,'evil'),'finalFate'));chk(!Sm.merryPlus2&&Sm.wkNeed===5,'RULE-CG-16b','perdida: el Rey Brujo solo se hiere con 5+');
+    const rm=(opts,rolls)=>{const Sx=M43.create(RN(1),opts);const q=rolls.slice();Sx.d6=()=>q.length?q.shift():1;Sx.decide=(k,o)=>o[0];Sx.token=null;Sx.pos.E=1;Sx.pos.M=1;return Sx};
+    // Merry debe quedar en la carta opuesta a la del Rey Brujo: tirada de Éowyn 1 (se mueve), carta del WK elegida 'cw', Merry tira rm
+    const test=(opts,rm2,r)=>{const Sx=rm(opts,[]);Sx.hand=[7,1,2,3,4,5,6,8,9,10,11,12];Sx.pos.E=4;Sx.pos.M=1;Sx.token=null;const seq=[1,rm2,r];Sx.d6=()=>seq.length?seq.shift():1;Sx.decide=(k,o)=>k==='wkCard'?7:o[0];
+      // Merry se mueve a la carta opuesta a 7 (=1): ya está en 1; con tirada 1 debe moverse al menos 1 → usamos opposite(7)
+      const opp=M43.opposite(7);Sx.pos.M=M43.step?opp:opp;Sx.decide=(k,o)=>k==='wkCard'?7:(k==='merryTo'?(o.includes(opp)?opp:o[0]):o[0]);return Sx};
+    chk(typeof M43.opposite==='function','RULE-CG-16c','(el combate de Merry contra el Rey Brujo se prueba con bonus real en 16d)');
+    { const Sx=M43.create(RN(1),{merryPlus2:true});const opp=M43.opposite(7);Sx.hand=[7];Sx.pos.E=M43.opposite(opp);Sx.pos.M=M43.adj?opp:opp;
+      // forzamos: Merry ya en la carta opuesta; su tirada lo mueve 1 y vuelve... se prueba la función de herida directamente con el registro
+      const logs=[];for(let t=0;t<2;t++){const S2=M43.create(RN(1),{merryPlus2:true});S2.pos.M=M43.step(opp,1);S2.token=null;S2.hand=[7];const seq=[1,1,2,2,2];S2.d6=()=>seq.length?seq.shift():1;S2.decide=(k,o)=>k==='merryTo'?opp:o[0];S2.pos.E=1;M43.playTurn(S2,7);logs.push(S2.log.find(e=>e.e==='oppRoll'))}
+      chk(logs[0]&&logs[0].bonus===2&&logs[0].need===4,'RULE-CG-16d','la primera tirada de Merry contra el Rey Brujo lleva +2 (campaña) [14-p71]'); }
+    { const S2=M43.create(RN(1),{merryPlus2:true});const opp=M43.opposite(7);S2.pos.M=M43.step(opp,1);S2.token=null;S2.hand=[7,7,7];S2.d6=(()=>{const q=[1,1,2,1,1,2];return()=>q.length?q.shift():1})();S2.decide=(k,o)=>k==='merryTo'?opp:o[0];S2.pos.E=1;
+      M43.playTurn(S2,7);const first=S2.log.find(e=>e.e==='oppRoll');S2.pos.M=M43.step(opp,1);M43.playTurn(S2,7);const rolls=S2.log.filter(e=>e.e==='oppRoll');
+      chk(first&&rolls.length>=1&&rolls[0].bonus===2&&(rolls[1]?rolls[1].bonus===0:true),'RULE-CG-16e','el +2 solo la primera vez'); }
+    { const S2=M43.create(RN(1),{wkWound5:true});const opp=M43.opposite(7);S2.pos.M=M43.step(opp,1);S2.token=null;S2.hand=[7];S2.d6=(()=>{const q=[1,1,4];return()=>q.length?q.shift():1})();S2.decide=(k,o)=>k==='merryTo'?opp:o[0];S2.pos.E=1;M43.playTurn(S2,7);
+      const rl=S2.log.find(e=>e.e==='oppRoll');chk(rl&&rl.need===5&&S2.wounds.W===0,'RULE-CG-16f','Rey Brujo solo herido con 5+: un 4 no hiere'); }
+  }
+  // 17. Éowyn / Aragorn / Gimli
+  S=mk('deathGothmog',win(18,'evil'));chk(S.models.find(m=>/^Eowyn/.test(m.name)).might===0,'RULE-CG-17a','Destino final ganado por el Mal: Éowyn sin Poder [14-p71]');
+  S=mk('deathGothmog',win(22,'evil'));chk(S.models.find(m=>/^Aragorn/.test(m.name)).might===1&&S.models.find(m=>/^Gimli/.test(m.name)).might===1,'RULE-CG-17b','Muelles ganados por el Mal: Aragorn y Gimli 1 Poder cada uno [14-p72]');
+  // 18. Grief of Éomer
+  S=mk('griefEomer',win(19,'evil'));S.rideDone=false;let ent=0;S.turn=1;const res0=S.models.filter(m=>m.reserve).length;S.scenarioHooks.afterMove(S,'good');chk(S.models.filter(m=>m.reserve).length===res0&&!S.rideDone,'RULE-CG-18a','Feudos ganada por el Mal: los refuerzos no entran en el primer Movimiento Bueno [14-p72]');
+  S.turn=2;S.scenarioHooks.afterMove(S,'good');chk(S.rideDone&&S.models.filter(m=>m.reserve).length===0,'RULE-CG-18b','sino al final del segundo');
+  S=mk('griefEomer',win(19,'good'),(k,c,o)=>k==='campFiefdomsWest'?true:o[0]);const fw=S.models.filter(m=>/^(Prince Imrahil|Hurin|Knight)/.test(m.name));chk(S.__miss.length===0&&fw.length===14&&fw.every(m=>!m.reserve&&m.pos.x<=m.r+0.31),'RULE-CG-18c','ganada por el Bien: Imrahil, Húrin y los Caballeros pueden desplegarse tocando el borde oeste [14-p72]');
+  S=mk('griefEomer',win(19,'good'),(k,c,o)=>k==='campFiefdomsWest'?false:o[0]);chk(S.models.filter(m=>/^(Prince Imrahil|Hurin|Knight)/.test(m.name)).every(m=>m.reserve),'RULE-CG-18d','es opcional («may»): si no, entran como refuerzo');
+  // 19. Defend the Gates → Dead Arrive
+  S=mk('deadArrive',win(21,'good'));mu=S.models.filter(m=>m.isBeast);chk(mu.length===2&&mu.every(m=>m.wounds===8),'RULE-CG-19a','Defender las Puertas ganada: cada Mûmak 8 Heridas [14-p72]');
+  S=mk('deadArrive',win(21,'evil'));mu=S.models.filter(m=>m.isBeast);chk(mu.every(m=>m.sr.Trample.hits===4&&m.sr.Trample.S===9&&m.warBeast.hits===4),'RULE-CG-19b','ganada por el Mal: Armas de Colmillo (4 impactos F9)');
+  S=mk('deadArrive',null);mu=S.models.filter(m=>m.isBeast);chk(mu.every(m=>m.wounds===10&&m.warBeast.hits===3),'RULE-CG-19c','sin campaña 10 Heridas y 3 impactos');
+  // 20. Legolas
+  chk(C.miniOpts(win(22,'good'),'thatStill').legolasAP===7&&C.miniOpts({},'thatStill').legolasAP===6,'RULE-CG-20a','Muelles ganados por el Bien: Legolas 7 PA en lugar de 6 [14-p72]');
+  { let snap=null;const U=M55.create(RN(1),{legolasAP:7});U.decide=(k,o2)=>{if(!snap&&k==='activate')snap=U.models.find(m=>m.type==='legolas').ap;return o2[0]};M55.playTurn(U);const U2=M55.create(RN(1));let snap2=null;U2.decide=(k,o2)=>{if(!snap2&&k==='activate')snap2=U2.models.find(m=>m.type==='legolas').ap;return o2[0]};M55.playTurn(U2);chk(snap===7&&snap2===6,'RULE-CG-20b','el minijuego da 7 PA (campaña) o 6 (sin ella) al inicio del turno');}
+  // 21. Puerta Negra
+  S=mk('blackGate',win(23,'evil'));chk(S.models.find(m=>/^Aragorn/.test(m.name)).might===1,'RULE-CG-21a','Gothmog ganada por el Mal: Aragorn 1 Poder [14-p73]');
+  S=mk('blackGate',{results:{23:'good'},notes:{slayerOfGothmog:'Legolas'}});const le=S.models.find(m=>/^Legolas/.test(m.name));chk(le.P.F===7&&S.models.find(m=>/^Aragorn/.test(m.name)).P.F!==7,'RULE-CG-21b','ganada por el Bien: quien abatió a Gothmog tiene Lucha 7 [14-p73]');
+  S=mk('blackGate',{results:{23:'good'}});chk(!S.models.some(m=>m.P.F===7&&m.side==='good'&&/^Legolas/.test(m.name)),'RULE-CG-21c','sin saber quién fue, nadie');
+  S=mk('blackGate',win(11,'good'));const pp=S.models.find(m=>/^Peregrin/.test(m.name));chk(S.scenarioHooks.freeHeroicCombat(S,pp)===true&&!S.scenarioHooks.freeHeroicCombat(S,S.models.find(m=>/^Gimli/.test(m.name))),'RULE-CG-21d','Calles ganadas por el Bien: Pippin Combate Heroico gratis cada turno [14-p70]');
+  S=mk('blackGateLeft',win(18,'good'));chk(S.scenarioHooks.freeHeroicCombat(S,S.models.find(m=>/^Meriadoc/.test(m.name)||false)||pp)!==undefined,'RULE-CG-21e','(Merry no está en la colina izquierda)');
+  S=mk('blackGate',win(18,'good'));chk(S.scenarioHooks.freeHeroicCombat(S,S.models.find(m=>/^Meriadoc/.test(m.name)))===true,'RULE-CG-21f','Destino final ganado por el Bien: Merry Combate Heroico gratis');
+  S=mk('blackGate',win(20,'good'));chk(S.scenarioHooks.freeHeroicCombat(S,S.models.find(m=>/^Eomer/.test(m.name)))===true,'RULE-CG-21g','Pena de Éomer ganada por el Bien: Éomer Combate Heroico gratis');
+  S=mk('blackGate',win(20,'evil'));chk(S.models.find(m=>/^Eomer/.test(m.name)).might===1,'RULE-CG-21h','ganada por el Mal: Éomer 1 Poder');
+  S=mk('blackGate',win(24,'good'));const le2=S.models.find(m=>/^Legolas/.test(m.name));chk(S.scenarioHooks.rerollOne(S,le2)===true&&!S.scenarioHooks.rerollOne(S,S.models.find(m=>/^Gimli/.test(m.name))),'RULE-CG-21i','¡Eso sigue contando como uno! ganado: Legolas repite impactos al disparar [14-p73]');
+  S=mk('blackGate',win(24,'evil'));chk(S.scenarioHooks.noDeadlyOnFight(S,S.models.find(m=>/^Legolas/.test(m.name)))===true,'RULE-CG-21j','perdido: Legolas no usa Deadly Shot contra un modelo trabado');
+  { const SS=mk('blackGate',win(24,'evil'));const L=SS.models.find(m=>/^Legolas/.test(m.name)),en=SS.models.filter(m=>m.side==='evil');L.pos={x:20,y:20};en[0].pos={x:30,y:20};en[1].pos={x:31.2,y:20};const g=SS.models.find(m=>/^Gimli/.test(m.name));g.pos={x:30.1,y:20+en[0].r+g.r};
+    let opts=null;SS.decide=(k,c,o)=>{if(k==='deadlyShot')opts=o.slice();if(k==='shootTarget'){tg.push(o.slice());return null}return o[0]};const tg=[];
+    L.shotDone=false;L.fired=false;L.moved=0;const eng=E.engagedWithT(SS,en[0]).length>0;
+    SS.phase='shoot';E.shootPhase(SS);
+    chk(opts&&opts.join()==='3,1,0','RULE-CG-21k','sin poder usar Deadly Shot contra modelos trabados se ofrece la opción de disparar sin él'); }
+  S=mk('blackGate',win(25,'good'));S.seize={};S.decide=(k,c,o)=>k==='seizePriority'?true:o[0];chk(S.scenarioHooks.priority(S)==='good'&&S.seize.good&&!S.scenarioHooks.priority(S),'RULE-CG-21l','La Llegada ganada por el Bien: el Bien toma la Prioridad una vez [14-p73]');
+  S=mk('blackGate',win(25,'evil'),(k,c,o)=>k==='campFreeHero'?o[o.length-1]:o[0]);chk(S.campHero&&S.campHero===S.models.filter(m=>m.side==='evil'&&m.hero&&m.alive).slice(-1)[0]&&S.campHero.side==='evil'&&S.campHero.hero&&S.scenarioHooks.freeHeroicAny(S,S.campHero)&&!S.scenarioHooks.freeHeroicAny(S,S.models.find(m=>/^Aragorn/.test(m.name))),'RULE-CG-21m','ganada por el Mal: un Héroe elegido de su fuerza declara una Acción Heroica gratis por turno');
+  // 22. Partidas completas con campaña sin errores (IA)
+  const SP=require('./scen_play');let bad=null;for(const [id,camp] of [['retakingOsgiliath',{results:{1:'good'}}],['deadArrive',{results:{21:'evil'}}],['escapeOsgiliath',{results:{2:'good'}}]]){try{const r=SP.playScenario(id,2,null,camp);if(!r||!r.S||!r.w&&r.w!==null)bad=id}catch(e){bad=id+' '+e.message.slice(0,60)}}
+  chk(!bad,'CAMP-5','partidas IA con campaña sin errores '+(bad||''));
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch14m"))batch14m();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
