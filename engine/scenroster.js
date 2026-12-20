@@ -2,15 +2,18 @@
 // Construye los participantes de un escenario del libro a partir de su lista impresa (PART) y prepara la partida.
 const E=require('./game'),A=require('./armies');
 const ALIAS={'Sharkey & Worm':'Sharkey','Holfoot Bracegirdle, Shirriff-leader':'Holfoot Bracegirdle','Robin Smallburrow, Hobbit Shirriff':'Robin Smallburrow','Sid Briarthorn, Ruffian Chief':'Sid Briarthorn','Rowan Thistlewood, Ruffian Enforcer':'Rowan Thistlewood','Farmer Maggot with Grip, Fang and Wolf':'Farmer Maggot',
-  'Ringwraiths':'Ringwraith','Knights of Minas Tirith':'Knight of Minas Tirith','Orc Trackers':'Orc Tracker','Morannon Orcs':'Morannon Orc','Warriors of Minas Tirith':'Warrior of Minas Tirith','Rangers of Gondor':'Ranger of Gondor','Mordor Orcs':'Orc Warrior','Mordor Orc':'Orc Warrior','Mordor Orc Captains':'Orc Captain','Mordor Orc Captain':'Orc Captain','Mordor Trolls':'Mordor Troll',
+  'Ringwraiths':'Ringwraith','Zagdish, Orc Captain':'Zagdush Orc Captain','Delgamar, Gatemaster of Umbar':'Delga Mar Gatemaster of Umbar','Dalamyr, Fleetmaster of Umbar':'Dalamyr Fleetmaster of Umbar','Beregond':'Beregond Guard of the Citadel','Heralds of the Dead':'Herald of the Dead','Warriors of the Dead':'Warrior of the Dead','Clansmen of Lamedon':'Clansmen of Lamedon','Corsairs of Umbar':'Corsair of Umbar','Corsair Bo\'suns':"Corsair Bo'sun",'Corsair Arbalesters':'Corsair Arbalester','Corsair Reavers':'Corsair Reaver','Corsair Captains':'Corsair Captain','Mordor Orc Warriors':'Orc Warrior','Orc Captains':'Orc Captain','Knights of Minas Tirith':'Knight of Minas Tirith','Orc Trackers':'Orc Tracker','Morannon Orcs':'Morannon Orc','Warriors of Minas Tirith':'Warrior of Minas Tirith','Rangers of Gondor':'Ranger of Gondor','Mordor Orcs':'Orc Warrior','Mordor Orc':'Orc Warrior','Mordor Orc Captains':'Orc Captain','Mordor Orc Captain':'Orc Captain','Mordor Trolls':'Mordor Troll',
   'Haradrim Warriors':'Haradrim Warrior','Madril, Captain of Ithilien':'Madril Captain of Ithilien','Damrod, Ranger of Ithilien':'Damrod Ranger of Ithilien'};
+const SPECIAL={'Aragorn - Strider with Anduril, Flame of the West':{name:'Aragorn - Strider',opts:['Anduril, Flame of the West']},'Harbarad with Banner of Arwen Evenstar':{missing:true}};
+const MISSING=[];
 const BREE={Mv:6,F:1,Sh:5,S:3,D:3,A:1,W:1,C:2};   // Bree Villagers [13-p11]: 6" 1/5+ S3 D3 A1 W1 C2
 const VAR={"battlin' brandybuck":{base:'Hobbit Militia',P:{S:3}},"battlin' brandybucks":{base:'Hobbit Militia',P:{S:3}},"tookish hunter":{base:'Hobbit Archer',P:{F:3}},"tookish hunters":{base:'Hobbit Archer',P:{F:3}}};
 const OPT={'horse':'Horse','armoured horse':'Armoured horse','shadowfax':'Shadowfax','fell beast':'Fell Beast (ver p149)','bow':'Bow','orc bow':'Orc bow','shield':'Shield','spear':'Spear','two-handed weapon':'Two-handed weapon','whip':'Whip','pony':'Pony','banner':'Banner','war horn':'War horn','horse':'Horse','lance':'Lance','heavy armour':'Heavy armour','warg':'Warg'};
 function optsOf(txt){const t=txt.trim().toLowerCase();if(/^no additional wargear$/.test(t))return[];return t.split(/\s*(?:&|and)\s*/).map(x=>x.replace(/^the\s+/,'')).filter(Boolean).map(x=>OPT[x]||x.replace(/\b\w/,c=>c.toUpperCase()))}
 function resolve(name){const c=[ALIAS[name],name,name.replace(/,/g,''),name.replace(/s$/,''),ALIAS[name.replace(/s$/,'')]].filter(Boolean);
   for(const n of c){try{if(A.find(n))return n}catch(e){}}return name}
-function parse(str){const m=/^(\d+)\s+(.*)$/.exec(str.trim());const n=m?+m[1]:1;let name=(m?m[2]:str).trim();let opt=null;const opts=[];let mm;let stat=null;
+function parse(str){const sp=SPECIAL[str.trim()]||SPECIAL[str.trim().replace(/^\d+\s+/,'')];if(sp){if(sp.missing)return{n:0,name:str,missing:true,opts:[]};return{n:1,name:sp.name,opt:null,opts:sp.opts,stat:null}}
+  const m=/^(\d+)\s+(.*)$/.exec(str.trim());const n=m?+m[1]:1;let name=(m?m[2]:str).trim();let opt=null;const opts=[];let mm;let stat=null;
   if((mm=/^(.*?),?\s+(?:each\s+)?with\s+(\d+)\s+Might,\s+(\d+)\s+Will\s+and\s+(\d+)\s+Fate$/i.exec(name))){name=mm[1];stat={M:+mm[2],Wi:+mm[3],Fa:+mm[4]}}
   while((mm=/^(.*?)\s+(?:with|on)\s+(?:the\s+)?(whip|bow|shield|pony|horse|armoured horse|shadowfax|fell beast|warg|banner of minas tirith|spear|orc bow)$/i.exec(name))){name=mm[1].replace(/,\s*$/,'');const o=OPT[mm[2].toLowerCase()]||(mm[2]==='banner of minas tirith'?'The Banner of Minas Tirith':mm[2]);opts.push(o);if(/^(Whip|Bow)$/.test(o))opt=o}
   const op2=opts.filter(o=>o!==opt);return{n,name:resolve(name),opt,opts:op2,stat}}
@@ -34,10 +37,11 @@ function roster(part,startId=1){const out=[];let id=startId;
       for(const part of parts){const mm=/^(\d+)\s+(?:with\s+)?(.*)$/.exec(part.trim().replace(/\.$/,''));if(!mm)continue;const k=+mm[1];const o=optsOf(mm[2].replace(/^with\s+/,''));
         for(let i=0;i<k;i++){const m=buildOne(side,id++,Object.assign({},base,{opts:[]}),o);m.side=side;out.push(m);made++}}
       if(made!==base.n)throw new Error('reparto '+made+' != '+base.n+' en '+s);continue}
-    const p=parse(s);
+    if(s==='Elladan & Elrohir'){out.push(A.build(E,id++,side,'Elladan',0,0,{}));out.push(A.build(E,id++,side,'Elrohir',0,0,{}));continue}
+    const p=parse(s);if(p.missing){MISSING.push(s);continue}
     for(let i=0;i<p.n;i++){let m;
       if(p.name==='Bree Villager'||p.name==='Bree Villagers'){m=E.mkModel(id++,side,'Bree Villager',BREE,0,0,{kw:['Man','Infantry'],weapon:{type:'dagger'}})}
       else m=buildOne(side,id++,p);
       m.side=side;out.push(m)}}
   return out}
-module.exports={roster,parse};
+module.exports={roster,parse,MISSING};

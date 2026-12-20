@@ -274,3 +274,10 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - Motor: nuevos ganchos `rangeBonus` (alcance extra de disparo) y `shootWoundPlus` (+herir al disparar); roster acepta «on horse/Shadowfax/Fell Beast» y «with N Might, N Will and N Fate».
 - Oráculo VII: 249 comprobaciones; mutaciones detectadas (alcance, 18", +herir 12", prioridad, puertas).
 - Límite conocido: la IA no persigue el objetivo de salida (partidas IA vs IA acaban en tablas por límite de turnos).
+
+## Fase 43 — Libro 14, lote 3
+- Pelargir: huida de los Corsarios [p23-24]: fin cuando no quedan Héroes Corsarios; ≥3 salen por el punto X incluyendo Dalamyr/Delgamar = Mal; ≥3 con ambos muertos = empate; resto Bien. El Rey de los Muertos: -1 Valor a Corsarios a ≤6".
+- Sobre las murallas [p25-26]: 30 Orcos abatidos = Bien, Gandalf abatido = Mal, ambos = empate; Gandalf debe cargar y los Guerreros de Gondor a ≤12" cuentan como en rango de estandarte si cargó; Hordas (Guerreros Orcos abatidos vuelven por el este cada Movimiento Malvado).
+- Motor: gancho `courageMod` de escenario en las pruebas de Valor.
+- LÍMITES honestos: (1) **Harbarad** (Pelargir) no tiene perfil en los datos entregados: no se inventa y queda fuera del reparto (oráculo LIMIT-HARBARAD). (2) «Zagdish» del texto es «Zagdush» en los perfiles transcritos. (3) Murallas: tablero y rampas por suposición (24"x24"; la medida de 9"/3" del texto es ambigua); el empuje/caída de las murallas y la regla de que un modelo empujado desde la torre muere NO están implementados. (4) Punto X: pasarela de 3" centrada.
+- Oráculo VII: 278 comprobaciones; mutaciones detectadas (punto X, radio del Rey, 30 Orcos, 12" de Gandalf, mínimo de 3 fugitivos).

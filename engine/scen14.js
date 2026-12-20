@@ -88,9 +88,45 @@ HOOK.faramirsCharge={
   shootNeed(S,m,t){return tracker(m)&&G.gap(m,t)>18+1e-9?6:0},                                     // más allá de 18": solo con 6
   shootWoundPlus(S,m,t){return tracker(m)&&G.gap(m,t)<=12+1e-9?1:0}};                              // Lethal Shot: +1 herir a 12" o menos
 
+// 7. Pelargir: la huida de los Corsarios [14-p23-24] (título del libro en p23)
+PART.pelargirRout={good:['Aragorn - Strider with Anduril, Flame of the West','Legolas Greenleaf','Gimli, son of Gloin','Harbarad with Banner of Arwen Evenstar','Elladan & Elrohir','The King of the Dead','2 Heralds of the Dead','Angbor the Fearless','20 Warriors of the Dead','12 Clansmen of Lamedon'],evil:['Dalamyr, Fleetmaster of Umbar','Delgamar, Gatemaster of Umbar','2 Corsair Captains','2 Corsair Bo\'suns','36 Corsairs of Umbar: 12 with shield, 12 with spear, 12 with bow','12 Corsair Arbalesters','12 Corsair Reavers']};
+const corsairHero=m=>m.side==='evil'&&m.hero&&/Corsair|Dalamyr|Delga Mar/i.test(m.name);
+SC.pelargirRout={name:'Pelargir: la huida de los Corsarios',board:{w:48,h:48},
+  evaluate(S,when){const hs=S.models.filter(corsairHero);const esc=hs.filter(m=>m.exited&&m.exitEdge==='E');
+    const lead=esc.some(m=>/Dalamyr|Delga Mar/i.test(m.name));const bothDead=['Dalamyr','Delga Mar'].every(n=>hs.some(m=>m.name.indexOf(n)===0&&slain(m)));
+    const none=hs.length&&!hs.some(m=>m.alive||m.reserve);
+    if(!none)return null;                                                                          // dura hasta que no queden Héroes Corsarios en el tablero
+    if(esc.length>=3&&lead)return{winner:'evil',why:'Tres Héroes Corsarios huyen, incluido Dalamyr o Delgamar'};
+    if(esc.length>=3&&bothDead)return{winner:'draw',why:'Tres huyen pero Dalamyr y Delgamar han muerto'};
+    return{winner:'good',why:'Impiden la huida'}}};
+HOOK.pelargirRout={
+  exitEdges(S,m){if(!corsairHero(m))return[];const b=board(S);return Math.abs(m.pos.y-b.h/2)<=EXIT_X?['E']:[]},      // solo por el punto X
+  courageMod(S,m){if(!(m.side==='evil'&&/Corsair|Dalamyr|Delga Mar/i.test(m.name)))return 0;const k=S.models.find(x=>x.alive&&/^The King of the Dead/i.test(x.name));return k&&G.gap(m,k)<=6+1e-9?-1:0}};    // ¡El Rey de los Muertos ha venido!
+const EXIT_X=1.5;                                                                                      // ASUNCIÓN: pasarela de 3" centrada en el borde este
+
+// 8. Atop the Walls [14-p25-26]
+PART.atopWalls={good:['Gandalf the White','Peregrin Took, Guard of the Citadel','Irolas, Captain of the Guard','Beregond','24 Warriors of Minas Tirith: 8 with shield, 8 with spear & shield, 8 with bow'],evil:['Zagdish, Orc Captain','2 Orc Captains with shield','36 Mordor Orc Warriors: 12 with shield, 12 with spear, 6 with Orc bow, 6 with two-handed weapon']};
+SC.atopWalls={name:'Sobre las murallas',board:{w:24,h:24},
+  evaluate(S,when){if(when==='immediate')return null;const g=get(S,/^Gandalf/i),dead=g&&slain(g),n=(S.orcsSlain||0)>=30;
+    if(dead&&n)return{winner:'draw',why:'Ambos cumplen su objetivo en el mismo turno'};
+    if(n)return{winner:'good',why:'30 Orcos abatidos'};if(dead)return{winner:'evil',why:'Gandalf abatido'};return null}};
+HOOK.atopWalls={
+  setup(S){S.orcsSlain=0},
+  onDeath(S,m,by){if(m.side==='evil'&&(m.kw||[]).includes('Orc'))S.orcsSlain=(S.orcsSlain||0)+1},
+  mustCharge(S,m){return m.side==='good'&&/^Gandalf/i.test(m.name)},
+  banner(S,f,sd){if(sd!=='good'||!(f.kw||[]).includes('Gondor')||(f.hero))return false;const g=S.models.find(x=>x.alive&&/^Gandalf/i.test(x.name)&&x.charged);return !!g&&G.gap(f,g)<=12+1e-9},   // El Mago Blanco
+  afterMove(S,sd){if(sd!=='evil')return;const b=board(S);for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&/Orc Warrior/i.test(x.name)&&!x.hero)){
+      const pt=S.decide('hordeEntry',{model:m,S},[0,1,2,3,4].map(i=>(i+0.5)*b.h/5));enterM(S,m,'E',pt)}}};              // Hordas de Mordor: vuelven por el borde este
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
+  DEPLOY.pelargirRout=(S,W,H)=>{const kd=m=>/^The King of the Dead|Herald of the Dead|Warrior of the Dead/i.test(m.name);const evs=S.models.filter(m=>m.side==='evil');
+    return[{side:'evil',match:any,zone:{test:p=>Math.abs(p.x-W/2)<=3}},{side:'good',match:kd,zone:(S2,m)=>({test:p=>p.x>=W/2&&evs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r)})},{side:'good',match:any,zone:E.W(W,H,12)}]};
+  DEPLOY.atopWalls=(S,W,H)=>{const ramp=i=>({x0:W-3-1,x1:W,y0:i*H/5+(H/5-3)/2-1,y1:i*H/5+(H/5-3)/2+3+1});S.ramps=[0,1,2,3,4].map(ramp);const inR=(p,r)=>r.x0<=p.x&&p.x<=r.x1&&r.y0<=p.y&&p.y<=r.y1;
+    const gand=S.models.find(m=>/^Gandalf/i.test(m.name));return[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Peregrin/i.test(m.name),zone:(S2,m)=>within(gand.pos,1+gand.r+m.r)},
+      {side:'good',match:any,zone:{test:p=>p.x<=W-3&&S.ramps.every(r=>!(p.x>=r.x0-1&&p.x<=r.x1+1&&p.y>=r.y0-1&&p.y<=r.y1+1)||!inR({x:p.x+2,y:p.y},{x0:r.x0,x1:W+9,y0:r.y0-2,y1:r.y1+2}))}},
+      {side:'evil',match:any,zone:{test:p=>S.ramps.some(r=>inR(p,r))}}]};
   DEPLOY.whiteRider=(S,W,H)=>[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:within({x:W,y:H/2},6)}];
   DEPLOY.faramirsCharge=(S,W,H)=>[{side:'good',match:m=>/^Faramir/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x<=m.r+0.3})},{side:'evil',match:any,zone:E.E(W,H,6)}];
   const nm=re=>m=>re.test(m.name);
