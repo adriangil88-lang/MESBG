@@ -1,26 +1,42 @@
 'use strict';
 // Construye los participantes de un escenario del libro a partir de su lista impresa (PART) y prepara la partida.
 const E=require('./game'),A=require('./armies');
-const ALIAS={'Sharkey & Worm':'Sharkey','Holfoot Bracegirdle, Shirriff-leader':'Holfoot Bracegirdle','Robin Smallburrow, Hobbit Shirriff':'Robin Smallburrow','Sid Briarthorn, Ruffian Chief':'Sid Briarthorn','Rowan Thistlewood, Ruffian Enforcer':'Rowan Thistlewood','Farmer Maggot with Grip, Fang and Wolf':'Farmer Maggot'};
+const ALIAS={'Sharkey & Worm':'Sharkey','Holfoot Bracegirdle, Shirriff-leader':'Holfoot Bracegirdle','Robin Smallburrow, Hobbit Shirriff':'Robin Smallburrow','Sid Briarthorn, Ruffian Chief':'Sid Briarthorn','Rowan Thistlewood, Ruffian Enforcer':'Rowan Thistlewood','Farmer Maggot with Grip, Fang and Wolf':'Farmer Maggot',
+  'Warriors of Minas Tirith':'Warrior of Minas Tirith','Rangers of Gondor':'Ranger of Gondor','Mordor Orcs':'Orc Warrior','Mordor Orc':'Orc Warrior','Mordor Orc Captains':'Orc Captain','Mordor Orc Captain':'Orc Captain','Mordor Trolls':'Mordor Troll',
+  'Haradrim Warriors':'Haradrim Warrior','Madril, Captain of Ithilien':'Madril Captain of Ithilien','Damrod, Ranger of Ithilien':'Damrod Ranger of Ithilien'};
 const BREE={Mv:6,F:1,Sh:5,S:3,D:3,A:1,W:1,C:2};   // Bree Villagers [13-p11]: 6" 1/5+ S3 D3 A1 W1 C2
-function parse(str){const m=/^(\d+)\s+(.*)$/.exec(str.trim());const n=m?+m[1]:1;let name=(m?m[2]:str).trim();let opt=null;
-  const opts=[];let mm;
-  while((mm=/^(.*?)\s+(?:with|on)\s+(whip|bow|shield|pony)$/i.exec(name))){name=mm[1];const o=mm[2][0].toUpperCase()+mm[2].slice(1).toLowerCase();opts.push(o);if(/^(Whip|Bow)$/.test(o))opt=o}
-  const op2=opts.filter(o=>o!==opt);
-  name=name.replace(/s$/,m=>m);const sing=name.replace(/^Ruffians$/,'Ruffian').replace(/^Hobbit (Militia|Shirriffs|Archers)$/,(a,b)=>'Hobbit '+b.replace(/s$/,'')).replace(/^Bree Villagers$/,'Bree Villager');
-  return{n,name:ALIAS[name]||sing,opt,opts:op2}}
-// Variantes de los libros: Battlin' Brandybucks = Hobbit Militia con Fuerza 3 (Merry); Tookish Hunters = Hobbit Archers con Pelea 3/3+ (Pippin) [13-p52]
 const VAR={"battlin' brandybuck":{base:'Hobbit Militia',P:{S:3}},"battlin' brandybucks":{base:'Hobbit Militia',P:{S:3}},"tookish hunter":{base:'Hobbit Archer',P:{F:3}},"tookish hunters":{base:'Hobbit Archer',P:{F:3}}};
-function buildOne(side,id,p){const v=VAR[p.name.toLowerCase().replace(/[‘’]/g,"'")];
+const OPT={'bow':'Bow','orc bow':'Orc bow','shield':'Shield','spear':'Spear','two-handed weapon':'Two-handed weapon','whip':'Whip','pony':'Pony','banner':'Banner','war horn':'War horn','horse':'Horse','lance':'Lance','heavy armour':'Heavy armour','warg':'Warg'};
+function optsOf(txt){const t=txt.trim().toLowerCase();if(/^no additional wargear$/.test(t))return[];return t.split(/\s*(?:&|and)\s*/).map(x=>x.replace(/^the\s+/,'')).filter(Boolean).map(x=>OPT[x]||x.replace(/\b\w/,c=>c.toUpperCase()))}
+function resolve(name){const c=[ALIAS[name],name,name.replace(/,/g,''),name.replace(/s$/,''),ALIAS[name.replace(/s$/,'')]].filter(Boolean);
+  for(const n of c){try{if(A.find(n))return n}catch(e){}}return name}
+function parse(str){const m=/^(\d+)\s+(.*)$/.exec(str.trim());const n=m?+m[1]:1;let name=(m?m[2]:str).trim();let opt=null;const opts=[];let mm;
+  while((mm=/^(.*?)\s+(?:with|on)\s+(?:the\s+)?(whip|bow|shield|pony|banner of minas tirith|spear|orc bow)$/i.exec(name))){name=mm[1].replace(/,\s*$/,'');const o=OPT[mm[2].toLowerCase()]||(mm[2]==='banner of minas tirith'?'The Banner of Minas Tirith':mm[2]);opts.push(o);if(/^(Whip|Bow)$/.test(o))opt=o}
+  const op2=opts.filter(o=>o!==opt);return{n,name:resolve(name),opt,opts:op2}}
+function buildOne(side,id,p,extra){const v=VAR[p.name.toLowerCase().replace(/[‘’]/g,"'")];
   if(v){const m=A.build(E,id,side,v.base,0,0,{});Object.assign(m.P,v.P);m.P0=Object.assign({},m.P0||{},v.P);m.name=p.name.replace(/s$/,'').replace(/[‘’]/g,"'");return m}
-  const m=A.build(E,id,side,p.name,0,0,{});const opts=[...(p.opts||[])];if(p.opt)opts.push(p.opt);if(opts.length)A.applyOptions(m,p.name,opts);return m}
+  const m=A.build(E,id,side,p.name,0,0,{});const opts=[...(p.opts||[]),...(extra||[])];if(p.opt)opts.push(p.opt);if(opts.length)A.applyOptions(m,p.name,opts);return m}
 function roster(part,startId=1){const out=[];let id=startId;
-  for(const side of ['good','evil'])for(const s of part[side]){const p=parse(s);
+  for(const side of ['good','evil'])for(const s of part[side]){
     if(s==='Sharkey & Worm'){out.push(A.build(E,id++,side,'Sharkey',0,0,{}));out.push(A.build(E,id++,side,'Worm',0,0,{}));continue}
     if(s.startsWith('Farmer Maggot with')){out.push(A.build(E,id++,side,'Farmer Maggot',0,0,{}));for(const d of ['Grip','Fang','Wolf']){const m=A.build(E,id++,side,"Farmer Maggot's Dogs (Grip, Fang, Wolf)",0,0,{});m.name=d;out.push(m)}continue}
+    // N War Mumakil of Harad each with M Haradrim Warriors with bow  -> comandante + bestia + tripulación (assembleForce)
+    let mk=/^(\d+)\s+(War Mum[aâ]kil|War Mumak) of Harad each with (\d+)\s+Haradrim Warriors? with (bow|spear)$/i.exec(s)||/^(\d+)\s+(War Mum[aâ]kil|War Mumak) of Harad each with (\d+)\s+Haradrim Warriors? with (bow|spear)/i.exec(s);
+    if(mk){const n=+mk[1],k=+mk[3],op=/bow/i.test(mk[4])?['Bow with poisoned arrows']:['Spear'];
+      for(let i=0;i<n;i++){const crew=Array.from({length:k},()=>({name:'Haradrim Warrior',options:op}));
+        const f=A.assembleForce(E,side,{contingents:[{army:'Harad',warbands:[{captain:{name:'Haradrim Commander (War Mumak of Harad)',crew},followers:[]}]}]});
+        const off=id-1;for(const m of f.models){m.id+=off;if(m.beastId!=null)m.beastId+=off;if(m.chariotCrew!=null)m.chariotCrew+=off;if(m.siegeOf!=null)m.siegeOf+=off;m.side=side;out.push(m)}
+        id+=f.models.length;
+      }continue}
+    const g=/^(\d+)\s+([^:]+?):\s*(.*)$/.exec(s);          // N Nombre: k con X, k con Y...
+    if(g){const base=parse(g[1]+' '+g[2]);const parts=g[3].split(/\s*,\s*(?=\d)|\s*;\s*/);let made=0;
+      for(const part of parts){const mm=/^(\d+)\s+(?:with\s+)?(.*)$/.exec(part.trim().replace(/\.$/,''));if(!mm)continue;const k=+mm[1];const o=optsOf(mm[2].replace(/^with\s+/,''));
+        for(let i=0;i<k;i++){const m=buildOne(side,id++,Object.assign({},base,{opts:[]}),o);m.side=side;out.push(m);made++}}
+      if(made!==base.n)throw new Error('reparto '+made+' != '+base.n+' en '+s);continue}
+    const p=parse(s);
     for(let i=0;i<p.n;i++){let m;
-      if(p.name==='Bree Villager'){m=E.mkModel(id++,side,'Bree Villager',BREE,0,0,{kw:['Man','Infantry'],weapon:{type:'dagger'}});}
-      else{m=buildOne(side,id++,p)}
+      if(p.name==='Bree Villager'||p.name==='Bree Villagers'){m=E.mkModel(id++,side,'Bree Villager',BREE,0,0,{kw:['Man','Infantry'],weapon:{type:'dagger'}})}
+      else m=buildOne(side,id++,p);
       m.side=side;out.push(m)}}
   return out}
 module.exports={roster,parse};

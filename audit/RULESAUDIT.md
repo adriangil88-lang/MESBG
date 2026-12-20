@@ -255,3 +255,8 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - Roster: Battlin' Brandybucks (Militia F... Fuerza 3) y Tookish Hunters (Archers Pelea 3/3+) según Merry/Pippin; opciones «with shield / on pony».
 - PENDIENTE/ASUNCIÓN: Worm y marcadores (p21); Brandywine (Hobbits no nadan); «Throw Stones» prohibido en Folco y para prisioneros del Lockhole (gancho `noThrow` registrado, no aplicado); Caballería «Knocked Flying» de las Trampas; posiciones de las 5 casas-agujero de Woody End, Posada de Bree y puntos de Trampas elegidos por el motor (mapa no legible); Cotton Farm: 10 Guerreros Buenos repartidos 5+5 (el texto dice 6+6 para 10 modelos).
 - Oráculo 7: 190 comprobaciones, 0 violaciones; mutaciones detectadas: fin Tuckborough 1-2, llegada Lockhole 4+, Sharkey turno 4, radio de Trampa 1", Caballería 4+, Cepo ≤Fuerza, Rufianes Bywater 6.
+
+## Fase 40 — Libros 14-17: preparación
+- `engine/scenroster.js` ampliado: grupos con equipo («12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield…»), alias de nombres (Mordor Orc→Orc Warrior, etc.), «War Mumakil of Harad each with N Haradrim Warriors with bow» (comandante + bestia + tripulación vía assembleForce, con ids remapeados).
+- Hallazgo: el texto OCR del libro 14 mezcla las dos columnas (los PARTICIPANTES salen intercalados con otros apartados) y no es fiable para extraer listas automáticamente; los libros 15-17 conservan el diseño en columnas como el 13. Para el 14 hay que transcribir de las imágenes de página.
+- Pendiente: escenarios del libro 14 (~30), 15 (~25), 16 (~23), 17 (~28), más la campaña/apéndices de cada libro.
