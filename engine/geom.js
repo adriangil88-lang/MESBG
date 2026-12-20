@@ -10,7 +10,7 @@ function inCZ(m,n){return gap(m,n)<CZ-1e-9}
 // Contacto de peanas (con tolerancia)
 function touching(m,n){return gap(m,n)<=0.02}
 // Visibilidad: ¿el segmento p-q cruza el círculo c (centro, radio r)?
-function segHitsCircle(p,q,c,r){const dx=q.x-p.x,dy=q.y-p.y;const L2=dx*dx+dy*dy;if(L2<1e-12)return Math.hypot(c.x-p.x,c.y-p.y)<r;let t=((c.x-p.x)*dx+(c.y-p.y)*dy)/L2;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x+t*dx-c.x,p.y+t*dy-c.y)<r-1e-9}
+function segHitsCircle(p,q,c,r){if(c.x+r<=(p.x<q.x?p.x:q.x)||c.x-r>=(p.x>q.x?p.x:q.x)||c.y+r<=(p.y<q.y?p.y:q.y)||c.y-r>=(p.y>q.y?p.y:q.y))return false;const dx=q.x-p.x,dy=q.y-p.y;const L2=dx*dx+dy*dy;if(L2<1e-12)return Math.hypot(c.x-p.x,c.y-p.y)<r;let t=((c.x-p.x)*dx+(c.y-p.y)*dy)/L2;t=Math.max(0,Math.min(1,t));const ex=p.x+t*dx-c.x,ey=p.y+t*dy-c.y;return Math.sqrt(ex*ex+ey*ey)<r-1e-9}
 // Camino más corto evitando círculos (grafo de visibilidad con tangentes aproximadas por polígonos circunscritos)
 function segSegDist(p,q,a,b){const d1x=q.x-p.x,d1y=q.y-p.y,d2x=b.x-a.x,d2y=b.y-a.y,den=d1x*d2y-d1y*d2x;
   if(Math.abs(den)>1e-12){const t=((a.x-p.x)*d2y-(a.y-p.y)*d2x)/den,u=((a.x-p.x)*d1y-(a.y-p.y)*d1x)/den;if(t>=0&&t<=1&&u>=0&&u<=1)return 0}
@@ -45,9 +45,9 @@ function shortestPath0(from,to,obstacles,margin,W,wr,wallHit,fine){
   circ.forEach((o,oi)=>{const nv=fine&&fine.has(oi)?144:8,R=o.r/Math.cos(Math.PI/nv);for(let k=0;k<nv;k++){const ang=(k+0.5)*2*Math.PI/nv;pts.push({x:o.c.x+R*Math.cos(ang),y:o.c.y+R*Math.sin(ang)})}});   // polígono circunscrito: 8 lados; 48 en los obstáculos que el camino rodea (el rodeo mide casi lo mismo que el arco exacto)
   if(W){const seen=new Set();for(const w of W)for(const e of [w.a,w.b]){const k=e.x+','+e.y;if(seen.has(k))continue;seen.add(k);const R=(wr+0.02)/Math.cos(Math.PI/8);for(let k2=0;k2<8;k2++){const ang=(k2+0.5)*Math.PI/4;pts.push({x:e.x+R*Math.cos(ang),y:e.y+R*Math.sin(ang)})}}}
   const vis=(p,q)=>!circ.some(o=>segHitsCircle(p,q,o.c,o.r))&&!(W&&W.some(w=>wallHit(p,q,w)));
-  const n=pts.length,H=pts.map(q=>Math.hypot(q.x-to.x,q.y-to.y)),D=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);D[0]=0;
+  const sq=Math.sqrt,n=pts.length,H=pts.map(q=>sq((q.x-to.x)*(q.x-to.x)+(q.y-to.y)*(q.y-to.y))),D=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);D[0]=0;
   for(let it=0;it<n;it++){let u=-1,fu=0;for(let i=0;i<n;i++)if(!done[i]&&D[i]<Infinity){const f=D[i]+H[i];if(u<0||f<fu){u=i;fu=f}}if(u<0||D[u]===Infinity)break;done[u]=true;if(u===1)break;
-    for(let v=0;v<n;v++){if(done[v])continue;const w=Math.hypot(pts[u].x-pts[v].x,pts[u].y-pts[v].y);if(D[u]+w<D[v]&&vis(pts[u],pts[v])){D[v]=D[u]+w;prev[v]=u}}}
+    for(let v=0;v<n;v++){if(done[v])continue;const ddx=pts[u].x-pts[v].x,ddy=pts[u].y-pts[v].y,w=sq(ddx*ddx+ddy*ddy);if(D[u]+w<D[v]&&vis(pts[u],pts[v])){D[v]=D[u]+w;prev[v]=u}}}
   if(D[1]===Infinity)return null;const path=[];for(let v=1;v!==-1;v=prev[v])path.unshift(pts[v]);return{length:D[1],path};
 }
 function distSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1;let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/L;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}

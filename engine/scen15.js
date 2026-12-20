@@ -113,6 +113,34 @@ HOOK.raiseLadders={
     if(spot){bz.pos=spot;bz.onWall=true;S.emit({e:'berserkerRaised',id:bz.id,ladder:l.id,onWall:true},'15-p26')}
     else{bz.pos={x:top.x,y:top.y};l.climbers.push(bz);bz.onLadder=l;bz.onWall=false;bz.elevatedDef=true;S.emit({e:'berserkerRaised',id:bz.id,ladder:l.id,onWall:false},'15-p26')}}};
 
+// 7. Walls of Helm's Deep [15-p28-29]
+PART.wallsHelms={good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Glóin','Aldor','Haleth, son of Háma','Haldir with heavy armour and Elf bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear, 4 with bow','12 Galadhrim Warriors: 4 with spear & shield, 4 with Elf bow, 4 with no additional equipment'],
+  evil:['4 Uruk-hai Captains with shield','20 Uruk-hai Warriors: 10 with shield, 10 with pike','16 Uruk-hai Berserkers']};
+const WH_W=12,WH_H=24,WH_PARAPET=9,WH_LADDERS=[4,8,12,16,20];   // tablero 12"x24" (mapa); parapeto a 9" del borde oeste; 5 escalas espaciadas por igual (asunción: el mapa no da cotas)
+const whAside=S=>S.wallsAside||(S.wallsAside=[]);
+SC.wallsHelms={name:'Las Murallas de Helm\'s Deep',board:{w:WH_W,h:WH_H},turns:12,
+  evaluate(S,when){if(when!=='final')return null;const k=S.whKills||0;const ar=S.models.find(m=>m.side==='good'&&/^Aragorn/i.test(m.name));const ad=!!ar&&!ar.alive;
+    return{winner:k>=35?(ad?'draw':'good'):'evil',why:k+' Malvados abatidos (35 o más para el Bien)'+(ad?'; Aragorn ha muerto':'')}}};
+const whFell=(S,m)=>{if(m&&m.alive&&m.pos&&m.pos.x>WH_PARAPET+1e-9){S.emit({e:'fellFromWall',id:m.id},'15-p29');require('./game').removeModel(S,m,'caída desde las murallas');if(!m.alive)HOOK.wallsHelms.onDeath(S,m)}};   // removeModel no avisa al escenario: se cuenta la baja aquí
+HOOK.wallsHelms={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.whKills=0;S.wallsAside=[];
+    S.board=Object.assign({},S.board,{w:WH_PARAPET,fields:WH_W-WH_PARAPET});   // el tablero jugable acaba en las almenas: retroceder contra ellas Atrapa; lo que caiga más allá (Arrojar…) muere
+    S.siegeLadders=WH_LADDERS.map((y,i)=>({i,x:WH_PARAPET,y}));
+    for(const m of S.models.filter(x=>x.side==='good'))m.onWall=true;
+    for(const m of S.models.filter(x=>x.side==='evil'&&x.deployed!==true)){m.alive=false;m.deployed=false;m.reserve=false;whAside(S).push(m)}},   // los que no caben a ≤1" de las escalas esperan como los Guerreros abatidos (asunción)
+  onDeath(S,m){if(m.side==='evil'){S.whKills=(S.whKills||0)+1;if(isUrukWar(m)&&!whAside(S).includes(m))whAside(S).push(m)}},   // Numbers Beyond Count: el Guerrero abatido se aparta
+  spot:(S,m,l)=>whSpot(S,m,l),   // (para el oráculo)
+  afterHurl(S,m){whFell(S,m)},
+  endPhase(S){for(const m of S.models)whFell(S,m)},
+  afterMove(S,sd){if(sd!=='evil')return;const asd=whAside(S);const left=[],arrived=[];
+    for(const m of asd.slice()){const opts=S.siegeLadders.filter(l=>whSpot(S,m,l));if(!opts.length){left.push(m);continue}
+      const l=opts.length>1?S.decide('ladderEntry',{model:m,S},opts):opts[0];const p=whSpot(S,m,l);
+      m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.deployed=true;m.pos=p;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;m.charged=false;m.onWall=true;
+      asd.splice(asd.indexOf(m),1);arrived.push(m);S.emit({e:'arrive',side:'evil',id:m.id,ladder:l.i,why:'Numbers Beyond Count'},'15-p28')}
+    if(arrived.length)require('./game').moveGroup(S,'evil',arrived)}};   // pueden mover y cargar en el turno en que llegan
+function whSpot(S,m,l){const ys=[0];for(let k=1;k<12;k++){ys.push(k*m.r*2,-k*m.r*2)}
+  for(let j=0;j<3;j++)for(const dy of ys){if(Math.abs(dy)>2+1e-9)continue;const p={x:l.x-m.r-0.02-j*m.r*2,y:l.y+dy};if(p.y<m.r||p.y>WH_H-m.r)continue;if(S.models.every(o=>o===m||!o.alive||!o.pos||G.dist(o.pos,p)>=o.r+m.r-1e-6))return p}return null}   // en contacto con la escala/almenas, hasta 3 filas (asunción)
+
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
   evil:['Vraskû','Thrydan Wolfsbane','24 Uruk-hai Scouts: 8 with Uruk-hai bow, 8 with shield, 8 with no additional equipment',...FORDS_EVIL_COMMON]};
@@ -182,6 +210,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'good',match:isGam,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})},
       {side:'evil',match:m=>/^Orc Captain/i.test(m.name),zone:(S2,m)=>({test:p=>p.x+m.r<=W/2+1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})},
       {side:'evil',match:m=>chosen.includes(m.id),zone:(S2,m)=>({test:p=>p.x+m.r<=W/2+1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})}]};
+  DEPLOY.wallsHelms=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // a ≤6" del borde oeste
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&[4,8,12,16,20].some(y=>G.dist(p,{x:9,y})-m.r<=1+1e-6)})}];   // a ≤1" de las escalas
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;

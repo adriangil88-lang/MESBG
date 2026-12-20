@@ -364,3 +364,9 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Mutaciones: todas detectadas (con sondas añadidas para zonas de despliegue, need por defecto y tripulación de escalas).
 - Suposiciones a señalar: tablero 48x48 donde el libro no da tamaño, muro de 4" y tripulaciones de escalas, el As vale 1, Bárbol dormido no lucha, perfil de Elfhelm provisional.
 - Pendiente: UI de minijuegos/campañas, Murallas de Helm's Deep, Plant the Charges y resto del libro 15, libros 16-18, hechizos (Protección de los Valar, Panic Steed, Chill Soul, versiones Canalizadas).
+
+## Fase 55 — Libro 15, lote 3: Las Murallas de Helm's Deep
+- Escenario wallsHelms (scen15.js; oráculo 15h, 1012 comprobaciones, todas las mutaciones detectadas): tablero 12x24, jugable hasta las almenas (x=9), 5 escalas (y=4..20, asunción por mapa), Numbers Beyond Count (Guerreros abatidos vuelven al final del Movimiento Malvado y pueden mover/cargar), caída desde las almenas = baja, 35 bajas para el Bien (Aragorn muerto => empate).
+- Asunciones: los modelos que no caben a ≤1" de las escalas esperan aparte y entran igual; hueco de llegada a ≤2" de la escala y hasta 3 filas.
+- Motor: hook afterHurl (game.js); caminos más rápidos (geom.js: descarte por caja y sqrt) y memoria de «¿puede cargar?» en ai/features.js; legalCharges admite modo «alguna».
+- Medido del mapa de Plant the Charges (aún sin implementar): tablero 48x48, Muralla a ≤6" del borde oeste, 5 escalas en y≈3.5, 13, 19, 35, 41.5 (x≈6.5), culvert en el centro (y=24), Bien en el recuadro y 12..36 de la Muralla, Equipos de Demolición a ≤12" del borde este. El motor no tiene Carga de demolición transportable como Objeto Pesado: hay que añadirla.

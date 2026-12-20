@@ -311,14 +311,14 @@ function chargePoints(m,n,k=16){const pts=[];const R=m.r+n.r+0.0;for(let i=0;i<k
   pts.sort((p,q)=>Math.hypot(p.x-m.pos.x,p.y-m.pos.y)-Math.hypot(q.x-m.pos.x,q.y-m.pos.y));return pts}
 // [01-p25] la Línea de Visión antes de mover es requisito de carga (v0: sin terreno que bloquee)
 const DR=require('./drums');const LOS=require('./los');const hasLOS=(S,a,b,o)=>LOS.los(S,a,b,o);   // [01-p16]
-function legalCharges(S,m){const res=[];if(m.noChargeTurn===S.turn||m.noCharge||(m.sr&&(m.sr['It will never really Heal']||m.sr['Only a Pony']))||(m.marchDeclared&&S.phase==='move'))return res;   // [01-p90] el tambor impide cargar
+function legalCharges(S,m,anyOnly){const res=[];if(m.noChargeTurn===S.turn||m.noCharge||(m.sr&&(m.sr['It will never really Heal']||m.sr['Only a Pony']))||(m.marchDeclared&&S.phase==='move'))return res;   // [01-p90] el tambor impide cargar
   const A=m.moveAllow-m.moved;for(const n of enemies(S,m)){if(n.inHowdah||n.siege||n.charge||(m.noChgInv&&m.noChgInv.has(n.id)))continue;if(!hasLOS(S,m,n,{charge:true}))continue;if(G.gap(m,n)>A+0.05&&!(S.terrain&&S.terrain.some(BR.isBarrier)))continue;
   const spots=(S.terrain&&S.terrain.some(BR.isBarrier))?BR.chargeSpots(S,m,n).map(x=>x.p):[];
   for(const p of spots.concat(chargePoints(m,n).slice(0,4))){const probe=JSON.parse(JSON.stringify({pos:m.pos}));const sv={pos:m.pos,moved:m.moved};
     // prueba sin efectos
     const saved={pos:{...m.pos},moved:m.moved,charged:m.charged};S.spec=(S.spec||0)+1;let r;try{r=tryMove(S,m,p,{chargeTarget:n})}finally{S.spec--}   // prueba sin efectos ni eventos
     m.pos=saved.pos;m.moved=saved.moved;m.charged=saved.charged;
-    if(r.ok){res.push({target:n,dest:p,len:r.used});break}}}
+    if(r.ok){res.push({target:n,dest:p,len:r.used});if(anyOnly)return res;break}}}
   return res}
 
 // ---- Acciones Heroicas ---- [01-p69..p74]
@@ -877,7 +877,7 @@ function hurl(S,mon,tg){if(tg.warBeast||(tg.sr&&tg.sr['Iron Shield']))return;   
   if(blocked){if(tg.alive)hit3(S,tg,6);if(blocked.n.alive&&blocked.n.P.D)hit3(S,blocked.n,6)}
   else if(tg.alive)hit3(S,tg,6);   // (contra Obstáculo: solo el Arrojado sufre el F6)
   if(tg.alive){tg.pos={x:cx,y:cy};knockProne(S,tg)}
-  S.emit({e:'hurled',id:tg.id,to:tg.pos},'01-p80')}
+  S.emit({e:'hurled',id:tg.id,to:tg.pos},'01-p80');if(S.scenarioHooks&&S.scenarioHooks.afterHurl)S.scenarioHooks.afterHurl(S,tg)}
 // [01-p79] EMPUJAR: todos retroceden 3" y el Monstruo avanza D6"
 function barge(S,mon,enemiesIn){
   for(const e of enemiesIn){if(!e.alive||(e.sr&&e.sr['Iron Shield']))continue;const got=backAway(S,e,mon,3);if(mon.sr&&mon.sr['Unstoppable Momentum']&&e.alive){S.emit({e:'smaugBargeHit',id:e.id},'doc10-p129');if(rollToWound(S,9,e.P.D,{victim:e}))inflictWound(S,e,'embestida',mon)}   // Smaug: quien retrocede por su Embestida sufre un impacto F9

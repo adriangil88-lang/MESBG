@@ -1395,6 +1395,48 @@ function batch15f(){const DP=require('../engine/deploy'),G=require('../engine/ge
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15f"))batch15f();
 
+function batch15h(){const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};let S_;const DP=require('../engine/deploy'),G=require('../engine/geom');const id='wallsHelms';const LAD=[4,8,12,16,20];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(X.SC[id].board.w===12&&X.SC[id].board.h===24&&X.SC[id].turns===12,'RULE-WH-0','tablero 12"x24" y 12 turnos [15-p28]');
+  chk(gd.length===30&&ev.length===40&&gd.filter(m=>m.hero).length===6&&ev.filter(m=>/Captain/.test(m.name)).length===4&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===20&&ev.filter(m=>/Berserker/.test(m.name)).length===16,'PART-WH-1','participantes [15-p29]: Bien 6 Héroes + 12 Rohirrim + 12 Galadhrim; Mal 4 Capitanes, 20 Guerreros, 16 Berserkers');
+  chk(S.board.w===9&&S.board.fields===3,'RULE-WH-1','el tablero jugable acaba en las almenas a 9" del borde oeste; los 3" restantes son los campos de abajo');
+  chk(gd.every(m=>m.alive&&m.pos.x+m.r<=6+1e-6),'RULE-WH-2','el Bien a ≤6" del borde oeste [15-p29]');
+  const placed=ev.filter(m=>m.alive);
+  chk(placed.length>=10&&placed.every(m=>m.pos.x+m.r<=9+1e-6&&LAD.some(y=>G.dist(m.pos,{x:9,y})-m.r<=1+1e-6)),'RULE-WH-3','el Mal desplegado a ≤1" de las escalas (sobre las almenas)');
+  chk(placed.length+S.wallsAside.length===40&&S.wallsAside.every(m=>!m.alive),'RULE-WH-3b','los que no caben esperan aparte (asunción, como los Guerreros abatidos)');
+  { // Numbers Beyond Count: solo los Guerreros Uruk-hai abatidos se apartan
+    const w=placed.find(m=>/^Uruk-hai Warriors?/.test(m.name)),c=placed.find(m=>/Captain/.test(m.name));let b=placed.find(m=>/Berserker/.test(m.name));if(!b){b=ev.find(m=>/Berserker/.test(m.name));S.wallsAside.splice(S.wallsAside.indexOf(b),1);b.alive=true;b.deployed=true;b.pos={x:8.3,y:2}}   // (si el despliegue no llegó a los Berserkers, se coloca uno para probar su muerte)
+    const nAsideAtStart=S.wallsAside.length;
+    const n0=S.wallsAside.length;if(!w||!c)throw new Error('15h: sin Guerrero/Capitán desplegado');KILL(w);chk(S.whKills===1&&S.wallsAside.length===n0+1&&S.wallsAside.includes(w),'RULE-WH-4','Guerrero abatido: cuenta como baja y se aparta [15-p29]');
+    KILL(b);KILL(c);chk(S.whKills===3&&S.wallsAside.length===n0+1&&!S.wallsAside.includes(b)&&!S.wallsAside.includes(c),'RULE-WH-4b','Berserkers y Capitanes abatidos cuentan pero NO se apartan');
+    S.scenarioHooks.afterMove(S,'good');chk(S.wallsAside.length===n0+1,'RULE-WH-5','no llegan al final del Movimiento del Bien');
+    const before=S.wallsAside.length;S.scenarioHooks.afterMove(S,'evil');const arr=S.models.filter(m=>m.side==='evil'&&m.alive&&S.wallsAside.indexOf(m)<0);
+    const came=before-S.wallsAside.length;chk(came>=1&&S.wallsAside.every(m=>!m.alive),'RULE-WH-6','al final del Movimiento Malvado los apartados entran por las escalas');
+    chk(w.alive&&w.wounds===w.P0.W&&!w.noCharge&&w.pos.x+w.r<=9+1e-6&&LAD.some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-WH-6b','el Guerrero que vuelve: entero, junto a una escala y puede cargar ese turno');
+    const aliveAll=S.models.filter(m=>m.alive&&m.pos);let ok=true;for(let i=0;i<aliveAll.length;i++)for(let j=i+1;j<aliveAll.length;j++)if(G.dist(aliveAll[i].pos,aliveAll[j].pos)<aliveAll[i].r+aliveAll[j].r-1e-6)ok=false;
+    chk(ok,'RULE-WH-6c','los que entran no se solapan con nadie');
+    const left=S.wallsAside.length;S.scenarioHooks.afterMove(S,'evil');chk(S.wallsAside.length<=left,'RULE-WH-7','los que no caben siguen apartados para el turno siguiente');
+    KILL(w);chk(S.whKills===4&&S.wallsAside.filter(m=>m===w).length===1,'RULE-WH-8','el mismo Guerrero puede morir otra vez: otra baja, una sola vez apartado');
+    // caída desde las almenas
+    const z=S.models.find(m=>m.side==='good'&&m.alive);z.pos={x:9.5,y:12};S.scenarioHooks.endPhase(S);chk(!z.alive,'RULE-WH-9','un modelo que acaba más allá de las almenas muere [15-p29]');
+    const k0=S.whKills;const bz=S.models.find(m=>m.side==='evil'&&m.alive&&/Berserker/.test(m.name));bz.pos={x:10.2,y:6};S.scenarioHooks.afterHurl(S,bz);chk(!bz.alive&&S.whKills===k0+1,'RULE-WH-9b','un Malvado arrojado desde las almenas muere y cuenta como baja');
+    const q=S.models.find(m=>m.side==='good'&&m.alive);q.pos={x:8.5,y:2};q.moved=0;q.moveAllow=q.P0.Mv;E.tryMove(S,q,{x:11,y:2},{});chk(q.pos.x+q.r<=9+1e-6,'RULE-WH-9c','nadie puede mover más allá de las almenas');
+  }
+  { const T=mk();chk(T.siegeLadders.length===5&&T.siegeLadders.every((l,i)=>l.x===9&&l.y===LAD[i]),'RULE-WH-12','5 escalas apoyadas en las almenas (x=9), espaciadas 4" (asunción: el mapa no da cotas)');
+    const ws=T.models.filter(m=>/^Uruk-hai Warriors?/.test(m.name));const m0=ws[0],blk=ws.slice(1,20);for(const o of T.models)if(o.alive)o.pos={x:1,y:1};m0.alive=false;const l=T.siegeLadders[0];const spots=[];
+    for(let i=0;i<20;i++){const p=T.scenarioHooks.spot(T,m0,l);if(!p)break;const b=blk[i];if(!b)break;b.alive=true;b.pos=p;spots.push(p)}
+    const r=m0.r,perRow=1+2*Math.floor(2/(2*r)+1e-9);
+    chk(Math.abs(spots[0].x-(9-r-0.02))<1e-9&&Math.abs(spots[0].y-4)<1e-9,'RULE-WH-13','el primero que sube queda en contacto con la escala (sobre las almenas)');
+    chk(spots.length===3*perRow&&spots.every(p=>Math.abs(p.y-4)<=2+1e-9&&p.x<=9-r-0.02+1e-9&&p.x>=9-r-0.02-4*r-1e-9),'RULE-WH-13b','hueco de llegada: a ≤2" de la escala y hasta 3 filas (asunción: el texto solo dice «desde las escalas»)');
+    const U=mk(5,(q,c,o)=>{if(q==='selectMovingModel'){const m=o.find(x=>x&&x.alive&&U.__arr.has(x.id)&&!U.__asked.has(x.id));if(m){U.__asked.add(m.id);return m}return null}if(q==='moveAction'){U.__mv.push(c.model.id);return o.find(x=>x.kind==='stay')||o[0]}return o[0]});
+    U.__arr=new Set();U.__asked=new Set();U.__mv=[];const k=U.wallsAside.find(m=>/^Uruk-hai Warriors?/.test(m.name));for(const m of U.models)if(m.alive&&m.side==='evil')U.__arr.add(m.id);U.__arr.clear();for(const m of U.wallsAside)U.__arr.add(m.id);
+    U.scenarioHooks.afterMove(U,'evil');chk(U.__mv.length>0&&U.__mv.every(id=>U.__arr.has(id)),'RULE-WH-14','los que llegan por las escalas pueden mover y cargar en el turno en que llegan [15-p29]');}
+  { const T=mk();const ar=T.models.find(m=>/^Aragorn/.test(m.name));
+    for(const [k,adead,w] of [[35,false,'good'],[35,true,'draw'],[34,false,'evil'],[40,true,'draw'],[0,false,'evil']]){T.whKills=k;ar.alive=!adead;const r=X.SC[id].evaluate(T,'final');chk(r&&r.winner===w,'RULE-WH-10','35+ bajas: gana el Bien; con Aragorn muerto como mucho empate; si no, gana el Mal ('+k+(adead?' Aragorn muerto':'')+')')}
+    chk(X.SC[id].evaluate(T,'immediate')==null,'RULE-WH-10b','solo se evalúa al final de los 12 turnos');}
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-WH-11','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15g(){const DP=require('../engine/deploy'),G=require('../engine/geom'),FT=require('../engine/fortress');const id='raiseLadders';
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
@@ -1445,6 +1487,7 @@ function batch15g(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){ const {playScenario}=require('./scen_play');const q=playScenario(id,2);chk(!!q.res&&q.S.turn<=12,'RULE-RL-12','la partida IA vs IA termina y se evalúa'); }
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15g"))batch15g();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15h"))batch15h();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

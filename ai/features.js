@@ -42,9 +42,12 @@ function fStrike(S,m,t){return[1,pW(m.P.S,t.P.D),t.wounds/4,t.hero?1:0,t.might/3
 function fFight(S,f){const side=S.priority,mine=f.filter(x=>x.side===side),th=f.filter(x=>x.side!==side);
   const att=a=>a.reduce((s,x)=>s+x.P.A,0);
   return[mine.length/4,th.length/4,att(mine)/6,att(th)/6,f.some(x=>x.hero&&x.side===side)?1:0,f.some(x=>x.hero&&x.side!==side)?1:0,f.some(x=>x.prone)?1:0,1]}
+// ¿puede cargar? Memoria por estado del tablero: en melés densas se pregunta por cada modelo pendiente tras cada elección (coste cuadrático)
+function canChargeCached(S,o){let sg=S.turn+'|'+S.phase+'|'+o.id+'|';for(const n of S.models)sg+=(n.alive?1:0)+(n.prone?1:0)+(n.noCharge?1:0)+(n.charged?1:0)+(n.fled?1:0)+','+(n.pos?n.pos.x.toFixed(4)+','+n.pos.y.toFixed(4):'')+','+(n.moved||0).toFixed(3)+';';
+  const M=S.__lcMemo||(S.__lcMemo=new Map());if(M.size>4000)M.clear();let v=M.get(sg);if(v===undefined){v=E.legalCharges(S,o,true).length>0;M.set(sg,v)}return v}
 function featurize(kind,S,ctx,o,idx,n){
   switch(kind){
-    case 'selectMovingModel':{if(!o)return[1,0,0,0,0,0,0,(ctx.left||0)/10,1/Math.max(1,ctx.left||1)];const en=near(S,o);return[0,1,en.d/12,o.hero?1:0,o.missile?1:0,E.legalCharges(S,o).length>0?1:0,o.P.Mv/8,0,0]}
+    case 'selectMovingModel':{if(!o)return[1,0,0,0,0,0,0,(ctx.left||0)/10,1/Math.max(1,ctx.left||1)];const en=near(S,o);return[0,1,en.d/12,o.hero?1:0,o.missile?1:0,canChargeCached(S,o)?1:0,o.P.Mv/8,0,0]}
     case 'moveAction':return fMove(S,ctx.model,o);
     case 'shootTarget':return fShoot(S,ctx.model,o);
     case 'strikeTarget':return fStrike(S,ctx.model,o);
