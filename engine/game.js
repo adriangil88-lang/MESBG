@@ -80,7 +80,8 @@ const enemies=(S,m)=>S.models.filter(n=>n.alive&&n.side!==m.side&&!n.riding&&!n.
 const other=side=>side==='good'?'evil':'good';
 // ---- Estado de combate ----
 // [01-p26] un modelo trabado en combate = en contacto de peana con un enemigo
-const touchEng=(S,m)=>(m.inHowdah||m.siege||m.charge)?[]:enemies(S,m).filter(n=>!n.inHowdah&&!n.siege&&!n.charge&&G.touching(m,n));   // [01-p118] la Máquina no tiene ZC   // [01-p82][06-p42] los de un Howdah nunca forman parte de un combate
+const czPair=(m,n)=>!(m.noCZ||n.noCZ)||(m.czHunter&&n.czTarget)||(n.czHunter&&m.czTarget);   // Emboscada nocturna [15-p19]: los Hobbits no tienen Zona de Control salvo frente a Grishnákh
+const touchEng=(S,m)=>(m.inHowdah||m.siege||m.charge)?[]:enemies(S,m).filter(n=>!n.inHowdah&&!n.siege&&!n.charge&&G.touching(m,n)&&czPair(m,n));   // [01-p118] la Máquina no tiene ZC   // [01-p82][06-p42] los de un Howdah nunca forman parte de un combate
 // [01-p50] un defensor trabado a través de una barrera sigue contando como Engaged con el atacante
 const barrierFoes=(S,m)=>(S.terrain&&S.terrain.some(BR.isBarrier)&&!m.inHowdah)?enemies(S,m).filter(n=>!n.inHowdah&&(BR.defends(S,m,n)||BR.defends(S,n,m))):[];
 const engagedWith=(S,m)=>{const a=touchEng(S,m),b=barrierFoes(S,m);return b.length?[...new Set([...a,...b])]:a};
@@ -201,7 +202,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
   // Crushing Blow [doc10-p102]: al entrar en contacto de peana con otro modelo le inflige un impacto F10; si lo mata sigue su movimiento, si no se detiene
   if(!crushDone&&!chargeTarget&&m.sr&&m.sr['Crushing Blow']&&!m.prone&&!isEngaged(S,m)){let g=0,acc=0;
     let blockedTouch=false;while(g++<8){blockedTouch=false;const A=m.pos,dx=dest.x-A.x,dy=dest.y-A.y,L=Math.hypot(dx,dy);if(L<1e-6)break;const ux=dx/L,uy=dy/L;let best=null;
-      for(const n of S.models){if(n===m||!n.alive||n.charge||n.siege&&false)continue;const rx=n.pos.x-A.x,ry=n.pos.y-A.y,t=rx*ux+ry*uy,perp=Math.abs(rx*uy-ry*ux),R=m.r+n.r;if(t<=0||perp>=R-1e-6)continue;if(G.touching(m,n)){blockedTouch=true;continue}const dc=t-Math.sqrt(R*R-perp*perp);if(dc<=1e-6||dc>L+1e-9)continue;if(!best||dc<best.dc)best={n,dc}}
+      for(const n of S.models){if(n===m||!n.alive||n.charge||n.siege&&false||m.passable||n.passable)continue;const rx=n.pos.x-A.x,ry=n.pos.y-A.y,t=rx*ux+ry*uy,perp=Math.abs(rx*uy-ry*ux),R=m.r+n.r;if(t<=0||perp>=R-1e-6)continue;if(G.touching(m,n)){blockedTouch=true;continue}const dc=t-Math.sqrt(R*R-perp*perp);if(dc<=1e-6||dc>L+1e-9)continue;if(!best||dc<best.dc)best={n,dc}}
       if(blockedTouch&&(!best||true))break;   // ya en contacto con un modelo que está en su trayectoria: no puede atravesarlo; el movimiento normal decide (rodea o se rechaza)
       if(!best)break;if(best.dc>m.moveAllow-m.moved+1e-9)break;
       const pre=new Set(S.models.filter(x=>x!==m&&x.alive&&G.touching(m,x)).map(x=>x.id));
@@ -210,7 +211,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
     if(acc>0){const r=tryMove(S,m,dest,{chargeTarget,crushDone:true});return r.ok?{ok:true,used:acc+(r.used||0)}:{ok:true,used:acc,stopped:true}}}
   if(S.scenarioHooks&&S.scenarioHooks.canEnter&&!S.scenarioHooks.canEnter(S,m,dest))return{ok:false,why:'regla de escenario: no puede abandonar su nave [02-p234]'};
   if(isEngaged(S,m))return{ok:false,why:'trabado: no puede mover [01-p25]'};
-  if(m.prone&&(chargeTarget||m.moved===0&&false))return{ok:false,why:'tumbado no puede cargar [01-p33]; debe levantarse antes'};
+  if(m.prone&&chargeTarget&&!(S.scenarioHooks&&S.scenarioHooks.proneCharge&&S.scenarioHooks.proneCharge(S,m,chargeTarget)))return{ok:false,why:'tumbado no puede cargar [01-p33]; debe levantarse antes'};
   const start=m.pos;const stuck=czSet(S,m);
   // [01-p105] Volar: hasta 12", ignora modelos y terreno intermedios, puede sobrevolar ZC si acaba fuera; no acaba en bosques; tras entrar andando en un bosque no vuela hasta salir
   const woodAt=pt=>(S.terrain||[]).some(f=>f.type==='difficult'&&f.kind==='wood'&&Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r);
@@ -553,7 +554,8 @@ function moveGroup(S,side,models){const pending=models.filter(m=>m.alive&&!m.ine
 const EOWYN='I Shall Kill You if You Touch Him';
 const eowynMark=(S,m)=>{const k=m.sr&&m.sr[EOWYN]&&S.theodenMark&&S.theodenMark[m.side];return k||null};
 const eowynNear=(S,m)=>{const k=eowynMark(S,m);return !!k&&Math.hypot(m.pos.x-k.pos.x,m.pos.y-k.pos.y)<=3+1e-9};
-function moveOptions(S,m){let o0=moveOptionsB(S,m);const H=S.scenarioHooks;if(H&&H.noCharge&&H.noCharge(S,m))o0=o0.filter(x=>x.kind!=='charge');if(H&&H.chargeTargetOk)o0=o0.filter(x=>x.kind!=='charge'||!x.target||H.chargeTargetOk(S,m,x.target));if(H&&H.restrictCharges){const c0=o0.filter(x=>x.kind==='charge');if(c0.length){const r=H.restrictCharges(S,m,c0);if(r&&r.length!==c0.length)o0=o0.filter(x=>x.kind!=='charge').concat(r)}}if(H&&H.mustCharge&&H.mustCharge(S,m)){const c=o0.filter(x=>x.kind==='charge');if(c.length)return c}return o0}
+function moveOptions(S,m){let o0=moveOptionsB(S,m);const H=S.scenarioHooks;if(m.prone)o0=o0.filter(x=>(x.kind!=='move'&&x.kind!=='charge')||(x.kind==='charge'&&H&&H.proneCharge&&H.proneCharge(S,m,x.target)));   // [01-p33] un modelo tumbado solo puede levantarse o gatear (salvo escenario)
+  if(H&&H.noCharge&&H.noCharge(S,m))o0=o0.filter(x=>x.kind!=='charge');if(H&&H.chargeTargetOk)o0=o0.filter(x=>x.kind!=='charge'||!x.target||H.chargeTargetOk(S,m,x.target));if(H&&H.restrictCharges){const c0=o0.filter(x=>x.kind==='charge');if(c0.length){const r=H.restrictCharges(S,m,c0);if(r&&r.length!==c0.length)o0=o0.filter(x=>x.kind!=='charge').concat(r)}}if(H&&H.mustCharge&&H.mustCharge(S,m)){const c=o0.filter(x=>x.kind==='charge');if(c.length)return c}return o0}
 function moveOptionsB(S,m){if(m.snared&&m.alive)return[{kind:'stay'}];if(m.noActiveTurn===S.turn&&!m._nat){m._nat=true;try{return moveOptionsB(S,m).filter(x=>!['heal','raiseSpirits','fellLight'].includes(x.kind))}finally{m._nat=false}}   // A Fell Light is in Them [02-p56]: no puede usar habilidades Activas el resto de la fase de Movimiento
   if(m.sr&&m.sr['Water Dweller']){const iw=ABL.inWater(S,m);if(iw)m.moveAllow=Math.max(m.moveAllow,m.P0.Mv*2);m.sr['Monstrous Charge']=iw?true:undefined}   // Watcher: en agua Movimiento doble y Carga Monstruosa [02-p163]
   const mk=eowynMark(S,m);if(mk&&m.alive){const o=moveOptions0(S,m),d=Math.hypot(m.pos.x-mk.pos.x,m.pos.y-mk.pos.y);   // Éowyn [02-p67]: debe avanzar hacia el marcador; a 3" no puede alejarse más de 3"
@@ -782,7 +784,7 @@ function strikeAttack0(S,wm,tgt,n,itw){
         if(c){tgt._csk=true;try{strikeAttack(S,wm,c,1,itw)}finally{tgt._csk=false}continue}}}   // IH: con 4+ el Golpe alcanza a la tripulación (a elección del atacante) [doc10-p33]
     if(itw&&!(wm.sr&&wm.sr['Supreme Agility'])){let q=S.rng.d6(),pass=q>=itw;let mb=0;if(!pass&&wm.hero){const sp=mightBoost(S,wm,'enmedio',itw-q);if(sp){pass=true;mb=sp}}
       S.emit({e:'inTheWay',id:tgt.id,dice:q,pass,barrier:true,need:itw,mightBonus:mb},'01-p38');if(!pass)continue}
-    const wmod=SP.woundMods(wm,part==='mount'?{kw:[],sr:{}}:tgt,tgt.prone||!!tgt.trappedNow);   // [06-p42] Odio (Hombre) no vale contra la montura
+    const wmod=SP.woundMods(wm,part==='mount'?{kw:[],sr:{}}:tgt,(tgt.prone&&!(S.scenarioHooks&&S.scenarioHooks.proneFightNormal&&S.scenarioHooks.proneFightNormal(S,wm,tgt)))||!!tgt.trappedNow);   // [06-p42] Odio (Hombre) no vale contra la montura
     const ctx={by:wm,cap:(wm.sr&&wm.sr['I am the Master']&&tgt.hero&&wm.wonFight)?3:0,victim:part==='mount'?{}:tgt,plus:woundPlus(wm,S)+wmod.plus+((S.scenarioHooks&&S.scenarioHooks.woundPlus)?S.scenarioHooks.woundPlus(S,wm,tgt):0)+((eowynNear(S,wm)&&S.theodenMark[wm.side].slayer===tgt)?1:0)+AB.legionPlus(S,wm,tgt)+ABL.woundPlus(S,wm,tgt),rr1:wm.rr1Aura||!!(S.scenarioHooks&&S.scenarioHooks.fightRr1&&S.scenarioHooks.fightRr1(S,wm,tgt))||AB.legionRr1(S,wm,tgt)||ABL.rr1(S,wm,tgt)||((wm.sstrike==='feint'||wm.sstrike==='stab')&&wm.wonFight)||wmod.rr1||AB.rr1Wound(S,wm)||AB.mordorActive(S,wm)||AB.fiefRr1(S,wm),rrAll:wmod.rrAll||!!(wm.sr&&wm.sr['Noldorin Daggers'])||eowynNear(S,wm)||!!(wm.poisonedMelee&&S.models.some(b=>b.alive&&b.side===wm.side&&b.masterTurn===S.turn&&G.dist(b.pos,wm.pos)-b.r-wm.r<=6+1e-9))||!!(wm.sr&&wm.sr['Reckless Charge']&&wm.charged)||!!(wm.sr&&wm.sr['Against all Odds']&&(tgt.hero||isMonster(tgt)))||ABL.rrAll(S,wm,tgt)||!!(wm.sr&&wm.sr['A Score to Settle']&&/^Azog/i.test(tgt.name||''))||!!(S.scenarioHooks&&S.scenarioHooks.woundReroll&&S.scenarioHooks.woundReroll(S,wm)),defDrop:part==='mount'?0:((tgt.defDrop||0)-(tgt.defMod||0))};
     let str=wm.bladewrath||(fx(wm).S+(wm.sr&&wm.sr['Glamdring']&&!wm.weaponLost?1:0)+(wm.sr&&wm.sr['Sting+1']?1:0)+((wm.sstrike==='piercing'&&wm.wonFight)?1:0)+AB.chargeStr(S,wm));   // [01-p97] Filo Cólera fija la Fuerza
     if(wm.thrElk&&wm.mount&&wm.charged&&!wm.bladewrath)str=5;   // Thranduil sobre su Alce: si carga, sus Golpes son de Fuerza 5 [doc10-p72]
@@ -793,7 +795,7 @@ function strikeAttack0(S,wm,tgt,n,itw){
       wm._rdg=true;try{S.emit({e:'ridingDagger',id:tgt.id,target:wm.id},'02-p174');if(rollToWound(S,4,defOf(wm,'rider',S),{by:tgt,victim:wm}))inflictWound(S,wm,'Riding Dagger',tgt,1)}finally{wm._rdg=false}}
     if(wok){const n=wmod.bane?Math.ceil(S.rng.d6()/2):wmod.wounds;S.emit({e:'strikeWounds',n},'01-p103');const club=!!(wm.sr&&wm.sr['Crushing Club']);const flail=!!(wm.sr&&wm.sr['Stone Flail']);const exec=(wm.sr&&wm.sr.Executioner&&S.lastWoundDie===6)||flail;const nn=club?(part==='mount'?n:Math.ceil(S.rng.d6()/2)*n):n;if(club)S.emit({e:'crushingClubWounds',n:nn},'doc10-p99');for(let i=0;i<nn&&tgt.alive;i++)hurt(S,tgt,part,'combate',wm,exec&&part!=='mount'?'d3':undefined);if(flail&&tgt.alive&&part!=='mount'&&!tgt.prone)knockProne(S,tgt);if(club&&tgt.alive&&part!=='mount'&&!tgt.prone){const q=S.rng.d6();S.emit({e:'crushingClub',id:tgt.id,dice:q},'doc10-p99');if(q>=3)knockProne(S,tgt)}}}}
 // [01-p33] Arrastrarse 1": en cualquier dirección, pero sin solaparse con otros modelos ni entrar en contacto de peana con enemigos (eso sería una carga) ni salir del tablero
-function crawlDests(S,m){const out=[],B=S.board;for(let k=0;k<8;k++){const a=k*Math.PI/4,p={x:m.pos.x+Math.cos(a),y:m.pos.y+Math.sin(a)};let ok=true;
+function crawlDests(S,m){const out=[],B=S.board,cd=m.crawlDist||1;for(let k=0;k<8;k++){const a=k*Math.PI/4,p={x:m.pos.x+Math.cos(a)*cd,y:m.pos.y+Math.sin(a)*cd};let ok=true;
   for(const o of S.models){if(o===m||!o.alive||o.riding||o.passenger)continue;const g=Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-m.r;if(g<-0.001||(o.side!==m.side&&g<=0.03)){ok=false;break}}
   if(ok&&!B&&(Math.abs(p.x)>24-m.r||Math.abs(p.y)>24-m.r))ok=false;if(ok)out.push(p)}
   return out}

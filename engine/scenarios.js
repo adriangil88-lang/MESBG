@@ -50,7 +50,7 @@ SC.deepingWall={name:'La Muralla del Abismo de Helm es Rota',board:{w:24,h:24},t
   vp(S){let g=0,e=0;const named=byName(S,/^(Aragorn|Legolas|Gimli|Haldir)/i);
     for(const h of named){if(h.alive)g++;else e++}                                   // (1) Héroes con nombre vivos / abatidos
     const goodAlive=side(S,'good').filter(m=>m.alive).length;if(goodAlive>14)g++;else if(goodAlive<14)e++;   // (2) más de 14 / menos de 14 (con exactamente 14 nadie puntúa)
-    const water=(S.terrain||[]).filter(f=>f.kind==='water');const inWater=m=>water.some(f=>G.dist(m.pos,f.c)<=f.r+1e-9);
+    const water=(S.terrain||[]).filter(f=>f.kind==='water');const inWater=m=>water.some(f=>f.poly?G.featHit(f,m.pos.x,m.pos.y,0):G.dist(m.pos,f.c)<=f.r+1e-9);
     const inside=side(S,'evil').filter(m=>m.alive&&!m.onWall&&!inWater(m)).length,gAll=side(S,'good').filter(m=>m.alive&&!m.onWall).length;   // (3) dentro de las murallas, sin contar los de encima
     if(inside>gAll)e+=2;else g+=2;
     return{good:g,evil:e}},
@@ -446,7 +446,7 @@ HOOK.deepingWall={
       const m=S.decide('legionPick',{S,pool},pool);if(!m)break;if(/Captain/i.test(m.name))m.entered=true;
       m.reserve=false;m.alive=true;m.wounds=m.P0.W;m.prone=false;m.fled=false;m.moved=0;m.pos={x:hole.x,y:hole.y};if(!S.models.includes(m))S.models.push(m);spreadFrom(S,m,hole)}}};
 function spreadFrom(S,m,c){for(let k=0;k<40;k++){const a=k*0.9,rad=k*0.2;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
-const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));
+const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen15')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));
 function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;S.scenarioId=S.scenarioId||id;if(h&&h.setup)h.setup(S);if(S.campaign)require('./campaign14').install(S,id);const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}   // la campaña «Gondor at War» [14-p68-73] se aplica tras el setup propio del escenario
 // Enlaza los escenarios del libro con el motor (matched.SC['book:id']): fin de turno, PV, hooks de Movimiento
 function register(){const M=require('./matched');

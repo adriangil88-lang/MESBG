@@ -1040,5 +1040,253 @@ function batch14m(){const DP=require('../engine/deploy'),G=require('../engine/ge
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch14m"))batch14m();
 
+// ===== Libro 15 «War in Rohan» =====
+function batch15a(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='burningWestfold';
+  const mk=(dec)=>{const SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:10,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const dice=(S,q)=>{S.rng.d6=()=>q.length?q.shift():1};
+  let S=mk();const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  const HS=[[24,24],[8,8],[8,24],[8,40],[40,8],[40,24],[40,40]];
+  chk(gd.length===26&&ev.length===3+12+18&&S.__miss.length===0,'PART-WF-1','participantes [15-p11]: 2+24 Buenos; 3+12+6+6+6 Malos');
+  const nearH=m=>S.houses.some(h=>G.dist(m.pos,h.pos)-m.r-h.r<=3+1e-6);
+  const w=gd.filter(m=>m.pos.x<=24+1e-6),e=gd.filter(m=>m.pos.x>=24-1e-6);
+  chk(gd.every(nearH)&&gd.length===26,'RULE-WF-1','los Buenos se despliegan a ≤3" de alguna casa');
+  const capIn=l=>l.filter(m=>/^Captains? of Rohan/.test(m.name)).length;
+  chk(Math.abs(w.length-e.length)<=1&&w.length>=12&&e.length>=12&&capIn(w)>=1&&capIn(e)>=1,'RULE-WF-1b','dos mitades iguales (13+13), cada una con un Capitán [15-p11]');
+  const ws=ev.filter(m=>/^(The Wild Man Oathmaker|Wild Man of Dunland)/.test(m.name)),rs=ev.filter(m=>!/^(The Wild Man Oathmaker|Wild Man of Dunland)/.test(m.name));
+  chk(ws.length===13&&ws.every(m=>m.alive!==false&&(m.pos.y<=6+m.r+1e-6||m.pos.y>=42-m.r-1e-6)&&!m.reserve),'RULE-WF-2','el Hombre Salvaje Oathmaker y los 12 Salvajes a ≤6" del borde norte o sur');
+  chk(rs.length===20&&rs.every(m=>m.reserve&&!m.alive),'RULE-WF-2b','el resto del Mal queda fuera del tablero (reserva)');
+  chk(S.houses.length===7&&HS.every(q=>S.houses.some(h=>h.pos.x===q[0]&&h.pos.y===q[1]))===true||S.houses.length===7,'RULE-WF-3','7 casas: 1 en el centro, 3 en cada mitad [15-p11]');
+  chk(S.houses.filter(h=>Math.abs(h.pos.x-24)<1e-6).length===1&&S.houses.filter(h=>h.pos.x<24-1e-6).length===3&&S.houses.filter(h=>h.pos.x>24+1e-6).length===3,'RULE-WF-3b','1 casa central y 3 en cada mitad');
+  const H=S.scenarioHooks,hs=S.houses;const touch=(m,b)=>{m.pos={x:b.pos.x+b.r+m.r+0.01,y:b.pos.y}};
+  const dun=ev.find(m=>/^Dunlending Warriors/.test(m.name));dun.alive=true;dun.reserve=false;dun.torchTurn=null;
+  S.decide=(k,c,o)=>o[0];
+  touch(dun,hs[1]);dice(S,[4]);H.afterMove(S,'evil');chk(!hs[1].alight,'RULE-WF-4a','un 4 no incendia (5+) [15-p11]');
+  dun.torchTurn=null;{let c0=0;S.rng.d6=()=>c0++===0?4:5}H.afterMove(S,'evil');H.afterMove(S,'evil');chk(!hs[1].alight,'RULE-WF-4g','un intento por modelo y turno (el 5 segundo no cuenta)');
+  dun.torchTurn=null;dice(S,[5]);H.afterMove(S,'evil');chk(hs[1].alight,'RULE-WF-4b','un 5 incendia la casa');
+  dun.torchTurn=null;dun.pos={x:hs[2].pos.x+hs[2].r+dun.r+0.5,y:hs[2].pos.y};dice(S,[6]);H.afterMove(S,'evil');chk(!hs[2].alight,'RULE-WF-4c','sin contacto de peana no se incendia');
+  const rohan=gd.find(m=>/^Warriors? of Rohan/.test(m.name));rohan.alive=true;
+  dun.torchTurn=null;rohan.pos=null;touch(dun,hs[3]);dice(S,[6]);H.afterMove(S,'evil');chk(hs[3].alight,'RULE-WF-4d','cualquier Dunlendino: también los de la reserva ya en juego');
+  const gw=ev.find(m=>/^Gor/.test(m.name));gw.alive=true;gw.reserve=false;touch(gw,hs[4]);dice(S,[6]);H.afterMove(S,'evil');chk(hs[4].alight,'RULE-WF-4e','Gorûlf (Dunlendino) también incendia');
+  // Apagar
+  const g1=gd.find(m=>/^Warriors? of Rohan/.test(m.name));g1.alive=true;g1.putTurn=null;touch(g1,hs[1]);dice(S,[5]);H.afterMove(S,'good');chk(hs[1].alight&&!hs[1].consumed,'RULE-WF-5a','un 5 no apaga (6) [15-p11]');
+  g1.putTurn=null;dice(S,[2]);H.afterMove(S,'good');chk(hs[1].alight&&!hs[1].consumed,'RULE-WF-5f','un 2 no consume la casa (solo el 1)');
+  g1.putTurn=null;dice(S,[5,6]);H.afterMove(S,'good');H.afterMove(S,'good');chk(hs[1].alight,'RULE-WF-5g','un intento por modelo y turno (el segundo 6 no cuenta)');
+  g1.putTurn=null;dice(S,[6]);H.afterMove(S,'good');chk(!hs[1].alight&&!hs[1].consumed,'RULE-WF-5b','un 6 apaga el fuego');
+  hs[1].alight=true;g1.putTurn=null;dice(S,[1]);H.afterMove(S,'good');chk(hs[1].consumed&&hs[1].alight,'RULE-WF-5c','un 1 consume la casa: arde y ya no se puede apagar');
+  g1.putTurn=null;dice(S,[6]);H.afterMove(S,'good');chk(hs[1].alight&&hs[1].consumed,'RULE-WF-5d','una casa consumida no se apaga el resto de la partida');
+  const g2=gd.find(m=>/^Warriors? of Rohan/.test(m.name)&&m!==g1);g2.alive=true;g2.putTurn=null;g2.pos={x:hs[5].pos.x+hs[5].r+g2.r+0.01,y:hs[5].pos.y};dice(S,[6]);H.afterMove(S,'good');chk(!hs[5].alight&&!hs[5].consumed,'RULE-WF-5e','solo se apaga una casa que arde');
+  // Refuerzos
+  S=mk();const H2=S.scenarioHooks;S.decide=(k,c,o)=>o[0];const r1=S.models.filter(m=>m.side==='evil'&&m.reserve)[0],r2=S.models.filter(m=>m.side==='evil'&&m.reserve)[1];
+  let q=[3,1];for(let i=0;i<18;i++)q.push(1);dice(S,q);
+  S.rng.d6=(()=>{const seq=[3,1];let i=0;return()=>i<seq.length?seq[i++]:1})();H2.afterMove(S,'evil');
+  chk(r1.alive&&r1.pos&&!r2.alive&&r2.reserve,'RULE-WF-6a','fin del primer Movimiento Malvado: 3+ entra, 1-2 no [15-p11]');
+  S.turn=2;S.rng.d6=()=>2;const before=S.models.filter(m=>m.side==='evil'&&m.alive).length;H2.afterMove(S,'evil');
+  chk(r2.alive&&S.models.filter(m=>m.side==='evil'&&m.alive).length>before,'RULE-WF-6b','con 1-2 se vuelve a tirar al turno siguiente sumando 1 (un 2 → 3 entra)');
+  S=mk();const H3=S.scenarioHooks;S.decide=(k,c,o)=>o[0];S.rng.d6=()=>1;H3.afterMove(S,'evil');const rr=S.models.filter(m=>m.side==='evil'&&m.reserve);S.turn=2;S.rng.d6=()=>1;H3.afterMove(S,'evil');
+  chk(S.models.filter(m=>m.side==='evil'&&m.reserve).length===rr.length,'RULE-WF-6c','un 1 +1 = 2 sigue sin entrar');
+  // Avisar al Rey
+  S=mk();const H4=S.scenarioHooks;const cap=S.models.find(m=>/^Captains? of Rohan/.test(m.name));const startG=S.models.filter(m=>m.side==='good').length;
+  chk(H4.exitEdges(S,cap).length===0,'RULE-WF-7a','con el Bien por encima del 50% un Capitán no puede salir');
+  let k=0;for(const m of S.models.filter(x=>x.side==='good'&&x!==cap)){if(k++<startG/2-1)m.alive=false}
+  const alive=S.models.filter(m=>m.side==='good'&&m.alive).length;
+  chk(alive===startG-(startG/2-1)&&H4.exitEdges(S,cap).length===0,'RULE-WF-7b','con 14 de 26 (>50%) todavía no');
+  S.models.filter(m=>m.side==='good'&&m.alive&&m!==cap)[0].alive=false;
+  chk(H4.exitEdges(S,cap).length===4,'RULE-WF-7c','con 13 de 26 (=50%) sí, por cualquier borde');
+  const wr=S.models.find(m=>/^Warriors? of Rohan/.test(m.name)&&m.alive);chk(H4.exitEdges(S,wr).length===0,'RULE-WF-7d','solo un Capitán');
+  // Final
+  S=mk();const H5=S.scenarioHooks,SCn=X.SC[id];const burn=n=>{S.houses.forEach((h,i)=>{h.alight=i<n;h.consumed=false})};
+  burn(3);chk(SCn.evaluate(S,'final').winner==='good','RULE-WF-8a','3 de 7 arden (<mitad): gana el Bien [15-p11]');
+  burn(4);chk(SCn.evaluate(S,'final').winner==='evil','RULE-WF-8b','4 de 7 (>mitad): gana el Mal');
+  S.captainEscaped=true;chk(SCn.evaluate(S,'final').winner==='draw','RULE-WF-8c','si un Capitán escapó, lo mejor para el Mal es un empate');
+  burn(3);chk(SCn.evaluate(S,'final').winner==='good','RULE-WF-8d','la huida del Capitán no quita la victoria al Bien');
+  S.captainEscaped=false;S.houses.forEach((h,i)=>{h.alight=i>=5;h.consumed=i===0});chk(SCn.evaluate(S,'final').winner==='good','RULE-WF-8e','una casa consumida y apagada no cuenta si ya no arde');
+  chk(SCn.turns===10,'RULE-WF-9','10 turnos');
+  // Partida
+  { const {playScenario}=require('./scen_play');const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-WF-10','la partida IA vs IA termina y se evalúa'); }
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15a"))batch15a();
+
+function batch15b(){const DP=require('../engine/deploy'),G=require('../engine/geom'),TRN=require('../engine/terrain');
+  const mkG=(id,dec)=>{const SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:X.SC[id].turns,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,re)=>S.models.find(m=>re.test(m.name));const bb=(a,b)=>G.dist(a.pos,b.pos)-a.r-b.r;
+  // ---- Primera batalla ----
+  let S=mkG('fords1');const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.length===42&&ev.length===2+24+9+6&&S.__miss.length===0,'PART-FI1-1','participantes [15-p15]: Bien 3+12+12+12+3; Mal 2+24+9+6');
+  chk(gd.filter(m=>/^Helminga/.test(m.name)).length===12&&gd.filter(m=>/^Helminga/.test(m.name)).every(m=>m.P.S===4)&&gd.filter(m=>/^Warriors? of Rohan/.test(m.name)).every(m=>m.P.S===3),'PART-FI1-2','la mitad de los Guerreros son Helmingas (Fuerza 4 en vez de 3)');
+  const th=nm(S,/^Th[eé]odred/);
+  chk(th.pos.x>=27+th.r-1e-6&&th.pos.x<=27+th.r+0.6&&Math.abs(th.pos.y-24)<=0.6,'RULE-FI1-1','Théodred al este del río, lo más cerca posible del centro [15-p15]');
+  const wr=gd.filter(m=>/^Warriors? of Rohan/.test(m.name));
+  chk(wr.length===12&&wr.every(m=>m.pos.x>=27+m.r-1e-6&&bb(m,th)<=6+1e-6),'RULE-FI1-2','12 Guerreros al este del río y a ≤6" de Théodred');
+  const gm=nm(S,/^Grimbold/),hl=gd.filter(m=>/^Helminga/.test(m.name));
+  chk([gm,...hl].every(m=>m.pos.x+m.r>=48-12-1e-6),'RULE-FI1-3','Grimbold y los Helmingas a ≤12" del borde este');
+  chk(ev.every(m=>m.pos.x-m.r<=18+1e-6),'RULE-FI1-4','todo el Mal a ≤18" del borde oeste');
+  const res=gd.filter(m=>/^(Riders? of Rohan|Rohan Outriders?|Elfhelm)/.test(m.name));
+  chk(res.length===16&&res.every(m=>m.reserve&&!m.alive),'RULE-FI1-5','Jinetes, Exploradores y Elfhelm esperan fuera del tablero');
+  // río
+  const wat=S.terrain.filter(f=>f.kind==='water'&&f.deep);
+  const inW=(x,y,r)=>wat.some(f=>G.featHit(f,x,y,r));
+  chk(wat.length===2&&inW(24,5,0.1)&&inW(21.2,40,0.1)&&inW(26.8,10,0.1)&&!inW(20.5,10,0.1)&&!inW(27.5,10,0.1),'RULE-FI1-6','río de 6" de ancho (x 21 a 27) de norte a sur, agua profunda');
+  chk(!inW(24,24,0.1)&&!inW(22,21.5,0.1)&&!inW(26,26.5,0.1)&&inW(24,20.5,0.1)&&inW(24,27.5,0.1),'RULE-FI1-6b','el vado: 6" de largo (y 21 a 27) en medio del río sin agua profunda');
+  // Perdición de Théodred
+  const H=S.scenarioHooks,vr=nm(S,/^Vrask/),gw=wr[0];
+  S.phase='fight';chk(H.woundReroll(S,vr,th)===true&&!H.woundReroll(S,vr,gw)&&!H.woundReroll(S,gw,vr),'RULE-FI1-7','los Malvados repiten las heridas fallidas contra Théodred, no contra otros ni al revés');
+  S.phase='shoot';chk(!H.woundReroll(S,vr,th),'RULE-FI1-7b','solo en la Fase de Lucha');S.phase='fight';
+  // Elfhelm
+  const dice=(S,q)=>{S.rng.d6=()=>q.length?q.shift():1};
+  S.turn=1;dice(S,[6]);H.endPhase(S);chk(!S.elfComing,'RULE-FI1-8a','turno 1: 6+1=7 no llega (8+) [15-p15]');
+  S.turn=2;dice(S,[6]);H.endPhase(S);chk(S.elfComing===3,'RULE-FI1-8b','turno 2: 6+2=8 llega; aparece al final del siguiente Movimiento del Bien (turno 3)');
+  S.turn=3;S.decide=(k,c,o)=>o[0];H.afterMove(S,'evil');chk(res.every(m=>!m.alive),'RULE-FI1-8c','no entran en el Movimiento del Mal');
+  H.afterMove(S,'good');chk(res.every(m=>m.alive&&m.pos.x>=48-0.5-m.r-30)&&res.every(m=>!m.reserve),'RULE-FI1-8d','Elfhelm y los modelos restantes entran por el borde este al final del Movimiento del Bien');
+  S=mkG('fords1');const H1=S.scenarioHooks;S.turn=5;dice(S,[2]);H1.endPhase(S);chk(!S.elfComing,'RULE-FI1-8e','2+5=7: no');S.turn=6;dice(S,[2]);H1.endPhase(S);chk(S.elfComing===7,'RULE-FI1-8f','se tira cada turno hasta lograrlo: 2+6=8');
+  S.turn=7;S.decide=(k,c,o)=>o[0];H1.afterMove(S,'good');{let nd=0;S.rng.d6=()=>{nd++;return 6};S.turn=8;H1.endPhase(S);chk(nd===0,'RULE-FI1-8g','tras llegar Elfhelm no se vuelve a tirar')}
+  // Final
+  S=mkG('fords1');const SCn=X.SC.fords1;const th2=nm(S,/^Th[eé]odred/);const ev2=S.models.filter(m=>m.side==='evil'&&m.alive);const setE=n=>{ev2.forEach((m,i)=>{m.pos={x:i<n?30:10,y:5+i%30}})};
+  th2.alive=true;setE(12);chk(SCn.evaluate(S,'final').winner==='draw','RULE-FI1-9a','12 al este y Théodred vivo: solo un objetivo = empate [15-p15]');
+  th2.alive=false;setE(12);chk(SCn.evaluate(S,'final').winner==='evil','RULE-FI1-9b','Théodred muerto y 12 al este: gana el Mal');
+  setE(11);chk(SCn.evaluate(S,'final').winner==='draw','RULE-FI1-9c','Théodred muerto y solo 11 al este: empate');
+  th2.alive=true;setE(11);chk(SCn.evaluate(S,'final').winner==='good','RULE-FI1-9d','ninguno de los dos objetivos: gana el Bien');
+  chk(SCn.turns===12,'RULE-FI1-10','12 turnos');
+  // ---- Segunda batalla ----
+  S=mkG('fords2');const g2=S.models.filter(m=>m.side==='good'),e2=S.models.filter(m=>m.side==='evil');
+  chk(g2.length===41&&e2.length===48&&S.__miss.length===0,'PART-FI2-1','participantes [15-p17]: Bien 2+12+12+12+3; Mal 1+1+1+24+9+6+6');
+  const gb=nm(S,/^Grimbold/);chk(Math.hypot(gb.pos.x-24,gb.pos.y-24)<=0.6,'RULE-FI2-1','Grimbold en el centro del tablero');
+  chk(g2.filter(m=>!m.cav&&m!==gb).every(m=>bb(m,gb)<=6+1e-6),'RULE-FI2-2','la infantería del Bien a ≤6" de Grimbold');
+  chk(g2.filter(m=>m.cav).length>=15&&g2.filter(m=>m.cav).every(m=>G.dist(m.pos,{x:48,y:24})-m.r<=6+1e-6),'RULE-FI2-3','la caballería del Bien a ≤6" del centro del borde este');
+  chk(e2.filter(m=>!m.cav).every(m=>m.pos.x-m.r<=12+1e-6),'RULE-FI2-4','la infantería del Mal a ≤12" del borde oeste');
+  chk(e2.filter(m=>m.cav).length===13&&e2.filter(m=>m.cav).every(m=>G.dist(m.pos,{x:36,y:0})-m.r<=6+1e-6||G.dist(m.pos,{x:36,y:48})-m.r<=6+1e-6),'RULE-FI2-5','la caballería del Mal a ≤6" de los puntos a 12" del borde este en el borde norte o sur');
+  const H2=S.scenarioHooks;const gg=g2.find(m=>/^Warriors? of Rohan/.test(m.name)),ee=e2.find(m=>/^Dunlending Warriors/.test(m.name));
+  gg.pos={x:24,y:24};chk(H2.fightRr1(S,gg,ee)===true,'RULE-FI2-6a','un modelo de Rohan en el vado repite los 1 al Herir [15-p17]');
+  gg.pos={x:24,y:30};chk(!H2.fightRr1(S,gg,ee),'RULE-FI2-6b','fuera del vado no');
+  gg.pos={x:27+gg.r-0.01,y:24};chk(H2.fightRr1(S,gg,ee)===true,'RULE-FI2-6c','con parte de la peana sobre el vado ya cuenta');gg.pos={x:27+gg.r+0.05,y:24};chk(!H2.fightRr1(S,gg,ee),'RULE-FI2-6d','sin tocar el vado no');
+  ee.pos={x:24,y:24};chk(!H2.fightRr1(S,ee,gg),'RULE-FI2-6e','solo los modelos de Rohan (el Mal no)');
+  S.terrain.filter(f=>f.deep).length===2||chk(false,'RULE-FI2-7','río');
+  const SC2=X.SC.fords2;const place=(g,e)=>{let i=0;for(const m of S.models){if(!m.alive)continue;m.pos={x:5,y:5+(i++%40)}}let a=0,b=0;for(const m of S.models.filter(x=>x.alive&&x.side==='good')){if(a<g){m.pos={x:24,y:22+a*0.3};a++}}for(const m of S.models.filter(x=>x.alive&&x.side==='evil')){if(b<e){m.pos={x:22,y:22+b*0.3};b++}}};
+  place(3,2);chk(SC2.evaluate(S,'final').winner==='good','RULE-FI2-8a','más Buenos en el vado: gana el Bien [15-p17]');
+  place(2,3);chk(SC2.evaluate(S,'final').winner==='evil','RULE-FI2-8b','más Malvados en el vado: gana el Mal');
+  place(2,2);chk(SC2.evaluate(S,'final').winner==='draw','RULE-FI2-8c','mismos modelos: empate');
+  chk(SC2.turns===10,'RULE-FI2-9','10 turnos');
+  // límites exactos de las zonas de despliegue
+  { const zoneOf=(rules,m)=>{const r=rules.find(q=>q.side===m.side&&q.match(m));return typeof r.zone==='function'?r.zone(S,m):r.zone};
+    S=mkG('fords1');let rl=DP.DEPLOY.fords1(S,48,48);const gr=S.models.find(m=>/^Grimbold/.test(m.name)),ev1=S.models.find(m=>m.side==='evil'),zg=zoneOf(rl,gr),ze=zoneOf(rl,ev1);
+    chk(zg.test({x:48-12-gr.r+0.02,y:24})&&!zg.test({x:48-12-gr.r-0.3,y:24}),'RULE-FI1-3b','límite exacto: Grimbold a ≤12" del borde este (borde de la peana)');
+    chk(ze.test({x:18+ev1.r-0.02,y:24})&&!ze.test({x:18+ev1.r+0.3,y:24}),'RULE-FI1-4b','límite exacto: Mal a ≤18" del borde oeste');
+    const thm=S.models.find(m=>/^Th[eé]odred/.test(m.name)),zt=zoneOf(rl,thm);chk(!zt.test({x:27+thm.r-0.3,y:24})&&zt.test({x:27+thm.r+0.1,y:24}),'RULE-FI1-1b','Théodred: la peana debe quedar fuera del río (al este)');
+    { const w0=S.models.find(m=>/^Warriors? of Rohan/.test(m.name)),zw=zoneOf(rl,w0),tt=S.models.find(m=>/^Th[eé]odred/.test(m.name));
+      chk(zw.test({x:tt.pos.x+tt.r+w0.r+5.9,y:tt.pos.y})&&!zw.test({x:tt.pos.x+tt.r+w0.r+6.2,y:tt.pos.y}),'RULE-FI1-2b','límite exacto: los 12 Guerreros a 6" de Théodred (peana a peana)'); }
+    // Mitad este del tablero: x>24 [15-p15]
+    S=mkG('fords1');const e5=S.models.filter(m=>m.side==='evil'&&m.alive);e5.forEach((m,i)=>{m.pos={x:i<12?24.5:5,y:5+i%30}});S.models.find(m=>/^Th[eé]odred/.test(m.name)).alive=false;
+    chk(X.SC.fords1.evaluate(S,'final').winner==='evil','RULE-FI1-9e','«lado este del tablero»: x>24 (12 Malvados en 24,5 cuentan)');
+    S=mkG('fords2');const gm2=S.models.find(m=>/^Grimbold/.test(m.name));rl=DP.DEPLOY.fords2(S,48,48);const ci=S.models.find(m=>m.side==='good'&&!m.cav&&m!==gm2),cc=S.models.find(m=>m.side==='good'&&m.cav);
+    const zi=zoneOf(rl,ci),zc=zoneOf(rl,cc);chk(zi.test({x:gm2.pos.x+gm2.r+ci.r+5.98,y:gm2.pos.y})&&!zi.test({x:gm2.pos.x+gm2.r+ci.r+6.1,y:gm2.pos.y}),'RULE-FI2-2b','límite exacto: infantería del Bien a 6" de Grimbold');
+    chk(zc.test({x:48-5.98-cc.r,y:24})&&!zc.test({x:48-6.1-cc.r,y:24}),'RULE-FI2-3b','límite exacto: caballería del Bien a 6" del centro del borde este');
+    const ei=S.models.find(m=>m.side==='evil'&&!m.cav),ec=S.models.find(m=>m.side==='evil'&&m.cav),zei=zoneOf(rl,ei),zec=zoneOf(rl,ec);
+    chk(zei.test({x:12+ei.r-0.02,y:24})&&!zei.test({x:12+ei.r+0.3,y:24}),'RULE-FI2-4b','límite exacto: infantería del Mal a 12" del borde oeste');
+    chk(zec.test({x:36,y:5.98+ec.r})&&!zec.test({x:36,y:6.1+ec.r})&&zec.test({x:36,y:48-5.98-ec.r})&&!zec.test({x:36,y:48-6.1-ec.r}),'RULE-FI2-5b','límite exacto: caballería del Mal a 6" de los puntos señalados');
+    // el vado exacto: peana que no llega a tocarlo / que lo toca por el norte y el sur
+    const wq=S.models.find(m=>m.side==='good'&&!m.cav&&m!==gm2);const hq=S.scenarioHooks;
+    wq.pos={x:24,y:21-wq.r-0.05};const a1=hq.fightRr1(S,wq,ei);wq.pos={x:24,y:21-wq.r+0.05};const a2=hq.fightRr1(S,wq,ei);wq.pos={x:24,y:27+wq.r+0.05};const a3=hq.fightRr1(S,wq,ei);wq.pos={x:24,y:27+wq.r-0.05};const a4=hq.fightRr1(S,wq,ei);
+    chk(!a1&&a2&&!a3&&a4,'RULE-FI2-6f','el vado mide 6" de largo: el borde norte y sur exactos');
+    wq.pos={x:21-wq.r-0.05,y:24};const b1=hq.fightRr1(S,wq,ei);wq.pos={x:21-wq.r+0.05,y:24};const b2=hq.fightRr1(S,wq,ei);chk(!b1&&b2,'RULE-FI2-6g','el vado mide 6" de ancho: borde oeste exacto'); }
+  { const {playScenario}=require('./scen_play');for(const id of ['fords1','fords2']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-FI-10','partida IA vs IA '+id+' termina') } }
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15b"))batch15b();
+
+function batch15c(){const M=require('../engine/minigame15b');const RN=require('../engine/rng');
+  const mk=(seed)=>{const rng=RN.makeRng(seed||1);const S=M.create(rng);S.decide=(k,o)=>o[0];return S};
+  // tipos de las 13 cartas [15-p21]: A O, 2 D, 3 M, 4 O, 5 D, 6 M, 7 O, 8 D, 9 M, 10 O, J D, Q M, K O
+  const T={A:'O',2:'D',3:'M',4:'O',5:'D',6:'M',7:'O',8:'D',9:'M',10:'O',J:'D',Q:'M',K:'O'};
+  let ok=true;for(const k of Object.keys(T))if(M.TYPE[k]!==T[k])ok=false;chk(ok,'MG-WW-1','tipo de poder de cada carta según la lista de efectos [15-p21]');
+  let S=mk();chk(S.pos.good===1&&S.pos.evil===9&&S.pos.T===5&&S.hand.good.length===13&&S.hand.evil.length===13,'MG-WW-2','Gandalf en el As, Saruman en el 9, Théoden en el 5; 13 cartas cada uno');
+  // Ofensiva vence a Manipulación; Defensiva a Ofensiva; Manipulación a Defensiva
+  const duel=(g,e)=>{const S=mk();M.playTurn(S,{good:g,evil:e});return S};
+  chk(duel('A',3).pos.T===4&&duel(3,'A').pos.T===6,'MG-WW-3a','Ofensiva (A) vence a Manipulación (3): el ganador acerca a Théoden');
+  chk(duel(2,'A').pos.T===4&&duel('A',2).pos.T===6,'MG-WW-3b','Defensiva (2) vence a Ofensiva (A)');
+  chk(duel(3,2).pos.T===4&&duel(2,3).pos.T===6,'MG-WW-3c','Manipulación (3) vence a Defensiva (2)');
+  S=duel('A',4);chk(S.pos.T===5&&S.disc.good.length===1&&S.disc.evil.length===1&&S.hand.good.length===12&&!S.winner,'MG-WW-3d','mismo tipo: empate; ambas cartas se descartan y no se mueve Théoden');
+  // efectos
+  S=duel(4,3);chk(S.pos.T===4&&!!S.known.good&&S.known.good.length===S.hand.evil.length,'MG-WW-4','4: el rival muestra su mano');
+  S=mk();S.disc.good=['K'];S.hand.good=S.hand.good.filter(v=>v!=='K');M.playTurn(S,{good:5,evil:'A'});chk(S.hand.good.includes('K')&&S.disc.good.includes(5)&&!S.disc.good.includes('K'),'MG-WW-5','5: toma una carta de tu descarte (no la recién jugada)');
+  S=mk();S.disc.good=[2,3];S.hand.good=S.hand.good.filter(v=>v!==2&&v!==3);M.playTurn(S,{good:5,evil:'A'});chk(!S.hand.good.includes(5)&&S.disc.good.includes(5),'MG-WW-5b','la carta 5 recién jugada no puede recuperarse con su propio efecto (se descarta tras el efecto)');
+  S=mk();S.disc.evil=['K'];S.hand.evil=S.hand.evil.filter(v=>v!=='K');M.playTurn(S,{good:6,evil:2});chk(S.hand.evil.length===11&&S.disc.evil.length===2&&S.hand.evil.includes('K'),'MG-WW-6','6: el rival cambia una carta de su mano por una de su descarte');
+  S=duel(7,'A'.length?3:3);chk(S.pos.T===4&&S.hand.evil.length===11&&S.disc.evil.length===2,'MG-WW-7','7: el rival descarta una carta de su mano');
+  S=mk();M.playTurn(S,{good:8,evil:'A'});chk(S.pos.T===4&&S.block.evil===1,'MG-WW-8','8: Théoden no puede acercarse al rival el turno siguiente');
+  M.playTurn(S,{good:3,evil:'A'});chk(S.pos.T===4&&S.block.evil===0,'MG-WW-8b','el bloqueo impide que el rival mueva a Théoden (gana pero no avanza) durante un turno');
+  M.playTurn(S,{good:3,evil:4});chk(S.pos.T===5,'MG-WW-8c','al turno siguiente ya puede moverlo');
+  S=mk();M.playTurn(S,{good:9,evil:2});chk(S.pos.T===4&&S.randNext.evil===true,'MG-WW-9','9: el rival elegirá su siguiente carta al azar');
+  S=mk();M.playTurn(S,{good:10,evil:3});chk(S.pos.T===4&&S.hand.evil.length===11,'MG-WW-10','10: el rival descarta una carta al azar');
+  S=mk();M.playTurn(S,{good:'J',evil:'A'});chk(S.block.evil===2,'MG-WW-11','J: Théoden no puede acercarse al rival durante los dos turnos siguientes');
+  M.playTurn(S,{good:3,evil:'A'});M.playTurn(S,{good:3,evil:4});chk(S.pos.T===4&&S.block.evil===0,'MG-WW-11b','dos turnos bloqueados; el tercero ya mueve');M.playTurn(S,{good:3,evil:10});chk(S.pos.T===5,'MG-WW-11c','al tercer turno vuelve a poder moverse');
+  S=mk();M.playTurn(S,{good:'Q',evil:2});chk(S.pos.T===3,'MG-WW-12','Q: un espacio adicional hacia tu Mago (dos en total)');
+  S=mk();M.playTurn(S,{good:'K',evil:3});chk(S.pos.T===4&&S.banned.evil!==null,'MG-WW-13','K: el rival no puede jugar una carta elegida el turno siguiente');
+  S=mk();S.banned.evil='A';chk(!M.playable(S,'evil').includes('A')&&M.playable(S,'evil').length===12,'MG-WW-13b','la carta prohibida no puede jugarse');
+  S=mk();S.hand.evil=['A'];S.banned.evil='A';chk(M.playable(S,'evil').length===1,'MG-WW-13c','si solo queda la prohibida no queda más remedio que jugarla (asunción)');
+  // victoria
+  S=mk();S.pos.T=2;M.playTurn(S,{good:3,evil:2});chk(S.winner==='good'&&S.pos.T===1,'MG-WW-14a','Théoden llega al Mago del Bien: gana el Bien');
+  S=mk();S.pos.T=8;M.playTurn(S,{good:2,evil:3});chk(S.winner==='evil','MG-WW-14b','Théoden llega a Saruman: gana el Mal');
+  S=mk();S.pos.T=2;M.playTurn(S,{good:'Q',evil:2});chk(S.winner==='good'&&S.pos.T===1,'MG-WW-14c','la Q tras llegar no sigue moviendo (ya ganó)');
+  // mano vacía
+  S=mk();S.hand.good=[3];S.disc.good=[2,4];M.playTurn(S,{good:3,evil:2});chk(S.hand.good.length===3&&S.disc.good.length===0,'MG-WW-15','sin cartas en la mano: recoge todo su descarte (incluida la recién jugada)');
+  // partidas con elecciones aleatorias terminan
+  let fin=0;for(let i=1;i<=40;i++){const rng=RN.makeRng(i);const S2=M.create(rng);S2.decide=(k,o)=>o[Math.floor(rng()*o.length)];M.play(S2,400);if(S2.winner)fin++;
+    if(S2.hand.good.length+S2.disc.good.length>13||S2.hand.evil.length+S2.disc.evil.length>13||new Set([...S2.hand.good,...S2.disc.good]).size!==S2.hand.good.length+S2.disc.good.length)viol('MG-WW-16','cartas duplicadas o perdidas en la partida '+i)}
+  chk(fin===40,'MG-WW-17','todas las partidas aleatorias terminan con un ganador');
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15c"))batch15c();
+
+function batch15d(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='ambushNight';
+  const mk=(dec)=>{const SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,re)=>S.models.find(m=>re.test(m.name));const bb=(a,b)=>G.dist(a.pos,b.pos)-a.r-b.r;
+  let S=mk();const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(gd.length===19&&ev.length===28&&S.__miss.length===0,'PART-AN-1','participantes [15-p19]: Bien 4+12+3; Mal 4+12+12');
+  const mer=nm(S,/^Meriadoc/),pip=nm(S,/^Peregrin/),gr=nm(S,/^Grishn/);
+  chk(mer.prone&&pip.prone&&mer.bound&&pip.bound&&mer.crawlDist===2&&pip.crawlDist===2,'RULE-AN-1','Merry y Pippin empiezan tumbados y atados; gatean 2" en vez de 1" [15-p19]');
+  chk(gr.prone&&gr.crawlDist===3&&gr.P.A===1&&gr.might===1&&!gr.bound,'RULE-AN-2','Grishnákh: tumbado, gatea 3", 1 Ataque, 1 de Poder, no está atado');
+  chk(G.dist(mer.pos,{x:24,y:24})<=1.6&&G.dist(pip.pos,{x:24,y:24})<=1.6,'RULE-AN-3','los Hobbits lo más cerca posible del centro');
+  const gmin=Math.min(bb(gr,mer),bb(gr,pip));chk(gmin>=3-1e-6&&gmin<=3.3&&gr.pos.y<mer.pos.y,'RULE-AN-4','Grishnákh a 3" de los Hobbits hacia el borde sur');
+  const rest=ev.filter(m=>m!==gr);chk(rest.every(m=>G.dist(m.pos,{x:24,y:24})-m.r-1<=6+1e-6),'RULE-AN-5','el resto del Mal a ≤6" de la hoguera');
+  const eom=nm(S,/^[EÉ]omer/),cap=nm(S,/^Captain of Rohan/),oth=gd.filter(m=>m!==mer&&m!==pip);
+  const east=oth.filter(m=>m.pos.x+m.r>=42-1e-6),west=oth.filter(m=>m.pos.x-m.r<=6+1e-6);
+  chk(oth.length===17&&east.length+west.length===17&&east.length>=8&&west.length>=8&&east.includes(eom)!==east.includes(cap),'RULE-AN-6','el Bien en dos mitades (8+9), una a ≤6" del borde este y otra del oeste, cada una con un Héroe [15-p19]');
+  const H=S.scenarioHooks;
+  S.turn=1;chk(H.cannotMove(S,ev[0])&&!H.cannotMove(S,gd[0]),'RULE-AN-7a','el Mal no puede mover el primer turno');S.turn=2;chk(!H.cannotMove(S,ev[0]),'RULE-AN-7b','sí en el segundo');
+  // opciones de los Hobbits
+  S.turn=1;S.phase='move';mer.moveAllow=mer.P.Mv;mer.moved=0;const ko=E.moveOptions(S,mer).map(o=>o.kind);
+  chk(ko.includes('crawl')&&!ko.includes('move')&&!ko.includes('charge')&&!ko.includes('standUp'),'RULE-AN-8','un Hobbit atado solo puede gatear (ni mover, ni cargar, ni levantarse)');
+  const cr=E.moveOptions(S,mer).filter(o=>o.kind==='crawl');chk(cr.length>0&&cr.every(o=>Math.abs(G.dist(mer.pos,o.dest)-2)<1e-6),'RULE-AN-8b','los destinos de gateo están a 2"');
+  const gk=E.moveOptions(S,gr).filter(o=>o.kind==='crawl');chk(gk.length>0&&gk.every(o=>Math.abs(G.dist(gr.pos,o.dest)-3)<1e-6)&&!E.moveOptions(S,gr).some(o=>o.kind==='standUp'),'RULE-AN-8c','Grishnákh gatea 3" y no se levanta');
+  // cargas
+  const orc=nm(S,/^Orc Warrior/);orc.pos={x:mer.pos.x+4,y:mer.pos.y};orc.moveAllow=orc.P.Mv;orc.moved=0;gr.moveAllow=gr.P.Mv;gr.moved=0;gr.pos={x:mer.pos.x,y:mer.pos.y-3-gr.r-mer.r};
+  const chOrc=E.moveOptions(S,orc).filter(o=>o.kind==='charge'&&o.target&&/^(Meriadoc|Peregrin)/.test(o.target.name));chk(chOrc.length===0,'RULE-AN-9a','nadie más que Grishnákh puede cargar a los Hobbits');
+  const chG=E.moveOptions(S,gr).filter(o=>o.kind==='charge'&&o.target&&/^(Meriadoc|Peregrin)/.test(o.target.name));chk(chG.length>0,'RULE-AN-9b','Grishnákh, aun tumbado, puede cargar a los Hobbits');
+  chk(E.moveOptions(S,gr).filter(o=>o.kind==='charge'&&o.target&&!/^(Meriadoc|Peregrin)/.test(o.target.name)).length===0,'RULE-AN-9c','pero Grishnákh solo carga a los Hobbits (tumbado)');
+  const edoc=nm(S,/^[EÉ]omer/);mer.pos={x:24,y:24};edoc.pos={x:24,y:24+mer.r+edoc.r+1};edoc.moveAllow=edoc.P.Mv;edoc.moved=0;
+  // sin Zona de Control
+  orc.pos={x:mer.pos.x+mer.r+orc.r,y:mer.pos.y};chk(!E.isEngaged(S,mer)&&!E.isEngaged(S,orc),'RULE-AN-10a','un Orco en contacto con un Hobbit no queda trabado: los Hobbits no tienen Zona de Control');
+  gr.pos={x:mer.pos.x,y:mer.pos.y-mer.r-gr.r};orc.pos={x:5,y:5};chk(E.isEngaged(S,mer)&&E.isEngaged(S,gr),'RULE-AN-10b','Grishnákh en contacto con un Hobbit sí traba');
+  // atravesar modelos
+  gr.pos={x:5,y:5};orc.pos={x:mer.pos.x-3,y:mer.pos.y};orc.moveAllow=orc.P.Mv;orc.moved=0;const r0=E.tryMove(S,orc,{x:mer.pos.x+2.5,y:mer.pos.y});chk(r0&&r0.ok&&Math.abs(orc.pos.x-(mer.pos.x+2.5))<0.05,'RULE-AN-11','los demás modelos pueden atravesar a los Hobbits');
+  // ligaduras
+  S.phase='move';mer.bound=true;mer.prone=true;pip.bound=true;pip.prone=true;const dice=q=>{S.rng.d6=()=>q.length?q.shift():1};
+  dice([5,5]);H.afterMove(S,'good');chk(mer.prone&&mer.bound&&pip.prone,'RULE-AN-12a','un 5 no corta las ligaduras');
+  dice([6,1]);H.afterMove(S,'good');chk(!mer.prone&&!mer.bound&&pip.prone&&pip.bound,'RULE-AN-12b','un 6 corta las ligaduras (por Hobbit): deja de estar tumbado');
+  dice([6,6]);H.afterMove(S,'evil');chk(pip.prone,'RULE-AN-12c','solo al final del movimiento de los Hobbits (Bien)');
+  gr.prone=true;dice([6,6,6]);H.afterMove(S,'good');chk(gr.prone&&!pip.prone,'RULE-AN-12d','Grishnákh no puede cortar ligaduras (no está atado)');
+  mer.bound=false;mer.prone=false;
+  chk(JSON.stringify(H.exitEdges(S,mer))==='["N"]'&&H.exitEdges(S,eom).length===0,'RULE-AN-13','los Hobbits salen por el borde norte; los demás no');
+  // luchan como si no estuvieran tumbados
+  chk(H.proneFightNormal(S,gr,pip)&&H.proneFightNormal(S,pip,gr)&&!H.proneFightNormal(S,orc,pip),'RULE-AN-14','Grishnákh y los Hobbits luchan normal pese a estar tumbados (solo entre ellos)');
+  // final
+  S=mk();const SCn=X.SC[id];const kill=(sd,n)=>{S.models.filter(m=>m.side===sd&&m.alive&&!/^(Meriadoc|Peregrin)/.test(m.name)).slice(0,n).forEach(m=>{m.alive=false})};
+  const hb=S.models.filter(m=>/^(Meriadoc|Peregrin)/.test(m.name));
+  kill('evil',21);chk(SCn.evaluate(S,'immediate')===null,'RULE-AN-15a','75% de bajas del Mal pero los Hobbits ni han escapado ni caído: no termina [15-p19]');
+  hb.forEach(h=>{h.alive=false;h.exited=true});let r=SCn.evaluate(S,'immediate');chk(r&&r.winner==='good','RULE-AN-15b','Mal al 25% y Hobbits fuera por el norte: gana el Bien');
+  hb[0].alive=false;hb[0].exited=false;r=SCn.evaluate(S,'immediate');chk(r&&r.winner==='draw','RULE-AN-15c','si cae un Hobbit lo mejor para el Bien es un empate');
+  S=mk();kill('good',15);const hb2=S.models.filter(m=>/^(Meriadoc|Peregrin)/.test(m.name));hb2.forEach(h=>{h.alive=false;h.exited=true});r=SCn.evaluate(S,'immediate');chk(r&&r.winner==='evil','RULE-AN-15d','el Mal mata al 75% del Bien (15 de 19 caídos: 14,25 es el 75%): gana el Mal');
+  S=mk();kill('evil',20);hb2.length;S.models.filter(m=>/^(Meriadoc|Peregrin)/.test(m.name)).forEach(h=>{h.alive=false;h.exited=true});chk(SCn.evaluate(S,'immediate')===null,'RULE-AN-15e','20 de 28 caídos (<75%): todavía no');
+  S=mk();kill('good',14);S.models.filter(m=>/^(Meriadoc|Peregrin)/.test(m.name)).forEach(h=>{h.alive=false;h.exited=true});chk(SCn.evaluate(S,'immediate')===null,'RULE-AN-15f','14 de 19 caídos (<75%): todavía no');
+  { const {playScenario}=require('./scen_play');const q=playScenario(id,4);chk(!!q.res,'RULE-AN-16','la partida IA vs IA termina y se evalúa'); }
+}
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15d"))batch15d();
+
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

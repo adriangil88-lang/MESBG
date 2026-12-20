@@ -134,7 +134,7 @@ function install(H){
       case 'Protection of the Valar':for(const x of tgts)x.noMagic=true;break
       case 'Terrifying Aura':m.terrorAura=true;m.tAuraCh=!!ch;break;
       case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);
-          const water=(S.terrain||[]).some(f=>f.kind==='water'&&Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<=f.r+x.r);hit3(S,x,ch?(water?9:3):(water?8:2))}break;
+          const water=(S.terrain||[]).some(f=>f.kind==='water'&&(f.poly?G.featHit(f,x.pos.x,x.pos.y,x.r):Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<=f.r+x.r));hit3(S,x,ch?(water?9:3):(water?8:2))}break;
       case 'Enrage Beast':{const n=ch?3:2;for(const k of ['F','A','S','C'])t.P[k]+=n;t.enraged=true;break}
       case 'Collapse Rocks':{hit(S,t,5);if(ch){for(const o of S.models.filter(o=>o.alive&&o!==t&&Math.hypot(o.pos.x-t.pos.x,o.pos.y-t.pos.y)-o.r-t.r<=2+1e-9))hit(S,o,5)}break}
       case 'Shatter':{const opts=[];if(t.weapon&&!t.weapon.unarmed&&!(t.sr&&t.sr['Metal Gauntlets']))opts.push('weapon');if(t.weapon&&t.weapon.shield)opts.push('shield');if(t.missile)opts.push('missile');if(t.banner)opts.push('banner');
@@ -188,7 +188,7 @@ function install(H){
   function castPhase(S,m){const o=castOptions(S,m);if(o.length<2)return false;
     const ch=S.decide('castPower',{model:m,S},o);if(!ch)return false;return cast(S,m,ch,!!(m.hActs&&m.hActs.move==='channelling'||m.channelling))}
   function endPhase(S){for(const m of S.models){m.castThisTurn=false;if(m.essBoost){m.P[m.essBoost]--;m.essBoost=null}if(m.mimSave){Object.assign(m.P,m.mimSave);m.mimSave=null}m.mhUsed=false;m.laUsed=false;
-    if(m.alive&&m.ablaze&&(S.terrain||[]).some(f=>f.kind==='water'&&f.c&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<=f.r+1e-9)){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'agua'},'01-p107')}   // entrar en un elemento de agua apaga el fuego
+    if(m.alive&&m.ablaze&&(S.terrain||[]).some(f=>f.kind==='water'&&f.c&&(f.poly?G.featHit(f,m.pos.x,m.pos.y,0):Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<=f.r+1e-9))){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'agua'},'01-p107')}   // entrar en un elemento de agua apaga el fuego
     if(m.alive&&m.ablaze){if(H.rollToWound(S,5,m.P.D,{victim:m}))H.inflictWound(S,m,'fuego')}   // [01-p107]
     // temporales terminan en la Fase Final [01-p96]
     if(m.alive&&m.enraged){m.enraged=false;hit3(S,m,10)}   // [01-p98] Enfurecer a la Bestia: impacto F10 en la Fase Final

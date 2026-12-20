@@ -146,6 +146,8 @@ function buildWater(f,ti){const r=f.r,cx=f.c.x,cz=-f.c.y,rt=rippleTex().clone();
   const m=new THREE.Mesh(new THREE.CircleGeometry(r,48),new THREE.MeshStandardMaterial({map:rt,color:f.deep?0x2a5f8c:0x4f94c0,transparent:true,opacity:.86,roughness:.12,metalness:.25}));m.rotation.x=-Math.PI/2;m.position.set(cx,.05,cz);V3.terrain.add(m);
   for(let i=0;i<Math.round(r*1.4);i++){const a=hash(ti,i)*6.283;boulder(cx+Math.cos(a)*r*1.1,cz+Math.sin(a)*r*1.1,.18+hash(i,ti+1)*.2,ti*30+i);}
   for(let i=0;i<Math.round(r*1.2);i++){const a=hash(ti+3,i)*6.283,d=r*1.02,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;addMesh(G_.trunk,G_.mats.bush,x,.35,z,.45,.7,.45)}}
+function buildWaterPoly(f){const sh=new THREE.Shape();f.poly.forEach((q,i)=>i?sh.lineTo(q[0],q[1]):sh.moveTo(q[0],q[1]));
+  const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:f.deep?0x2a5f8c:0x4f94c0,transparent:true,opacity:.86,roughness:.12,metalness:.25,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(0,.05,0);V3.terrain.add(m)}   // río rectangular: la rotación lleva y a z=-y
 const G_={get trunk(){return tgeo().trunk},get mats(){return tgeo().mats}};
 function buildWall(f){const G=tgeo(),ax=f.a.x,az=-f.a.y,bx=f.b.x,bz=-f.b.y,L=Math.hypot(bx-ax,bz-az)||.01,h=f.gate?(f.h||5):(f.h||4),th=.7,ry=-Math.atan2(bz-az,bx-ax),mx=(ax+bx)/2,mz=(az+bz)/2;
   const grp=new THREE.Group();grp.position.set(mx,0,mz);grp.rotation.y=ry;V3.terrain.add(grp);
@@ -177,7 +179,8 @@ function buildTerrain(S){V3.terrain.clear();V3.emit=[];const b=bd();tgeo();V3.gr
    for(let i=0;i<3;i++){const z=-H+(i+.5)*b.h/3;scPlace(SC_HOUSES[(i+2)%SC_HOUSES.length],-W-off-hash(i,23)*2,z,4.8+hash(i,29),Math.PI/2+(hash(i,7)-.5)*.4);scPlace(SC_RUINS[(i*2+3)%SC_RUINS.length],W+off*.8+hash(i,27)*2,z,3.4+hash(i,33),-Math.PI/2+(hash(i,5)-.5)*.5)}
    scPlace('178a0bccf9',0,H+off*2.2,2.2,0)}
   let ti=0;for(const f of S.terrain||[]){ti++;
-    if(f.c){if(f.kind==='water')buildWater(f,ti);else if(f.kind==='wood')buildWood(f,ti);else buildHill(f,ti)}
+    if(f.poly&&f.kind==='water')buildWaterPoly(f);
+    else if(f.c){if(f.kind==='water')buildWater(f,ti);else if(f.kind==='wood')buildWood(f,ti);else buildHill(f,ti)}
     else if(f.a){const wall=/wall|muro/.test(f.kind||'')||f.gate;if(wall)buildWall(f);else buildFence(f)}}
   V3.terrainKey=JSON.stringify([b,(S.terrain||[]).length,S.mapa||0])}
 // ---- modelos ----

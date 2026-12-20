@@ -38,19 +38,23 @@ function effect(S,w,v){const o=opp(w);
 function playTurn(S,cards){if(S.winner)return S.winner;S.turn++;
   // las prohibiciones y bloqueos «del turno siguiente» pasan a estar activos ahora
   const act={block:{good:S.block.good,evil:S.block.evil}};
-  let g,e,guard=0;
+  let g,e,guard=0,tied=false;
   for(;;){if(guard++>50)break;g=cards&&cards.good!=null?cards.good:chooseCard(S,'good');e=cards&&cards.evil!=null?cards.evil:chooseCard(S,'evil');
-    S.hand.good.splice(S.hand.good.indexOf(g),1);S.hand.evil.splice(S.hand.evil.indexOf(e),1);S.disc.good.push(g);S.disc.evil.push(e);
+    S.hand.good.splice(S.hand.good.indexOf(g),1);S.hand.evil.splice(S.hand.evil.indexOf(e),1);
     S.log.push({e:'reveal',good:g,evil:e});
     if(BEATS[TYPE[g]]===TYPE[e]||BEATS[TYPE[e]]===TYPE[g])break;
-    S.log.push({e:'drawDuel'})}   // mismo tipo: se descartan y se repite el turno
+    S.disc.good.push(g);S.disc.evil.push(e);S.log.push({e:'drawDuel'});tied=true;   // mismo tipo: ambas cartas se descartan y se repite el turno
+    if(cards)break;tied=false}
   S.banned={good:null,evil:null};
-  const wsd=BEATS[TYPE[g]]===TYPE[e]?'good':BEATS[TYPE[e]]===TYPE[g]?'evil':null;
+  const wsd=tied?null:BEATS[TYPE[g]]===TYPE[e]?'good':BEATS[TYPE[e]]===TYPE[g]?'evil':null;
   if(wsd){const v=wsd==='good'?g:e;
     // el bloqueo activo se consume al terminar el turno (se decide antes con el valor que tenía al empezar)
     moveT(S,wsd,1);if(!S.winner)effect(S,wsd,v)}
   // los bloqueos pasan: los que ya estaban activos este turno caducan 1; los recién creados (8/J) empiezan a contar desde ahora
   for(const sd of ['good','evil']){const before=act.block[sd];if(before>0)S.block[sd]=Math.max(0,S.block[sd]-1)}
+  // «Both players then discard their cards»: las cartas jugadas se descartan DESPUÉS de aplicar el efecto; quien se queda sin cartas recoge su descarte
+  if(!tied){S.disc.good.push(g);S.disc.evil.push(e)}
+  refill(S,'good');refill(S,'evil');
   return S.winner}
 function play(S,maxTurns){let t=0;while(!S.winner&&t++<(maxTurns||400))playTurn(S);return S.winner}
 module.exports={VALS,TYPE,BEATS,create,playTurn,play,effect,moveT,chooseCard,playable};

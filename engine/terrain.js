@@ -9,7 +9,7 @@ function ignoresWater(m,f){const sr=m.sr||{};
   if(m.warBeast||sr['Spectral Walk']||(sr.Fly&&!m.cav&&!m.flyOff&&!m.prone))return true;
   if(f&&f.deep)return false;
   return !!(m.cav||isMon(m)||(m.kw||[]).some(k=>/^(Warg|Horse|Cavalry)$/.test(k))||/warg|horse/i.test(m.name||''))}
-const inFeat=(m,f)=>Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r-1e-9;
+const inFeat=(m,f)=>f.poly?G.featHit(f,m.pos.x,m.pos.y,m.r-1e-9):Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r-1e-9;   // admite polígonos (río rectangular)
 const inDeep=(S,m)=>!ignoresWater(m,{deep:true})&&(S.terrain||[]).some(f=>f.kind==='water'&&f.deep&&inFeat(m,f));
 const inShallow=(S,m)=>(S.terrain||[]).some(f=>f.kind==='water'&&!f.deep&&inFeat(m,f));
 // Prueba de Nadar [01-p110]: D6 + 1 montado, -1 armadura pesada o de enano, -1 armadura pesada de enano, -1 escudo, -1 estandarte (+ extra). 1 Se hunde; 2-5 mitad; 6 todo
@@ -80,7 +80,7 @@ function standUp(S,m){if(!m.prone||m.laidDown)return false;if(S.scenarioHooks&&S
   const cost=m.P.Mv/2;if(m.crawled){m.prone=false;m.stoodUp=true;S.emit({e:'standUp',id:m.id,afterCrawl:true},'01-p33');return true}   // [01-p33/34] tras gatear, lo único que puede hacer es levantarse
   if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=false;m.moved+=cost;m.stoodUp=true;S.emit({e:'standUp',id:m.id},'01-p34');return true}
 function lieDown(S,m){if(m.prone||m.stoodUp)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=true;m.moved+=cost;m.laidDown=true;S.emit({e:'lieDown',id:m.id},'01-p34');return true}
-function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y);if(L>1+1e-9||m.moved>0)return false;if(S.models.some(o=>o!==m&&o.alive&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-dest.x,o.pos.y-dest.y)-o.r-m.r<-0.001))return false;if(m.ablaze){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'gatear'},'01-p107')}   // [01-p107] tumbarse y gatear 1" apaga el fuego
+function crawl(S,m,dest){if(!m.prone)return false;const L=Math.hypot(dest.x-m.pos.x,dest.y-m.pos.y);if(L>(m.crawlDist||1)+1e-9||m.moved>0)return false;if(S.models.some(o=>o!==m&&o.alive&&!o.riding&&!o.passenger&&Math.hypot(o.pos.x-dest.x,o.pos.y-dest.y)-o.r-m.r<-0.001))return false;if(m.ablaze){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'gatear'},'01-p107')}   // [01-p107] tumbarse y gatear 1" apaga el fuego
   m.pos={x:dest.x,y:dest.y};m.moved=m.moveAllow;m.crawled=true;S.emit({e:'crawl',id:m.id},'01-p33');return true}
 // [01-p46..48 / FAQ 06-038-014] Hacer sitio: un amigo libre se aparta <=1" para dejar espacio; es opcional
 function makeWayCandidates(S,loser,cands){return cands}

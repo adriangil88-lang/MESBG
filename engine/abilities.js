@@ -181,7 +181,7 @@ function phaseStart(S){
     if(S.decide('ironskin',{m},['no','si'])==='si'){m.heroicDefence=true;S.emit({e:'ironskin',id:m.id},'doc15-p76')}}}
 const E=()=>require('./game');
 // ---- The Watcher in the Water [02-p163] ----
-const inWater=(S,m)=>(S.terrain||[]).some(f=>f.kind==='water'&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<=f.r+1e-9);
+const inWater=(S,m)=>(S.terrain||[]).some(f=>f.kind==='water'&&(f.poly?G.featHit(f,m.pos.x,m.pos.y,0):Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<=f.r+1e-9));
 function watcherN(S,side){return (S.watchers||[]).filter(w=>w.m.side===side&&!w.m.alive&&w.m.inReserve).length}
 // Tras tirar Prioridad: el Watcher espera fuera del tablero; anuncia si quiere llegar y tira D6 (3+); una vez anunciado, debe tirar cada fase de Prioridad hasta llegar
 function watcher(S){S.watchers=S.watchers||[];
