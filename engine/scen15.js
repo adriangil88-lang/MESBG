@@ -186,6 +186,31 @@ HOOK.plantCharges={
   endPhase(S){pcSync(S)},
   afterMove(S,sd){pcSync(S);if(sd==='evil')nbcArrive(S);pcSync(S)}};
 
+// 9. Retreat to the Hornburg [15-p34-35]
+PART.retreatHornburg={good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Glóin','Haldir with heavy armour and Elf bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear, 4 with bow','12 Galadhrim Warriors: 4 with spear & shield, 4 with Elf bow, 4 with no additional equipment'],
+  evil:['4 Uruk-hai Captains with shield','20 Uruk-hai Warriors: 10 with shield, 10 with pike','8 Uruk-hai Berserkers']};
+const RH_LADDERS=[20.0,15.2,12.0,8.3,4.3];   // medido del mapa (norte arriba); escalas fuera de las almenas
+const rhState=S=>{const g=S.models.filter(m=>m.side==='good'&&!/Charge|Carga/.test(m.name));const out=g.filter(m=>m.exited);const outH=out.filter(m=>m.hero).length;
+  const alive=g.filter(m=>m.alive&&!m.exited),aliveH=alive.filter(m=>m.hero).length;const ar=g.find(m=>/^Aragorn/i.test(m.name));
+  return{out:out.length,outH,pot:out.length+alive.length,potH:outH+aliveH,ad:!!ar&&!ar.alive&&!ar.exited}};
+SC.retreatHornburg={name:'Retirada al Hornburg',board:{w:12,h:24},turns:15,   // el libro no pone límite de turnos: 15 (asunción)
+  evaluate(S,when){const t=rhState(S);
+    if(t.out>=10&&t.outH>=2)return{winner:t.ad?'draw':'good',why:t.out+' modelos fuera por el borde norte ('+t.outH+' Héroes)'+(t.ad?'; Aragorn ha muerto':'')};
+    if(t.pot<10||t.potH<2)return{winner:'evil',why:'el Bien ya no puede cumplir su objetivo ('+t.pot+' modelos, '+t.potH+' Héroes posibles)'};
+    return when==='final'?{winner:'draw',why:'sin objetivo cumplido al llegar al límite de turnos'}:null}};
+HOOK.retreatHornburg={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.wallsAside=[];
+    S.board=Object.assign({},S.board,{w:WH_PARAPET,fields:WH_W-WH_PARAPET});
+    S.siegeLadders=RH_LADDERS.map((y,i)=>({i,x:WH_PARAPET,y}));
+    for(const m of S.models)m.onWall=true},
+  exitEdges(S,m){return m.side==='good'?['N']:null},   // solo el Bien sale, por el borde norte
+  woundReroll(S,m,t){return m.side==='evil'&&S.phase==='fight'},   // Leave None Alive: los Malvados repiten las Heridas fallidas en la Fase de Lucha [15-p35]
+  onDeath(S,m){if(m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name||'')&&!whAside(S).includes(m))whAside(S).push(m)},
+  afterHurl(S,m){whFell(S,m)},
+  endPhase(S){for(const m of S.models)whFell(S,m)},
+  spot:(S,m,l)=>whSpot(S,m,l),
+  afterMove(S,sd){if(sd==='evil')nbcArrive(S)}};
+
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
   evil:['Vraskû','Thrydan Wolfsbane','24 Uruk-hai Scouts: 8 with Uruk-hai bow, 8 with shield, 8 with no additional equipment',...FORDS_EVIL_COMMON]};
@@ -262,6 +287,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     return[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&p.y-m.r>=12-1e-6&&p.y+m.r<=36+1e-6})},   // recuadro del mapa: a ≤12" del centro de la Muralla
       {side:'evil',match:m=>team.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})},   // Equipos de Demolición: a ≤12" del borde este
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>1+1e-6)})}]};   // sobre la Muralla y a más de 1" de todo enemigo
+  DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;

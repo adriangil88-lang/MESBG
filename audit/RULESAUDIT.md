@@ -377,3 +377,9 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Asunciones: culvert en la cara exterior de la Muralla (6,24); «a ≤1" del culvert» medido desde el borde de la Carga; el libro no fija límite de turnos: 20, empate; una Carga llevada no puede ser disparada; el Bien gana al abatir a los 3 Berserkers con antorcha, pero el Mal gana si la explosión los mata a la vez.
 - El séptimo oráculo completo con las partidas IA vs IA de los escenarios nuevos tarda más de 10 minutos: correr con NOGAME15=1 y las partidas aparte (ONLY).
 - Siguiente: La Muralla del Abismo ha sido rota (Deeping Wall Breached, PDF p32): tablero 2'x2', muralla al este de 3" con hueco de 4", agua poco profunda, Legion of the White Hand (D6+2 modelos entran), Fate 0 para los Héroes del Bien, Legolas desliza por la escalera, 10 turnos y Puntos de Victoria.
+
+## Fase 57 — Libro 15, lote 5: Retirada al Hornburg (Retreat to the Hornburg, [15-p34-35])
+- Escenario retreatHornburg (scen15.js; oráculo 15j, ~30 comprobaciones propias, todas las mutaciones detectadas tras añadir sondas de límite exacto: 10 modelos / 2 Héroes posibles): tablero 12x24 jugable hasta las almenas (x=9), 5 escalas medidas del mapa (y=4.3, 8.3, 12, 15.2, 20), Bien a ≤6" del borde sur, Mal a ≤6" del borde norte, ambos sobre las almenas.
+- Reglas: Numbers Beyond Count (Guerreros abatidos aparte, entran al final del Movimiento Malvado y pueden cargar), Leave None Alive (el Mal repite las Heridas fallidas en la Fase de Lucha), victoria del Bien con 10+ modelos incluidos 2 Héroes por el borde norte (empate si Aragorn ha muerto), victoria del Mal cuando el Bien ya no puede lograrlo.
+- Asunciones: el libro no fija límite de turnos: 15 y empate; escalas medidas del mapa (sin cotas); el Mal no sale del tablero.
+- Siguiente: La Muralla del Abismo ha sido rota (Deeping Wall Breached), texto 032-033.

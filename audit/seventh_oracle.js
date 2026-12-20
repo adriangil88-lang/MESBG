@@ -1453,6 +1453,45 @@ function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
   { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
 }
+function batch15j(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='retreatHornburg';const LAD=[20.0,15.2,12.0,8.3,4.3];let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(X.SC[id].board.w===12&&X.SC[id].board.h===24,'RULE-RH-0','tablero 12"x24" [15-p34-35]');
+  chk(gd.length===28&&gd.filter(m=>m.hero).length===4&&ev.length===32&&ev.filter(m=>/Captain/.test(m.name)).length===4&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===20&&ev.filter(m=>/Berserker/.test(m.name)).length===8,'PART-RH-1','participantes: Bien 4 Héroes + 12 Rohirrim + 12 Galadhrim; Mal 4 Capitanes, 20 Guerreros, 8 Berserkers');
+  chk(S.board.w===9&&S.siegeLadders.length===5&&S.siegeLadders.every((l,i)=>l.x===9&&Math.abs(l.y-LAD[i])<1e-9),'RULE-RH-1','5 escalas apoyadas en las almenas (9" del borde oeste) [15-p34]');
+  chk(gd.every(m=>m.alive&&m.onWall&&m.pos.y+m.r<=6+1e-6&&m.pos.x+m.r<=9+1e-6),'RULE-RH-2','el Bien sobre las almenas a ≤6" del borde sur [15-p35]');
+  chk(ev.every(m=>m.alive&&m.onWall&&m.pos.y-m.r>=18-1e-6&&m.pos.x+m.r<=9+1e-6),'RULE-RH-3','el Mal sobre las almenas a ≤6" del borde norte [15-p35]');
+  chk(S.models.filter(m=>m.alive).every(m=>S.models.every(o=>o===m||!o.alive||G.dist(o.pos,m.pos)>=o.r+m.r-1e-6)),'RULE-RH-3b','despliegue sin solapes');
+  chk(JSON.stringify(S.scenarioHooks.exitEdges(S,gd[0]))==='["N"]'&&!S.scenarioHooks.exitEdges(S,ev[0]),'RULE-RH-4','el Bien solo sale por el borde norte; el Mal no sale [15-p34]');
+  chk(S.scenarioHooks.woundReroll(S,ev[0],gd[0])===false,'RULE-RH-5a','Leave None Alive: sin repetir fuera de la Fase de Lucha');
+  { const T=mk();T.phase='fight';chk(T.scenarioHooks.woundReroll(T,T.models.find(m=>m.side==='evil'),T.models.find(m=>m.side==='good'))===true&&T.scenarioHooks.woundReroll(T,T.models.find(m=>m.side==='good'),T.models.find(m=>m.side==='evil'))===false,'RULE-RH-5','el Mal repite las Heridas fallidas en la Fase de Lucha y el Bien no [15-p35]')}
+  { // Victoria
+    const T=mk();S_=T;const g=T.models.filter(m=>m.side==='good'),heroes=g.filter(m=>m.hero),non=g.filter(m=>!m.hero);const ar=heroes.find(m=>/^Aragorn/.test(m.name));
+    const out=(m)=>{m.alive=false;m.exited=true;m.exitEdge='N'};
+    chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RH-6','sin objetivo cumplido ni imposible: la partida sigue');
+    for(const m of non.slice(0,9))out(m);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RH-6a','9 modelos fuera: aún no');
+    out(non[9]);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RH-6b','10 modelos fuera pero sin dos Héroes: aún no');
+    out(heroes[0]);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RH-6c','10+ modelos y un solo Héroe: aún no');
+    out(heroes[1]);const r=X.SC[id].evaluate(T,'turnEnd');chk(r&&r.winner===(heroes[0]===ar||heroes[1]===ar?'good':'good'),'RULE-RH-7','10 modelos incluidos dos Héroes por el borde norte: gana el Bien [15-p34]');
+    const U=mk();S_=U;const ua=U.models.find(m=>/^Aragorn/.test(m.name));KILL(ua);const ug=U.models.filter(m=>m.side==='good'&&m.alive);const uh=ug.filter(m=>m.hero),un=ug.filter(m=>!m.hero);
+    for(const m of un.slice(0,8)){m.alive=false;m.exited=true;m.exitEdge='N'}for(const m of uh.slice(0,2)){m.alive=false;m.exited=true;m.exitEdge='N'}
+    const r2=X.SC[id].evaluate(U,'turnEnd');chk(r2&&r2.winner==='draw','RULE-RH-8','con Aragorn muerto, lo mejor que logra el Bien es empate [15-p34]');
+    const V=mk();S_=V;let n=0;for(const m of V.models.filter(x=>x.side==='good')){if(n++>=19){break}m.alive=false;m.exited=false}   // quedan 9 posibles
+    const r3=X.SC[id].evaluate(V,'turnEnd');chk(r3&&r3.winner==='evil','RULE-RH-9','si el Bien ya no puede sacar 10 modelos, gana el Mal [15-p34]');
+    const W=mk();S_=W;for(const m of W.models.filter(x=>x.side==='good'&&x.hero)){if(!/^Aragorn/.test(m.name)&&!/^Legolas/.test(m.name)){m.alive=false}else{m.alive=false}}
+    const r4=X.SC[id].evaluate(W,'turnEnd');chk(r4&&r4.winner==='evil','RULE-RH-9b','si no quedan dos Héroes que puedan salir, gana el Mal');
+    for(const [keep,hk,w2] of [[10,2,null],[9,2,'evil'],[10,1,'evil'],[12,2,null]]){const Z=mk();S_=Z;const gg=Z.models.filter(x=>x.side==='good');const hh=gg.filter(x=>x.hero),nn=gg.filter(x=>!x.hero);const keepM=[...hh.slice(0,hk),...nn.slice(0,keep-hk)];for(const m of gg)if(!keepM.includes(m)){m.alive=false}
+      const rz=X.SC[id].evaluate(Z,'turnEnd');chk((rz&&rz.winner)===w2||(!rz&&w2===null),'RULE-RH-9c','límite exacto: con '+keep+' modelos y '+hk+' Héroes posibles '+(w2?'ya es imposible':'aún es posible')+' [15-p34]')}
+    chk(X.SC[id].evaluate(mk(),'final')&&X.SC[id].evaluate(mk(),'final').winner==='draw','RULE-RH-10','al agotar el límite de turnos sin resultado: empate (asunción: el libro no da límite)')}
+  { // Numbers Beyond Count
+    const T=mk();S_=T;const w=T.models.find(m=>m.side==='evil'&&/^Uruk-hai Warriors?/.test(m.name)),c=T.models.find(m=>/Captain/.test(m.name)),b=T.models.find(m=>/Berserker/.test(m.name));
+    KILL(w);chk(T.wallsAside.includes(w),'RULE-RH-11','Guerrero Uruk-hai abatido: se aparta [15-p35]');
+    KILL(c);KILL(b);chk(!T.wallsAside.includes(c)&&!T.wallsAside.includes(b),'RULE-RH-11b','Capitanes y Berserkers abatidos no se apartan');
+    T.scenarioHooks.afterMove(T,'good');chk(T.wallsAside.includes(w),'RULE-RH-12','no entran al final del Movimiento del Bien');
+    T.scenarioHooks.afterMove(T,'evil');chk(!T.wallsAside.includes(w)&&w.alive&&w.wounds===w.P0.W&&w.onWall&&w.pos.x+w.r<=9+1e-6&&LAD.some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-RH-13','al final del Movimiento Malvado vuelve a entrar, entero, por una escala');
+    const g1=T.models.find(m=>m.side==='good'&&m.alive);g1.pos={x:9.6,y:12};T.scenarioHooks.endPhase(T);chk(!g1.alive,'RULE-RH-14','un modelo que acaba más allá de las almenas muere (campos de abajo)')}
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-RH-15','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15h(){const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};let S_;const DP=require('../engine/deploy'),G=require('../engine/geom');const id='wallsHelms';const LAD=[4,8,12,16,20];
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
@@ -1547,6 +1586,7 @@ function batch15g(){const DP=require('../engine/deploy'),G=require('../engine/ge
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15g"))batch15g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15h"))batch15h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15i"))batch15i();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15j"))batch15j();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
