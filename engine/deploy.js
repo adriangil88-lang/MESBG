@@ -72,5 +72,5 @@ const DEPLOY={
     {side:'good',match:force('greyCompany'),zone:{test:p=>p.x<=6&&p.y>=24&&p.y<=H-24}},
     {side:'good',match:force('rohan'),zone:E.E(W,H,6)}]};
 require('./scen13').deploy(DEPLOY,{E,within,any,G});
-function deploy(id,S){const W=(S.board&&S.board.w)||48,H=(S.board&&S.board.h)||48;const f=DEPLOY[id];if(!f)return null;return autoDeploy(S,f(S,W,H))}
+function deploy(id,S){const W=(S.board&&S.board.w)||48,H=(S.board&&S.board.h)||48;const f=DEPLOY[id];if(!f)return null;const miss=autoDeploy(S,f(S,W,H));if(S.afterDeploy){const fn=S.afterDeploy;S.afterDeploy=null;fn()}return miss}
 module.exports={nudgeFree,autoDeploy,deploy,DEPLOY,E,place};

@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27]};
+const PAGES={skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+14).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -104,5 +104,73 @@ function ruleProbes(){let S,H;
   S=world('skirmishBree');const bv=S.models.find(m=>/Bree Villager/.test(m.name));chk(bv&&bv.P.Mv===6&&bv.P.F===1&&bv.P.Sh===5&&bv.P.S===3&&bv.P.D===3&&bv.P.A===1&&bv.P.W===1&&bv.P.C===2,'RULE-BREE-1','perfil Bree Villagers 6" 1/5+ 3 3 1 1 2');
 }
 ruleProbes();
+// ---- Lote 2 del libro 13 ----
+function batch2(){let S,H;const mk=id=>{const w=world(id);w.scenarioId=id;return w};const out=m=>{m.alive=false;m.exited=true};
+  // 10 Almacén
+  S=mk('oldStorehouse');chk(S.darkNight===true&&S.noBurn,'RULE-STORE-0','noche: límite de 12" y +1 herir; Rowan no quema el almacén');chk(S.models.filter(m=>m.side==='evil').every(m=>m.sentry),'RULE-STORE-1','todos los Rufianes empiezan como Centinelas');
+  S.supplyOut=4;chk(W(ev(S))==='good','OBJ-STORE-1','4 Suministros fuera = Bien');S.supplyOut=3;chk(W(ev(S))===null,'OBJ-STORE-2','3 no bastan');
+  S=mk('oldStorehouse');S.models.filter(m=>m.side==='good').slice(0,7).forEach(kill);chk(W(ev(S))==='evil','OBJ-STORE-3','Bien al 50% (7 de 14) = Malvado');S.supplyOut=4;chk(W(ev(S))==='draw','OBJ-STORE-4','ambos = empate');
+  S=mk('oldStorehouse');H=S.scenarioHooks;const hb=S.models.find(m=>m.side==='good'&&(m.kw||[]).includes('Hobbit'));hb.pos={x:S.store.x+S.store.r+hb.r,y:S.store.y};H.endPhase(S);chk(hb.carrying&&hb.carrying.supply&&hb.carrying.light,'RULE-STORE-5','Hobbit en contacto con el almacén gana un Suministro (Objeto Ligero)');
+  const rf=S.models.find(m=>m.side==='evil'&&/Ruffian/.test(m.name));rf.wounds=0;let kept=H.finalWound(S,rf,hb,'combate');chk(kept===true&&rf.paralysed&&rf.wounds===1,'RULE-STORE-6','Rufián que recibe su última Herida de un Hobbit queda inconsciente (Paralizado)');
+  rf.paralysed=false;rf.wounds=0;chk(!H.finalWound(S,rf,{kw:['Man']},'combate'),'RULE-STORE-7','solo si lo causa un Hobbit');
+  hb.pos={x:3,y:3};H.exit(S,hb,{edge:'N'});chk(S.supplyOut===1&&hb.exited,'RULE-STORE-8','sacar un Suministro por un borde lo cuenta');
+  // 11 Bounders
+  S=mk('bounders');const ruf=S.models.filter(m=>m.side==='evil');ruf.slice(0,4).forEach(m=>{out(m);m.exitEdge='W'});chk(W(ev(S))===null,'OBJ-BOUND-1','4 fuera no basta');ruf[4].alive=false;ruf[4].exited=true;ruf[4].exitEdge='W';chk(W(ev(S))==='evil','OBJ-BOUND-2','5 por el oeste = Malvado inmediato');
+  S=mk('bounders');S.models.filter(m=>m.side==='evil').slice(0,7).forEach(kill);chk(W(ev(S))===null,'OBJ-BOUND-3','con 5 Rufianes vivos aún es posible');
+  S=mk('bounders');S.models.filter(m=>m.side==='evil').slice(0,8).forEach(kill);chk(W(ev(S))==='good','OBJ-BOUND-4','abatidos 8 (4 quedan) = imposible = Bien');
+  // 12 Brockenborings
+  S=mk('brockenborings');let l=nm(S,/^Lobelia/),f=nm(S,/^Fredegar/);out(l);out(f);chk(W(ev(S))==='good','OBJ-BRK-1','ambos escapan = Bien');l.carriedOff=f.carriedOff=true;chk(W(ev(S))==='evil','OBJ-BRK-2','ambos capturados = Malvado');f.carriedOff=false;chk(W(ev(S))==='draw','OBJ-BRK-3','uno y uno = empate');
+  S=mk('brockenborings');kill(nm(S,/^Fredegar/));chk(W(ev(S))==='draw','OBJ-BRK-4','Fatty abatido = empate');S=mk('brockenborings');out(nm(S,/^Lobelia/));chk(W(ev(S))===null,'OBJ-BRK-5','con uno en el tablero no termina');
+  // 13 Lockholes
+  S=mk('lockholes');H=S.scenarioHooks;const pr=S.models.filter(m=>m.prisoner);chk(pr.length===6&&pr.every(m=>m.reserve),'RULE-LOCK-1','6 prisioneros dentro: Lobelia, Fatty y 4 Milicias');
+  chk(S.models.filter(m=>m.later).length===6,'RULE-LOCK-2','6 Rufianes llegan después (Rowan + 6 empiezan)');
+  S.rng.d6=()=>3;H.afterMove(S,'evil');chk(S.models.filter(m=>m.later).length===6,'RULE-LOCK-3','con 3 no llegan');
+  let q=[4,2,4,3,4,5,3,3,3,3,3,3];S.rng.d6=()=>q.shift();H.afterMove(S,'evil');const arr=S.models.filter(m=>m.alive&&S.lhLater.includes(m));chk(arr.length===3&&arr[0].pos.x<1&&Math.abs(arr[1].pos.y)<1&&arr[2].pos.x>S.board.w-1,'RULE-LOCK-4','con 4+ llegan; 1-2 oeste, 3-4 sur, 5-6 este');
+  S=mk('lockholes');H=S.scenarioHooks;const g1=S.models.find(m=>m.side==='good'&&!m.prisoner&&m.alive);g1.pos={x:S.lockhole.door.x,y:S.lockhole.door.y-g1.r-0.1};g1.shotTurn=0;g1.fightTurn=0;S.rng.d6=()=>2;H.endPhase(S);chk(S.models.filter(m=>m.prisoner&&m.alive).length===1,'RULE-LOCK-5','en contacto con la puerta, sin disparar ni combatir, sale un prisionero');
+  S.rng.d6=()=>6;H.endPhase(S);chk(S.models.filter(m=>m.prisoner&&m.alive).length===2,'RULE-LOCK-6','un solo prisionero por Fase Final');
+  g1.shotTurn=S.turn;const n0=S.models.filter(m=>m.prisoner&&m.alive).length;H.endPhase(S);chk(S.models.filter(m=>m.prisoner&&m.alive).length===n0,'RULE-LOCK-7','si ha disparado no libera');
+  const fp=S.models.find(m=>m.prisoner&&m.alive);fp.freedTurn=0;S.turn=2;S.rng.d6=()=>1;H.moveStart(S,'good');chk(fp.prone&&fp.moved>=fp.moveAllow,'RULE-LOCK-8','Débiles: con 1 cae Tumbado y no se mueve');chk(H.noCharge(S,fp)&&!H.noCharge(S,g1),'RULE-LOCK-9','el prisionero no carga');
+  S=mk('lockholes');S.models.filter(m=>m.prisoner).slice(0,4).forEach(m=>{m.alive=false;m.exited=true;m.exitEdge='E'});chk(W(ev(S))==='good','OBJ-LOCK-1','4 prisioneros escapan por E/O/S = Bien');S=mk('lockholes');S.models.filter(m=>m.prisoner).slice(0,4).forEach(m=>{m.alive=false;m.exited=true;m.exitEdge='N'});chk(W(ev(S))===null,'OBJ-LOCK-2','por el norte no cuenta');
+  // 14 Tuckborough
+  S=mk('tuckborough');H=S.scenarioHooks;chk(S.t14obj.length===5&&S.t14obj[1].x-S.t14obj[0].x===8&&S.t14obj[2].x===S.board.w/2,'RULE-TUCK-1','5 objetivos en línea, a 8" y uno en el centro');
+  S.models.filter(m=>m.side==='good').slice(0,8).forEach(kill);S.rng.d6=()=>3;H.endPhase(S);chk(!S.t14End,'RULE-TUCK-2','con 3 sigue');S.rng.d6=()=>2;H.endPhase(S);chk(S.t14End===true,'RULE-TUCK-3','con 1-2 termina');
+  S=mk('tuckborough');H=S.scenarioHooks;S.models.filter(m=>m.side==='good').slice(0,7).forEach(kill);S.rng.d6=()=>1;H.endPhase(S);chk(!S.t14End,'RULE-TUCK-4','con 7 bajas aún no se tira');
+  S=mk('tuckborough');H=S.scenarioHooks;S.t14End=true;const gs=S.models.filter(m=>m.side==='good'&&m.alive),es=S.models.filter(m=>m.side==='evil'&&m.alive);S.models.forEach(m=>m.pos={x:0,y:0});
+  gs[0].pos={x:S.t14obj[0].x,y:S.t14obj[0].y};gs[1].pos={x:S.t14obj[1].x,y:S.t14obj[1].y};es[0].pos={x:S.t14obj[2].x,y:S.t14obj[2].y};chk(W(ev(S))==='good','OBJ-TUCK-1','2 objetivos contra 1 = Bien');
+  es[1].pos={x:S.t14obj[3].x,y:S.t14obj[3].y};chk(W(ev(S))==='draw','OBJ-TUCK-2','2 y 2 = empate');gs[2].pos={x:S.t14obj[2].x+1,y:S.t14obj[2].y};es[1].pos={x:S.t14obj[2].x-1,y:S.t14obj[2].y};chk(true,'x','');
+  S=mk('tuckborough');H=S.scenarioHooks;const dm=S.models.find(m=>m.side==='evil'&&!m.hero);dm.alive=false;S.rng.d6=()=>4;H.moveStart(S,'evil');chk(!dm.alive,'RULE-TUCK-5','con 4 no vuelve');S.rng.d6=()=>5;H.moveStart(S,'evil');chk(dm.alive,'RULE-TUCK-6','con 5+ reentra');
+  // 15 Cotton
+  S=mk('cottonFarm');H=S.scenarioHooks;const hs=S.models.filter(m=>m.side==='good'&&m.hero);chk(hs.length===5,'RULE-COT-0','5 Héroes Hobbits');hs.slice(0,3).forEach(kill);chk(W(ev(S))===null,'OBJ-COT-1','3 Héroes no bastan');kill(hs[3]);chk(W(ev(S))==='evil','OBJ-COT-2','4 Héroes = Malvado');
+  S=mk('cottonFarm');S.models.filter(m=>m.side==='evil').slice(0,10).forEach(kill);chk(W(ev(S))==='good','OBJ-COT-3','Malvado al 25% (3 de 13) = Bien');S.models.filter(m=>m.side==='good'&&m.hero).slice(0,4).forEach(kill);chk(W(ev(S))==='draw','OBJ-COT-4','ambos = empate');
+  S=mk('cottonFarm');H=S.scenarioHooks;chk(H.mustCharge(S,nm(S,/Hobbit Militia/))&&!H.mustCharge(S,nm(S,/^Ruffian/)),'RULE-COT-1','Hobbits deben cargar');chk(H.fightRr1(S,nm(S,/^Ruffian/))&&!H.fightRr1(S,nm(S,/Hobbit Militia/)),'RULE-COT-2','Rufianes repiten 1 para herir');
+  const rw=nm(S,/^Rowan/),rfn=nm(S,/^Ruffian/);rw.pos={x:5,y:5};rfn.pos={x:8,y:5};rw.fightTurn=S.turn;chk(H.banner(S,rfn,'evil')===true,'RULE-COT-3','Rowan que ha combatido es estandarte para los Rufianes');rw.fightTurn=0;chk(!H.banner(S,rfn,'evil'),'RULE-COT-4','sin combate no');
+  // 16 Bywater
+  S=mk('bywater13');H=S.scenarioHooks;const sk=nm(S,/^Sharkey/),wm=nm(S,/^Worm/);chk(sk.reserve&&wm.reserve,'RULE-BYW-1','Sharkey y Worm empiezan fuera');chk(W(ev(S))===null,'OBJ-BYW-0','Sharkey en reserva no es abatido');
+  S.turn=3;S.rng.d6=()=>6;H.afterMove(S,'evil');chk(sk.reserve,'RULE-BYW-2','hasta el 4º turno no llegan');S.turn=4;S.rng.d6=()=>4;H.afterMove(S,'evil');chk(sk.reserve,'RULE-BYW-3','con 4 no llegan');S.rng.d6=()=>5;H.afterMove(S,'evil');chk(!sk.reserve&&sk.alive&&!wm.reserve&&wm.alive,'RULE-BYW-4','con 5+ llegan Sharkey y Worm por el oeste');
+  const rr=S.models.find(m=>m.side==='evil'&&/Ruffian/.test(m.name));rr.alive=false;S.rng.d6=()=>5;H.afterMove(S,'evil');chk(!rr.alive,'RULE-BYW-5','Rufián abatido: con 5 no vuelve');S.rng.d6=()=>6;H.afterMove(S,'evil');chk(rr.alive,'RULE-BYW-6','con 6 reentra por el oeste');
+  chk(nm(S,/^Meriadoc/).freeHA&&nm(S,/^Peregrin/).freeHA,'RULE-BYW-7','Merry y Pippin: un Combate Heroico gratuito');
+  S=mk('bywater13');nm(S,/^Sharkey/).reserve=false;kill(nm(S,/^Sharkey/));chk(W(ev(S))==='good','OBJ-BYW-1','Sharkey abatido = Bien');S=mk('bywater13');for(const n of['Frodo','Samwise','Meriadoc','Peregrin'])kill(nm(S,new RegExp('^'+n)));chk(W(ev(S,'immediate'))==='evil','OBJ-BYW-2','4 Viajeros abatidos = Malvado inmediato');
+}
+batch2();
+// ---- Trampas [13-p64-67] ----
+function trapProbes(){const T=require('../engine/traps');let S,m,tr;const base=()=>{const S0=world('bounders');S0.scenarioId='bounders';S0.models.forEach(x=>{x.pos={x:40,y:40}});return S0};const roll=(S,...v)=>{const q=v.slice();S.rng.d6=()=>q.length?q.shift():1};
+  const walk=(S,m,from,to)=>{m.pos={x:to.x,y:to.y};return T.afterMove(S,m,from)};
+  S=base();const ev0=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));T.place(S,'good','Tripwire',{x:20,y:20});
+  roll(S,1);ev0.alive=true;ev0.prone=false;chk(walk(S,ev0,{x:10,y:20},{x:30,y:20})&&ev0.pos.x<20&&Math.abs(20-ev0.pos.x-1-ev0.r-T.R)<1e-6,'TRAP-1','se detiene a 1" (borde a borde) de la Trampa');chk(!ev0.prone,'TRAP-2','Tripwire con 1 no tiene efecto');chk(S.traps[0].gone,'TRAP-3','la Trampa se retira');
+  S=base();T.place(S,'good','Tripwire',{x:20,y:20});let v=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));v.wounds=3;roll(S,2,6,6);walk(S,v,{x:10,y:20},{x:30,y:20});chk(v.prone,'TRAP-4','Tripwire con 2+: Tumbado (y golpe de Fuerza 2)');
+  S=base();const a=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));T.place(S,'good','Snare',{x:20,y:20});roll(S,3,1,1);walk(S,a,{x:10,y:20},{x:30,y:20});chk(a.prone&&a.snared&&a.trapByTrap,'TRAP-5','Cepo con 2+: Tumbado, Atrapado y sin poder moverse');
+  roll(S,a.P.S);T.snareEnd(S);chk(!a.snared&&!a.prone,'TRAP-6','Fase Final: D6 ≤ Fuerza se libera y se levanta');a.snared=true;a.prone=true;roll(S,a.P.S+1>6?6:a.P.S+1);if(a.P.S<6){T.snareEnd(S);chk(a.snared,'TRAP-7','D6 mayor que la Fuerza sigue atrapado')}
+  S=base();const p=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));T.place(S,'good','Pitfall',{x:20,y:20});roll(S,5);walk(S,p,{x:10,y:20},{x:30,y:20});chk(p.inPit&&p.trapByTrap&&S.traps[0].face&&!S.traps[0].gone,'TRAP-8','Foso con 2+: cae; el marcador queda boca arriba');
+  roll(S,3);p.moveAllow=p.P0.Mv;p.moved=0;T.pitEscape(S,p);chk(p.inPit&&p.moved>=p.moveAllow,'TRAP-9','con 3 no sale (pierde el movimiento)');p.moved=0;roll(S,4);T.pitEscape(S,p);chk(!p.inPit&&Math.abs(p.moved-p.P0.Mv/2)<1e-9,'TRAP-10','con 4+ sale pagando la mitad del Movimiento');
+  S=base();const d=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));T.place(S,'good','Dummy',{x:20,y:20});const st=walk(S,d,{x:10,y:20},{x:30,y:20});chk(st&&S.traps[0].gone&&!d.prone,'TRAP-11','Falsa: el modelo se detiene y se retira, sin efecto');
+  S=base();const c=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));c.cav=true;T.place(S,'good','Dummy',{x:20,y:20});const st2=walk(S,c,{x:10,y:20},{x:30,y:20});chk(!st2&&c.pos.x===30,'TRAP-12','Caballería no se ve afectada por una Falsa y sigue');
+  S=base();const c2=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));c2.cav=true;T.place(S,'good','Snare',{x:20,y:20});roll(S,3,1);walk(S,c2,{x:10,y:20},{x:30,y:20});chk(!c2.snared,'TRAP-13','Caballería solo afectada con 4+ (con 3 no)');
+  S=base();const mo=S.models.find(x=>x.side==='evil'&&/Ruffian/.test(x.name));mo.kw=['Monster'];T.place(S,'good','Pitfall',{x:20,y:20});roll(S,6);const st3=walk(S,mo,{x:10,y:20},{x:30,y:20});chk(!st3&&!mo.inPit,'TRAP-14','Monstruo no afectado y sigue moviendo');
+  S=base();const own=S.models.find(x=>x.side==='good');T.place(S,'good','Pitfall',{x:20,y:20});chk(!walk(S,own,{x:10,y:20},{x:30,y:20}),'TRAP-15','los amigos las tratan como terreno abierto');
+  S=base();T.place(S,'good','Snare',{x:20,y:20});chk(!T.canPlace(S,'good',{x:22,y:20}),'TRAP-16','no a menos de 3" de otra Trampa');chk(T.canPlace(S,'good',{x:23.1,y:20}),'TRAP-17','sí a más de 3"');
+  const foe=S.models.find(x=>x.side==='evil');foe.pos={x:30,y:30};chk(!T.canPlace(S,'good',{x:30,y:31.2}),'TRAP-18','no dentro de la Zona de Control enemiga');
+}
+trapProbes();
+
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

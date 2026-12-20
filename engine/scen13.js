@@ -146,6 +146,101 @@ HOOK.folcoArrest=Object.assign({},CAP,{
   noThrowStones:true,
   exitEdges(S,m){if(/^Folco/i.test(m.name)&&m.side==='good')return['W'];if(m.carrying&&m.carrying.ko)return['W'];return null}});
 
+const TR=()=>require('./traps');
+const enterM=(S,m,edge,pt)=>{m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;H.enter(S,m,edge,pt)};
+const SUPPLY=()=>({id:'supply',light:true,supply:true,holder:null});
+// 10. The Old Storehouse [13-p28-29]
+PART.oldStorehouse={good:['Baldo Tulpenny','Fredegar Bolger','4 Tookish Hunters','8 Hobbit Militia'],evil:['Rowan Thistlewood, Ruffian Enforcer','6 Ruffians','2 Ruffians with whip','4 Ruffians with bow']};
+SC.oldStorehouse={name:'El Viejo Almacén',board:{w:48,h:48},
+  evaluate(S,when){if(when==='immediate')return null;const gd=(S.supplyOut||0)>=4,ev=cnt(S,'good')<=startOf(S,'good')*0.5+1e-9;
+    if(gd&&ev)return{winner:'draw',why:'Ambos objetivos en el mismo turno'};if(gd)return{winner:'good',why:'Cuatro Suministros fuera del tablero'};if(ev)return{winner:'evil',why:'El Bien al 50%'};return null}};
+HOOK.oldStorehouse={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.darkNight=true;S.isLit=()=>false;S.noBurn=true;S.supplyOut=0;   // Ill Met by Moonlight: 12" y +1 para herir al disparar
+    S.store={x:board(S).w/2,y:board(S).h/2,r:3};for(const m of S.models)if(m.side==='evil'&&!m.hero)m.sentry=true;   // On Guard: todos los Rufianes son Centinelas (Rowan no: es Héroe)
+    for(const m of S.models)if(m.side==='evil')m.sentry=true},
+  endPhase(S){const st=S.store;if(!st)return;for(const m of S.models){if(m.alive&&m.side==='good'&&(m.kw||[]).includes('Hobbit')&&!m.carrying&&!m.paralysed&&G.dist(m.pos,st)<=m.r+st.r+0.02){const o=SUPPLY();o.holder=m;m.carrying=o;S.emit({e:'supplyGained',id:m.id},'13-p29')}}},   // Thieves in the Night
+  finalWound(S,m,by,why){if(m.side!=='evil'||!/Ruffian/i.test(m.name)||m.wounds>0)return false;if(!by||!(by.kw||[]).includes('Hobbit')||why!=='combate')return false;   // inconsciente: Paralizado
+    m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;S.emit({e:'knockedOut',id:m.id},'13-p29');return true},
+  exitEdges(S,m){if(m.carrying&&m.carrying.supply)return['N','S','E','W'];return null},
+  exit(S,m,a){if(!(m.carrying&&m.carrying.supply))return false;S.supplyOut=(S.supplyOut||0)+1;m.carrying=null;m.alive=false;m.exited=true;m.exitEdge=a.edge;S.emit({e:'supplyOut',id:m.id,n:S.supplyOut},'13-p29');return true}};
+
+// 11. The Bounders Strike Back [13-p30-31]
+PART.bounders={good:['5 Tookish Hunters'],evil:['6 Ruffians','2 Ruffians with whip','4 Ruffians with bow']};
+SC.bounders={name:'Los Bounders contraatacan',board:{w:48,h:48},
+  evaluate(S,when){const ev=side(S,'evil'),out=ev.filter(m=>m.exited&&m.exitEdge==='W').length;if(out>=5)return{winner:'evil',why:'Cinco Rufianes salieron por el oeste'};
+    const posible=out+ev.filter(m=>m.alive&&!m.exited).length;if(posible<5)return{winner:'good',why:'Ya es imposible que el Malvado logre su objetivo'};return null}};
+HOOK.bounders={};
+
+// 12. Brockenborings [13-p32-33]
+PART.brockenborings={good:['Lobelia Sackville-Baggins','Fredegar Bolger','8 Hobbit Militia'],evil:['Bill Ferny','6 Ruffians','2 Ruffians with whip','4 Ruffians with bow']};
+SC.brockenborings={name:'Brockenborings',board:{w:48,h:48},
+  evaluate(S,when){const l=get(S,/^Lobelia/i),f=get(S,/^Fredegar/i);if(!l||!f)return null;if(slain(l)||slain(f))return{winner:'draw',why:'Lobelia o Fatty abatidos'};
+    if(!(l.exited&&f.exited))return null;const cl=!!l.carriedOff,cf=!!f.carriedOff;
+    if(!cl&&!cf)return{winner:'good',why:'Ambos escaparon'};if(cl&&cf)return{winner:'evil',why:'Ambos capturados y sacados'};return{winner:'draw',why:'Uno escapó y el otro fue capturado'}}};
+HOOK.brockenborings=Object.assign({},CAP,{
+  exitEdges(S,m){if(m.carrying&&m.carrying.ko)return['N','S','E','W'];if(m.side==='good'&&/^(Lobelia|Fredegar)/i.test(m.name))return['N','S','E','W'];return null}});
+
+// 13. The Lockholes [13-p34-35]
+PART.lockholes={good:['Paladin Took','Baldo Tulpenny','Lobelia Sackville-Baggins','Fredegar Bolger','12 Hobbit Militia','4 Hobbit Archers'],evil:['Rowan Thistlewood, Ruffian Enforcer','6 Ruffians','2 Ruffians with whip','4 Ruffians with bow']};
+SC.lockholes={name:'Las Madrigueras-prisión',board:{w:48,h:48},
+  evaluate(S,when){const n=S.models.filter(m=>m.prisoner&&m.exited&&['E','W','S'].includes(m.exitEdge)).length;if(n>=4)return{winner:'good',why:'Cuatro prisioneros escaparon'};return when==='final'?{winner:'evil',why:'Impiden la fuga'}:null}};
+HOOK.lockholes={
+  setup(S){const W=board(S).w,Hh=board(S).h;S.lockhole={x:W/2,y:Hh-6,r:3,door:{x:W/2,y:Hh-6-3}};S.noTraps=true;S.noBurn=true;
+    // los prisioneros (Lobelia, Fredegar y 4 Milicias) están dentro; los 6 Rufianes restantes llegan después
+    const pr=[...S.models.filter(m=>/^(Lobelia|Fredegar)/i.test(m.name)),...S.models.filter(m=>m.side==='good'&&/Hobbit Militia/i.test(m.name)).slice(8,12)];
+    for(const m of pr){m.prisoner=true;m.alive=false;m.reserve=true}
+    const ruf=S.models.filter(m=>m.side==='evil'&&!m.hero);const later=[...ruf.filter(m=>m.missile||/bow/i.test(m.missile||'')).slice(2),...ruf.filter(m=>!m.missile)].slice(0,0);
+    S.lhLater=ruf.slice(6);for(const m of S.lhLater){m.alive=false;m.reserve=true;m.later=true}},
+  afterMove(S,sd){if(sd!=='evil')return;for(const m of S.models.filter(x=>x.later&&x.reserve)){const r=D6(S);S.emit({e:'reinforceRoll',why:'Refuerzos',id:m.id,dice:r,need:4},'13-p35');
+      if(r>=4){const q=D6(S);const edge=q<=2?'W':q<=4?'S':'E';m.later=false;enterM(S,m,edge)}}},
+  endPhase(S){const L=S.lockhole;if(!L)return;const pris=S.models.filter(m=>m.prisoner&&m.reserve&&!m.exited);if(!pris.length)return;
+    const freers=S.models.filter(m=>m.alive&&m.side==='good'&&!m.prisoner&&m.shotTurn!==S.turn&&m.fightTurn!==S.turn&&G.dist(m.pos,L.door)<=m.r+0.6);
+    if(!freers.length)return;const r=D6(S);let pick;if(r>pris.length)pick=pris.length>1?S.decide('freePrisoner',{S},pris):pris[0];else pick=pris[r-1];
+    S.emit({e:'prisonerFreed',id:pick.id,dice:r,of:pris.length},'13-p35');pick.reserve=false;pick.alive=true;pick.freed=true;pick.freedTurn=S.turn;pick.wounds=pick.P0.W;pick.pos={x:L.door.x,y:L.door.y-pick.r-0.05};pick.moved=pick.moveAllow=0;pick.noActiveTurn=S.turn},
+  moveStart(S,sd){if(sd!=='good')return;for(const m of S.models.filter(x=>x.alive&&x.freed&&x.prisoner&&!x.exited&&x.freedTurn<S.turn)){const r=D6(S);S.emit({e:'weakRoll',id:m.id,dice:r},'13-p35');   // Weary and Half-starved
+      if(r===1){m.prone=true;m.moved=m.moveAllow=Math.max(m.moved||0,m.moveAllow||0)}}},
+  noCharge(S,m){return!!m.prisoner&&!!m.freed},
+  noThrow(S,m){return!!m.prisoner&&!!m.freed}};
+
+// 14. Attack on Tuckborough [13-p36-37]
+PART.tuckborough={good:['Paladin Took','Baldo Tulpenny','12 Hobbit Militia','4 Hobbit Archers'],evil:['Sid Briarthorn, Ruffian Chief','7 Ruffians','3 Ruffians with whip','5 Ruffians with bow']};
+const cas=(S,s)=>side(S,s).filter(m=>!m.alive&&!m.exited&&!m.reserve).length;
+SC.tuckborough={name:'Ataque a Tuckborough',board:{w:48,h:48},
+  evaluate(S,when){if(!S.t14End&&when!=='final')return null;const o=S.objectives||[];let g=0,e=0;
+    for(const ob of S.t14obj||[]){const near=sd=>S.models.filter(m=>m.alive&&m.side===sd&&G.dist(m.pos,ob)<=3+m.r*0).length;const a=near('good'),b=near('evil');if(a>b)g++;else if(b>a)e++}
+    if(!S.t14End)return null;return g>e?{winner:'good',why:`Bien controla ${g} objetivos contra ${e}`}:e>g?{winner:'evil',why:`Malvado controla ${e} objetivos contra ${g}`}:{winner:'draw',why:'Mismos objetivos controlados'}}};
+HOOK.tuckborough={
+  setup(S){const W=board(S).w,Hh=board(S).h;S.t14obj=[-2,-1,0,1,2].map(i=>({x:W/2+8*i,y:Hh/2}));S.t14Count=0},
+  moveStart(S,sd){for(const m of S.models.filter(x=>x.side===sd&&!x.hero&&!x.alive&&!x.exited&&!x.reserve&&x.warrior!==false)){const r=D6(S);S.emit({e:'reinforceRoll',why:'Refuerzos',id:m.id,dice:r,need:5},'13-p37');
+      if(r>=5){const opts=['W','E',sd==='good'?'S':'N'];const edge=S.decide('reinforceEdge',{model:m,S},opts);enterM(S,m,edge)}}},
+  endPhase(S){if(S.t14End)return;if(cas(S,'good')>=8||cas(S,'evil')>=8){S.t14Armed=true}
+    if(S.t14Armed){const r=D6(S);S.emit({e:'tuckEndRoll',dice:r},'13-p37');if(r<=2)S.t14End=true}}};
+
+// 15. Old Cotton's Farm [13-p38-39]
+PART.cottonFarm={good:['Meriadoc, Captain of the Shire with shield','Frodo of the Nine Fingers','Samwise the Brave','Farmer Tolman Cotton','Hamfast ‘Gaffer’ Gamgee','6 Hobbit Militia','4 Hobbit Archers'],evil:['Rowan Thistlewood, Ruffian Enforcer','6 Ruffians','2 Ruffians with whip','4 Ruffians with bow']};
+SC.cottonFarm={name:'La granja del Viejo Cotton',board:{w:48,h:48},
+  evaluate(S,when){if(when==='immediate')return null;const heroesDead=side(S,'good').filter(m=>m.hero&&slain(m)).length;
+    const ev=heroesDead>=4,gd=cnt(S,'evil')<=startOf(S,'evil')*0.25+1e-9;
+    if(ev&&gd)return{winner:'draw',why:'Ambos objetivos en el mismo turno'};if(ev)return{winner:'evil',why:'Cuatro Héroes Hobbits abatidos'};if(gd)return{winner:'good',why:'El Malvado al 25%'};return null}};
+HOOK.cottonFarm={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  mustCharge(S,m){return m.side==='good'&&(m.kw||[]).includes('Hobbit')},                 // Defend the Shire!
+  fightRr1(S,m){return m.side==='evil'&&/Ruffian|Rowan/i.test(m.name)},                   // Let 'em have it!: repiten Heridas de 1 en la Fase de Combate
+  banner(S,f,sd){const r=get(S,/^Rowan/i);if(!r||!r.alive||sd!=='evil'||f.side!=='evil'||!/Ruffian/i.test(f.name))return false;return(r.fightTurn===S.turn||H.engagedT&&H.engagedT(S,r))&&G.dist(f.pos,r.pos)<=6+1e-9?true:false}};
+
+// 16. The Battle of Bywater [13-p40-41]
+PART.bywater13={good:['Frodo of the Nine Fingers on pony','Samwise the Brave on pony','Meriadoc, Captain of the Shire with shield on pony','Peregrin, Captain of the Shire on pony','Farmer Tolman Cotton','Holfoot Bracegirdle, Shirriff-leader','Robin Smallburrow, Hobbit Shirriff','8 Battlin’ Brandybucks','8 Tookish Hunters','8 Hobbit Shirriffs'],evil:['Sharkey & Worm','Sid Briarthorn, Ruffian Chief','Bill Ferny','12 Ruffians','4 Ruffians with whip','8 Ruffians with bow']};
+SC.bywater13={name:'La Batalla de Delagua (Libro de la Comarca)',board:{w:24,h:24},
+  evaluate(S,when){const tr=['Frodo','Samwise','Meriadoc','Peregrin'].map(n=>get(S,new RegExp('^'+n,'i')));
+    if(tr.every(m=>m&&slain(m)))return{winner:'evil',why:'Los cuatro Viajeros abatidos'};
+    if(when!=='immediate'){const sh=get(S,/^Sharkey/i);if(sh&&slain(sh))return{winner:'good',why:'Sharkey abatido'}}return null}};
+HOOK.bywater13={
+  setup(S){for(const n of [/^Sharkey/i,/^Worm/i]){const m=get(S,n);if(m){m.alive=false;m.reserve=true;m.sharkeyPending=true}}
+    for(const m of S.models.filter(x=>/^(Meriadoc|Peregrin)/i.test(x.name)))m.freeHA=true},   // Merry y Pippin: un Combate Heroico gratuito
+  afterMove(S,sd){if(sd!=='evil')return;
+    if(S.turn>=4){const sp=S.models.filter(m=>m.sharkeyPending&&m.reserve);if(sp.length){const r=D6(S);S.emit({e:'reinforceRoll',why:'Sharkey llega',dice:r,need:5},'13-p41');if(r>=5)for(const m of sp){m.sharkeyPending=false;enterM(S,m,'W')}}}
+    for(const m of S.models.filter(x=>x.side==='evil'&&!x.hero&&!x.alive&&!x.exited&&!x.reserve&&/Ruffian/i.test(x.name))){const r=D6(S);S.emit({e:'reinforceRoll',why:'La turba de Rufianes',id:m.id,dice:r,need:6},'13-p41');if(r===6)enterM(S,m,'W')}}};
+
 return PART};
 // Despliegues (zonas del texto de «Starting Positions»)
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
@@ -164,4 +259,21 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     const gd=S.models.filter(m=>m.side==='good');const idx=new Map();gd.forEach((m,i)=>idx.set(m.id,i%5));
     return[{side:'good',match:any,zone:(S2,m)=>within(P[idx.get(m.id)||0],2+1.5)},{side:'evil',match:any,zone:{test:p=>p.x<=3||p.y<=3||p.x>=W-3||p.y>=H-3}}]};
   DEPLOY.bagshotRow=(S,W,H)=>[{side:'evil',match:any,zone:seg({x:0,y:H/2},{x:6,y:H/2},3)},{side:'good',match:any,zone:E.E(W,H,6)}];
-  DEPLOY.folcoArrest=(S,W,H)=>[{side:'good',match:any,zone:E.E(W,H,3)},{side:'evil',match:any,zone:E.W(W,H,3)}]};
+  DEPLOY.folcoArrest=(S,W,H)=>[{side:'good',match:any,zone:E.E(W,H,3)},{side:'evil',match:any,zone:E.W(W,H,3)}];
+  const placeTraps=(S,owner,kinds,zone,avoid)=>{const T=require('./traps'),W=S.board.w,Hh=S.board.h;const cand=[];for(let x=3;x<W-2;x+=3)for(let y=3;y<Hh-2;y+=3)cand.push({x,y});
+    for(const k of kinds){const ok=cand.filter(p=>zone(p)&&T.canPlace(S,owner,p,avoid));if(!ok.length)continue;const p=S.decide('trapPlace',{S,side:owner,kind:k},ok.slice(0,12));T.place(S,owner,k,p)}};
+  DEPLOY.oldStorehouse=(S,W,H)=>{const st={x:W/2,y:H/2};S.store={x:st.x,y:st.y,r:3};const heroes=S.models.filter(m=>m.side==='good'&&m.hero);const half=new Map();S.models.filter(m=>m.side==='good').forEach((m,i)=>half.set(m.id,i%2));
+    S.afterDeploy=()=>{const kinds=['Snare','Snare','Tripwire','Tripwire','Pitfall','Pitfall','Dummy','Dummy'];placeTraps(S,'good',kinds,p=>G.dist(p,st)>=6+3&&!S.models.some(m=>m.side==='evil'&&m.deployed&&G.dist(m.pos,p)<=3))};   // Baldo: no a menos de 6" del almacén
+    return[{side:'evil',match:any,zone:within(st,5)},{side:'good',match:any,zone:(S2,m)=>half.get(m.id)?within({x:W,y:H},6):within({x:0,y:0},6)}]};   // NE y SO
+  DEPLOY.bounders=(S,W,H)=>{S.afterDeploy=()=>placeTraps(S,'good',[].concat(...['Tripwire','Snare','Pitfall','Dummy'].map(k=>Array(5).fill(k))),p=>p.x<=W-12,null);return[{side:'evil',match:any,zone:E.E(W,H,12)},{side:'good',match:any,zone:E.W(W,H,12)}]};
+  DEPLOY.brockenborings=(S,W,H)=>{const c={x:W/2,y:H/2};S.meeting={x:c.x,y:c.y,r:3};return[{side:'good',match:any,zone:{test:(p,r)=>G.dist(p,c)<=3+r+0.05}},{side:'evil',match:any,zone:{test:p=>S.models.every(o=>!o.alive||o.side!=='good'||!o.deployed||G.dist(o.pos,p)>=15)}}]};
+  DEPLOY.lockholes=(S,W,H)=>{const L={x:W/2,y:H-6};return[{side:'evil',match:m=>/^Rowan/i.test(m.name),zone:within(L,6)},{side:'evil',match:any,zone:within(L,6)},{side:'good',match:m=>!m.prisoner,zone:E.S(W,H,12)}]};
+  DEPLOY.tuckborough=(S,W,H)=>[{side:'good',match:any,zone:E.S(W,H,12)},{side:'evil',match:any,zone:E.N(W,H,12)}];
+  DEPLOY.cottonFarm=(S,W,H)=>{const roadL=W/2-3,roadR=W/2+3,c={x:W/2,y:H/2};const gd=S.models.filter(m=>m.side==='good'&&!/Cotton/i.test(m.name));const half=new Map();gd.forEach((m,i)=>half.set(m.id,i%2));
+    const offEvil=p=>S.models.every(o=>!o.alive||o.side!=='evil'||!o.deployed||G.dist(o.pos,p)>=3+o.r);
+    return[{side:'good',match:m=>/Cotton/i.test(m.name),zone:within({x:W/2,y:3},0.6)},{side:'evil',match:any,zone:{test:p=>G.dist(p,c)<=3&&p.x>=roadL&&p.x<=roadR}},
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>(half.get(m.id)?p.x>=roadR:p.x<=roadL)&&offEvil(p)})}]};
+  DEPLOY.bywater13=(S,W,H)=>[{side:'evil',match:m=>!/^(Sharkey|Worm)/i.test(m.name),zone:within({x:0,y:H/2},6)},
+    {side:'good',match:m=>/^(Frodo|Samwise|Holfoot|Robin|Farmer Tolman)|Shirriff/i.test(m.name),zone:within({x:W,y:H/2},6)},
+    {side:'good',match:m=>/Meriadoc|Battlin/i.test(m.name),zone:within({x:W/2,y:H},6)},
+    {side:'good',match:m=>/Peregrin|Tookish/i.test(m.name),zone:within({x:W/2,y:0},6)}];};

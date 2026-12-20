@@ -5,7 +5,7 @@
 // S.ringSeparated (Anillo separado del dedo de Sauron); S.damDestroyed; S.ships=[{id,escaped:'W'|null,crew:[ids]}]; m.onWall (sobre las murallas).
 const G=require('./geom');
 const byName=(S,re)=>S.models.filter(m=>!m.isMount&&re.test(m.name));
-const slain=m=>!m.alive&&!m.exited;
+const slain=m=>!m.alive&&!m.exited&&!m.reserve;
 const dead=(S,re)=>{const l=byName(S,re);return l.length>0&&l.every(slain)};
 const side=(S,s)=>S.models.filter(m=>m.side===s&&!m.isMount);
 const wiped=(S,s)=>side(S,s).every(m=>!m.alive);
