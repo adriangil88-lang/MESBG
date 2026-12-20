@@ -56,7 +56,7 @@ function install(H){
   function exitOptions(S,m){const res=[];if(H.isEngaged(S,m))return res;
     if(S.scenario==='reconnoitre'){const Hh=bh(S),rem=m.moveAllow-m.moved,e=m.side==='good'?'N':'S',d=e==='N'?Hh-m.pos.y:m.pos.y;if(d-m.r<=rem+1e-9)res.push({kind:'exitBoard',edge:e});return res}   // [05-p16] cualquier modelo puede escapar por el borde rival
     if(!m.carrying&&!(S.scenarioHooks&&S.scenarioHooks.exitEdges&&(S.scenarioHooks.exitEdges(S,m)||[]).length))return res;const W=bw(S),Hh=bh(S),rem=m.moveAllow-m.moved;
-    for(const e of exitEdges(S,m)){const d=e==='N'?Hh-m.pos.y:e==='S'?m.pos.y:e==='E'?W-m.pos.x:m.pos.x;if(d-m.r<=rem+1e-9)res.push({kind:'exitBoard',edge:e})}
+    for(const e of exitEdges(S,m)){const d=e==='N'?Hh-m.pos.y:e==='S'?m.pos.y:e==='E'?W-m.pos.x:m.pos.x;if(d-m.r<=rem+1e-9&&(!(S.scenarioHooks&&S.scenarioHooks.exitOk)||S.scenarioHooks.exitOk(S,m,e)))res.push({kind:'exitBoard',edge:e})}   // exitOk: el escenario limita por dónde del borde se puede salir (p. ej. solo por las puertas)
     return res}
   function applyExit(S,m,a){if(S.scenarioHooks&&S.scenarioHooks.exit&&S.scenarioHooks.exit(S,m,a))return;if(S.scenario==='reconnoitre'){m.alive=false;m.exited=true;S.escaped=S.escaped||{good:0,evil:0};S.escaped[m.side]++;S.emit({e:'escape',id:m.id},'05-p16');return}const ob=m.carrying;if(!ob){m.alive=false;m.exited=true;m.exitEdge=a.edge;if(S.scenarioHooks&&S.scenarioHooks.onExit)S.scenarioHooks.onExit(S,m);S.emit({e:'exitBoard',id:m.id,edge:a.edge},'02-escenario');return}m.alive=false;m.exited=true;m.carrying=null;ob.holder=null;ob.escaped=m.side;
     if(S.scenario==='seize')S.artefact.escapedBy=m.side;if(S.scenario==='retrieval')ob.escaped=m.side;S.emit({e:'exitBoard',id:m.id,edge:a.edge},'05-p18')}

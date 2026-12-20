@@ -31,6 +31,8 @@ const isElf=m=>/^Elfhelm/i.test(m.name||'');
 const isHob=m=>m.side==='good'&&/^(Meriadoc|Peregrin)/i.test(m.name||'');
 const isGrish=m=>m.side==='evil'&&/^Grishn/i.test(m.name||'');
 
+const FK_S=24,FK_DOOR=[9,15],FK_STAIRS={x0:0,x1:3,y0:9,y1:15};   // tablero 2'x2'; puertas del torreón en el centro del borde oeste (6" de ancho, medido del mapa); escalera 3"x6" delante
+const fkRect=(p,R)=>Math.hypot(Math.max(R.x0-p.x,0,p.x-R.x1),Math.max(R.y0-p.y,0,p.y-R.y1));
 module.exports=function install(SC,HOOK,H){
 const {byName,slain,side,board,exitModel,enter}=H;
 const D6=S=>S.rng.d6();
@@ -239,6 +241,30 @@ HOOK.causeway={
   endPhase(S){for(const m of S.models)cwFell(S,m)},
   afterMove(S,sd){if(sd==='evil')cwEnter(S)}};
 
+// 11. Fall Back to the Keep [15-p38-39]
+PART.fallBackKeep={good:['Aragorn - Strider with armour','Gimli, son of Glóin','Legolas Greenleaf','Théoden, King of Rohan with heavy armour and shield','Gamling, Captain of Rohan','24 Warriors of Rohan: 8 with shield, 8 with throwing spear, 8 with bow'],
+  evil:['3 Uruk-hai Captains with shield','30 Uruk-hai Warriors: 15 with shield, 15 with pike']};
+const fkHeroes=S=>S.models.filter(m=>m.side==='good'&&m.hero);
+const fkArrive=S=>{const asd=S.fkAside||(S.fkAside=[]);for(const m of asd.slice()){
+    const xs=[];for(let k=0;k*m.r*2<=FK_S/2-m.r;k++){xs.push(FK_S/2+k*m.r*2);if(k)xs.push(FK_S/2-k*m.r*2)}   // «desde el centro del borde sur»: el hueco libre más cercano al centro
+    const x=xs.find(x=>S.models.every(o=>o===m||!o.alive||!o.pos||Math.hypot(o.pos.x-x,o.pos.y-m.r)>=o.r+m.r-1e-6));if(x==null)continue;
+    asd.splice(asd.indexOf(m),1);m.wounds=m.P0.W;m.prone=false;m.fled=false;m.exited=false;m.reserve=false;m.deployed=true;m.charged=false;
+    H.enter(S,m,'S',x)}};
+const fkOut=S=>fkHeroes(S).filter(m=>m.exited&&m.exitEdge==='W');
+SC.fallBackKeep={name:'Retirada al torreón',board:{w:FK_S,h:FK_S},turns:20,   // el libro no pone límite de turnos: 20 (asunción)
+  evaluate(S,when){const hs=fkHeroes(S);const out=hs.filter(m=>m.exited&&m.exitEdge==='W').length,pot=out+hs.filter(m=>m.alive&&!m.exited).length;
+    if(out>=3)return{winner:'good',why:out+' Héroes cruzaron las puertas del torreón [15-p39]'};
+    if(pot<3)return{winner:'evil',why:'el Bien ya no puede sacar tres Héroes [15-p39]'};
+    return when==='final'?{winner:'evil',why:'el Bien no logró su objetivo'}:null}};
+HOOK.fallBackKeep={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.fkAside=[]},
+  exitEdges(S,m){if(m.side!=='good'||!m.hero)return null;
+    if(/^(Theoden|Gamling)/i.test(m.name)&&!fkHeroes(S).some(h=>/^(Aragorn|Legolas|Gimli)/i.test(h.name)&&h.exited&&h.exitEdge==='W'))return[];   // We Stand Together: antes ha de salir uno de Aragorn, Legolas o Gimli [15-p39]
+    return['W']},
+  exitOk(S,m,e){return e==='W'&&m.pos.y>=FK_DOOR[0]-1e-9&&m.pos.y<=FK_DOOR[1]+1e-9},   // solo por las puertas (centro del borde oeste)
+  onDeath(S,m){if(m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name||'')&&!(S.fkAside||(S.fkAside=[])).includes(m))S.fkAside.push(m)},
+  afterMove(S,sd){if(sd==='evil')fkArrive(S)}};
+
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
   evil:['Vraskû','Thrydan Wolfsbane','24 Uruk-hai Scouts: 8 with Uruk-hai bow, 8 with shield, 8 with no additional equipment',...FORDS_EVIL_COMMON]};
@@ -319,6 +345,14 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>=3-1e-6)})}];   // en la calzada, a ≥3" de todo Bueno
+  DEPLOY.fallBackKeep=(S,W,H)=>{const isW=m=>/^Warriors? of Rohan/i.test(m.name),kindOf=m=>m.missile||(m.weapon&&m.weapon.shield?'Shield':(m.weapon&&m.weapon.throwing)||m.sr&&m.sr['Throwing weapons']?'Throwing spear':'None');
+    const wr=S.models.filter(m=>m.side==='good'&&isW(m)).sort((a,b)=>a.id-b.id),half=new Set();const left=wr.slice();
+    for(let k=0;k<wr.length/2;k++){const kinds=[...new Set(left.map(kindOf))];const kd=kinds.length>1?S.decide('keepStairsKind',{S,n:k},kinds):kinds[0];const i=left.findIndex(m=>kindOf(m)===kd);half.add(left[i].id);left.splice(i,1)}   // «la mitad de los Guerreros de Rohan» a elección del Bien
+    const onSt=S.models.filter(m=>m.side==='good'&&(m.hero&&/^(Theoden|Gamling)/i.test(m.name)||half.has(m.id))).sort((a,b)=>(b.hero?1:0)-(a.hero?1:0)||a.id-b.id);
+    {let k=0;for(const m of onSt){const d=2*m.r+0.005,cols=Math.max(1,Math.floor((3-2*m.r-0.004)/d+1e-9)+1);const cx=k%cols,ry=Math.floor(k/cols);m.pos={x:m.r+0.002+cx*d,y:FK_STAIRS.y0+m.r+0.002+ry*d};m.deployed=true;k++}}   // sobre la escalera del torreón (rejilla compacta: caben los 14)
+    return[
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W,y:H})-m.r<=6+1e-6})},   // el resto a ≤6" de la esquina noreste
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y+m.r<=H/2+1e-6&&fkRect(p,FK_STAIRS)-m.r>=6-1e-6})}]};   // mitad sur y a ≥6" de la escalera
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;

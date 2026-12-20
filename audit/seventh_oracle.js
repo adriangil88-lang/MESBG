@@ -1453,6 +1453,52 @@ function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
   { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
 }
+function batch15l(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='fallBackKeep';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const hero=n=>gd.find(m=>m.hero&&new RegExp('^'+n,'i').test(m.name));
+  chk(X.SC[id].board.w===24&&X.SC[id].board.h===24,'RULE-FK-0','tablero 2\'x2\' [15-p38-39]');
+  chk(gd.length===29&&gd.filter(m=>m.hero).length===5&&ev.length===33&&ev.filter(m=>/Captain/.test(m.name)).length===3&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===30&&gd.filter(m=>/^Warriors? of Rohan/.test(m.name)).length===24,'PART-FK-1','participantes: Bien 5 Héroes + 24 Rohirrim; Mal 3 Capitanes + 30 Guerreros');
+  { const th=hero('Theoden');chk(!th.cav&&th.P.D===7&&th.hero,'PART-FK-2','Théoden a pie con armadura pesada y escudo: Defensa 7 (5 +2 armadura pesada… según perfil del motor) [15-p39]');}
+  chk(S.__miss.length===0,'RULE-FK-1','todos los modelos se despliegan');
+  const onSt=m=>m.pos.x+m.r<=3+1e-6&&m.pos.y-m.r>=9-1e-6&&m.pos.y+m.r<=15+1e-6;
+  const stairs=gd.filter(onSt);chk(stairs.length===14&&stairs.includes(hero('Theoden'))&&stairs.includes(hero('Gamling'))&&stairs.filter(m=>/^Warriors? of Rohan/.test(m.name)).length===12,'RULE-FK-2','Théoden, Gamling y la mitad (12) de los Guerreros de Rohan en la escalera [15-p39]');
+  chk(gd.filter(m=>!onSt(m)).every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6)&&gd.filter(m=>!onSt(m)).length===15,'RULE-FK-3','el resto del Bien a ≤6" de la esquina noreste');
+  const near=(p,r)=>Math.hypot(Math.max(0-p.x,0,p.x-3),Math.max(9-p.y,0,p.y-15))-r;
+  chk(ev.every(m=>m.pos.y+m.r<=12+1e-6&&near(m.pos,m.r)>=6-1e-6),'RULE-FK-4','el Mal en la mitad sur y a ≥6" de la escalera');
+  { const spec=DP.DEPLOY[id](mk(),24,24),ze=spec.find(z=>z.side==='evil').zone(S,ev[0]),r=ev[0].r;
+    chk(ze.test({x:3+6+r+0.02,y:12-r-0.01})&&!ze.test({x:3+6+r-0.5,y:12-r-0.01})&&ze.test({x:3+6+r+0.02,y:r})&&!ze.test({x:r+0.3,y:9-6-r+0.4})&&!ze.test({x:18,y:12+r+0.3})&&ze.test({x:18,y:12-r}),'RULE-FK-4c','zona del Mal: a ≥6" de la escalera (3 de fondo, y 9 a 15) y en la mitad sur') }
+  chk(S.models.filter(m=>m.alive).every(m=>S.models.every(o=>o===m||!o.alive||G.dist(o.pos,m.pos)>=o.r+m.r-1e-6)),'RULE-FK-4b','despliegue sin solapes');
+  { // salidas
+    const T=mk();S_=T;const th=T.models.find(m=>/^Theoden/.test(m.name)),ar=T.models.find(m=>/^Aragorn/.test(m.name)),gm=T.models.find(m=>/^Gimli/.test(m.name)),wr=T.models.find(m=>/^Warriors? of Rohan/.test(m.name));
+    for(const o of T.models.filter(x=>x.side==='evil'))o.pos={x:20,y:2};
+    const opts=(m,y)=>{m.pos={x:m.r+0.1,y};m.moved=0;m.moveAllow=m.P0.Mv;m.charged=false;return E.moveOptions(T,m).filter(a=>a.kind==='exitBoard')};
+    chk(opts(ar,12).length===1&&opts(ar,12)[0].edge==='W','RULE-FK-5','un Héroe puede salir por las puertas (centro del borde oeste)');
+    chk(opts(ar,5).length===0&&opts(ar,20).length===0,'RULE-FK-5b','solo por las puertas: no por el resto del borde oeste');
+    chk(opts(ar,15.2).length===0&&opts(ar,14.9).length===1&&opts(ar,8.8).length===0&&opts(ar,9.1).length===1,'RULE-FK-5d','las puertas miden 6" (y 9 a 15) en el centro del borde oeste (medido del mapa)');
+    { const ga=T.models.find(m=>/^Gamling/.test(m.name));chk(opts(ga,12).length===0,'RULE-FK-6c','We Stand Together también ata a Gamling [15-p39]') }
+    chk(opts(wr,12).length===0,'RULE-FK-5c','solo salen los Héroes (el objetivo cuenta Héroes)');
+    chk(opts(th,12).length===0,'RULE-FK-6','We Stand Together: Théoden no sale antes que Aragorn, Legolas o Gimli [15-p39]');
+    E.applyMoveAction(T,ar,opts(ar,12)[0]);chk(ar.exited&&ar.exitEdge==='W','RULE-FK-6a','Aragorn sale');
+    { const ga=T.models.find(m=>/^Gamling/.test(m.name)),th2=th;th2.exited=false;th2.alive=true;ar.exited=false;ar.alive=true;ar.exitEdge=null;gm.exited=false;
+      // Gamling o Théoden que salen NO desatan al otro: solo Aragorn, Legolas o Gimli
+      ga.exited=true;ga.alive=false;ga.exitEdge='W';chk(opts(th2,12).length===0,'RULE-FK-6d','que salga Gamling no libera a Théoden (solo Aragorn, Legolas o Gimli) [15-p39]');ga.exited=false;ga.alive=true;ga.exitEdge=null;
+      ar.exited=true;ar.alive=false;ar.exitEdge='W' }
+    chk(opts(th,12).length===1,'RULE-FK-6b','tras salir uno de los tres, Théoden ya puede salir');
+    chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-FK-7','1 Héroe fuera: aún no');
+    E.applyMoveAction(T,th,opts(th,12)[0]);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-FK-7b','2 Héroes fuera: aún no');
+    E.applyMoveAction(T,gm,opts(gm,12)[0]);const r=X.SC[id].evaluate(T,'turnEnd');chk(r&&r.winner==='good','RULE-FK-8','tres Héroes fuera por las puertas: gana el Bien [15-p39]');
+    const U=mk();S_=U;const hs=U.models.filter(m=>m.hero&&m.side==='good');for(const h of hs.slice(0,3)){h.alive=false;h.exited=true;h.exitEdge='N'}chk(X.SC[id].evaluate(U,'turnEnd')==null||X.SC[id].evaluate(U,'turnEnd').winner!=='good','RULE-FK-8b','salir por otro borde no cuenta');
+    for(const [alive,w] of [[3,null],[2,'evil']]){const V=mk();S_=V;const h2=V.models.filter(m=>m.hero&&m.side==='good');h2.slice(alive).forEach(h=>{h.alive=false});const rr=X.SC[id].evaluate(V,'turnEnd');chk((rr&&rr.winner)===w||(!rr&&w===null),'RULE-FK-9','con '+alive+' Héroes posibles '+(w?'el Mal gana':'la partida sigue')+' [15-p39]')}
+    const W2=mk();chk(X.SC[id].evaluate(W2,'final').winner==='evil','RULE-FK-10','al agotar los turnos sin lograrlo gana el Mal (asunción: sin límite en el libro)')}
+  { // Numbers Beyond Count
+    const T=mk();S_=T;const w=T.models.find(m=>m.side==='evil'&&/^Uruk-hai Warriors?/.test(m.name)),c=T.models.find(m=>/Captain/.test(m.name));KILL(w);KILL(c);
+    chk(T.fkAside.includes(w)&&!T.fkAside.includes(c),'RULE-FK-11','solo los Guerreros abatidos se apartan [15-p39]');
+    T.scenarioHooks.afterMove(T,'good');chk(T.fkAside.includes(w),'RULE-FK-12','no entran al final del Movimiento del Bien');
+    for(const o of T.models)if(o.alive)o.pos={x:20,y:20};T.scenarioHooks.afterMove(T,'evil');
+    chk(!T.fkAside.includes(w)&&w.alive&&w.wounds===w.P0.W&&w.pos.y<=7,'RULE-FK-13','al final del Movimiento Malvado entra por el sur, entero');
+    const dx=w.pos.x;chk(Math.abs(dx-12)<=6.01,'RULE-FK-13b','…por el centro del borde sur (asunción: a ≤6" del centro tras mover)')}
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-FK-14','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),FT=require('../engine/fortress');const id='causeway';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
@@ -1621,6 +1667,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15h"))batch15h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15i"))batch15i();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15j"))batch15j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15k"))batch15k();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15l"))batch15l();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
