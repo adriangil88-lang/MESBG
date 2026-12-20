@@ -1520,6 +1520,32 @@ function batch15o(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(T.hdAside.length===0&&rel.every(m=>m.alive&&m.pos.x>=24-1e-6&&m.pos.y<=40),'RULE-HD-16','la Fuerza de Socorro entra por el borde sur, mitad este [15-p44]');
     chk(rel.every(m=>m.noCharge===false),'RULE-HD-17','pueden Cargar el turno que llegan [15-p44]') }
 }
+function batch15p(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='edoras';let S_;const KILL=m=>{m.wounds=1;m.fate=0;E.inflictWound(S_,m,'prueba');if(m.alive)m.alive=false};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'&&!m.isMount),ev=S.models.filter(m=>m.side==='evil'&&!m.isMount);const sc=X.SC[id];
+  chk(gd.length===40&&gd.filter(m=>/Captain/.test(m.name)).length===3&&gd.filter(m=>/^Warriors? of Rohan/.test(m.name)).length===37,'PART-ED-1','Bien: Elfhelm, 2 Capitanes y 37 Guerreros de Rohan [15-p47]');
+  chk(ev.length===39&&ev.filter(m=>/^Wild Man of Dunland/.test(m.name)).length===12&&ev.filter(m=>/^Dunlending Warriors?/.test(m.name)).length===12&&ev.filter(m=>/^Warg Riders?/.test(m.name)).length===12&&ev.filter(m=>m.hero).length===3,'PART-ED-2','Mal: 3 Héroes, 12 Dunlendings, 12 Hombres Salvajes, 12 Jinetes de Warg [15-p47]');
+  chk(S.__miss.length===0,'RULE-ED-0','todos desplegados');
+  chk(gd.every(m=>m.pos.y+m.r>=36-1e-6&&m.pos.y-m.r>=24-1e-6)&&ev.every(m=>m.pos.y-m.r<=12+1e-6),'RULE-ED-1','Bien a ≤12" del borde norte; Mal a ≤12" del borde sur [15-p47]');
+  { const spec=DP.DEPLOY[id](S,48,48),zg=spec.find(z=>z.side==='good').zone(S,gd[5]),ze=spec.find(z=>z.side==='evil').zone(S,ev[0]),r=gd[5].r;chk(zg.test({x:10,y:36+0.01})&&zg.test({x:10,y:48-r})&&!zg.test({x:10,y:35.5-r})&&!zg.test({x:10,y:24+r-0.1}),'RULE-ED-1b','zona del Bien: ≤12" del borde norte y dentro de la ciudad');chk(ze.test({x:10,y:12-0.01})&&!ze.test({x:10,y:12+ev[0].r+0.1}),'RULE-ED-1c','zona del Mal: ≤12" del borde sur') }
+  { const w=S.terrain.filter(t=>t.kind==='wall');chk(w.length===2&&w.every(t=>t.a.y===24&&t.b.y===24)&&Math.abs(w[1].a.x-w[0].b.x-6)<1e-9,'RULE-ED-2','Muralla E-O por el centro con abertura de 6" en el centro [15-p47]') }
+  { const none=mk(3,(q,c,o)=>q==='edorasLadders'?0:o[0]);chk((none.ladders||[]).length===0,'RULE-ED-3','el Mal puede no llevar escalas');S_=none;
+    const four=mk(3,(q,c,o)=>q==='edorasLadders'?4:o[0]);S_=four;chk(four.ladders.length===4&&four.ladders.every(l=>l.carriers.length===4&&l.need===4&&l.noDef),'RULE-ED-3b','hasta cuatro escalas (Objetos Pesados de 4 portadores)');
+    const five=mk(3,(q,c,o)=>q==='edorasLadders'?Math.max(...o):o[0]);chk(five.ladders.length<=4,'RULE-ED-3c','nunca más de cuatro escalas');S_=S }
+  { const h=S.scenarioHooks,g=gd[5],e=ev.find(m=>/^Dunlending Warriors?/.test(m.name));
+    e.pos={x:24,y:30};chk(h.fightRr1(S,g,e)===true,'RULE-ED-4','Defend Edoras: Bien repite 1 al herir a un Malvado dentro de las murallas [15-p47]');
+    e.pos={x:24,y:24+e.r-0.1};chk(h.fightRr1(S,g,e)===false,'RULE-ED-4b','no si no está totalmente dentro');
+    e.pos={x:24,y:10};chk(h.fightRr1(S,g,e)===false,'RULE-ED-4c','fuera de las murallas no');
+    e.pos={x:24,y:30};chk(h.fightRr1(S,e,g)===false,'RULE-ED-4d','solo para el Bien'); }
+  { const st=S.start;chk(st.good===40&&st.evil===39,'RULE-ED-5','efectivos iniciales 40 y 39');
+    chk(sc.evaluate(S,'turnEnd')===null,'RULE-ED-5b','la partida sigue al principio');
+    for(const m of ev.slice(0,29))KILL(m);chk(sc.evaluate(S,'turnEnd')===null,'RULE-ED-6','10 Malvados vivos (25,6%): sigue');
+    KILL(ev[29]);let r=sc.evaluate(S,'turnEnd');if(!(r&&r.winner==='good'))console.error('DBG',JSON.stringify(r),S.start);chk(r&&r.winner==='good','RULE-ED-6b','9 Malvados vivos (≤25%): gana el Bien [15-p47]');
+    chk(sc.evaluate(S,'immediate')===null,'RULE-ED-6c','solo se evalúa al final de un turno');
+    const T=mk();S_=T;const g2=T.models.filter(m=>m.side==='good'&&!m.isMount);for(const m of g2.slice(0,29))KILL(m);chk(sc.evaluate(T,'turnEnd')===null,'RULE-ED-7','11 Buenos vivos (27,5%): sigue');
+    KILL(g2[29]);r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='evil','RULE-ED-7b','10 Buenos vivos (25%): gana el Mal [15-p47]');
+    for(const m of T.models.filter(m=>m.side==='evil'&&!m.isMount).slice(0,30))KILL(m);r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='draw','RULE-ED-8','ambos al 25% en el mismo turno: empate [15-p47]') }
+}
 function batch15n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='eomersReturn';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const eo=gd.find(m=>/^Eomer/.test(m.name)),ga=gd.find(m=>/^Gandalf/.test(m.name)),er=gd.find(m=>/^Erkenbrand/.test(m.name)),rid=gd.find(m=>/^Rider of Rohan/.test(m.name));
@@ -1810,6 +1836,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15l"))batch15l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15m"))batch15m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15n"))batch15n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15o"))batch15o();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15p"))batch15p();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

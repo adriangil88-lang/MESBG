@@ -419,6 +419,29 @@ HOOK.helmsDeep={
       if(!prof||!(prof.e.options||[]).some(o=>/^Horse$/i.test(o.name)))continue;   // solo quien «pudiera ir montado» (Gimli, Haldir, Haleth y Aldor no)
       if(S.decide('rideOutMount',{S,model:m},[false,true])){A.applyOptions(m,prof.n,['Horse']);S.emit({e:'mountUp',id:m.id},'15-p44')}}}};
 
+// 13. The Defence of Edoras [15-p47-48]
+PART.edoras={good:['Elfhelm, Captain of Rohan','2 Captains of Rohan with shield','37 Warriors of Rohan: 12 with shield, 12 with throwing spear & shield, 12 with bow, 1 with banner'],
+  evil:['Gorûlf Ironskin','Frída Tallspear','The Wild Man Oathmaker','12 Dunlending Warriors: 4 with shield, 4 with two-handed axe, 4 with bow','12 Wild Man of Dunland','12 Warg Riders: 4 with shield, 4 with throwing spear, 4 with bow']};
+const ED=48,ED_WALL=24,ED_GATE=[21,27];   // tablero 4'x4' (asunción: el libro no da medidas); Muralla E-O por el centro con la abertura de las puertas de 6" en el centro
+const edWithin=(m)=>m.pos.y-m.r>=ED_WALL-1e-9;   // «totalmente dentro de las murallas» = del lado norte de la Muralla (la Muralla se trata como línea)
+SC.edoras={name:'La Defensa de Edoras',board:{w:ED,h:ED},turns:20,   // el libro no pone límite de turnos: 20 (asunción); empate si nadie llega al 25%
+  evaluate(S,when){const sd=x=>S.models.filter(m=>m.side===x&&!m.isMount&&!m.inert&&(m.alive||m.exited||m.reserve)).length;const a=x=>S.models.filter(m=>m.side===x&&!m.isMount&&!m.sepMount&&!m.inert&&m.alive).length;   // la montura sin jinete (sepMount) no es un modelo más de la fuerza inicial
+    if(when==='immediate')return null;const st=S.start||{good:40,evil:39};const g=a('good')<=st.good*0.25+1e-9,e=a('evil')<=st.evil*0.25+1e-9;
+    if(g&&e)return{winner:'draw',why:'ambos bandos al 25% o menos en el mismo turno [15-p47]'};
+    if(e)return{winner:'good',why:'el Mal quedó al 25% o menos ('+a('evil')+' de '+st.evil+') [15-p47]'};
+    if(g)return{winner:'evil',why:'el Bien quedó al 25% o menos ('+a('good')+' de '+st.good+') [15-p47]'};
+    return when==='final'?{winner:'draw',why:'sin bando al 25% al llegar al límite de turnos'}:null}};
+HOOK.edoras={
+  ladderRaiseRange:3,
+  fightRr1(S,m,t){return m.side==='good'&&!!t&&t.side==='evil'&&edWithin(t)},   // Defend Edoras: los Buenos repiten las Heridas de 1 contra Malvados totalmente dentro de las murallas [15-p47]
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').filter(m=>!m.inert).length};
+    S.terrain=(S.terrain||[]).concat([{type:'obstacle',kind:'wall',scalable:false,h:4,a:{x:0,y:ED_WALL},b:{x:ED_GATE[0],y:ED_WALL},elevated:true},{type:'obstacle',kind:'wall',scalable:false,h:4,a:{x:ED_GATE[1],y:ED_WALL},b:{x:ED,y:ED_WALL},elevated:true}]);
+    const FTL=require('./fortress');S.ladders=[];
+    const n=S.decide('edorasLadders',{S,side:'evil'},[0,1,2,3,4]);   // «hasta cuatro escalas»: decide el Mal (autoaprendizaje)
+    const car=S.models.filter(m=>m.side==='evil'&&/^(Wild Man of Dunland|Dunlending Warriors?)/i.test(m.name)).sort((a,b)=>/^Wild/i.test(b.name)-/^Wild/i.test(a.name)||a.id-b.id);
+    for(let k=0;k<n;k++){const c=car.slice(k*4,k*4+4);if(c.length<4)break;const l=FTL.newLadder(S,{side:'evil',h:4,need:4,noDef:true,pos:{x:c[0].pos.x,y:c[0].pos.y}});FTL.carryTogether(S,l,c)}   // 4 portadores por escala (primero Hombres Salvajes y luego Dunlendings; asunción)
+  }};
+
 return PART};
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
 
@@ -451,6 +474,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     return[{side:'good',match:m=>wall.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=HD_WALK-1e-6&&p.x+m.r<=HD_WALL+1e-6&&p.y-m.r>=0&&p.y+m.r<=24+1e-6})},   // sobre la Muralla (pasarela de 6")
       {side:'good',match:m=>horn.has(m.id),zone:(S2,m)=>({test:p=>p.x+m.r<=HD_WALL+1e-6&&p.y-m.r>=24-1e-6})},   // dentro del Hornburg
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})}]};   // a ≤12" del borde este
+  DEPLOY.edoras=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6&&p.y-m.r>=24+1e-6})},   // a ≤12" del borde norte (dentro de la ciudad)
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // a ≤12" del borde sur
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)
