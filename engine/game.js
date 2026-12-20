@@ -180,7 +180,8 @@ function swimEntry(S,m,A,mv0,o){if(!m.alive||!(S.terrain||[]).some(f=>f.kind==='
   const rem=Math.max(0,m.moveAllow-(mv0+de)),cap=res==='half'?rem/2:rem;
   if(L-de>cap+1e-9){const t=(de+cap)/L;m.pos={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t};m.moved=mv0+de+cap;if(o&&o.chargeTarget){m.charged=false;m.chargedAt=null}}   // no llega: la carga falla
   S.emit({e:'swimEntry',id:m.id,res},'01-p110')}
-function tryMove(S,m,dest,o){const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);if(r&&r.ok&&!r.failed&&S.traps&&S.traps.length)require('./traps').afterMove(S,m,A);if(r&&r.ok&&!r.failed&&!S.spec)swimEntry(S,m,A,mv0,o);
+function tryMove(S,m,dest,o){if(o&&o.chargeTarget&&!S.spec&&m.carrying&&m.carrying.heavy)dropHeavyBeforeCharge(S,m);   // [01-p111] quien lleva un Objeto Pesado debe soltarlo antes de cargar
+  const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);if(r&&r.ok&&!r.failed&&S.traps&&S.traps.length)require('./traps').afterMove(S,m,A);if(r&&r.ok&&!r.failed&&!S.spec)swimEntry(S,m,A,mv0,o);
   if(r&&r.ok&&o&&o.chargeTarget&&m.sr&&m.sr['Relentless Advance']&&m.alive){const B=m.pos,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
     for(const n of S.models.filter(x=>x!==m&&x.alive&&x.side===m.side&&(x.kw||[]).some(k=>raKinds(m).test(k)))){
       const t=L2>1e-9?Math.max(0,Math.min(1,((n.pos.x-A.x)*dx+(n.pos.y-A.y)*dy)/L2)):0,px=A.x+dx*t,py=A.y+dy*t,d=Math.hypot(n.pos.x-px,n.pos.y-py);
@@ -838,6 +839,8 @@ function jumpProne(S,m,t){const sp=proneJumpSpot(S,m,t);if(!sp)return false;
   m.pos=sp.land;S.emit({e:'jumpProne',id:m.id,over:t.id,res:r.res},'01-p34');
   if(r.res==='ok')m.moved=m.moveAllow;else m.moved=Math.min(m.moveAllow,m.moved+sp.total);
   return true}
+function dropHeavyBeforeCharge(S,m){const o=m.carrying;const rest=(o.carriers||[]).filter(c=>c.alive&&c!==m&&c.carrying===o);
+  if(rest.length){o.carriers=rest;m.carrying=null;o.holder=rest[0]}else OB.drop(S,m,o);S.emit({e:'dropBeforeCharge',id:m.id,obj:o.id},'01-p111')}
 function heavyCharged(S,t){const o=t.carrying;if(!o||!o.heavy||S.spec)return;
   const rest=(o.carriers||[]).filter(c=>c.alive&&c!==t&&c.carrying===o);
   if(rest.length){o.carriers=rest;t.carrying=null;o.holder=rest[0];S.emit({e:'carrierCharged',id:t.id,obj:o.id,taken:rest[0].id},'01-p111')}

@@ -1395,6 +1395,64 @@ function batch15f(){const DP=require('../engine/deploy'),G=require('../engine/ge
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15f"))batch15f();
 
+function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/geom'),FT=require('../engine/fortress');const id='plantCharges';const CUL={x:6,y:24};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:q==='pickCharge'?true:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil'&&!m.charge);
+  chk(X.SC[id].board.w===48&&X.SC[id].board.h===48,'RULE-PC-0','tablero 4\'x4\' [15-p30]');
+  chk(gd.length===28&&gd.filter(m=>m.hero).length===4&&ev.length===41&&ev.filter(m=>/Captain/.test(m.name)).length===4&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===26&&ev.filter(m=>/Berserker/.test(m.name)).length===11&&S.__miss.length===0,'PART-PC-1','participantes [15-p31]: Bien 4 Héroes + 12 Rohirrim + 12 Galadhrim; Mal 4 Capitanes, 20 Guerreros, 8 Berserkers y 3 Equipos (6 Guerreros, 3 Berserkers, 3 Cargas)');
+  chk(S.chargeObjs.length===3&&S.chargeObjs.every(o=>o.heavy&&o.need===2&&o.model.charge&&o.model.wounds===3&&o.model.P.D===7&&o.model.r===1),'RULE-PC-1','3 Cargas de demolición: Objeto Pesado (2 portadores), D7, 3 Heridas [01-p119]');
+  chk(S.models.filter(m=>m.brand).length===3&&S.models.filter(m=>m.brand).every(m=>/Berserker/.test(m.name)),'RULE-PC-2','un Berserker con antorcha por Equipo');
+  chk(gd.every(m=>m.pos.x+m.r<=6+1e-6&&m.pos.y-m.r>=12-1e-6&&m.pos.y+m.r<=36+1e-6&&m.onWall),'RULE-PC-3','el Bien en la Muralla a ≤12" del centro [15-p31]');
+  const team=ev.filter(m=>m.team!==undefined);chk(team.length===9&&team.every(m=>m.pos.x-m.r>=36-1e-6)&&S.chargeObjs.every(o=>o.model.pos.x-1>=36-1e-6),'RULE-PC-4','Equipos de Demolición (y sus Cargas) a ≤12" del borde este');
+  const rest=ev.filter(m=>m.team===undefined);chk(rest.length===32&&rest.every(m=>m.pos.x+m.r<=6+1e-6&&gd.every(g=>G.dist(g.pos,m.pos)-g.r-m.r>1+1e-6)),'RULE-PC-5','el resto del Mal sobre la Muralla y a más de 1" de todo enemigo');
+  chk(S.siegeLadders.length===5&&S.siegeLadders.every((l,i)=>l.x===6&&l.y===[3.5,13,19,35,41.5][i]),'RULE-PC-6','5 escalas apoyadas en la Muralla (posiciones medidas del mapa)');
+  {const z=DP.DEPLOY.plantCharges(S,48,48),m0=ev.find(m=>m.team!==undefined),g0=gd[0];const zt=z[1].zone(S,m0),zg=z[0].zone(S,g0);
+   chk(zt.test({x:36+m0.r,y:20})&&!zt.test({x:36+m0.r-0.05,y:20}),'RULE-PC-4b','límite exacto: Equipos a ≤12" del borde este');
+   chk(zg.test({x:6-g0.r,y:12+g0.r})&&!zg.test({x:6-g0.r,y:12+g0.r-0.05})&&zg.test({x:6-g0.r,y:36-g0.r})&&!zg.test({x:6-g0.r,y:36-g0.r+0.05})&&!zg.test({x:6-g0.r+0.05,y:24}),'RULE-PC-3b','límite exacto: el Bien en el recuadro de 12" de la Muralla')}
+  { // tabla de Detonación: +1 para el Mal [15-p31]
+    const SG=E.SGT();for(const d of [1,2,4,5,6]){const T=mk();const c=T.chargeObjs[0].model;c.charge.det=false;let wnd=null;T.rng.d6=()=>d;const e0=T.events?T.events.length:0;
+      const emitted=[];const em=T.emit;T.emit=(ev,src)=>{emitted.push(ev);return em.call(T,ev,src)};SG.detonate(T,c);const ex=emitted.find(x=>x.e==='explosion');
+      chk(c.charge.det&&ex&&(Math.min(6,d+1)>=6?ex.wounds===2*d:ex.wounds===d),'RULE-PC-7','tabla de Detonación con +1 para el Mal: un 1 ya no es Fallo ('+d+')')}
+    const T=mk();const c=T.chargeObjs[0].model;T.scenarioHooks=null;T.rng.d6=()=>1;SG.detonate(T,c);chk(!c.charge.det&&c.charge.dud===1,'RULE-PC-7b','(control) sin el +1 un 1 es un Fallo');}
+  { // victoria
+    const T=mk();const c=T.chargeObjs[0].model;
+    for(const [x,y,want] of [[7.5,24,true],[8,24,true],[8.02,24,false],[9,24,false],[7,25.5,true],[7,26.2,false]]){T.pcBlown=false;c.pos={x,y};c.charge.det=false;T.scenarioHooks.onDetonate(T,c);chk(T.pcBlown===want,'RULE-PC-8','explosión a ≤1" del culvert (6,24) (borde de la Carga): ('+x+','+y+')')}
+    T.pcBlown=true;chk(X.SC[id].evaluate(T,'immediate').winner==='evil','RULE-PC-8b','gana el Mal al estallar una Carga junto al culvert');
+    T.pcBlown=false;const br=T.models.filter(m=>m.brand);br.forEach((m,i)=>{if(i<2)m.alive=false});chk(X.SC[id].evaluate(T,'immediate')==null,'RULE-PC-9','con algún Berserker con antorcha vivo no hay vencedor');
+    br[2].alive=false;chk(X.SC[id].evaluate(T,'immediate').winner==='good','RULE-PC-9b','gana el Bien al abatir a todos los Berserkers con antorcha');
+    T.pcBlown=true;chk(X.SC[id].evaluate(T,'immediate').winner==='evil','RULE-PC-9c','si la explosión mata también a los portadores, gana el Mal (se matan para detonarla)');
+    T.pcBlown=false;br.forEach(m=>m.alive=true);chk(X.SC[id].evaluate(T,'final').winner==='draw'&&X.SC[id].evaluate(T,'turnEnd')==null,'RULE-PC-9d','sin objetivo cumplido: sin vencedor hasta el límite de turnos (asunción: 20, empate)')}
+  { // llevar la Carga: Objeto Pesado
+    const T=mk();const o=T.chargeObjs[0],c=o.model,t=T.models.filter(m=>m.team===0&&/^Uruk-hai Warriors?/.test(m.name)),w1=t[0],w2=t[1];
+    for(const m of T.models)if(m.alive&&m!==c&&m!==w1&&m!==w2)m.pos={x:1+(m.id%40)*0.9,y:1+Math.floor(m.id/40)*1.2};   // aparta al resto
+    c.pos={x:30,y:30};w1.pos={x:30+1+w1.r+0.01,y:30};w2.pos={x:30,y:30+1+w2.r+0.01};
+    T.scenarioHooks.afterAction(T,w1);chk(w1.carrying===o&&o.holder===w1&&!c.alive&&o.carriers.length===1,'RULE-PC-10','un modelo en contacto de peana recoge la Carga [01-p110]');
+    chk(!FT.togetherCarry(o),'RULE-PC-10b','con un solo portador el Movimiento se reduce a la mitad');
+    w2.pos={x:w1.pos.x,y:w1.pos.y+w1.r+w2.r+0.01};T.scenarioHooks.afterAction(T,w2);chk(w2.carrying===o&&o.carriers.length===2&&FT.togetherCarry(o),'RULE-PC-10c','dos portadores: Movimiento sin penalización [01-p110]');
+    chk(E.moveOptionsT(T,w2).some(a=>a.kind==='dropObj')&&E.moveOptionsT(T,w1).some(a=>a.kind==='dropObj'),'RULE-PC-11','cualquiera de los portadores puede soltarla');
+    w1.moved=0;const A=w1.pos;w1.pos={x:30,y:40};w2.pos={x:30,y:41.3};
+    // soltar
+    E.applyMoveActionT(T,w2,{kind:'dropObj'});T.scenarioHooks.endPhase(T);chk(o.carriers.length===1&&!c.alive,'RULE-PC-11b','si uno la suelta, el otro sigue llevándola');
+    E.applyMoveActionT(T,w1,{kind:'dropObj'});T.scenarioHooks.endPhase(T);chk(c.alive&&o.carriers.length===0&&!w1.carrying&&c.pos.x-1>=6&&T.models.every(n=>!n.alive||n===c||G.dist(n.pos,c.pos)>=n.r+c.r-1e-6),'RULE-PC-11c','soltada: vuelve a ser un modelo en el suelo, sin solaparse, y puede detonarse [01-p119]');
+    // cargar obliga a soltarla
+    T.scenarioHooks.afterAction(T,w1);const g=T.models.find(m=>m.side==='good'&&m.alive);g.pos={x:5,y:40};w1.pos={x:c.pos.x+1.5,y:c.pos.y};T.scenarioHooks.afterAction(T,w1);
+    // muerte del portador
+    const T2=mk();const o2=T2.chargeObjs[1],c2=o2.model,q=T2.models.filter(m=>m.team===1&&/^Uruk-hai Warriors?/.test(m.name))[0];for(const m of T2.models)if(m.alive&&m!==c2&&m!==q)m.pos={x:1+(m.id%40)*0.9,y:1+Math.floor(m.id/40)*1.2};
+    c2.pos={x:30,y:30};q.pos={x:30+1+q.r+0.01,y:30};T2.scenarioHooks.afterAction(T2,q);chk(q.carrying===o2,'RULE-PC-12a','(control) el Guerrero recoge la Carga');const gg=T2.models.find(m=>m.side==='good'&&m.alive);gg.pos={x:q.pos.x+1,y:q.pos.y};
+    q.wounds=1;E.inflictWound(T2,q,'combate',gg);T2.scenarioHooks.endPhase(T2);chk(!q.alive&&c2.alive&&!gg.carrying&&o2.carriers.length===0,'RULE-PC-12','si muere el portador la Carga cae al suelo y el Bien no puede llevarla [01-p119]');
+    chk(T2.wallsAside.includes(q),'RULE-PC-13','Numbers Beyond Count: el Guerrero de un Equipo abatido se aparta como los demás');
+    const bz=T2.models.find(m=>m.brand&&m.alive);bz.wounds=1;E.inflictWound(T2,bz,'combate',gg);chk(!bz.alive&&!T2.wallsAside.includes(bz),'RULE-PC-13b','el Berserker con antorcha abatido no se aparta');
+  }
+  { // carga de un portador: suelta antes de cargar [01-p111]
+    const T=mk();const o=T.chargeObjs[0],c=o.model,w1=T.models.filter(m=>m.team===0&&/^Uruk-hai Warriors?/.test(m.name))[0];for(const m of T.models)if(m.alive&&m!==c&&m!==w1)m.pos={x:1+(m.id%40)*0.9,y:1+Math.floor(m.id/40)*1.2};
+    c.pos={x:30,y:30};w1.pos={x:30+1+w1.r+0.01,y:30};T.scenarioHooks.afterAction(T,w1);chk(w1.carrying===o,'RULE-PC-14a','(control) el Guerrero lleva la Carga');const g=T.models.find(m=>m.side==='good'&&m.alive);g.pos={x:w1.pos.x,y:w1.pos.y+3};w1.moveAllow=w1.P0.Mv;w1.moved=0;
+    const r=E.tryMove(T,w1,{x:g.pos.x,y:g.pos.y-g.r-w1.r-0.01},{chargeTarget:g});T.scenarioHooks.endPhase(T);chk(!w1.carrying&&c.alive,'RULE-PC-14','el portador debe soltar el Objeto Pesado antes de cargar');}
+  { const T=mk();const k=T.models.filter(m=>m.side==='evil'&&m.alive&&m.team===undefined&&!m.charge&&/Berserker/.test(m.name));let ok=true;
+    T.scenarioHooks.afterMove(T,'good');chk(T.wallsAside.length===0,'RULE-PC-15','sin Guerreros apartados no llega nadie');
+    const w=T.models.find(m=>m.side==='evil'&&m.alive&&/^Uruk-hai Warriors?/.test(m.name)&&m.team===undefined);w.wounds=1;E.inflictWound(T,w,'combate',null);T.scenarioHooks.afterMove(T,'evil');
+    chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15h(){const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};let S_;const DP=require('../engine/deploy'),G=require('../engine/geom');const id='wallsHelms';const LAD=[4,8,12,16,20];
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
@@ -1488,6 +1546,7 @@ function batch15g(){const DP=require('../engine/deploy'),G=require('../engine/ge
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15g"))batch15g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15h"))batch15h();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15i"))batch15i();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

@@ -115,11 +115,11 @@ function wound(S,m,by,why){
 // ---- Cargas de demolición ----
 function mkCharge(S,id,side,army,pos,r){const m=H.mkModel(id,side,'Carga de demolición',{Mv:0,F:0,S:0,D:7,A:0,W:3,C:0,I:0,M:0,Sh:7,Fa:0},pos.x,pos.y,{});m.r=r||1;m.charge={army,dud:0,det:false};m.wounds=3;m.inert=true;S.models.push(m);return m}
 function place(S,m,pos){for(const n of S.models){if(!n.alive||n===m)continue;if(G.dist(pos,n.pos)<m.r+n.r-1e-9)return false}m.pos={x:pos.x,y:pos.y};return true}   // [06-p46] no se solapa con otro modelo
-function detonate(S,c){if(c.charge.det)return;let r=Math.min(6,S.rng.d6()+c.charge.dud);
-  if(walls(S,c)){const r2=Math.min(6,S.rng.d6()+c.charge.dud);const pick=S.decide('breakWallsCharge',{charge:c,rolls:[r,r2],S},[r,r2]);S.emit({e:'breakWallsDemolition',rolls:[r,r2],pick},'doc15-break-the-walls');r=pick}S.emit({e:'detonation',id:c.id,dice:r},'01-p119');
+function detonate(S,c){if(c.charge.det)return;const bonus=(S.scenarioHooks&&S.scenarioHooks.detonationBonus&&S.scenarioHooks.detonationBonus(S,c))||0;let r=Math.min(6,S.rng.d6()+c.charge.dud+bonus);
+  if(walls(S,c)){const r2=Math.min(6,S.rng.d6()+c.charge.dud+bonus);const pick=S.decide('breakWallsCharge',{charge:c,rolls:[r,r2],S},[r,r2]);S.emit({e:'breakWallsDemolition',rolls:[r,r2],pick},'doc15-break-the-walls');r=pick}S.emit({e:'detonation',id:c.id,dice:r},'01-p119');
   if(r<=1){c.charge.dud++;return}
   const n=r>=6?S.rng.d6()+S.rng.d6():S.rng.d6();explode(S,c,n)}
-function explode(S,c,n){c.charge.det=true;c.alive=false;c.charge.gone=true;S.emit({e:'explosion',id:c.id,wounds:n},'01-p119');
+function explode(S,c,n){c.charge.det=true;c.alive=false;c.charge.gone=true;if(S.scenarioHooks&&S.scenarioHooks.onDetonate)S.scenarioHooks.onDetonate(S,c);S.emit({e:'explosion',id:c.id,wounds:n},'01-p119');
   // [06-p46] un solo dado: todos a menos de 2" (medido desde el borde de la carga) sufren esas Heridas; el Destino se tira por cada Herida
   const hit=S.models.filter(x=>x.alive&&x!==c&&G.dist(c.pos,x.pos)-c.r-x.r<=2+1e-9);
   for(const x of hit){if(!x.alive)continue;

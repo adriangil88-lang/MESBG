@@ -122,6 +122,12 @@ SC.wallsHelms={name:'Las Murallas de Helm\'s Deep',board:{w:WH_W,h:WH_H},turns:1
   evaluate(S,when){if(when!=='final')return null;const k=S.whKills||0;const ar=S.models.find(m=>m.side==='good'&&/^Aragorn/i.test(m.name));const ad=!!ar&&!ar.alive;
     return{winner:k>=35?(ad?'draw':'good'):'evil',why:k+' Malvados abatidos (35 o más para el Bien)'+(ad?'; Aragorn ha muerto':'')}}};
 const whFell=(S,m)=>{if(m&&m.alive&&m.pos&&m.pos.x>WH_PARAPET+1e-9){S.emit({e:'fellFromWall',id:m.id},'15-p29');require('./game').removeModel(S,m,'caída desde las murallas');if(!m.alive)HOOK.wallsHelms.onDeath(S,m)}};   // removeModel no avisa al escenario: se cuenta la baja aquí
+const nbcArrive=S=>{const asd=whAside(S);const left=[],arrived=[];
+    for(const m of asd.slice()){const opts=S.siegeLadders.filter(l=>whSpot(S,m,l));if(!opts.length){left.push(m);continue}
+      const l=opts.length>1?S.decide('ladderEntry',{model:m,S},opts):opts[0];const p=whSpot(S,m,l);
+      m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.deployed=true;m.pos=p;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;m.charged=false;m.onWall=true;
+      asd.splice(asd.indexOf(m),1);arrived.push(m);S.emit({e:'arrive',side:'evil',id:m.id,ladder:l.i,why:'Numbers Beyond Count'},'15-p28')}
+    if(arrived.length)require('./game').moveGroup(S,'evil',arrived)};
 HOOK.wallsHelms={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.whKills=0;S.wallsAside=[];
     S.board=Object.assign({},S.board,{w:WH_PARAPET,fields:WH_W-WH_PARAPET});   // el tablero jugable acaba en las almenas: retroceder contra ellas Atrapa; lo que caiga más allá (Arrojar…) muere
@@ -132,14 +138,53 @@ HOOK.wallsHelms={
   spot:(S,m,l)=>whSpot(S,m,l),   // (para el oráculo)
   afterHurl(S,m){whFell(S,m)},
   endPhase(S){for(const m of S.models)whFell(S,m)},
-  afterMove(S,sd){if(sd!=='evil')return;const asd=whAside(S);const left=[],arrived=[];
-    for(const m of asd.slice()){const opts=S.siegeLadders.filter(l=>whSpot(S,m,l));if(!opts.length){left.push(m);continue}
-      const l=opts.length>1?S.decide('ladderEntry',{model:m,S},opts):opts[0];const p=whSpot(S,m,l);
-      m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.deployed=true;m.pos=p;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;m.charged=false;m.onWall=true;
-      asd.splice(asd.indexOf(m),1);arrived.push(m);S.emit({e:'arrive',side:'evil',id:m.id,ladder:l.i,why:'Numbers Beyond Count'},'15-p28')}
-    if(arrived.length)require('./game').moveGroup(S,'evil',arrived)}};   // pueden mover y cargar en el turno en que llegan
+  afterMove(S,sd){if(sd==='evil')nbcArrive(S)}};
 function whSpot(S,m,l){const ys=[0];for(let k=1;k<12;k++){ys.push(k*m.r*2,-k*m.r*2)}
   for(let j=0;j<3;j++)for(const dy of ys){if(Math.abs(dy)>2+1e-9)continue;const p={x:l.x-m.r-0.02-j*m.r*2,y:l.y+dy};if(p.y<m.r||p.y>WH_H-m.r)continue;if(S.models.every(o=>o===m||!o.alive||!o.pos||G.dist(o.pos,p)>=o.r+m.r-1e-6))return p}return null}   // en contacto con la escala/almenas, hasta 3 filas (asunción)
+
+// 8. Plant the Charges [15-p30-31]
+PART.plantCharges={good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Glóin','Haldir with heavy armour and Elf bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear, 4 with bow','12 Galadhrim Warriors: 4 with spear & shield, 4 with Elf bow, 4 with no additional equipment'],
+  evil:['4 Uruk-hai Captains with shield','20 Uruk-hai Warriors: 10 with shield, 10 with pike','8 Uruk-hai Berserkers','6 Uruk-hai Warriors','3 Uruk-hai Berserkers']};   // los últimos 6 Guerreros y 3 Berserkers son los de los 3 Equipos de Demolición (2 Guerreros + 1 Berserker con antorcha + 1 Carga)
+const PC_WALL=6,PC_CUL={x:6,y:24},PC_LADDERS=[3.5,13,19,35,41.5];   // medido del mapa: Muralla a ≤6" del borde oeste, escalas fuera de ella, culvert en el centro (asunción: en la cara exterior, y=24)
+SC.plantCharges={name:'Plantad las cargas',board:{w:48,h:48},turns:20,   // el libro no pone límite de turnos: 20 (asunción); sin ganador = empate
+  evaluate(S,when){const br=S.models.filter(m=>m.brand);
+    if(S.pcBlown)return{winner:'evil',why:'una Carga de demolición estalló a ≤1" del culvert'};
+    if(br.length&&br.every(m=>!m.alive))return{winner:'good',why:'todos los Berserkers con antorcha abatidos'};
+    return when==='final'?{winner:'draw',why:'sin objetivo cumplido al llegar al límite de turnos'}:null}};
+const pcChargeObjs=S=>S.chargeObjs||(S.chargeObjs=[]);
+function pcSync(S){for(const o of pcChargeObjs(S)){const c=o.model;if(c.charge.gone||c.charge.det){o.carriers=[];continue}
+    for(const m of S.models)if(m.carrying===o&&(m.side!=='evil'||!m.alive)){m.carrying=null}   // solo el Mal (el ejército de la carga) puede llevarla [01-p119]
+    o.carriers=(o.carriers||[]).filter(m=>m.alive&&m.carrying===o);
+    for(const m of S.models)if(m.alive&&m.side==='evil'&&m.carrying===o&&!o.carriers.includes(m))o.carriers.push(m);
+    o.holder=o.carriers[0]||null;
+    if(o.holder){o.pos={x:o.holder.pos.x,y:o.holder.pos.y};c.alive=false}
+    else if(!c.alive){   // soltada (o el portador murió/cayó): vuelve a ser un modelo en el suelo, en contacto de peana con donde estaba
+      let best=null;const base=o.pos;for(let i=0;i<24&&!best;i++)for(const d of [0,0.3,0.8,1.5]){const an=i*Math.PI/12,p={x:base.x+Math.cos(an)*(c.r+0.5+d),y:base.y+Math.sin(an)*(c.r+0.5+d)};
+        if(p.x-c.r>PC_WALL+1e-9&&p.y>=c.r&&p.y<=48-c.r&&S.models.every(n=>!n.alive||n===c||G.dist(n.pos,p)>=n.r+c.r-1e-6)){best=p;break}}
+      c.pos=best||{x:base.x,y:base.y};c.alive=true;S.emit({e:'chargeDropped',id:c.id},'01-p119')}}}
+HOOK.plantCharges={
+  detonationBonus(){return 1},   // Detonating the Charges: los Malvados suman 1 en la tabla de Detonación [15-p31]
+  onDetonate(S,c){if(G.dist(c.pos,PC_CUL)-c.r<=1+1e-9)S.pcBlown=true},
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.wallsAside=[];S.chargeObjs=[];S.pcBlown=false;
+    const b=board(S);S.terrain=(S.terrain||[]).concat([{type:'obstacle',kind:'wall',scalable:false,h:4,a:{x:PC_WALL,y:0},b:{x:PC_WALL,y:b.h},elevated:true}]);
+    S.siegeLadders=PC_LADDERS.map((y,i)=>({i,x:PC_WALL,y}));
+    for(const m of S.models.filter(x=>x.alive&&x.pos&&x.pos.x<=PC_WALL))m.onWall=true;
+    const wars=S.models.filter(m=>m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name)).sort((a,c)=>a.id-c.id),bers=S.models.filter(m=>m.side==='evil'&&/Berserker/i.test(m.name)).sort((a,c)=>a.id-c.id);
+    const SGm=require('./game').SGT();
+    for(let k=0;k<3;k++){const w1=wars[20+2*k],w2=wars[21+2*k],bz=bers[8+k];w1.team=w2.team=bz.team=k;bz.brand=true;
+      const c=SGm.mkCharge(S,1000+k,'evil',w1.army||null,{x:w1.pos.x,y:w1.pos.y},1);c.deployed=true;
+      let best=null;for(let i=0;i<48&&!best;i++)for(const d of [0,0.5,1]){const an=i*Math.PI/24,p={x:w1.pos.x+Math.cos(an)*(w1.r+c.r+0.02+d),y:w1.pos.y+Math.sin(an)*(w1.r+c.r+0.02+d)};
+        if(p.x-c.r>=36-1e-6&&p.y>=c.r&&p.y<=b.h-c.r&&S.models.every(n=>!n.alive||n===c||G.dist(n.pos,p)>=n.r+c.r-1e-6)){best=p;break}}
+      c.pos=best;S.chargeObjs.push({id:'chargeobj'+k,heavy:true,charge:true,need:2,def:7,wounds:3,pos:{x:best.x,y:best.y},holder:null,carriers:[],model:c,side:'evil'})}},
+  onDeath(S,m){if(m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name||'')&&!whAside(S).includes(m))whAside(S).push(m)},   // Numbers Beyond Count (los Berserkers con antorcha no se apartan; no son Guerreros)
+  afterAction(S,m){pcSync(S);
+    if(!m.alive||m.side!=='evil'||m.carrying||m.cav||m.prone||require('./game').isEngaged(S,m)||m.charge)return;
+    for(const o of S.chargeObjs){const c=o.model;if(c.charge.gone||c.charge.det||o.carriers.length>=4)continue;
+      const near=o.holder?G.dist(m.pos,o.holder.pos)<=m.r+o.holder.r+0.02:(c.alive&&G.dist(m.pos,c.pos)<=m.r+c.r+0.02);
+      if(near&&S.decide('pickCharge',{model:m,S,obj:o},[false,true])){m.carrying=o;if(!o.holder){o.pos={x:m.pos.x,y:m.pos.y}}o.carriers.push(m);pcSync(S);S.emit({e:'pickUp',id:m.id,obj:o.id},'01-p110');break}}},
+  moveOptions(S,m){pcSync(S);const o=m.carrying;return o&&o.charge&&o.holder&&o.holder!==m&&!require('./game').isEngaged(S,m)?[{kind:'dropObj'}]:[]},   // cualquiera de los portadores puede soltarla
+  endPhase(S){pcSync(S)},
+  afterMove(S,sd){pcSync(S);if(sd==='evil')nbcArrive(S);pcSync(S)}};
 
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
@@ -212,6 +257,11 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:m=>chosen.includes(m.id),zone:(S2,m)=>({test:p=>p.x+m.r<=W/2+1e-6&&G.dist(p,ham().pos)-ham().r-m.r<=3+1e-6})}]};
   DEPLOY.wallsHelms=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // a ≤6" del borde oeste
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&[4,8,12,16,20].some(y=>G.dist(p,{x:9,y})-m.r<=1+1e-6)})}];   // a ≤1" de las escalas
+  DEPLOY.plantCharges=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil'),wars=ev.filter(m=>/^Uruk-hai Warriors?/i.test(m.name)).sort((a,b)=>a.id-b.id),bers=ev.filter(m=>/Berserker/i.test(m.name)).sort((a,b)=>a.id-b.id);
+    const team=new Set([...wars.slice(20),...bers.slice(8)].map(m=>m.id));
+    return[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&p.y-m.r>=12-1e-6&&p.y+m.r<=36+1e-6})},   // recuadro del mapa: a ≤12" del centro de la Muralla
+      {side:'evil',match:m=>team.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})},   // Equipos de Demolición: a ≤12" del borde este
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>1+1e-6)})}]};   // sobre la Muralla y a más de 1" de todo enemigo
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;
