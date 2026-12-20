@@ -229,3 +229,13 @@ No cubierto: Combate Heroico (mover/volver a cargar), Desafío Heroico, Canaliza
 - Verificados sin defecto (normal y Canalizado, dados 1-6): Banishment, Black Dart, Blessing of the Valar, Curse, Drain Courage, Sap Will, Refreshing Song, Renew, Call Winds, Enrage Beast, Collapse Rocks (todos a 2", amigos y enemigos, no más lejos), Shatter, Flameburst, Paralyse, Immobilise/Transfix, Aura of Command/Dismay (6"/12").
 - Oráculo: EJE P `channelledPowers`. Mutaciones (versión anterior de las cuatro correcciones) detectadas.
 - Sin verificar: Canalizado de Chill Soul (+6" de alcance), Protection of the Valar (amigos a 3"), Panic Steed (enemigos a 3" del objetivo), Instill Fear (3D6 descartando el más alto), Sorcerous Blast, Nature's Wrath, Fortify Spirit (se prueban solo en la elección de objetivos/lanzamiento, no con efecto directo).
+
+## Fase 37 — Oráculo de magia, resto de Poderes (Protection, Panic Steed, Chill Soul, Instill Fear, Sorcerous Blast, Call Winds, Nature's Wrath, Fortify Spirit)
+- Hallazgos reales corregidos:
+  - Protection of the Valar Canalizado: ahora afecta a todos los amigos a 3" (incl. lanzador).
+  - Panic Steed Canalizado: también lanza a los Jinetes enemigos a 3" del objetivo; resiste uno solo [01-p96].
+  - Chill Soul Canalizado: alcance +6" (antes siempre 12").
+  - Instill Fear: **no movía a nadie** (solo marcaba un indicador que además bloqueaba para siempre al modelo). Ahora: prueba de Valor normal del motor (3D6 descartando el más alto si Canalizado), orden elegido por el lanzador (`instillNext`), el que falla mueve su Movimiento máximo directamente lejos del lanzador (se detiene sin contacto de peana, en el borde o por el terreno que impida el movimiento) y no mueve más ese turno.
+  - Sorcerous Blast / Call Winds: ahora se detienen ante terreno (Obstáculos), los modelos F6+ solo detienen y hacen sufrir un impacto F3 al objetivo, y el objetivo Trabado derriba a todo su Combate (con impacto F3/F4 a los demás en Blast).
+- Verificados sin defecto: Nature's Wrath (6", impacto F2 Canalizado), Fortify Spirit (+2 dados sin gastar Voluntad, +1 Canalizado).
+- Oráculo: EJE Q `powersMore`. Con el motor anterior detecta 13 de las infracciones.

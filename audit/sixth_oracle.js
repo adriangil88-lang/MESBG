@@ -390,7 +390,65 @@ function channelledPowers(){
   for(const ch of [false,true]){const r=cast('Shroud of Shadows',ch,o=>{o.T.side='good'},[]);const e=mkHero(8,'evil',{F:6},[]);e.hero=false;r.S.models.push(e);require('../engine/ring').fightSetup(r.S,[r.T,e]);chk(!!e.fHalf===ch,'POW-SHROUD','Shroud of Shadows '+(ch?'Canalizado':'normal')+': enemigo trabado con Lucha a la mitad '+!!e.fHalf+' [p101]')}
 }
 
-fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();heroicCombatProbes();heroicMoveProbes();looseProbes();channelProbes();channelledPowers();gameAudit();
+// ================= EJE Q: resto de Poderes Canalizados y empujones [01-p96..p101] =================
+function powersMore(){
+  const chk=(c,id,msg)=>{if(!c)viol(id,msg)};
+  const mkw=(models,dec)=>world(models,dec||((k,c,o)=>{if(k==='castPower')return o.find(z=>z&&z.pw)||o[0];return o[0]}),'good');
+  const W6=(id,side,x,y,over)=>{const m=mkHero(id,side,Object.assign({W:6,D:3,S:4,C:1},over||{}),[]);m.hero=false;m.pos={x,y};m.wounds=m.P0.W;return m};
+  const caster=(pw,ch)=>{const C=mkHero(1,'good',{},[]);C.will=5;C.powers=[Object.assign({cast:2},pw)];C.pos={x:0,y:0};if(ch)C.hActs={move:'channelling'};return C};
+  const cavOf=(id,x,y)=>{const t=W6(id,'evil',x,y);t.cav=true;t.mount={P:Object.assign({},t.P,{W:1,D:4}),wounds:1,name:'Horse'};return t};
+  // --- Protection of the Valar: un amigo a 3"; Canalizado: todos los amigos a 3" [p100]
+  for(const ch of [false,true]){const C=caster({name:'Protection of the Valar'},ch),A=W6(2,'good',2,0),B=W6(3,'good',2.8,2),F=W6(4,'good',5,0),X=W6(5,'evil',9,0);
+    const S=mkw([C,A,B,F,X],(k,c,o)=>{if(k==='castPower')return o.find(z=>z&&z.pw&&z.target===A)||o[0];return o[0]});S.dice=[6,6];
+    E.MG.castPhase(S,C);cnt('protection');
+    chk(!!A.noMagic,'POW-PROT-TARGET','Protection: el objetivo elegido no queda protegido [p100]');
+    chk(!!B.noMagic===ch&&!!C.noMagic===ch&&!F.noMagic,'POW-PROT-CH','Protection '+(ch?'Canalizado':'normal')+': protegidos A '+!!A.noMagic+' B(3") '+!!B.noMagic+' lanzador '+!!C.noMagic+' F(>3") '+!!F.noMagic+' (Canalizado: todos los amigos a 3", incl. lanzador; normal solo el elegido) [p100]')}
+  // --- Panic Steed: Canalizado también a los Jinetes enemigos a 3" del objetivo; resiste uno solo [p100, p96]
+  for(const ch of [false,true]){const C=caster({name:'Panic Steed'},ch),T=cavOf(2,6,0),U=cavOf(3,6,2.5),V=cavOf(4,14,0);
+    const S=mkw([C,T,U,V],(k,c,o)=>{if(k==='castPower')return o.find(z=>z&&z.pw&&z.target===T)||o[0];return o[0]});S.dice=[6,6,6,6];
+    E.MG.castPhase(S,C);cnt('panic');const thrown=x=>!x.cav;const nres=S.ev.filter(e=>e.e==='resist').length;
+    chk(thrown(T)&&thrown(U)===ch&&!thrown(V),'POW-PANIC','Panic Steed '+(ch?'Canalizado':'normal')+': lanzados T '+thrown(T)+' U(a 3") '+thrown(U)+' V(lejos) '+thrown(V)+' [p100]')}
+  // --- Chill Soul: alcance 12" (18" Canalizado) [p98]
+  for(const ch of [false,true])for(const dist of [11.5,13,17.5,19]){const C=caster({name:'Chill Soul'},ch),T=W6(2,'evil',dist+C.r+0.5,0);const S=mkw([C,T]);
+    const offered=E.MG.castOptions(S,C).some(o=>o&&o.target===T);const want=dist<=(ch?18:12);cnt('chill');
+    chk(offered===want,'POW-CHILL','Chill Soul '+(ch?'Canalizado':'normal')+' a '+dist+'": '+(offered?'se ofrece':'no se ofrece')+' (alcance '+(ch?18:12)+'") [p98]')}
+  // --- Instill Fear [p100]
+  {const run=(opts)=>{const C=caster({name:'Instill Fear'},opts.ch),T=W6(2,'evil',opts.d||6,0,{C:opts.C||1,Mv:6}),L=[C,T].concat(opts.extra||[]);const asked=[];
+      const S=mkw(L,(k,c,o)=>{if(k==='instillNext'){asked.push(o.length);return o[o.length-1]}if(k==='castPower')return o.find(z=>z&&z.pw)||o[0];return o[0]});if(opts.board)S.board=opts.board;S.dice=opts.dice.slice();
+      for(const m of S.models){m.moved=0;m.moveAllow=m.P.Mv}E.MG.castPhase(S,C);cnt('instill');return {S,C,T,asked}};
+    {const r=run({dice:[6,6,6,2]});chk(r.T.pos.x===6||Math.abs(r.T.pos.x-6)<1e-6,'POW-FEAR-PASS','Infundir Miedo: el que supera la prueba de Valor no se mueve')}
+    {const r=run({dice:[6,6,1,1]});const mv=Math.hypot(r.T.pos.x-6,r.T.pos.y);chk(Math.abs(mv-6)<0.06&&Math.abs(r.T.pos.y)<1e-6,'POW-FEAR-RUN','Infundir Miedo: el que falla debe mover su Movimiento máximo (6") directamente lejos del lanzador; movió '+mv.toFixed(2)+'" [p100]');chk(r.T.moveForgone&&r.T.moved>=r.T.P.Mv-1e-6,'POW-FEAR-NOMORE','Infundir Miedo: el que huye no puede mover más ese turno [p100]')}
+    {const bl=W6(3,'evil',6+0.49*2+1.5+0.5,0,{C:10});const r=run({dice:[6,6,1,1],extra:[bl]});const g=Math.hypot(bl.pos.x-r.T.pos.x,bl.pos.y-r.T.pos.y)-bl.r-r.T.r;chk(g>0&&g<0.1,'POW-FEAR-STOP','Infundir Miedo: debe detenerse sin quedar en contacto de peana con otro modelo (hueco '+g.toFixed(3)+'") [p100]')}
+    {const r=run({dice:[6,6,1,1],board:{w:48,h:48}});/* tablero centrado */const edge=24-r.T.r;const x1=r.T.pos.x;chk(x1<=edge+1e-6,'POW-FEAR-EDGE','Infundir Miedo: no puede salir del tablero');}
+    {const r=run({ch:false,dice:[6,6,6,6,6,6]});const rn=run({ch:true,dice:[6,6,1,6,6,6]});/* Canalizado: 3D6 sin el más alto */
+      const mvN=r.T.pos.x-6,mvC=rn.T.pos.x-6;chk(Math.abs(mvN)<1e-6,'POW-FEAR-NORMAL','Infundir Miedo normal: 2D6 (6+6) pasa');
+      const r2=run({ch:true,dice:[6,6,1,6,6,6]});chk(r2.T.pos.x>6+5,'POW-FEAR-3D6','Infundir Miedo Canalizado: 3D6 descartando el más alto (6,6,1 → 6+1) +C1=8 debe fallar y huir [p100]')}
+    {const E1=W6(3,'evil',8,1),E2=W6(4,'evil',9,-1);const r=run({dice:[6,6,6,6,6,6],extra:[E1,E2]});chk(r.asked.length>=1,'POW-FEAR-ORDER','Infundir Miedo: el lanzador elige el orden de las pruebas [p100]')}}
+  // --- Nature's Wrath: todos los enemigos a 6" caen Tumbados; Canalizado: impacto F2 [p100]
+  for(const ch of [false,true]){const C=caster({name:"Nature's Wrath"},ch),A=W6(2,'evil',4,0),B=W6(3,'evil',9,0);const S=mkw([C,A,B]);S.dice=[6,6,6,6,6,6];E.MG.castPhase(S,C);cnt('natwrath');
+    chk(A.prone&&!B.prone,'POW-NATURE','Nature\'s Wrath: Tumbado a 4" '+A.prone+' y a 9" '+B.prone+' (alcance 6") [p100]');
+    chk((A.wounds<6)===ch,'POW-NATURE-CH',"Nature's Wrath "+(ch?'Canalizado':'normal')+': impacto F2 tras caer Tumbado → heridas '+(6-A.wounds)+' [p100]')}
+  // --- Fortify Spirit: +2 dados al Resistir sin gastar Voluntad; Canalizado +1 a su dado más alto [p99]
+  for(const ch of [false,true]){const C=caster({name:'Fortify Spirit'},ch),T=mkHero(2,'good',{},[]);T.hero=false;T.pos={x:3,y:0};T.will=0;const Cc=mkHero(3,'evil',{},[]);Cc.will=3;Cc.pos={x:30,y:0};
+    const S=mkw([C,T,Cc]);E.MG.effect(S,C,{name:'Fortify Spirit'},[T],6,ch);S.dice=[3,2];const ok=E.MG.resist(S,T,4);const re=S.ev.find(e=>e.e==='resist');cnt('fortify');
+    chk(re&&re.dice.length===2&&T.will===0,'POW-FORT-DICE','Fortify Spirit: debe tirar 2 dados extra sin gastar Voluntad ('+(re?re.dice.length:0)+' dados) [p99]');
+    chk(ok===ch,'POW-FORT-CH','Fortify Spirit '+(ch?'Canalizado':'normal')+': dados 3,2 vs lanzamiento 4 → '+(ok?'resiste':'no resiste')+' (Canalizado: +1 al más alto = 4) [p99]')}
+  // --- Sorcerous Blast y Call Winds: distancia, terreno, modelos, Combate [p98, p101]
+  const blastCase=(name,ch,d,mk,after)=>{const C=caster({name},ch),T=W6(2,'evil',5,0);const extra=mk?mk(T):[];const S=mkw([C,T].concat(extra));S.dice=[6,d,6,6,6,6,6,6,6,6];E.MG.castPhase(S,C);cnt('blast_'+name);return {S,C,T,extra}};
+  for(const ch of [false,true]){const tag=ch?'Canalizado':'normal',hitC=ch?6:5,oh=ch?4:3;
+    {const r=blastCase('Sorcerous Blast',ch,4);const mv=r.T.pos.x-5;chk(Math.abs(mv-4)<0.06&&r.T.prone&&r.T.wounds===5,'POW-BLAST-FREE','Sorcerous Blast '+tag+': movió '+mv.toFixed(2)+'" (D6=4), Tumbado '+r.T.prone+', heridas '+(6-r.T.wounds)+' (un impacto F'+hitC+') [p101]')}
+    {const r=blastCase('Sorcerous Blast',ch,6,T=>[W6(3,'evil',5+T.r+0.49+2,0,{S:5})]);const o=r.extra[0];chk(r.T.prone&&o.prone&&r.T.wounds===5&&o.wounds===5&&Math.abs(Math.hypot(o.pos.x-r.T.pos.x,0)-r.T.r-o.r)<0.06,'POW-BLAST-S5','Sorcerous Blast '+tag+' contra modelo F5: ambos Tumbados ('+r.T.prone+','+o.prone+'), contacto, el otro sufre un impacto F'+oh+' (heridas '+(6-o.wounds)+') y el objetivo solo el F'+hitC+' [p101]')}
+    {const r=blastCase('Sorcerous Blast',ch,6,T=>[W6(3,'evil',5+T.r+0.49+2,0,{S:6})]);const o=r.extra[0];chk(r.T.prone&&!o.prone&&r.T.wounds===4&&o.wounds===6,'POW-BLAST-S6','Sorcerous Blast '+tag+' contra modelo F6+: el objetivo se detiene Tumbado ('+r.T.prone+') y sufre además un impacto F3 (heridas '+(6-r.T.wounds)+', esperadas 2); el modelo F6 ni cae ('+o.prone+') ni sufre [p101]')}
+    {const C=caster({name:'Sorcerous Blast'},ch),T=W6(2,'evil',5,0);const S=mkw([C,T]);S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h:1,a:{x:8,y:-3},b:{x:8,y:3}}];S.dice=[6,6,6,6,6,6];E.MG.castPhase(S,C);cnt('blast_terrain');
+      chk(Math.abs(T.pos.x-(8-T.r))<0.06&&T.prone&&T.wounds===4,'POW-BLAST-TERRAIN','Sorcerous Blast '+tag+' contra terreno: debe detenerse en contacto, Tumbado y con un impacto F3 adicional (x='+T.pos.x.toFixed(2)+', heridas '+(6-T.wounds)+', esperadas 2) [p101]')}
+    {const r=blastCase('Sorcerous Blast',ch,3,T=>[W6(3,'good',5,T.r+0.49),W6(4,'evil',5,2*(T.r+0.49))]);const [a,b]=r.extra;chk(a.prone&&b.prone&&a.wounds===5&&b.wounds===5,'POW-BLAST-COMBAT','Sorcerous Blast '+tag+': objetivo Trabado → todos los de su Combate Tumbados ('+a.prone+','+b.prone+') con un impacto F'+oh+' [p101]')}
+  }
+  {const r=blastCase('Call Winds',false,5,T=>[W6(3,'good',5,T.r+0.49),W6(4,'evil',5,2*(T.r+0.49))]);const [a,b]=r.extra;chk(r.T.prone&&a.prone&&b.prone&&Math.abs(r.T.pos.x-10)<0.06,'POW-WINDS-COMBAT','Call Winds: objetivo en combate → movió D6" y todos los demás del combate Tumbados ('+a.prone+','+b.prone+') [p98]')}
+  {const C=caster({name:'Call Winds'},false),T=W6(2,'evil',5,0);const S=mkw([C,T]);S.terrain=[{type:'obstacle',kind:'wall',scalable:true,h:1,a:{x:9,y:-3},b:{x:9,y:3}}];S.dice=[6,6];E.MG.castPhase(S,C);cnt('winds_terrain');
+    chk(Math.abs(T.pos.x-(9-T.r-1))<0.06&&T.prone,'POW-WINDS-TERRAIN','Call Winds contra terreno: debe detenerse a 1" y Tumbado (x='+T.pos.x.toFixed(2)+', esperado '+(9-T.r-1).toFixed(2)+') [p98]')}
+}
+
+fightHeroics();declOrder();marchProbes();shootProbes();marchControl();fateProbes();courageProbes();mightDuelProbes();resolveProbes();accuracyProbes();orderRollProbes();challengeProbes();heroicCombatProbes();heroicMoveProbes();looseProbes();channelProbes();channelledPowers();powersMore();gameAudit();
 console.log('cobertura:',Object.entries(CNT).map(([k,v])=>k+'='+v).join(' '));
 let tot=0;for(const[k,v]of Object.entries(VIOL)){tot+=v.n;console.log('VIOLACIÓN',k,'x'+v.n,'\n   '+v.ex.join('\n   '))}
 console.log('violaciones totales:',tot);process.exit(tot?1:0);

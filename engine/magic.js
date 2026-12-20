@@ -16,7 +16,7 @@ function install(H){
     'Bladewrath':{tgt:'friend',dur:'temporary'},'Enchanted Blades':{tgt:'friend',dur:'temporary'},'Shroud of Shadows':{tgt:'friend',dur:'temporary',filter:x=>!x.warBeast},
     'Fortify Spirit':{tgt:'friend',dur:'exhaustion'},'Aura of Command':{tgt:'self',dur:'exhaustion'},'Aura of Dismay':{tgt:'self',dur:'exhaustion'},
     'Blinding Light':{tgt:'self',dur:'temporary'},'Terrifying Aura':{tgt:'self',dur:'exhaustion'},'Wrath of Bruinen':{tgt:'allEnemies',dur:'instant',range:6},'Enrage Beast':{tgt:'friend',dur:'temporary',filter:x=>!x.cav&&x.kw&&(x.kw.includes('Warg')||x.kw.includes('Bat')||x.kw.includes('Spider'))},'Shatter':{tgt:'enemy',dur:'instant'},'Collapse Rocks':{tgt:'enemy',dur:'instant',filter:x=>false,rocky:true},'Your Staff Is Broken':{tgt:'enemy',dur:'instant',filter:x=>x.weapon&&x.weapon.kind==='staff'},'Tremor':{tgt:'enemy',dur:'instant'},'Fury':{tgt:'self',dur:'exhaustion'},'Protection of the Valar':{tgt:'selfOrFriend3',dur:'temporary'}};
-  const rangeOf=(c,pw,m)=>{const d=POW[pw.name];return (pw.range||d.range||12)+(c&&pw.name==='Aura of Command'?6:0)};
+  const rangeOf=(c,pw,m)=>{const d=POW[pw.name];return (pw.range||d.range||12)+(c&&pw.name==='Aura of Command'?6:0)+(c&&pw.name==='Chill Soul'?6:0)};   // [01-p98] Chill Soul Canalizado: alcance +6"
   // Punto de Voluntad gratuito 1/turno: Staff of Power, Lady of Lothlórien, Shipwright's Power [doc10-p66], Wise Council (Elrond con Lindir a 6") [doc10-p66]
   function freeWillSrc(S,m){if(!m.sr||m.ladyTurn===S.turn)return false;
     if(m.sr['Lady of Lothlorien']||m.sr['The Lord of the Rings']||m.sr['Staff of Power']||m.sr["Shipwright's Power"]||m.sr['Wyrmtongue'])return true;
@@ -48,7 +48,7 @@ function install(H){
   // [01-p97] Collapse Rocks: solo sobre un modelo dentro de ruina, edificio de piedra/ladrillo, cueva, montón de rocas o terreno similar
   const inRockTerrain=(S,x)=>(S.terrain||[]).some(f=>f.c&&/^(rocks|ruin|ruins|building|cave|rockpile|stone)$/.test(f.kind||'')&&Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<f.r+x.r);
   function targetsFor(S,m,pw){const T=targetsFor0(S,m,pw);return T.filter(x=>!(x&&x.target&&x.target.sr&&(x.target.sr['River-daughter']||(x.target.sr['Tom is Master']&&x.target.side!==m.side)))).filter(t=>!(m.sr&&m.sr['Spider-kin']&&pw.name==='Shroud of Shadows'&&!((t.target&&t.target.kw)||[]).includes('Spider')))}
-  function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(false,pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
+  function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(!!(m.hActs&&m.hActs.move==='channelling'||m.channelling),pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
     const en=enemies(S,m).filter(x=>!(x.shattered&&x.origSide==='good'&&m.side==='good'&&d.tgt==='enemy'&&d.dmg!==false)&&inR(x)&&!x.noMagic&&!x.invisible&&hasLOS(S,m,x));   // [01-p94] necesita Línea de Visión
     const fr=S_alive(S,m.side).filter(x=>inR(x)&&x!==m&&(!d.filter||d.filter(x)));
     if(d.rocky)return en.filter(x=>inRockTerrain(S,x)).map(t=>({pw,target:t}));
@@ -62,13 +62,21 @@ function install(H){
   const hit=(S,t,str,why)=>hit3(S,t,str);
   const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&(c.warBeast.crew||[]).includes(x)):null;
   const WBd=c=>require('./warbeast').driver(c);
+  // Soplo / Viento [01-p98][01-p101]: el objetivo es empujado d" directamente lejos del lanzador. Se detiene al contacto con otro modelo o con terreno (Obstáculo, seto, casa, roca) —a 1" de distancia en Llamar a los Vientos—. Devuelve {stop,terrain,group}
+  const fightGroup=(S,x)=>{const seen=new Set([x]),q=[x];while(q.length){const a=q.pop();for(const b of engagedWith(S,a))if(!seen.has(b)){seen.add(b);q.push(b)}}return [...seen]};
+  const segD=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy,t=L2>1e-12?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L2)):0;return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t))};
   function blast(S,tgt,from,d,note){
     if(tgt.warBeast)return null;                                   // [01-p82] no se mueve ni cae
     if(tgt.inHowdah){const r=S.rng.d6();S.emit({e:'howdahBlast',id:tgt.id,dice:r},'01-p82');if(r<=3)tgt.prone=true;else{tgt.prone=true;H.fallHit&&H.fallHit(S,tgt,3)}return null}   // 1-3 Tumbado en su sitio; 4+ cae de la Bestia y sufre daño de caída
-const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
-    let travel=d,stop=null;for(const n of S.models){if(!n.alive||n===tgt||n===from)continue;const rx=n.pos.x-tgt.pos.x,ry=n.pos.y-tgt.pos.y,t=rx*ux+ry*uy;if(t<=0||t>d+n.r+tgt.r)continue;
-      if(Math.abs(rx*uy-ry*ux)<n.r+tgt.r&&t<travel+0){travel=Math.max(0,t-n.r-tgt.r-(note==='callwinds'?1:0));stop=n;}}
-    tgt.pos={x:tgt.pos.x+ux*travel,y:tgt.pos.y+uy*travel};H.knockProne(S,tgt);return stop}
+    const group=fightGroup(S,tgt);   // si el objetivo (o un modelo derribado) está Trabado, todos los de su Combate caen Tumbados
+    const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,gap=note==='callwinds'?1:0;
+    let travel=d,stop=null,terrain=false;for(const n of S.models){if(!n.alive||n===tgt||n===from)continue;const rx=n.pos.x-tgt.pos.x,ry=n.pos.y-tgt.pos.y,t=rx*ux+ry*uy;if(t<=0||t>d+n.r+tgt.r+gap)continue;
+      if(Math.abs(rx*uy-ry*ux)<n.r+tgt.r+gap&&t<travel+0){travel=Math.max(0,t-n.r-tgt.r-gap);stop=n;}}
+    const segs=(S.terrain||[]).filter(f=>f.type==='obstacle'&&f.a&&f.b&&Math.min(f.a.x,f.b.x)-d-2<=tgt.pos.x&&tgt.pos.x<=Math.max(f.a.x,f.b.x)+d+2&&Math.min(f.a.y,f.b.y)-d-2<=tgt.pos.y&&tgt.pos.y<=Math.max(f.a.y,f.b.y)+d+2);
+    if(segs.length){const lim=tgt.r+gap;for(const f of segs){let prev=segD(tgt.pos,f.a,f.b);for(let s=0.02;s<=travel+1e-9;s+=0.02){const p={x:tgt.pos.x+ux*s,y:tgt.pos.y+uy*s},q=segD(p,f.a,f.b);if(q<=lim&&prev>lim&&prev>q){if(s<travel){travel=Math.max(0,s-0.01);stop=null;terrain=true}break}prev=q}}}
+    tgt.pos={x:tgt.pos.x+ux*travel,y:tgt.pos.y+uy*travel};H.knockProne(S,tgt);
+    if(note==='callwinds')for(const x of group)if(x!==tgt&&x.alive)H.knockProne(S,x);   // [01-p98] el objetivo en combate: todos los demás del Combate caen Tumbados
+    return {stop,terrain,group}}
   // aplica el efecto; ch = canalizado (Acción Heroica Canalizar)
   function effect(S,m,pw,tgts,roll,ch){const name=pw.name;
     const free=tgts.filter(x=>!AB.entImmune(S,x,name));   // [02 Fangorn] Ents inmunes
@@ -89,16 +97,24 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
         if(part==='mount'){t.mount.P=Object.assign({},t.mount.P,{C:Math.max(1,(t.mount.P.C||1)-d)})}else{t.P.C=Math.max(1,t.P.C-d);t.P0.C=t.P.C}break}
       case 'Wither':{const d=ch?Math.ceil(S.rng.d6()/2):1;t.P.S=Math.max(1,t.P.S-d);t.P0.S=t.P.S;break}
       case 'Call Winds':{const d=ch?S.rng.d6()+S.rng.d6():S.rng.d6();blast(S,t,m,d,'callwinds');break}
-      case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);break}const stop=blast(S,t,m,d,'sb');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);if(stop&&stop.alive&&stop.P.S<=5){H.knockProne(S,stop);hit3(S,stop,ch?4:3)}break}
+      case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);break}
+        // [01-p101] empujado D" y Tumbado; el objetivo sufre un impacto F5 (F6 Canalizado); los demás derribados, un impacto F3 (F4 Canalizado)
+        const R=blast(S,t,m,d,'sb')||{stop:null,terrain:false,group:[t]};if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);
+        const prone=new Set();const add=x=>{if(x&&x!==t&&x.alive&&H.knockProne(S,x))prone.add(x)};
+        if(R.stop&&R.stop.alive&&R.stop.P.S<=5){add(R.stop);for(const x of fightGroup(S,R.stop))add(x)}   // contra un modelo F5 o menos: ambos Tumbados
+        for(const x of R.group)add(x);                                                                       // objetivo Trabado: todos los de su Combate
+        if(t.alive&&((R.stop&&R.stop.alive&&R.stop.P.S>=6)||R.terrain))hit3(S,t,3);                          // contra terreno o un modelo F6+: se detiene Tumbado y sufre un impacto F3
+        for(const x of prone)if(x.alive)hit3(S,x,ch?4:3);break}
       case 'Paralyse':t.prone=true;t.paralysed=true;if(ch)t.paraCh=true;break;
-      case 'Panic Steed':if(t.cav){t.mount.wounds=0;thrownRider(S,t,0)}break;
+      case 'Panic Steed':for(const x of tgts)if(x.alive&&x.cav){x.mount.wounds=0;thrownRider(S,x,0)}break;
       case 'Immobilise/Transfix':{const cz=chariotOf(S,t);   // El Carro y la Magia [02-p193]: solo afectar al Conductor frena al Carro
         if(t.warBeast){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}
         t.transfixed=true;t.transfixHalf=ch;if(cz&&WBd(cz)===t){cz.transfixed=true;cz.transfixHalf=ch;S.emit({e:'chariotFrozen',id:cz.id},'02-p193')}break}
       case 'Command/Compel':if(t.warBeast){S.emit({e:'chariotNoFreeze',id:t.id},'02-p193');break}{const cz=chariotOf(S,t);if(cz&&WBd(cz)===t&&H.commandMove)H.commandMove(S,m,cz)}if(H.commandMove)H.commandMove(S,m,t);t.transfixed=true;t.transfixHalf=ch;if(!t.warBeast)t.compelled=true;break;   // [06-p41] las Bestias de Guerra no son obligadas a moverse por poderes
-      case 'Instill Fear':for(const x of tgts){if(!x.alive)continue;if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43]
-          const d1=S.rng.d6(),d2=S.rng.d6();let tot=d1+d2+x.P.C;if(ch){const d3=S.rng.d6();tot=d1+d2+d3-Math.max(d1,d2,d3)+x.P.C}
-          const ok=tot>=10;S.emit({e:'courage',id:x.id,total:tot,pass:ok,why:'Infundir Miedo'},'01-p100');if(!ok){x.fled=true}}break;
+      case 'Instill Fear':{const left=tgts.filter(x=>x.alive);   // [01-p100] cada modelo afectado hace una prueba de Valor, en el orden que elija el lanzador; Canalizado: 3D6 descartando el más alto
+        while(left.length){const x=left.length>1?S.decide('instillNext',{model:m,S},left.slice()):left[0];left.splice(left.indexOf(x),1);if(!x.alive)continue;
+          if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43]
+          if(!H.courageC(S,x,'Infundir Miedo',!!ch))H.fearRun(S,m,x)}break}
       case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;const cavx=!!(x.cav&&x.mount);const nb=S.models.length;H.knockProne(S,x);   // [01-p100] Caballería: «Derribado» automático (lo aplica knockProne); jinete y montura quedan Tumbados
      const grp=[x];if(cavx){const sm=S.models.slice(nb).find(q=>q.sepMount&&q.alive);if(sm){sm.prone=true;grp.push(sm)}}
      if(ch)for(const q of grp)if(q.alive)hit3(S,q,2)}break;   // [01-p100] Canalizado: un impacto F2 a todos tras caer Tumbados (también Caballería, ya desmontada)
@@ -132,7 +148,7 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
     S.emit({e:'powerEffect',id:m.id,power:name,target:t&&t.id},'01-p97')}
   function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}
   function cast0(S,m,ch,channelled){ // ch = opción elegida {pw,target|targets}
-    const pw=ch.pw;m.castThisTurn=true;const tg=ch.targets||[ch.target];
+    const pw=ch.pw;m.castThisTurn=true;let tg=ch.targets||[ch.target];
     const opts=[];for(let i=1;i<=m.will;i++)opts.push(i);
     const free=!!pw.free;if(free)pw.used=true;const spend=free?0:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1);m.will-=spend;   // [01-p95] cuántos puntos antes de tirar
     if(spend>=1&&m.sr&&freeWillSrc(S,m)){m.ladyTurn=S.turn;m.will++;S.emit({e:'ladyOfLothlorien',id:m.id},'doc10-p86')}   // La Dama de Lothlórien: un punto de Voluntad por turno gratis
@@ -154,6 +170,8 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
     if(m.sr&&m.sr['Powers of Nature']&&dice.includes(6)&&spend>0){m.will=Math.min(m.P0.Wi,m.will+spend);S.emit({e:'powersOfNature',id:m.id,back:spend},'02-p84')}   // la Voluntad gastada vuelve con un 6 natural
     if(!ok)return false;
     const d=POW[pw.name];
+    if(channelled&&pw.name==='Protection of the Valar')tg=[m].concat(S_alive(S,m.side).filter(x=>x!==m&&dist(m.pos,x.pos)-m.r-x.r<=3+1e-9));   // [01-p100] Canalizado: afecta a todos los amigos a 3"
+    if(channelled&&pw.name==='Panic Steed'){const t0=tg[0];tg=[t0].concat(enemies(S,m).filter(x=>x!==t0&&x.alive&&x.cav&&!x.noMagic&&!x.invisible&&dist(t0.pos,x.pos)-t0.r-x.r<=3+1e-9))}   // [01-p100] Canalizado: también a todos los enemigos a 3" del objetivo (varios objetivos: resiste uno solo [01-p96])
     if(pw.name==='Tremor'){   // [01-p101] línea de D6" (2D6" canalizado) desde el objetivo, alejándose del lanzador; cualquier modelo afectado puede resistir [06-p2]
       const t0=tg[0],L=channelled?S.rng.d6()+S.rng.d6():S.rng.d6(),dx=t0.pos.x-m.pos.x,dy=t0.pos.y-m.pos.y,n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n;
       let aff=[t0];for(const x of S.models){if(!x.alive||x===t0)continue;const rx=x.pos.x-t0.pos.x,ry=x.pos.y-t0.pos.y,t=rx*ux+ry*uy,pd=Math.abs(rx*uy-ry*ux);if(t>=-x.r&&t<=L+x.r&&pd<x.r)aff.push(x)}
@@ -161,7 +179,7 @@ const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=
       const rs=S.decide('whoResists',{S},aff);if(rs&&resist(S,rs,best))return false;
       effect(S,m,pw,aff,best,channelled);return true}
     if(d.tgt==='enemy'||d.tgt==='allEnemies'){ // [01-p96] un solo modelo resiste por todos
-      const rs=d.tgt==='enemy'?tg[0]:S.decide('whoResists',{S},tg);
+      const rs=d.tgt==='enemy'&&tg.length===1?tg[0]:S.decide('whoResists',{S},tg);
       if(rs&&resist(S,rs,best)){return false}}
     effect(S,m,pw,tg,best,channelled);return true}
   function castPhase(S,m){const o=castOptions(S,m);if(o.length<2)return false;
