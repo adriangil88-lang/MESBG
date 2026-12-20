@@ -267,3 +267,10 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - Oráculo VII: 225 comprobaciones, 0 violaciones; mutaciones detectadas: Hordas 3+, objetivo con lucha, Sigilo turno 4, radio de ¡Por Gondor!.
 - ASUNCIONES: posiciones de objetivos/puntos de refuerzo («como muestra el mapa») simétricas; Nazgûl objetivo elegido por decisión; «acción gratuita de disparo» de Cazadores ocultos solo anunciada si el motor expone S.freeShoot.
 - Pendiente del libro 14: Pelargir (edificios en llamas), resto (~25 escenarios).
+
+## Fase 42 — Libro 14, lote 2
+- El Jinete Blanco [p19-20]: Prioridad Buena automática el turno 1, Nazgûl (3 en Bestia Vil, 2 Poder/14 Voluntad/2 Destino) entran por el este al final del primer Movimiento Malvado, solo se sale por las puertas (ASUNCIÓN: 6" de ancho en el centro del borde oeste); Faramir fuera = Bien (empate si Gandalf cayó), Faramir abatido = Malvado.
+- La carga de Faramir [p21-22]: Volley Fire (Rastreadores 18"→36", más allá de 18" solo 6), Lethal Shot (+1 herir ≤12"); fin al aniquilar un bando.
+- Motor: nuevos ganchos `rangeBonus` (alcance extra de disparo) y `shootWoundPlus` (+herir al disparar); roster acepta «on horse/Shadowfax/Fell Beast» y «with N Might, N Will and N Fate».
+- Oráculo VII: 249 comprobaciones; mutaciones detectadas (alcance, 18", +herir 12", prioridad, puertas).
+- Límite conocido: la IA no persigue el objetivo de salida (partidas IA vs IA acaban en tablas por límite de turnos).

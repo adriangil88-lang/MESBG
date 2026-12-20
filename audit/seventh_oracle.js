@@ -204,6 +204,23 @@ function batch14(){let S,bo,fa;const mk=id=>{const w=world(id);w.scenarioId=id;r
   S=mk('escapeOsgiliath');const gd=S.models.filter(m=>m.side==='good');const need=Math.ceil(gd.length*0.33);chk(need===9,'OBJ-ES-0','33% de 27 = 9 modelos');
   gd.slice(1,need+1).forEach(m=>{m.alive=false;m.exited=true;m.exitEdge='W'});chk(Wn('escapeOsgiliath',S)==='good','OBJ-ES-1','al menos el 33% sale por el oeste = Bien [14-p18]');
   S=mk('escapeOsgiliath');const g2=S.models.filter(m=>m.side==='good');const f2=nm(S,/^Faramir/);kill(f2);g2.filter(m=>m!==f2).slice(0,need).forEach(m=>{m.alive=false;m.exited=true;m.exitEdge='W'});chk(Wn('escapeOsgiliath',S)==='draw','OBJ-ES-2','Faramir abatido: como mucho empate');
+  // Jinete Blanco [14-p19-20]
+  S=mk('whiteRider');chk(S.models.filter(m=>m.side==='evil'&&/Ringwraith/.test(m.name)).length===3&&S.models.filter(m=>/Knight of Minas Tirith/.test(m.name)).length===12,'PART14-8','Jinete Blanco: 3 Nazgûl, 12 Caballeros [14-p20]');
+  const rw=S.models.find(m=>/Ringwraith/.test(m.name));chk(rw.might===2&&rw.will===14&&rw.fate===2&&/Fell Beast/.test(rw.mount&&rw.mount.name||''),'PART14-9','Nazgûl en Bestia Vil con 2 Poder, 14 Voluntad, 2 Destino');
+  chk(/Shadowfax/.test(nm(S,/^Gandalf/).mount.name)&&/Horse/.test(nm(S,/^Faramir/).mount.name)&&nm(S,/^Faramir/).missile==='Bow','PART14-10','Gandalf en Shadowfax; Faramir a caballo con arco');
+  H=X.HOOK.whiteRider;H.setup(S);chk(S.models.filter(m=>m.side==='evil').every(m=>m.reserve&&!m.alive),'RULE-WR-0','Malvados fuera del tablero al empezar');
+  S.turn=1;chk(H.priority(S)==='good','RULE-WR-1','Prioridad automática Buena el turno 1 [14-p20]');S.turn=2;chk(H.priority(S)===null,'RULE-WR-2','solo el primer turno');
+  S.turn=1;S.decide=(k,c,o)=>o[0];H.afterMove(S,'good');chk(S.models.filter(m=>m.side==='evil'&&m.reserve).length===3,'RULE-WR-3','no entran tras el Movimiento Bueno');H.afterMove(S,'evil');chk(S.models.filter(m=>m.side==='evil'&&m.alive).length===3&&S.models.filter(m=>m.side==='evil').every(m=>m.pos.x>=S.board.w-1),'RULE-WR-4','entran todos por el borde este al final del primer Movimiento Malvado');
+  const fr=nm(S,/^Faramir/);fr.pos={x:1,y:S.board.h/2};chk((H.exitEdges(S,fr)||[]).includes('W'),'RULE-WR-5','por las puertas (centro del borde oeste) se puede salir');fr.pos={x:1,y:5};chk(!(H.exitEdges(S,fr)||[]).length,'RULE-WR-6','lejos de las puertas no');
+  S=mk('whiteRider');let f3=nm(S,/^Faramir/),g3=nm(S,/^Gandalf/);f3.alive=false;f3.exited=true;f3.exitEdge='W';chk(Wn('whiteRider',S)==='good','OBJ-WR-1','Faramir sale por las puertas = Bien');kill(g3);chk(Wn('whiteRider',S)==='draw','OBJ-WR-2','con Gandalf abatido = empate [14-p20]');
+  S=mk('whiteRider');kill(nm(S,/^Faramir/));chk(Wn('whiteRider',S)==='evil','OBJ-WR-3','Faramir abatido = Malvado');
+  // Carga de Faramir [14-p21-22]
+  S=mk('faramirsCharge');chk(cnt(S,'evil',/Orc Tracker/)===12&&cnt(S,'evil',/Morannon Orc/)===12&&!!nm(S,/^Gothmog/)&&cnt(S,'good',/Knight of Minas Tirith/)===12,'PART14-11','Carga: 12 Rastreadores, 12 Orcos, Gothmog, 12 Caballeros');
+  H=X.HOOK.faramirsCharge;const tr=S.models.find(m=>/Orc Tracker/.test(m.name)),fo=nm(S,/^Faramir/);tr.pos={x:30,y:10};fo.pos={x:30,y:10+tr.r+fo.r+10};
+  chk(H.rangeBonus(S,tr,{range:18})===18&&H.rangeBonus(S,fo,{range:18})===0&&H.rangeBonus(S,tr,{range:24})===0,'RULE-FC-1','Volley Fire: solo Rastreadores con arco orco, 18"→36" [14-p22]');
+  fo.pos={x:30,y:10+tr.r+fo.r+25};chk(H.shootNeed(S,tr,fo)===6,'RULE-FC-2','a más de 18": solo impacta con 6');fo.pos={x:30,y:10+tr.r+fo.r+20};chk(H.shootNeed(S,tr,fo)===6,'RULE-FC-2b','a 20" (>18"): solo con 6');fo.pos={x:30,y:10+tr.r+fo.r+17};chk(!H.shootNeed(S,tr,fo),'RULE-FC-3','a 18" o menos: normal');
+  fo.pos={x:30,y:10+tr.r+fo.r+11};chk(H.shootWoundPlus(S,tr,fo)===1,'RULE-FC-4','Lethal Shot: +1 herir a ≤12"');fo.pos={x:30,y:10+tr.r+fo.r+13};chk(!H.shootWoundPlus(S,tr,fo),'RULE-FC-5','a >12": nada');
+  S.models.filter(m=>m.side==='evil').forEach(kill);chk(Wn('faramirsCharge',S)==='good','OBJ-FC-1','Malvados aniquilados = Bien');S.models.filter(m=>m.side==='good').forEach(kill);chk(Wn('faramirsCharge',S)==='draw','OBJ-FC-2','ambos aniquilados = empate');S=mk('faramirsCharge');S.models.filter(m=>m.side==='good').forEach(kill);chk(Wn('faramirsCharge',S)==='evil','OBJ-FC-3','Buenos aniquilados = Malvado');
 }
 batch14();
 

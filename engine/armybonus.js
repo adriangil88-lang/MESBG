@@ -9,7 +9,7 @@ function chargeStr(S,m){let n=0;if(eomerCharge(S,m))n++;if(m.charged){if(has(S,m
 // Khazâd-dûm: Enanos amigos con Khazâd-dûm o Moria repiten los 1 para Herir en combate cuerpo a cuerpo [02-p102]
 function rr1Wound(S,m){return has(S,m,'khazadReroll1ToWound')&&kwHas(m,'Dwarf')&&(kwHas(m,'Khazad-dum')||kwHas(m,'Moria'))}
 // Legión «Defenders of Helm's Deep»: Give them a Volley — arco, arco largo o arco élfico de 24" pasa a 30" si el modelo no se movió [15]
-function volleyRange(S,m,w){return has(S,m,'helmsDeepVolley')&&!(m.moved>1e-9)&&w&&w.range===24&&/bow/i.test(m.missile||'')?6:0}
+function volleyRange(S,m,w){return (has(S,m,'helmsDeepVolley')&&!(m.moved>1e-9)&&w&&w.range===24&&/bow/i.test(m.missile||'')?6:0)+((S.scenarioHooks&&S.scenarioHooks.rangeBonus)?(S.scenarioHooks.rangeBonus(S,m,w)||0):0)}
 // ---- Reglas de legión de combate [14-p100; 15; 16] ----
 // Participantes directos del Combate actual (los que apoyan no cuentan) [01]
 function fighters(S,side){return (S&&S.curFight||[]).filter(x=>x.alive&&x.side===side&&!x.supporter)}

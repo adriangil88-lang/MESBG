@@ -65,8 +65,34 @@ HOOK.escapeOsgiliath={
   exitEdges(S,m){return m.side==='good'?['W']:null},
   afterMove(S,sd){if(sd==='evil'){const b=board(S);for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&!x.hero)){const r=D6(S);S.emit({e:'reinforceRoll',why:'Hordas sin fin',id:m.id,dice:r,need:4},'14-p18');if(r>=4){const edge=S.decide('reinforceEdge',{model:m,S},['E','W']);enterM(S,m,edge)}}}},
   turnStart(S){const g=S.models.filter(m=>m.alive&&m.side==='good'&&!(m.hero&&0));if(!g.length)return;const t=S.decide('nazgulTarget',{S},g.filter(m=>!m.hero));if(!t)return;const r=D6(S);S.emit({e:'nazgul',id:t.id,dice:r,need:3},'14-p18');if(r>=3){t.noMoveTurn=S.turn;t.noShootTurn=S.turn;t.paralysedFear=S.turn}}};
+// 5. The White Rider [14-p19-20]
+PART.whiteRider={good:['Faramir, Captain of Gondor with bow on horse','Gandalf the White on Shadowfax','12 Knights of Minas Tirith with shield'],evil:['3 Ringwraiths on Fell Beast, each with 2 Might, 14 Will and 2 Fate']};
+SC.whiteRider={name:'El Jinete Blanco',board:{w:48,h:48},
+  evaluate(S,when){const f=get(S,/^Faramir/i),g=get(S,/^Gandalf/i);
+    if(f&&f.exited&&f.exitEdge==='W')return g&&slain(g)?{winner:'draw',why:'Faramir cruza las puertas pero Gandalf cayó'}:{winner:'good',why:'Faramir cruza las puertas de Minas Tirith'};
+    if(f&&slain(f))return{winner:'evil',why:'Faramir abatido'};return null}};
+HOOK.whiteRider={
+  setup(S){for(const m of S.models.filter(x=>x.side==='evil')){m.alive=false;m.reserve=true;m.exited=false}},
+  priority(S){return S.turn===1?'good':null},                                                         // Prioridad automática el primer turno
+  afterMove(S,sd){if(sd==='evil'&&S.turn===1)for(const m of S.models.filter(x=>x.side==='evil'&&x.reserve)){m.reserve=false;const b=board(S);const pt=S.decide('wingedEntry',{model:m,S},[b.h*0.2,b.h*0.35,b.h*0.5,b.h*0.65,b.h*0.8]);enterM(S,m,'E',pt)}},   // Flight of the Nazgûl: al final del primer Movimiento Malvado, por Refuerzos
+  exitEdges(S,m){if(m.side!=='good')return[];const b=board(S);return Math.abs(m.pos.y-b.h/2)<=GATE?['W']:[]}};      // solo por las puertas (centro del borde oeste)
+const GATE=3;                                                                                           // ASUNCIÓN: puertas de 6" de ancho centradas
+
+// 6. Faramir's Charge [14-p21-22]
+PART.faramirsCharge={good:['Faramir, Captain of Gondor with bow on horse','12 Knights of Minas Tirith with shield'],evil:['Gothmog, Lieutenant of Sauron','12 Orc Trackers','12 Morannon Orcs: 3 with shield, 3 with spear, 3 with spear & shield, 3 with no additional wargear']};
+SC.faramirsCharge={name:'La carga de Faramir',board:{w:48,h:48},
+  evaluate(S){const g=side(S,'good').some(m=>m.alive),e=side(S,'evil').some(m=>m.alive);if(!g&&!e)return{winner:'draw',why:'Ambos aniquilados'};if(!e)return{winner:'good',why:'Fuerza Malvada aniquilada'};if(!g)return{winner:'evil',why:'Fuerza Buena aniquilada'};return null}};
+const tracker=m=>m.side==='evil'&&/Orc Tracker/i.test(m.name)&&m.missile==='Orc bow';
+HOOK.faramirsCharge={
+  rangeBonus(S,m,w){return tracker(m)&&w&&w.range===18?18:0},                                       // Volley Fire: hasta 36"
+  shootNeed(S,m,t){return tracker(m)&&G.gap(m,t)>18+1e-9?6:0},                                     // más allá de 18": solo con 6
+  shootWoundPlus(S,m,t){return tracker(m)&&G.gap(m,t)<=12+1e-9?1:0}};                              // Lethal Shot: +1 herir a 12" o menos
+
 return PART};
+const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
+  DEPLOY.whiteRider=(S,W,H)=>[{side:'good',match:m=>/^Gandalf/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:within({x:W,y:H/2},6)}];
+  DEPLOY.faramirsCharge=(S,W,H)=>[{side:'good',match:m=>/^Faramir/i.test(m.name),zone:(S2,m)=>({test:p=>p.x<=m.r+0.3&&Math.abs(p.y-H/2)<=0.6})},{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x<=m.r+0.3})},{side:'evil',match:any,zone:E.E(W,H,6)}];
   const nm=re=>m=>re.test(m.name);
   const half=(S,pred)=>{const ev=S.models.filter(m=>m.side==='evil');return ev};
   DEPLOY.defenceOsgiliath14=(S,W,H)=>[{side:'good',match:any,zone:within({x:W/2,y:H/2},6)},{side:'evil',match:any,zone:E.E(W,H,12)}];

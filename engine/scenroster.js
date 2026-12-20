@@ -2,20 +2,21 @@
 // Construye los participantes de un escenario del libro a partir de su lista impresa (PART) y prepara la partida.
 const E=require('./game'),A=require('./armies');
 const ALIAS={'Sharkey & Worm':'Sharkey','Holfoot Bracegirdle, Shirriff-leader':'Holfoot Bracegirdle','Robin Smallburrow, Hobbit Shirriff':'Robin Smallburrow','Sid Briarthorn, Ruffian Chief':'Sid Briarthorn','Rowan Thistlewood, Ruffian Enforcer':'Rowan Thistlewood','Farmer Maggot with Grip, Fang and Wolf':'Farmer Maggot',
-  'Warriors of Minas Tirith':'Warrior of Minas Tirith','Rangers of Gondor':'Ranger of Gondor','Mordor Orcs':'Orc Warrior','Mordor Orc':'Orc Warrior','Mordor Orc Captains':'Orc Captain','Mordor Orc Captain':'Orc Captain','Mordor Trolls':'Mordor Troll',
+  'Ringwraiths':'Ringwraith','Knights of Minas Tirith':'Knight of Minas Tirith','Orc Trackers':'Orc Tracker','Morannon Orcs':'Morannon Orc','Warriors of Minas Tirith':'Warrior of Minas Tirith','Rangers of Gondor':'Ranger of Gondor','Mordor Orcs':'Orc Warrior','Mordor Orc':'Orc Warrior','Mordor Orc Captains':'Orc Captain','Mordor Orc Captain':'Orc Captain','Mordor Trolls':'Mordor Troll',
   'Haradrim Warriors':'Haradrim Warrior','Madril, Captain of Ithilien':'Madril Captain of Ithilien','Damrod, Ranger of Ithilien':'Damrod Ranger of Ithilien'};
 const BREE={Mv:6,F:1,Sh:5,S:3,D:3,A:1,W:1,C:2};   // Bree Villagers [13-p11]: 6" 1/5+ S3 D3 A1 W1 C2
 const VAR={"battlin' brandybuck":{base:'Hobbit Militia',P:{S:3}},"battlin' brandybucks":{base:'Hobbit Militia',P:{S:3}},"tookish hunter":{base:'Hobbit Archer',P:{F:3}},"tookish hunters":{base:'Hobbit Archer',P:{F:3}}};
-const OPT={'bow':'Bow','orc bow':'Orc bow','shield':'Shield','spear':'Spear','two-handed weapon':'Two-handed weapon','whip':'Whip','pony':'Pony','banner':'Banner','war horn':'War horn','horse':'Horse','lance':'Lance','heavy armour':'Heavy armour','warg':'Warg'};
+const OPT={'horse':'Horse','armoured horse':'Armoured horse','shadowfax':'Shadowfax','fell beast':'Fell Beast (ver p149)','bow':'Bow','orc bow':'Orc bow','shield':'Shield','spear':'Spear','two-handed weapon':'Two-handed weapon','whip':'Whip','pony':'Pony','banner':'Banner','war horn':'War horn','horse':'Horse','lance':'Lance','heavy armour':'Heavy armour','warg':'Warg'};
 function optsOf(txt){const t=txt.trim().toLowerCase();if(/^no additional wargear$/.test(t))return[];return t.split(/\s*(?:&|and)\s*/).map(x=>x.replace(/^the\s+/,'')).filter(Boolean).map(x=>OPT[x]||x.replace(/\b\w/,c=>c.toUpperCase()))}
 function resolve(name){const c=[ALIAS[name],name,name.replace(/,/g,''),name.replace(/s$/,''),ALIAS[name.replace(/s$/,'')]].filter(Boolean);
   for(const n of c){try{if(A.find(n))return n}catch(e){}}return name}
-function parse(str){const m=/^(\d+)\s+(.*)$/.exec(str.trim());const n=m?+m[1]:1;let name=(m?m[2]:str).trim();let opt=null;const opts=[];let mm;
-  while((mm=/^(.*?)\s+(?:with|on)\s+(?:the\s+)?(whip|bow|shield|pony|banner of minas tirith|spear|orc bow)$/i.exec(name))){name=mm[1].replace(/,\s*$/,'');const o=OPT[mm[2].toLowerCase()]||(mm[2]==='banner of minas tirith'?'The Banner of Minas Tirith':mm[2]);opts.push(o);if(/^(Whip|Bow)$/.test(o))opt=o}
-  const op2=opts.filter(o=>o!==opt);return{n,name:resolve(name),opt,opts:op2}}
+function parse(str){const m=/^(\d+)\s+(.*)$/.exec(str.trim());const n=m?+m[1]:1;let name=(m?m[2]:str).trim();let opt=null;const opts=[];let mm;let stat=null;
+  if((mm=/^(.*?),?\s+(?:each\s+)?with\s+(\d+)\s+Might,\s+(\d+)\s+Will\s+and\s+(\d+)\s+Fate$/i.exec(name))){name=mm[1];stat={M:+mm[2],Wi:+mm[3],Fa:+mm[4]}}
+  while((mm=/^(.*?)\s+(?:with|on)\s+(?:the\s+)?(whip|bow|shield|pony|horse|armoured horse|shadowfax|fell beast|warg|banner of minas tirith|spear|orc bow)$/i.exec(name))){name=mm[1].replace(/,\s*$/,'');const o=OPT[mm[2].toLowerCase()]||(mm[2]==='banner of minas tirith'?'The Banner of Minas Tirith':mm[2]);opts.push(o);if(/^(Whip|Bow)$/.test(o))opt=o}
+  const op2=opts.filter(o=>o!==opt);return{n,name:resolve(name),opt,opts:op2,stat}}
 function buildOne(side,id,p,extra){const v=VAR[p.name.toLowerCase().replace(/[‘’]/g,"'")];
   if(v){const m=A.build(E,id,side,v.base,0,0,{});Object.assign(m.P,v.P);m.P0=Object.assign({},m.P0||{},v.P);m.name=p.name.replace(/s$/,'').replace(/[‘’]/g,"'");return m}
-  const m=A.build(E,id,side,p.name,0,0,{});const opts=[...(p.opts||[]),...(extra||[])];if(p.opt)opts.push(p.opt);if(opts.length)A.applyOptions(m,p.name,opts);return m}
+  const m=A.build(E,id,side,p.name,0,0,{});const opts=[...(p.opts||[]),...(extra||[])];if(p.opt)opts.push(p.opt);if(opts.length)A.applyOptions(m,p.name,opts);if(p.stat){Object.assign(m.P,p.stat);if(m.P0)Object.assign(m.P0,p.stat);m.might=p.stat.M;m.will=p.stat.Wi;m.fate=p.stat.Fa}return m}
 function roster(part,startId=1){const out=[];let id=startId;
   for(const side of ['good','evil'])for(const s of part[side]){
     if(s==='Sharkey & Worm'){out.push(A.build(E,id++,side,'Sharkey',0,0,{}));out.push(A.build(E,id++,side,'Worm',0,0,{}));continue}
