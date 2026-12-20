@@ -1453,6 +1453,53 @@ function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
   { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
 }
+function batch15n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='eomersReturn';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const eo=gd.find(m=>/^Eomer/.test(m.name)),ga=gd.find(m=>/^Gandalf/.test(m.name)),er=gd.find(m=>/^Erkenbrand/.test(m.name)),rid=gd.find(m=>/^Rider of Rohan/.test(m.name));
+  chk(X.SC[id].board.w===24&&X.SC[id].board.h===48,'RULE-ER-0','tablero 2\'x4\' [15-p42-43]');
+  chk(gd.length===27&&gd.every(m=>m.cav)&&gd.filter(m=>m.hero).length===3&&gd.filter(m=>/^Rider of Rohan/.test(m.name)).length===24&&ev.length===33&&ev.filter(m=>/Captain/.test(m.name)).length===3&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===30,'PART-ER-1','participantes: Bien Éomer, Erkenbrand, Gandalf + 24 Jinetes; Mal 3 Capitanes + 30 Guerreros');
+  chk(S.__miss.length===0,'RULE-ER-1','todos desplegados');
+  chk(Math.abs(eo.pos.x-12)<1e-9&&Math.abs(G.dist(eo.pos,{x:12,y:0})-3)<1e-9,'RULE-ER-2','Éomer a 3" del centro del borde sur [15-p43]');
+  chk(gd.every(m=>m.pos.y-m.r<=3+1e-6&&m.pos.x-m.r>=3-1e-6&&m.pos.x+m.r<=21+1e-6),'RULE-ER-3','el resto del Bien a ≤3" del borde sur y fuera de la roca');
+  chk(ev.every(m=>48-m.pos.y-m.r<=12+1e-6),'RULE-ER-4','el Mal a ≤12" del borde norte [15-p43]');
+  chk(S.models.every(m=>S.models.every(o=>o===m||G.dist(o.pos,m.pos)>=o.r+m.r-1e-6)),'RULE-ER-4b','sin solapes');
+  { const h=S.scenarioHooks;const r=rid.r;
+    chk(!h.canEnter(S,rid,{x:r+0.01,y:10})&&!h.canEnter(S,rid,{x:24-r-0.01,y:10})&&h.canEnter(S,rid,{x:3+r+0.01,y:10})&&h.canEnter(S,rid,{x:12,y:10}),'RULE-ER-5','paredes de roca: 3" junto a los bordes este y oeste');
+    chk(!h.canEnter(S,rid,{x:r+0.01,y:24-r})&&h.canEnter(S,rid,{x:r+0.01,y:24+r+0.01})&&h.canEnter(S,rid,{x:r+0.01,y:40}),'RULE-ER-5b','…solo en la mitad sur: al norte de la mitad el borde es transitable') }
+  { const spec=DP.DEPLOY[id](S,24,48),ze=spec.find(z=>z.side==='evil').zone(S,ev[0]),zg=spec.find(z=>z.side==='good'&&z.match(rid)&&!/^Eomer/i.test(rid.name)).zone(S,rid),r=rid.r;
+    chk(ze.test({x:12,y:36+r+0.01})&&!ze.test({x:12,y:36-r-0.2})&&zg.test({x:12,y:3+r-0.01})&&!zg.test({x:12,y:3+r+0.3}),'RULE-ER-4c','zonas: el Mal a ≤12" del borde norte; el Bien a ≤3" del borde sur');
+    chk(S.scenarioHooks.canEnter(S,rid,{x:2.5+r,y:10})===false&&S.scenarioHooks.canEnter(S,rid,{x:3+r+0.05,y:10})===true,'RULE-ER-5c','la roca llega exactamente a 3" del borde') }
+  { // To The King
+    rid.charged=true;rid.pos={x:12,y:20};eo.pos={x:12,y:20+rid.r+eo.r+0.01+11};chk(AB.chargeStr(S,rid)===1,'RULE-ER-6','To The King!: Caballería de Rohan a ≤12" de Éomer, +1 de Fuerza al cargar [15-p43]');
+    eo.pos={x:12,y:20+rid.r+eo.r+12.5};chk(AB.chargeStr(S,rid)===0,'RULE-ER-6b','a más de 12" no');
+    eo.pos={x:12,y:25};rid.charged=false;chk(AB.chargeStr(S,rid)===0,'RULE-ER-6c','sin cargar no');
+    rid.charged=true;eo.alive=false;chk(AB.chargeStr(S,rid)===0,'RULE-ER-6d','sin Éomer vivo no');eo.alive=true;
+    ga.pos={x:12,y:26};ga.charged=true;chk(AB.chargeStr(S,ga)===0,'RULE-ER-6e','Gandalf no es Caballería de Rohan');
+    const w=ev[0];w.charged=true;chk(AB.chargeStr(S,w)===0,'RULE-ER-6f','solo el Bien'); }
+  { // Look to the Sun
+    const T=mk(3,(q,c,o)=>q==='lookToSun'?true:(q==='selectMovingModel'?null:o[0]));S_=T;T.turn=2;T.scenarioHooks.moveStart(T,'evil');chk(!T.sunUsed,'RULE-ER-7a','solo al inicio de un Movimiento amigo');
+    T.scenarioHooks.moveStart(T,'good');chk(T.sunUsed===true&&T.sunTurn===2,'RULE-ER-7','Look to the Sun se declara al inicio del Movimiento amigo [15-p43]');
+    T.turn=3;T.sunTurn=2;T.scenarioHooks.moveStart(T,'good');chk(T.sunTurn===2,'RULE-ER-7b','una vez por batalla');
+    const U=mk(3,(q,c,o)=>q==='lookToSun'?true:(q==='selectMovingModel'?null:o[0]));S_=U;const gaU=U.models.find(m=>/^Gandalf/.test(m.name));gaU.alive=false;U.scenarioHooks.moveStart(U,'good');chk(!U.sunUsed,'RULE-ER-7c','requiere a Gandalf vivo y en la fuerza');
+    const V=mk(3,(q,c,o)=>q==='lookToSun'?false:o[0]);S_=V;V.scenarioHooks.moveStart(V,'good');chk(!V.sunUsed,'RULE-ER-7d','es opcional: el Bien decide');
+    // efecto en el Duelo: -1 a los dados del enemigo que está en el combate de la Caballería que cargó
+    const duel=(sun,charged,evilCav)=>{const W=mk();S_=W;const c=W.models.find(m=>/^Rider of Rohan/.test(m.name)),w=W.models.find(m=>m.side==='evil'&&/Warrior/.test(m.name));let ev0=null;const oe=W.emit;W.emit=(x,r)=>{if(x&&x.e==='duel')ev0=x;return oe.call(W,x,r)};
+      W.priority='good';W.rng.d6=()=>4;c.charged=charged;if(sun)W.sunTurn=W.turn;E.duelRoll(W,[c,w]);return ev0};
+    let d=duel(false,true);chk(d&&d.good.best===4&&d.evil.best===4,'RULE-ER-8a','sin Look to the Sun: dados sin modificar');
+    d=duel(true,true);chk(d&&d.good.best===4&&d.evil.best===3,'RULE-ER-8','con Look to the Sun: -1 al Duelo de los enemigos del combate de la Caballería que cargó [15-p43]');
+    d=duel(true,false);chk(d&&d.evil.best===4,'RULE-ER-8b','si la Caballería no cargó ese turno no hay penalización');
+    const Z=mk();S_=Z;const cz=Z.models.find(m=>/^Rider of Rohan/.test(m.name)),wz=Z.models.find(m=>m.side==='evil'&&/Warrior/.test(m.name));Z.sunTurn=Z.turn;Z.priority='good';Z.rng.d6=()=>4;cz.charged=true;let evz=null;const oz=Z.emit;Z.emit=(x,r)=>{if(x&&x.e==='duel')evz=x;return oz.call(Z,x,r)};E.duelRoll(Z,[cz,wz]);chk(evz.good.best===4,'RULE-ER-8c','el Bien no sufre la penalización');
+    Z.sunTurn=Z.turn-1;evz=null;E.duelRoll(Z,[cz,wz]);chk(evz.evil.best===4,'RULE-ER-8d','dura solo hasta el final del turno') }
+  { const T=mk();S_=T;chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-ER-9','sin objetivos cumplidos la partida sigue');
+    const evs=T.models.filter(m=>m.side==='evil');for(const m of evs.slice(0,24))KILL(m);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-ER-9b','24 de 33 (72,7%) no llega al 75%');
+    KILL(evs[24]);chk(X.SC[id].evaluate(T,'immediate')==null,'RULE-ER-9c','nada se evalúa a mitad del turno (empate si se cumplen ambos)');
+    let r=X.SC[id].evaluate(T,'turnEnd');chk(r&&r.winner==='good','RULE-ER-10','25 de 33 (75,8%): gana el Bien [15-p43]');
+    const U=mk();S_=U;KILL(U.models.find(m=>/^Gandalf/.test(m.name)));chk(X.SC[id].evaluate(U,'turnEnd')==null,'RULE-ER-11a','un Héroe abatido: aún no');
+    KILL(U.models.find(m=>/^Erkenbrand/.test(m.name)));r=X.SC[id].evaluate(U,'turnEnd');chk(r&&r.winner==='evil','RULE-ER-11','dos Héroes Buenos abatidos: gana el Mal [15-p43]');
+    for(const m of U.models.filter(x=>x.side==='evil').slice(0,25))KILL(m);r=X.SC[id].evaluate(U,'turnEnd');chk(r&&r.winner==='draw','RULE-ER-12','ambos objetivos en el mismo turno: empate [15-p43]');
+    chk(X.SC[id].evaluate(mk(),'final').winner==='draw','RULE-ER-13','al agotar los turnos: empate (asunción)') }
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-ER-14','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15m(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='rideOut';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
@@ -1694,6 +1741,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15j"))batch15j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15k"))batch15k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15l"))batch15l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15m"))batch15m();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15n"))batch15n();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

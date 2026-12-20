@@ -278,6 +278,28 @@ SC.rideOut={name:'Cabalgad',board:{w:48,h:48},turns:20,   // el libro no pone l�
 HOOK.rideOut={
   chargeStrPlus(S,m){return m.cav&&m.charged?1:0}};   // For Death or Glory: la Caballería amiga +1 de Fuerza en el turno en que carga [15-p41]
 
+// 13. Éomer's Return [15-p42-43]
+PART.eomersReturn={good:['Eomer, Marshal of the Riddermark with horse','Erkenbrand, Captain of Rohan on horse','Gandalf the White on Shadowfax','24 Riders of Rohan: 8 with throwing spears, 16 with no additional equipment'],
+  evil:['3 Uruk-hai Captains with shield','30 Uruk-hai Warriors: 15 with shield, 15 with pike']};
+const ER_W=24,ER_H=48;
+const erEomer=S=>S.models.find(m=>m.side==='good'&&/^Eomer/i.test(m.name));
+SC.eomersReturn={name:'El regreso de Éomer',board:{w:ER_W,h:ER_H},turns:20,   // el libro no pone límite de turnos: 20 (asunción), empate
+  evaluate(S,when){if(when==='immediate')return null;   // «si ambos cumplen su objetivo en el mismo turno, empate»: solo se evalúa al final del turno
+    const ev=S.models.filter(m=>m.side==='evil'),tot=(S.start&&S.start.evil)||ev.length,kills=ev.filter(m=>!m.alive).length;
+    const gh=S.models.filter(m=>m.side==='good'&&m.hero),hd=gh.filter(m=>!m.alive).length;
+    const g=kills/tot>=0.75-1e-9,e=hd>=2;
+    if(g&&e)return{winner:'draw',why:'ambos cumplen su objetivo en el mismo turno [15-p43]'};
+    if(g)return{winner:'good',why:kills+' de '+tot+' Malvados abatidos (75%) [15-p43]'};
+    if(e)return{winner:'evil',why:'dos Héroes Buenos abatidos [15-p43]'};
+    return when==='final'?{winner:'draw',why:'límite de turnos sin objetivo cumplido (asunción)'}:null}};
+HOOK.eomersReturn={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  canEnter(S,m,dest){return !(dest.y-m.r<=ER_H/2+1e-9&&(dest.x-m.r<3-1e-9||dest.x+m.r>ER_W-3+1e-9))},   // los 3" junto a los bordes este y oeste de la mitad sur son paredes de roca infranqueables [15-p43]
+  chargeStrPlus(S,m){if(!(m.side==='good'&&m.cav&&m.charged&&(m.kw||[]).includes('Rohan')))return 0;const eo=erEomer(S);return eo&&eo.alive&&G.dist(m.pos,eo.pos)-m.r-eo.r<=12+1e-9?1:0},   // To The King!: Caballería de Rohan amiga a ≤12" de Éomer, +1 de Fuerza al cargar
+  moveStart(S,sd){if(sd!=='good'||S.sunUsed)return;const ga=S.models.find(m=>m.side==='good'&&m.alive&&/^Gandalf/i.test(m.name));if(!ga)return;
+    if(S.decide('lookToSun',{S},[false,true])){S.sunUsed=true;S.sunTurn=S.turn;S.emit({e:'lookToSun',turn:S.turn},'15-p43')}},   // Look to the Sun: una vez por batalla, al inicio de un Movimiento amigo
+  duelPlus(S,m,fight){return S.sunTurn===S.turn&&m.side==='evil'&&fight.some(c=>c.side==='good'&&c.cav&&c.charged)?-1:0}};   // enemigos en el combate de Caballería que cargó: -1 a las tiradas de Duelo
+
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
   evil:['Vraskû','Thrydan Wolfsbane','24 Uruk-hai Scouts: 8 with Uruk-hai bow, 8 with shield, 8 with no additional equipment',...FORDS_EVIL_COMMON]};
@@ -368,6 +390,9 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y+m.r<=H/2+1e-6&&fkRect(p,FK_STAIRS)-m.r>=6-1e-6})}]};   // mitad sur y a ≥6" de la escalera
   DEPLOY.rideOut=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=-1e-6&&p.x+(H-p.y)+m.r*Math.SQRT2<=6+1e-6})},   // sobre la calzada: triángulo de 6" en la esquina noroeste
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})}];   // a ≤6" del centro del tablero
+  DEPLOY.eomersReturn=(S,W,H)=>{const eo=S.models.find(m=>m.side==='good'&&/^Eomer/i.test(m.name));if(eo){eo.pos={x:W/2,y:3};eo.deployed=true}   // Éomer a 3" del centro del borde sur (el mapa lo marca sobre el eje, a 3" del borde)
+    return[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=3+1e-6&&p.x-m.r>=3-1e-6&&p.x+m.r<=W-3+1e-6})},   // el resto a ≤3" del borde sur (fuera de la roca)
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>H-p.y-m.r<=12+1e-6})}]};   // a ≤12" del borde norte
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;
