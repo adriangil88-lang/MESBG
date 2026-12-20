@@ -326,3 +326,13 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - La pena de Éomer [p47-48]: Furia de Éomer (carga obligatoria; repite heridas fallidas solo en la Fase de Lucha); el resto del Bien (Imrahil, Húrin, 12 Caballeros) se aparta y entra al final del primer Movimiento Bueno por el centro del borde oeste; Bien gana con el Mal en ≤25% (≤9 de 39), Mal con Éomer abatido, ambos = empate.
   - ASUNCIONES: sin límite de turnos (tope 40: empate); entradas libres a ±12" del centro del borde oeste, una por modelo; Malvados a >6" de los bordes y ≥6" de Éomer.
 - Oráculo VII: 792 comprobaciones, 0 violaciones; 7 mutaciones (6 detectadas, 2 afinadas con sondeos nuevos 3c/4e).
+
+## Fase 50 — Libro 14, lote 9 (p49-56)
+- Defender la puerta [p49-50]: La última defensa (los Buenos repiten heridas fallidas en la Fase de Lucha a ≤12" de las puertas, medido al segmento de 6" del borde oeste), Muerte a los Capitanes (Goroth recupera su Poder inicial al abatir a un Héroe Bueno), fin a los 12 turnos (<10 Bien, >10 Mal, 10 empate; solo cuentan salidas por las puertas).
+  - Roster: «War Mumak of Harad with N Haradrim Warriors: k with bow, k with spear» (+ comandante Haradrim necesario para el Mûmak, no impreso: asunción).
+- Los muelles de Harlond [p51-52]: El heredero de Isildur (Buenos a 6" de Aragorn en rango de estandarte), salida solo por el hueco de 6" del borde norte; gana el Bien si salen Aragorn y Legolas o Gimli; empate si cae al menos la mitad de los Héroes con nombre; Mal en cualquier otro caso. ASUNCIONES: acaba en cuanto Aragorn sale o cae; «Héroes con nombre» = Aragorn, Legolas, Gimli, Rey de los Muertos; Guritz = «Master of Reserves» (alias).
+- La muerte de Gothmog [p53-54]: Eowyn Tumbada y sin poder levantarse (NUEVO gancho `cannotStand` en motor: opciones de movimiento, victoria de Duelo y terrain.standUp), Gothmog 1/1/1 y Movimiento 3", solo Gothmog puede cargar a Eowyn, fin inmediato; tablero 24"x24"; Aragorn y Gimli tocando el borde sur (posición del mapa: asunción).
+- Minijuego «¡Eso solo cuenta como uno!» [p54-56] (`engine/minigame55.js`): AP, niveles, disparo/lucha con las estadísticas impresas, Agilidad Élfica, arco/lanza envenenados, Veneno letal, herida ignorada al disparar hacia arriba; 4 turnos.
+  - ASUNCIONES (sin medidas en el texto): geometría del Howdah (elipse 3"x4,5", A=(0,0), B=(0,4), X=(0,8), 3 niveles por anillos), peanas de 1", «a 1"» = hueco entre peanas, todos se ven, «repite todas» = repite las fallidas, llegar al frente = a ≤1" de X en el nivel 1.
+  - Pendiente: interfaz del minijuego.
+- Oráculo VII: 907 comprobaciones, 0 violaciones; mutaciones (≈45) detectadas tras afinar sondeos.

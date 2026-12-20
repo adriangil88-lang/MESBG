@@ -277,6 +277,47 @@ HOOK.griefEomer={
     const ride=S.models.filter(x=>x.side==='good'&&x.reserve&&!x.exited).sort((a,c)=>(c.hero?1:0)-(a.hero?1:0));
     for(const m of ride){const pts=[];for(let k=0;k<=8;k++)for(const sg of (k?[1,-1]:[1]))pts.push(b.h/2+sg*k*1.5);const free=pts.filter(p=>!used.some(u=>Math.abs(u-p)<m.r*2+0.05));const pt=S.decide('rideEntry',{model:m,S},free.length?free:pts);used.push(pt);enterM(S,m,'W',pt);S.emit({e:'rideOfDolAmroth',id:m.id},'14-p47')}}};
 
+// 18. Defend the Gate [14-p49-50]
+// ASUNCIONES: «las puertas» = segmento del borde oeste a ≤3" del centro (GATE); un Malvado «sale» solo por ahí; el comandante Haradrim del Mûmak (necesario para llevarlo) no figura en el texto; Imrahil... n/a.
+PART.defendGate={good:['Forlong the Fat','Duinhir','Ingold, Warden of the Rammas Echor',"Deorwine, Chief of the King's Knights",'12 Axemen of Lossarnach','12 Blackroot Vale Archers','12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear & shield, 4 with bow'],evil:['Goroth, Captain of the Morannon','Morannon Orc Captain with shield','War Mumak of Harad with 12 Haradrim Warriors: 6 with bow, 6 with spear','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear']};
+SC.defendGate={name:'Defender la puerta',board:{w:48,h:48},turns:12,
+  evaluate(S,when){if(when!=='final')return null;const n=S.models.filter(m=>m.side==='evil'&&m.exited&&m.exitEdge==='W').length;
+    return n<10?{winner:'good',why:'Menos de diez Malvados cruzan las puertas'}:n>10?{winner:'evil',why:'Más de diez Malvados cruzan las puertas'}:{winner:'draw',why:'Exactamente diez Malvados cruzan las puertas'}}};
+const gateDist=(S,p)=>{const b=board(S);return G.dist(p,{x:0,y:Math.max(b.h/2-GATE,Math.min(b.h/2+GATE,p.y))})};   // distancia a las puertas (segmento)
+HOOK.defendGate={
+  woundReroll(S,m,t){return m.side==='good'&&S.phase==='fight'&&gateDist(S,m.pos)<=12+1e-9},                                                          // La última defensa: repite heridas fallidas en la Fase de Lucha a ≤12" de las puertas
+  exitEdges(S,m){if(m.side!=='evil')return[];const b=board(S);return Math.abs(m.pos.y-b.h/2)<=GATE?['W']:[]},                                // solo por las puertas
+  onDeath(S,m,by){if(by&&by.alive&&/^Goroth/i.test(by.name)&&m.side==='good'&&m.hero){by.might=by.P0.M;S.emit({e:'restoreMight',id:by.id,why:'Muerte a los Capitanes'},'14-p50')}}};  // Muerte a los Capitanes: al abatir a un Héroe Bueno, Goroth recupera su Poder inicial
+
+// 19. The Docks of Harlond [14-p51-52]
+// ASUNCIONES: la partida acaba en cuanto Aragorn sale o cae (el texto: «dura hasta que Aragorn es retirado»); «los Héroes con nombre» = los 4 Héroes Buenos con nombre (Aragorn, Legolas, Gimli, Rey de los Muertos); la puerta = hueco de 6" centrado en el borde norte; Aragorn y Legolas/Gimli deben haber salido ya cuando Aragorn sale.
+PART.harlondDocks={good:['Aragorn - Strider with Anduril, Flame of the West','Legolas Greenleaf','Gimli, son of Gloin','The King of the Dead','20 Warriors of the Dead','6 Riders of the Dead'],evil:['Guritz, Master of the Reserves','3 Morannon Orc Captains with shield','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear']};
+const HNAMED=/^(Aragorn|Legolas|Gimli|The King of the Dead)/i;
+SC.harlondDocks={name:'Los muelles de Harlond',board:{w:48,h:48},turns:40,
+  evaluate(S,when){const ar=get(S,/^Aragorn/i);if(!ar||(ar.alive&&!ar.exited))return when==='final'?{winner:'evil',why:'Tope de turnos: Aragorn no ha salido'}:null;
+    const out=re=>{const m=get(S,re);return !!m&&m.exited&&m.exitEdge==='N'};
+    if(out(/^Aragorn/i)&&(out(/^Legolas/i)||out(/^Gimli/i))){const hs=S.models.filter(m=>m.side==='good'&&m.hero&&HNAMED.test(m.name));const dead=hs.filter(m=>!m.alive&&!m.exited).length;
+      return dead*2>=hs.length?{winner:'draw',why:'Cruzan, pero al menos la mitad de los Héroes con nombre han caído'}:{winner:'good',why:'Aragorn y Legolas/Gimli cruzan las puertas de Harlond'}}
+    return{winner:'evil',why:'Aragorn retirado sin cruzar con Legolas o Gimli'}}};
+HOOK.harlondDocks={
+  banner(S,f,sd){if(sd!=='good'||f.side!=='good')return false;const a=S.models.find(x=>x.alive&&!x.exited&&/^Aragorn/i.test(x.name));return !!a&&G.gap(f,a)<=6+1e-9},     // El heredero de Isildur: los Buenos a 6" de Aragorn cuentan como en rango de estandarte
+  exitEdges(S,m){if(m.side!=='good')return[];const b=board(S);return Math.abs(m.pos.x-b.w/2)<=GATE?['N']:[]}};                                                                // solo por el hueco de 6" del borde norte
+
+// 20. The Death of Gothmog [14-p53-54]
+// ASUNCIONES: tablero 24"x24" (el mapa lo da en 2'x2'); si ambos cayeran a la vez gana quien lo logró primero (el texto dice «no hay empate»); Eowyn puede arrastrarse (solo se le niega levantarse); Gothmog 1/1/1 también como valores iniciales.
+PART.deathGothmog={good:['Aragorn - Strider with Anduril, Flame of the West','Gimli, son of Gloin','Eowyn, Shield Maiden of Rohan, with armour'],evil:['Gothmog, Lieutenant of Sauron','12 Morannon Orcs: 3 with shield, 3 with spear, 3 with spear & shield, 3 with no additional wargear']};
+SC.deathGothmog={name:'La muerte de Gothmog',board:{w:24,h:24},turns:40,
+  evaluate(S,when){const g=get(S,/^Gothmog/i),e=get(S,/^Eowyn/i);const gd=!!g&&slain(g),ed=!!e&&slain(e);
+    if(gd&&ed)return S.firstOver==='evil'?{winner:'evil',why:'Eowyn abatida primero'}:{winner:'good',why:'Gothmog abatido primero'};
+    if(gd)return{winner:'good',why:'Gothmog abatido'};if(ed)return{winner:'evil',why:'Eowyn abatida'};
+    return when==='final'?{winner:'evil',why:'Tope de turnos (asunción): Gothmog no cayó'}:null}};
+HOOK.deathGothmog={
+  setup(S){const e=get(S,/^Eowyn/i),g=get(S,/^Gothmog/i);if(e)e.prone=true;                                                                              // Eowyn empieza Tumbada y no puede levantarse
+    if(g){for(const [k,pk] of [['might','M'],['will','Wi'],['fate','Fa']]){g[k]=1;if(g.P)g.P[pk]=1;if(g.P0)g.P0[pk]=1}for(const q of [g.P,g.P0])if(q)q.Mv=3}},   // Gothmog: 1 de Poder/Voluntad/Destino y Movimiento 3"
+  cannotStand(S,m){return/^Eowyn/i.test(m.name)},
+  chargeTargetOk(S,m,t){return !(m.side==='evil'&&t&&/^Eowyn/i.test(t.name)&&!/^Gothmog/i.test(m.name))},                                                 // Déjamela a mí: solo Gothmog puede cargar contra Eowyn
+  onDeath(S,m,by){if(!S.firstOver){if(/^Gothmog/i.test(m.name))S.firstOver='good';else if(/^Eowyn/i.test(m.name))S.firstOver='evil'}}};
+
 return PART};
 const m0=S=>0.6;
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
@@ -316,6 +357,10 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
   DEPLOY.deathOfKing=(S,W,H)=>[{side:'evil',match:any,zone:E.W(W,H,12)},{side:'good',match:any,zone:E.E(W,H,6)}];
   DEPLOY.rideFiefdoms=(S,W,H)=>{const gs=S.models.filter(m=>m.side==='good');return[{side:'good',match:any,zone:{test:p=>p.x<=W/2&&G.dist(p,{x:W/2,y:H/2})<=12}},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>=W/2&&G.dist(p,{x:W/2,y:H/2})<=12&&gs.every(o=>!o.deployed||G.dist(o.pos,p)>=6+o.r+m.r)})}]};
   DEPLOY.griefEomer=(S,W,H)=>{const eo=()=>S.models.find(m=>/^Eomer/i.test(m.name));return[{side:'good',match:m=>/^Eomer/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'good',match:m=>/^Warriors? of Rohan/i.test(m.name),zone:(S2,m)=>within(eo().pos,3+eo().r)},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x>6&&p.x<W-6&&p.y>6&&p.y<H-6&&G.dist(p,eo().pos)>=6+eo().r+m.r})}]};
+  DEPLOY.defendGate=(S,W,H)=>[{side:'good',match:any,zone:within({x:0,y:H/2},12)},{side:'evil',match:any,zone:{test:p=>p.x>=W/2}}];
+  DEPLOY.harlondDocks=(S,W,H)=>[{side:'evil',match:any,zone:{test:p=>p.y>=H/2}},{side:'good',match:any,zone:E.S(W,H,12)}];
+  DEPLOY.deathGothmog=(S,W,H)=>{let x=W/4;for(const m of [S.models.find(q=>/^Aragorn/i.test(q.name)),S.models.find(q=>/^Gimli/i.test(q.name))]){if(!m)continue;m.pos={x:x+m.r,y:m.r};m.deployed=true;x+=2*m.r+0.02}   // Aragorn y Gimli tocando el borde sur (posición del mapa, a la izquierda; asunción)
+    return[{side:'evil',match:m=>/^Gothmog/i.test(m.name),zone:within({x:W/2,y:H/2},0.6)},{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y<=6&&p.y-m.r>=1-1e-9&&p.x-m.r>=1-1e-9&&p.x+m.r<=W-1+1e-9})},{side:'good',match:m=>/^Eowyn/i.test(m.name),zone:within({x:W/2,y:H-6},0.6)}]};
   DEPLOY.warBeastsSouth=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
   DEPLOY.horseAndSerpent=(S,W,H)=>[{side:'good',match:m=>/^Theoden/i.test(m.name),zone:within({x:6,y:H/2},0.6)},{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:m=>/^Suladan/i.test(m.name),zone:within({x:W-6,y:H/2},0.6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
 };

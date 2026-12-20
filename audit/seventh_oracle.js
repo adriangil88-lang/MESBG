@@ -434,6 +434,97 @@ function batch14e(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};co
 }
 batch14e();
 
+// ---- Libro 14, lote 9: Defender la puerta [p49-50] ----
+function batch14f(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const kill=m=>{m.alive=false;m.wounds=0};const G2=require('../engine/geom');
+  let S=mk('defendGate'),H=X.HOOK.defendGate;const ev=S.models.filter(m=>m.side==='evil'),gd=S.models.filter(m=>m.side==='good');
+  chk(gd.length===52&&ev.filter(m=>/Morannon Orc$/.test(m.name)).length===36&&ev.filter(m=>m.name==='Haradrim Warrior').length===12&&ev.some(m=>/^Goroth/.test(m.name))&&ev.some(m=>/^Morannon Orc Captain/.test(m.name))&&ev.some(m=>m.isBeast),'PART-DG-1','participantes [14-p49]: 52 Buenos; Goroth, Capitán, Mûmak con 12 Haradrim y 36 Orcos');
+  chk(gd.filter(m=>/Blackroot Vale Archers/.test(m.name)).length===12&&gd.filter(m=>/Axemen of Lossarnach/.test(m.name)).length===12&&gd.filter(m=>/Warrior of Minas Tirith/.test(m.name)).length===12&&gd.filter(m=>/Warriors of Rohan/.test(m.name)).length===12,'PART-DG-2','12 Hachas, 12 Arqueros, 12 de Minas Tirith, 12 de Rohan');
+  const hr=ev.filter(m=>m.name==='Haradrim Warrior');chk(hr.filter(m=>/bow/i.test(m.missile||'')).length===6,'PART-DG-3','6 Haradrim con arco y 6 con lanza');
+  // Última defensa
+  const g=gd.find(m=>!m.hero);S.phase='fight';g.pos={x:5,y:24};chk(H.woundReroll(S,g,ev[0]),'RULE-DG-1a','repite heridas a ≤12" de las puertas');g.pos={x:20,y:24};chk(!H.woundReroll(S,g,ev[0]),'RULE-DG-1b','no más lejos de 12"');
+  g.pos={x:11.9,y:24+3};chk(H.woundReroll(S,g,ev[0]),'RULE-DG-1c','12" medidos al borde de las puertas, no al centro');g.pos={x:5,y:24+3+13};chk(!H.woundReroll(S,g,ev[0]),'RULE-DG-1d','fuera del alcance de las puertas');
+  g.pos={x:5,y:24};S.phase='shoot';chk(!H.woundReroll(S,g,ev[0]),'RULE-DG-1e','solo en la Fase de Lucha');S.phase='fight';chk(!H.woundReroll(S,ev[2],gd[0]),'RULE-DG-1f','solo los Buenos');
+  // salida solo por las puertas
+  const o=ev.find(m=>/Morannon Orc$/.test(m.name));o.pos={x:1,y:24+2.9};chk(JSON.stringify(H.exitEdges(S,o))==='["W"]','RULE-DG-2a','el Orco sale por la puerta');o.pos={x:1,y:24+3.5};chk(H.exitEdges(S,o).length===0,'RULE-DG-2b','no fuera de las puertas');chk(H.exitEdges(S,gd[0]).length===0,'RULE-DG-2c','el Bien no sale');
+  // Muerte a los Capitanes
+  const go=ev.find(m=>/^Goroth/.test(m.name));go.might=0;H.onDeath(S,gd.find(m=>!m.hero),go);chk(go.might===0,'RULE-DG-3a','un Guerrero Bueno no restaura el Poder');H.onDeath(S,gd.find(m=>/^Forlong/.test(m.name)),ev.find(m=>/^Morannon Orc Captain/.test(m.name)));chk(go.might===0,'RULE-DG-3b','otro Malvado abatiendo no lo restaura');H.onDeath(S,gd.find(m=>/^Forlong/.test(m.name)),go);chk(go.might===go.P0.M&&go.P0.M>0,'RULE-DG-3c','al abatir a un Héroe Bueno, Goroth recupera su Poder inicial [14-p50]');
+  // fin
+  const ex=n=>{S=mk('defendGate');S.models.filter(m=>m.side==='evil').slice(0,n).forEach(m=>{m.exited=true;m.exitEdge='W'});return X.SC.defendGate.evaluate(S,'final').winner};
+  chk(ex(9)==='good'&&ex(10)==='draw'&&ex(11)==='evil'&&ex(0)==='good','OBJ-DG-1','<10 Bien, >10 Mal, 10 empate [14-p50]');
+  S=mk('defendGate');S.models.filter(m=>m.side==='evil').slice(0,20).forEach(m=>{m.exited=true;m.exitEdge='E'});chk(X.SC.defendGate.evaluate(S,'final').winner==='good','OBJ-DG-2','solo cuentan las salidas por las puertas (oeste)');
+  S=mk('defendGate');S.models.filter(m=>m.side==='evil').slice(0,20).forEach(m=>{m.exited=true;m.exitEdge='W'});chk(X.SC.defendGate.evaluate(S,'turnEnd')===null,'OBJ-DG-3','no termina antes del turno 12 [14-p50]');chk(X.SC.defendGate.turns===12,'OBJ-DG-4','12 turnos');
+  // despliegue
+  {const id='defendGate',SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:1,decider:(k,c,o)=>o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;X.setup(id,SS);const miss=require('../engine/deploy').deploy(id,SS);
+    chk(miss.length===0&&SS.models.filter(m=>m.side==='good').every(m=>G2.dist(m.pos,{x:0,y:24})<=12+1e-9),'RULE-DG-4a','Buenos a ≤12" del centro del borde oeste [14-p49]');
+    {const rl=require('../engine/deploy').DEPLOY.defendGate(SS,48,48),zg=rl.find(r=>r.side==='good').zone,ze=rl.find(r=>r.side==='evil').zone;chk(zg.test({x:0,y:35.9})&&!zg.test({x:0,y:36.2})&&zg.test({x:11.9,y:24})&&!zg.test({x:12.2,y:24})&&ze.test({x:24,y:3})&&!ze.test({x:23.9,y:3}),'RULE-DG-4c','zonas exactas: Buenos 12" del centro oeste; Malvados mitad este');}
+    chk(SS.models.filter(m=>m.side==='evil').every(m=>m.pos.x>=24),'RULE-DG-4b','Malvados en la mitad este [14-p49]');}
+}
+batch14f();
+
+// ---- Libro 14, lote 9b: Los muelles de Harlond [p51-52] ----
+function batch14g(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const G2=require('../engine/geom');
+  let S=mk('harlondDocks'),H=X.HOOK.harlondDocks;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  const nmm=(re,l)=>(l||S.models).find(m=>re.test(m.name));
+  chk(gd.length===30&&ev.length===40&&gd.filter(m=>/Warrior of the Dead|Warriors of the Dead/.test(m.name)).length===20&&gd.filter(m=>/Riders of the Dead/.test(m.name)&&m.cav).length===6&&!!nmm(/^The King of the Dead/,gd)&&ev.filter(m=>/Morannon Orc Captains/.test(m.name)).length===3&&!!nmm(/^Guritz/,ev)&&ev.filter(m=>/^Morannon Orc$/.test(m.name)).length===36,'PART-HD-1','participantes [14-p52]: 30 Buenos y 40 Malvados');
+  const ar=nmm(/^Aragorn/,gd),fr=gd.find(m=>/Warriors? of the Dead/.test(m.name));
+  fr.pos={x:ar.pos.x+3,y:ar.pos.y};chk(H.banner(S,fr,'good'),'RULE-HD-1a','a 6" de Aragorn cuenta como en rango de estandarte [14-p52]');fr.pos={x:ar.pos.x+8,y:ar.pos.y};chk(!H.banner(S,fr,'good'),'RULE-HD-1b','a más de 6" no');
+  fr.pos={x:ar.pos.x+3,y:ar.pos.y};chk(!H.banner(S,fr,'evil')&&!H.banner(S,ev[0],'evil'),'RULE-HD-1c','solo los Buenos')
+  ar.alive=false;chk(!H.banner(S,fr,'good'),'RULE-HD-1d','Aragorn caído: sin efecto');ar.alive=true;
+  // salida
+  const x=nmm(/^Gimli/,gd);x.pos={x:24+2.9,y:46};chk(JSON.stringify(H.exitEdges(S,x))==='["N"]','RULE-HD-2a','sale por el hueco de 6" del borde norte');x.pos={x:24+3.4,y:46};chk(H.exitEdges(S,x).length===0,'RULE-HD-2b','no fuera del hueco');chk(H.exitEdges(S,ev[1]).length===0,'RULE-HD-2c','el Mal no sale');
+  // objetivos
+  const ev1=(setup)=>{const T=mk('harlondDocks');setup(T);const r=X.SC.harlondDocks.evaluate(T,'immediate');return r&&r.winner};const nm2=(T,re)=>T.models.find(m=>re.test(m.name));const out=(m)=>{m.alive=false;m.exited=true;m.exitEdge='N'};const dead=m=>{m.alive=false;m.exited=false;m.wounds=0};
+  chk(ev1(T=>{})===null||ev1(T=>{})===undefined,'OBJ-HD-0','sigue mientras Aragorn esté en el tablero');
+  chk(ev1(T=>{out(nm2(T,/^Aragorn/));out(nm2(T,/^Legolas/))})==='good','OBJ-HD-1','Aragorn y Legolas salen: Bien [14-p52]');
+  chk(ev1(T=>{out(nm2(T,/^Aragorn/));out(nm2(T,/^Gimli/))})==='good','OBJ-HD-2','Aragorn y Gimli salen: Bien');
+  chk(ev1(T=>{out(nm2(T,/^Aragorn/))})==='evil','OBJ-HD-3','Aragorn sale solo: Mal');
+  chk(ev1(T=>{dead(nm2(T,/^Aragorn/));out(nm2(T,/^Legolas/));out(nm2(T,/^Gimli/))})==='evil','OBJ-HD-4','Aragorn abatido: Mal');
+  chk(ev1(T=>{const a=nm2(T,/^Aragorn/);a.alive=false;a.exited=true;a.exitEdge='S';out(nm2(T,/^Legolas/))})==='evil','OBJ-HD-5','salir por otro borde no vale');
+  chk(ev1(T=>{out(nm2(T,/^Aragorn/));out(nm2(T,/^Legolas/));dead(nm2(T,/^Gimli/))})==='good','OBJ-HD-6','1 de 4 Héroes con nombre caído: Bien');
+  chk(ev1(T=>{out(nm2(T,/^Aragorn/));out(nm2(T,/^Legolas/));dead(nm2(T,/^Gimli/));dead(nm2(T,/^The King of the Dead/))})==='draw','OBJ-HD-7','la mitad de los Héroes con nombre caída: empate [14-p52]');
+  chk(ev1(T=>{out(nm2(T,/^Aragorn/));out(nm2(T,/^Legolas/));dead(nm2(T,/^The King of the Dead/))})==='good','OBJ-HD-8','solo cuenta a los caídos: 1 de 4');
+  // despliegue
+  {const id='harlondDocks',SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:1,decider:(k,c,o)=>o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;X.setup(id,SS);const miss=require('../engine/deploy').deploy(id,SS);
+    chk(miss.length===0&&SS.models.filter(m=>m.side==='evil').every(m=>m.pos.y>=24)&&SS.models.filter(m=>m.side==='good').every(m=>m.pos.y<=12+1e-9),'RULE-HD-3a','Malvados al norte, Buenos a ≤12" del borde sur [14-p52]');
+    const rl=require('../engine/deploy').DEPLOY.harlondDocks(SS,48,48),zg=rl.find(r=>r.side==='good').zone,ze=rl.find(r=>r.side==='evil').zone;chk(zg.test({x:3,y:12})&&!zg.test({x:3,y:12.3})&&ze.test({x:3,y:24})&&!ze.test({x:3,y:23.9}),'RULE-HD-3b','zonas exactas');}
+}
+batch14g();
+
+// ---- Libro 14, lote 10: La muerte de Gothmog [p53-54] ----
+function batch14h(){const mk=id=>{const w=world(id);w.scenarioId=id;return w};const G2=require('../engine/geom');const TR=require('../engine/terrain');
+  let S=mk('deathGothmog');const H=S.scenarioHooks;const eo=S.models.find(m=>/^Eowyn/.test(m.name)),go=S.models.find(m=>/^Gothmog/.test(m.name)),ar=S.models.find(m=>/^Aragorn/.test(m.name)),gi=S.models.find(m=>/^Gimli/.test(m.name)),orc=S.models.find(m=>/Morannon Orc$/.test(m.name));
+  chk(S.models.length===16&&S.models.filter(m=>m.side==='evil').length===13&&eo.P.D===4,'PART-GO-1','participantes [14-p54]: 3 Buenos (Eowyn con armadura, D4) y Gothmog + 12 Orcos');
+  chk(eo.prone===true,'RULE-GO-1a','Eowyn empieza Tumbada [14-p54]');
+  S.models.forEach(m=>{if(m!==eo)m.pos={x:100+m.id,y:100}});eo.pos={x:12,y:12};eo.moved=0;eo.moveAllow=eo.P.Mv;
+  const mo=E.moveOptions(S,eo);chk(!mo.some(a=>a.kind==='standUp'),'RULE-GO-1b','no ofrece levantarse');chk(mo.some(a=>a.kind==='crawl'),'RULE-GO-1c','sí puede arrastrarse');
+  chk(TR.standUp(S,eo)===false&&eo.prone===true,'RULE-GO-1d','TR.standUp tampoco la levanta');
+  chk(H.cannotStand(S,eo)&&!H.cannotStand(S,ar),'RULE-GO-1e','solo Eowyn no puede levantarse');
+  // otro tumbado sí se levanta (control)
+  ar.prone=true;ar.pos={x:5,y:5};ar.moved=0;ar.moveAllow=ar.P.Mv;chk(E.moveOptions(S,ar).some(a=>a.kind==='standUp'),'RULE-GO-1f','un Tumbado cualquiera sí puede levantarse (control)');ar.prone=false;
+  { const T=mk('deathGothmog');T.models.forEach((m,i)=>{m.pos={x:100+i*3,y:100}});const e2=T.models.find(m=>/^Eowyn/.test(m.name)),o2=T.models.find(m=>/Morannon Orc$/.test(m.name));e2.pos={x:12,y:12};o2.pos={x:12+e2.r+o2.r,y:12};const sq=[6,1,6,1,6,1,6,1];let k=0;T.rng.d6=()=>sq[(k++)%sq.length];E.resolveFight(T,[e2,o2]);chk(e2.prone===true,'RULE-GO-1g','aunque gane el Duelo, Eowyn no se levanta [14-p54]');}
+  // Gothmog
+  chk(go.might===1&&go.will===1&&go.fate===1&&go.P.M===1&&go.P.Wi===1&&go.P.Fa===1,'RULE-GO-2a','Gothmog con 1 de Poder, Voluntad y Destino [14-p54]');chk(go.P.Mv===3&&go.P0.Mv===3,'RULE-GO-2b','Movimiento 3"');
+  // solo Gothmog carga contra Eowyn
+  chk(H.chargeTargetOk(S,go,eo)&&!H.chargeTargetOk(S,orc,eo)&&H.chargeTargetOk(S,orc,gi)&&H.chargeTargetOk(S,ar,eo),'RULE-GO-3','solo Gothmog puede cargar a Eowyn; los Orcos sí a otros [14-p54]');
+  // fin inmediato
+  const ev=(f)=>{const T=mk('deathGothmog');f(T);const r=X.SC.deathGothmog.evaluate(T,'immediate');return r&&r.winner};const nm2=(T,re)=>T.models.find(m=>re.test(m.name));const kl=m=>{m.alive=false;m.wounds=0};
+  chk(ev(T=>{})===null||ev(T=>{})===undefined,'OBJ-GO-0','sin caídos: sigue');
+  chk(ev(T=>kl(nm2(T,/^Gothmog/)))==='good','OBJ-GO-1','Gothmog abatido: Bien [14-p54]');chk(ev(T=>kl(nm2(T,/^Eowyn/)))==='evil','OBJ-GO-2','Eowyn abatida: Mal');
+  chk((()=>{const T=mk('deathGothmog');kl(nm2(T,/^Aragorn/));kl(nm2(T,/^Gimli/));return X.SC.deathGothmog.evaluate(T,'immediate')})()===null,'OBJ-GO-3','Aragorn y Gimli caídos no terminan la partida');
+  chk(ev(T=>{T.firstOver='evil';kl(nm2(T,/^Gothmog/));kl(nm2(T,/^Eowyn/))})==='evil'&&ev(T=>{T.firstOver='good';kl(nm2(T,/^Gothmog/));kl(nm2(T,/^Eowyn/))})==='good','OBJ-GO-4','sin empate posible: gana quien lo logró primero (asunción)');
+  { const T=mk('deathGothmog');const h=T.scenarioHooks;h.onDeath(T,nm2(T,/^Gothmog/),null);h.onDeath(T,nm2(T,/^Eowyn/),null);chk(T.firstOver==='good','RULE-GO-4','se registra quién cae primero');}
+  // despliegue
+  {const id='deathGothmog',SS=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:1,decider:(k,c,o)=>o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=require('../engine/deploy').deploy(id,SS);X.setup(id,SS);
+    const g=SS.models.find(m=>/^Gothmog/.test(m.name)),e=SS.models.find(m=>/^Eowyn/.test(m.name)),a=SS.models.find(m=>/^Aragorn/.test(m.name)),gm=SS.models.find(m=>/^Gimli/.test(m.name));
+    chk(miss.length===0&&Math.hypot(g.pos.x-12,g.pos.y-12)<=0.6+1e-9,'RULE-GO-5a','Gothmog en el centro [14-p54]');
+    chk(Math.abs(e.pos.x-12)<=0.6&&Math.abs((24-e.pos.y)-6)<=0.6+1e-9,'RULE-GO-5b','Eowyn a 6" del borde norte');
+    chk(SS.models.filter(m=>/Morannon Orc$/.test(m.name)).every(m=>m.pos.y<=6&&m.pos.y-m.r>=1-1e-9&&m.pos.x-m.r>=1-1e-9&&m.pos.x+m.r<=23+1e-9),'RULE-GO-5c','Orcos a ≤6" del borde sur y ≥1" de los bordes');
+    chk(Math.abs(a.pos.y-a.r)<1e-9&&Math.abs(gm.pos.y-gm.r)<1e-9,'RULE-GO-5d','Aragorn y Gimli tocando el borde sur');
+    const rl=require('../engine/deploy').DEPLOY.deathGothmog(SS,24,24);const ze=rl.find(r=>r.side==='evil'&&!/Gothmog/.test(String(r.match)));const oz=ze.zone(SS,SS.models.find(m=>/Morannon Orc$/.test(m.name)));const r0=SS.models.find(m=>/Morannon Orc$/.test(m.name)).r;
+    chk(oz.test({x:12,y:6})&&!oz.test({x:12,y:6.2})&&!oz.test({x:r0+0.9,y:3})&&oz.test({x:r0+1.01,y:3})&&!oz.test({x:23-r0+0.1,y:3})&&oz.test({x:23-r0-0.01,y:3})&&!oz.test({x:12,y:r0+0.9})&&oz.test({x:12,y:r0+1.01}),'RULE-GO-5e','zona de los Orcos: exacta');}
+}
+batch14h();
+
 // ---- Minijuego de cartas Gandalf vs Rey Brujo [14-p31] ----
 function mini31(){const M=require('../engine/minigame31');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;S.clubs=[];S.pos={G:1,W:13,P:null};S.power={G:20,W:20};return S};
   const eff=(who,v,dice,pre)=>{const S=mkS(dice);if(pre)pre(S);M.effect(S,who,v);return S};
@@ -496,6 +587,75 @@ function mini43(){const M=require('../engine/minigame43');const mkS=(dice)=>{con
   const w={good:0,evil:0};for(let s=1;s<=300;s++){const r=M.play(s);chk(!!r.winner&&r.wounds.E<=3&&r.wounds.W<=3&&(r.winner==='evil'?r.wounds.E===3:r.wounds.W===3),'MINI43-SIM','partida aleatoria '+s+' termina con 3 Heridas del perdedor');w[r.winner]++}
 }
 mini43();
+
+// ---- Minijuego «¡Eso solo cuenta como uno!» [14-p54-56] ----
+function mini55(){const M=require('../engine/minigame55');const mkS=(dice)=>{const S=M.create(require('../engine/rng').makeRng(1));const q=(dice||[]).slice();S.d6=()=>q.length?q.shift():1;return S};const L=S=>S.models[0],id=(S,i)=>S.models.find(m=>m.id===i);
+  let S=mkS();const ev=S.models.filter(m=>m.side==='evil');
+  chk(M.PROF.legolas.ap===6&&M.PROF.legolas.shoot===3&&M.PROF.legolas.C===2&&M.PROF.legolas.W===3&&M.PROF.legolas.bow===3&&M.PROF.legolas.melee===4,'MINI55-P1','Legolas: 6 AP, S3+, C2, 3 H, arco 3+, dagas 4+ [14-p55]');
+  chk(M.PROF.bow.ap===1&&M.PROF.bow.shoot===4&&M.PROF.bow.C===1&&M.PROF.bow.W===1&&M.PROF.bow.bow===5&&M.PROF.bow.melee===6,'MINI55-P2','Haradrim con arco: 1 AP, S4+, C1, 1 H, arco 5+, daga 6+');
+  chk(M.PROF.spear.ap===1&&M.PROF.spear.shoot===null&&M.PROF.spear.C===1&&M.PROF.spear.W===1&&M.PROF.spear.melee===5,'MINI55-P3','Haradrim con lanza: 1 AP, sin disparo, C1, 1 H, lanza 5+');
+  chk(M.PROF.chief.ap===3&&M.PROF.chief.shoot===null&&M.PROF.chief.C===2&&M.PROF.chief.W===2&&M.PROF.chief.melee===5,'MINI55-P4','Jefe: 3 AP, C2, 2 H, lanza 5+');
+  chk(ev.length===13&&ev.filter(m=>m.type==='bow').length===6&&ev.filter(m=>m.type==='spear').length===6&&ev.filter(m=>m.type==='chief').length===1,'MINI55-SET1','6 con arco, 6 con lanza y 1 Jefe [14-p54]');
+  chk(Math.hypot(L(S).x-M.A.x,L(S).y-M.A.y)<1e-9&&id(S,'C').lvl===3&&Math.hypot(id(S,'C').x-M.B.x,id(S,'C').y-M.B.y)<1e-9,'MINI55-SET2','Legolas en A; el Jefe en B, lo más alto del Howdah [14-p55-56]');
+  chk(S.models.every(m=>M.inLevel(m,m.lvl))&&S.models.every(a=>S.models.every(b=>a===b||M.dist(a,b)>=1-1e-9)),'MINI55-SET3','todos en su nivel y sin solaparse');
+  // AP y turnos
+  { const T=mkS();const seen=[];T.decide=(k,o,m,st)=>{if(k==='activate'){if(!seen.length)for(const x of T.models)seen.push([x.id,x.ap]);return o[0]}if(k==='action')return null;return true};T.turn=0;M.playTurn(T);
+    chk(seen.length===14&&seen.every(([i,ap])=>ap===(i==='L'?6:i==='C'?3:1)),'MINI55-AP','al inicio de cada turno cada modelo recibe sus AP [14-p54]');}
+  { const T=mkS();const order=[];T.decide=(k,o,m)=>{if(k==='activate'){order.push(o[0].side);return o[0]}if(k==='action')return null;return true};M.playTurn(T);chk(order[0]==='good'&&order[1]==='evil'&&order[2]==='good','MINI55-ORD','empieza el Bien y se alterna [14-p54]');
+    chk(order.length>=13+1,'MINI55-MIN1','cada activación gasta al menos 1 AP (aunque no quiera): se agotan los AP');}
+  // movimiento y niveles
+  S=mkS();L(S).ap=6;let acts=M.actions(S,L(S));chk(acts.filter(a=>a.k==='move').every(a=>Math.abs(M.dist(a.to,L(S))-1)<1e-9),'MINI55-MV1','mover cuesta 1 AP y mueve 1" [14-p55]');
+  const up=acts.find(a=>a.k==='level'&&a.lvl===2);chk(!!up&&!acts.some(a=>a.k==='level'&&a.lvl===3)&&!acts.some(a=>a.k==='level'&&a.lvl===0),'MINI55-MV2','un nivel por AP, solo adyacente');
+  M.apply(S,L(S),up);chk(L(S).ap===5&&L(S).lvl===2&&M.inLevel(L(S),2),'MINI55-MV3','subir cuesta 1 AP y coloca en el nivel nuevo');
+  { const T=mkS();T.models.filter(m=>m.side==='evil').forEach(m=>{m.alive=false});const l=L(T);l.ap=6;l.lvl=1;const free2=M.actions(T,l).find(a=>a.k==='level'&&a.lvl===2);let best=1e9;for(let x=-3;x<=3;x+=0.25)for(let y=-0.5;y<=8.5;y+=0.25){if(M.inLevel({x,y},2))best=Math.min(best,Math.hypot(x-l.x,y-l.y))}chk(Math.abs(M.dist(free2.to,l)-best)<=0.3,'MINI55-MV4','el espacio libre más cercano al de partida [14-p55]');}
+  // disparo
+  const setup2=(dice)=>{const T=mkS(dice);const l=L(T);l.ap=6;return T};
+  let T=setup2([3,3]);let w=id(T,'b0');w.lvl=1;M.apply(T,L(T),{k:'shoot',t:w});chk(!w.alive&&L(T).ap===5,'MINI55-SH1','impacto 3+ y herida 3+: abate al Haradrim (1 H); cuesta 1 AP [14-p55]');
+  T=setup2([2,6]);w=id(T,'b0');w.lvl=1;M.apply(T,L(T),{k:'shoot',t:w});chk(w.alive,'MINI55-SH2','con un 2 falla el impacto (3+)');
+  T=setup2([3,2]);w=id(T,'b0');w.lvl=1;M.apply(T,L(T),{k:'shoot',t:w});chk(w.alive,'MINI55-SH3','con un 2 falla la herida (arco 3+)');
+  T=setup2([3,3,3]);let c=id(T,'C');M.apply(T,L(T),{k:'shoot',t:c});chk(c.W===1,'MINI55-SH4','nivel superior: con un 3 la herida se sufre');
+  T=setup2([3,3,3]);c=id(T,'C');M.apply(T,L(T),{k:'shoot',t:c});chk(c.W===1,'MINI55-SH5','nivel superior: la herida se ignora solo con 4+ (con 3 se sufre) [14-p55]');
+  T=setup2([3,3,4]);c=id(T,'C');M.apply(T,L(T),{k:'shoot',t:c});chk(c.W===2,'MINI55-SH6','nivel superior: con 4 la herida se ignora');
+  T=setup2([3,3,6]);c=id(T,'C');c.lvl=1;c.x=3;c.y=3;M.apply(T,L(T),{k:'shoot',t:c});chk(c.W===1,'MINI55-SH7','mismo nivel: sin tirada de ignorar');
+  T=setup2([3,3,6]);L(T).lvl=2;w=id(T,'s0');w.lvl=1;M.apply(T,L(T),{k:'shoot',t:w});chk(!w.alive,'MINI55-SH8','a un nivel inferior no hay tirada de ignorar [14-p55]');
+  // arco envenenado (repite 1) y lanza envenenada
+  const hb=(dice)=>{const T=mkS(dice);const b=id(T,'b0');b.ap=1;b.lvl=1;L(T).lvl=1;L(T).ap=0;return[T,b]};
+  let [T2,b]=hb([4,1,5]);M.apply(T2,b,{k:'shoot',t:L(T2)});chk(L(T2).W===2,'MINI55-PB1','arco envenenado: repite un 1 al herir [14-p56]');
+  [T2,b]=hb([4,2,6]);M.apply(T2,b,{k:'shoot',t:L(T2)});chk(L(T2).W===3,'MINI55-PB2','solo repite los 1 (un 2 no)');
+  [T2,b]=hb([3,6]);M.apply(T2,b,{k:'shoot',t:L(T2)});chk(L(T2).W===3,'MINI55-PB3','Haradrim con arco: impacta con 4+ (un 3 falla)');
+  [T2,b]=hb([4,5]);M.apply(T2,b,{k:'shoot',t:L(T2)});chk(L(T2).W===2,'MINI55-PB4','arco 5+ hiere');
+  [T2,b]=hb([4,4]);M.apply(T2,b,{k:'shoot',t:L(T2)});chk(L(T2).W===3,'MINI55-PB5','arco 5+: un 4 no hiere');
+  const hs=(type,dice,lvl)=>{const T=mkS(dice);const m=T.models.find(x=>x.type===type);m.ap=3;m.lvl=1;L(T).lvl=1;L(T).ap=0;L(T).x=m.x+1;L(T).y=m.y;return[T,m]};
+  let [T3,sp]=hs('spear',[1,5]);M.apply(T3,sp,{k:'fight',t:L(T3)});chk(L(T3).W===2,'MINI55-SP1','lanza envenenada: repite un 1 al luchar [14-p56]');
+  [T3,sp]=hs('spear',[2,6]);M.apply(T3,sp,{k:'fight',t:L(T3)});chk(L(T3).W===3,'MINI55-SP2','un 2 no se repite; lanza 5+');
+  [T3,sp]=hs('spear',[4]);M.apply(T3,sp,{k:'fight',t:L(T3)});chk(L(T3).W===3,'MINI55-SP3','lanza 5+: un 4 no hiere');
+  let [T4,ch]=hs('chief',[4,5,6]);M.apply(T4,ch,{k:'fight',t:L(T4)});chk(L(T4).W===1,'MINI55-CH1','Jefe: C2; repite TODAS las tiradas de herir fallidas: 4→5 hiere, 6 hiere = 2 heridas [14-p56]');
+  [T4,ch]=hs('chief',[3,3,3,3]);M.apply(T4,ch,{k:'fight',t:L(T4)});chk(L(T4).W===3,'MINI55-CH2','la repetición también falla: ninguna herida');
+  [T4,ch]=hs('chief',[5,5]);M.apply(T4,ch,{k:'fight',t:L(T4)});chk(L(T4).W===1,'MINI55-CH3','dos dados de combate sin repetición necesaria');
+  // Legolas lucha: C2, dagas 4+
+  T=setup2([4,4]);w=id(T,'s0');w.lvl=1;w.x=L(T).x+1;w.y=L(T).y;w.W=2;M.apply(T,L(T),{k:'fight',t:w});chk(w.W===0&&!w.alive,'MINI55-LF1','Legolas: 2 dados, dagas 4+, 2 heridas');
+  T=setup2([3,3]);w=id(T,'s0');w.lvl=1;w.x=L(T).x+1;w.y=L(T).y;M.apply(T,L(T),{k:'fight',t:w});chk(w.alive,'MINI55-LF2','dagas 4+: un 3 no hiere');
+  // acciones de lucha: mismo nivel y a 1"
+  T=setup2();w=id(T,'s0');w.ap=1;id(T,'b0').ap=1;w.lvl=1;w.x=L(T).x+2;w.y=L(T).y;chk(M.actions(T,L(T)).some(a=>a.k==='fight'&&a.t===w),'MINI55-FA1','lucha con hueco de peanas de 1" [14-p55]');w.x=L(T).x+2.3;chk(!M.actions(T,L(T)).some(a=>a.k==='fight'&&a.t===w),'MINI55-FA2','a más de 1" no');w.x=L(T).x+1.2;w.lvl=2;chk(!M.actions(T,L(T)).some(a=>a.k==='fight'&&a.t===w),'MINI55-FA3','en otro nivel no se lucha');
+  chk(!M.actions(T,id(T,'s0')).some(a=>a.k==='shoot')&&M.actions(T,L(T)).some(a=>a.k==='shoot')&&M.actions(T,id(T,'b0')).some(a=>a.k==='shoot'),'MINI55-FA4','lanceros no disparan; Legolas y arqueros sí');
+  // Agilidad élfica
+  { const [U,bb]=hb([4,5]);L(U).ap=2;U.decide=()=>true;U.d6=(()=>{const q=[4,5,2];return()=>q.length?q.shift():1})();M.apply(U,bb,{k:'shoot',t:L(U)});chk(L(U).W===3&&L(U).ap===1,'MINI55-AG1','Agilidad Élfica: gasta 1 AP; con 2+ se ignora la herida [14-p55]');}
+  { const [U,bb]=hb([4,5]);L(U).ap=2;U.decide=()=>true;U.d6=(()=>{const q=[4,5,1];return()=>q.length?q.shift():1})();M.apply(U,bb,{k:'shoot',t:L(U)});chk(L(U).W===2&&L(U).ap===1,'MINI55-AG2','con un 1 la herida se sufre (y el AP se gasta)');}
+  { const [U,bb]=hb([4,5]);L(U).ap=0;U.decide=()=>true;M.apply(U,bb,{k:'shoot',t:L(U)});chk(L(U).W===2,'MINI55-AG3','sin AP no puede usar Agilidad Élfica');}
+  { const [U,bb]=hb([4,5]);L(U).ap=2;U.decide=()=>false;M.apply(U,bb,{k:'shoot',t:L(U)});chk(L(U).W===2&&L(U).ap===2,'MINI55-AG4','Agilidad Élfica es opcional (el jugador decide)');}
+  // fin de partida
+  T=setup2();L(T).W=1;T.decide=()=>false;const [,bb2]=[0,id(T,'b0')];bb2.ap=1;bb2.lvl=1;L(T).lvl=1;T.d6=(()=>{const q=[4,5];return()=>q.length?q.shift():1})();M.apply(T,bb2,{k:'shoot',t:L(T)});chk(!L(T).alive&&T.winner==='evil','MINI55-END1','Legolas abatido: gana el Mal [14-p54]');
+  T=setup2();T.models.filter(m=>m.side==='evil').forEach(m=>{m.alive=false});L(T).x=M.X.x;L(T).y=M.X.y-0.5;L(T).lvl=1;M.apply(T,L(T),{k:'move',to:{x:M.X.x,y:M.X.y-0.5}});chk(T.winner==='good','MINI55-END2','todos los Haradrim abatidos y Legolas en el frente: gana el Bien');
+  T=setup2();T.models.filter(m=>m.side==='evil').forEach(m=>{m.alive=false});M.apply(T,L(T),{k:'move',to:{x:0,y:1}});chk(!T.winner,'MINI55-END3','sin llegar al frente no termina');
+  T=setup2();T.models.filter(m=>m.side==='evil').forEach(m=>{m.alive=false});L(T).lvl=1;M.apply(T,L(T),{k:'move',to:{x:M.X.x,y:M.X.y-1.5}});chk(!T.winner,'MINI55-END3b','a más de 1" de X no cuenta como llegar al frente');
+  T=setup2();T.models.filter(m=>m.side==='evil').forEach(m=>{m.alive=false});L(T).lvl=2;M.apply(T,L(T),{k:'move',to:{x:M.X.x,y:M.X.y-0.5}});chk(!T.winner,'MINI55-END3c','en otro nivel que el del frente (X) no cuenta');
+  T=setup2();T.models.filter(m=>m.side==='evil'&&m.id!=='s0').forEach(m=>{m.alive=false});L(T).x=M.X.x;L(T).y=M.X.y-0.5;L(T).lvl=1;M.apply(T,L(T),{k:'move',to:{x:M.X.x,y:M.X.y-0.5}});chk(!T.winner,'MINI55-END4','si queda un Haradrim vivo no gana');
+  T=mkS();T.decide=(k,o)=>k==='action'?null:o[0];T.turn=3;M.playTurn(T);chk(T.winner==='evil'&&T.turn===4,'MINI55-END5','al acabar el turno 4 sin cumplirlo: gana el Mal [14-p54]');
+  T=mkS();T.decide=(k,o)=>k==='action'?null:o[0];M.play(T);chk(T.turn===4&&T.winner==='evil','MINI55-END6','la partida dura 4 turnos');
+  // partidas aleatorias: sin errores ni estados inválidos
+  let bad=0;for(let i=1;i<=60;i++){const U=M.create(require('../engine/rng').makeRng(i));M.play(U);if(!U.winner||U.models.some(m=>m.alive&&(!M.inLevel(m,m.lvl)||m.W<=0))||U.models.some(a=>a.alive&&U.models.some(b=>b!==a&&b.alive&&M.dist(a,b)<1-1e-9)))bad++}chk(bad===0,'MINI55-RND','60 partidas por defecto: siempre acaban, niveles válidos y sin solapes');
+}
+mini55();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

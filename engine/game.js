@@ -591,7 +591,7 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenari
   if(m.cav&&!isEngaged(S,m))o.push({kind:'dismount'}); // [01-p61]
   o.push(...passOptions(S,m));   // [01-p112] Pasajeros: montar / desmontar
   if(!m.prone&&!isEngaged(S,m)&&!m.cav)for(const t of S.models)if(t.alive&&t.prone&&t!==m&&!t.riding&&!t.passenger&&!(t.sr&&t.sr['Tom is Master'])&&proneJumpSpot(S,m,t))o.push({kind:'jumpProne',target:t});   // [01-p34]
-  if(m.prone&&!isEngaged(S,m)){if(!m.laidDown)o.push({kind:'standUp'});if(!m.cav)for(const d of crawlDests(S,m))o.push({kind:'crawl',dest:d})}
+  if(m.prone&&!isEngaged(S,m)){if(!m.laidDown&&!(S.scenarioHooks&&S.scenarioHooks.cannotStand&&S.scenarioHooks.cannotStand(S,m)))o.push({kind:'standUp'});if(!m.cav)for(const d of crawlDests(S,m))o.push({kind:'crawl',dest:d})}
   else if(!m.prone&&!m.stoodUp&&!isEngaged(S,m)&&!m.cav)o.push({kind:'lieDown'}); // [01-p58] la Caballería no se tumba ni gatea
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
   const A=m.moveAllow-m.moved;
@@ -1603,7 +1603,7 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;
   for(const wm of winners){if(!wm.alive||wm.inert||wm.brutalDone||(wm.sr&&wm.sr['It will never really Heal'])||(wm.shielding&&!(wm.sr&&wm.sr['The Oakenshield']))||(replaced&&replaced.has(wm)))continue; // [01-p92] el que se cubre y gana no golpea
     if(wm.shielding){const live=losers.filter(l=>l.alive);if(!live.length)continue;   // The Oakenshield [doc10-p21]: si se cubre con él y gana, un solo Golpe a su Fuerza sin bonos de armas
       const tg=S.decide('strikeTarget',{model:wm,S},live),w0=wm.weapon;wm.weapon=Object.assign({},w0,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'oakenshield',id:wm.id,target:tg.id},'doc10-p21');strikeAttack(S,wm,tg,(trapped.has(tg)||tg.prone)?2:1,0);wm.weapon=w0;continue}
-    if(wm.prone){if(S.decide('standOnWin',{model:wm,S},[true,false])){wm.prone=false;S.emit({e:'standUp',id:wm.id},'01-p46')}continue} // el caído que gana solo se levanta
+    if(wm.prone){if(S.scenarioHooks&&S.scenarioHooks.cannotStand&&S.scenarioHooks.cannotStand(S,wm))continue;if(S.decide('standOnWin',{model:wm,S},[true,false])){wm.prone=false;S.emit({e:'standUp',id:wm.id},'01-p46')}continue} // el caído que gana solo se levanta
     if(wm.sstrike==='bash'||wm.sstrike==='stun'||wm.sstrike==='whirl'){const live=losers.filter(l=>l.alive);if(!live.length)continue;
       if(wm.sstrike==='whirl'){for(const l of live)if(l.alive)strikeAttack(S,wm,l,1,0);continue} // [01-p88] 1 Golpe contra cada enemigo
       const tgt=S.decide('strikeTarget',{model:wm,S},live);

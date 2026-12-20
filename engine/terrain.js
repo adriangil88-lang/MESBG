@@ -76,7 +76,7 @@ function fallDamage(S,m,drop,hit){const H=m.height||1;if(m.cav&&m.mount){ // [01
   if(drop<=H+1e-9){S.emit({e:'fallDmg',id:m.id,drop,H,done:0,died:false},'01-p32');return 0}const hits=1+Math.floor(drop-H+1e-9);
   let done=0;for(let i=0;i<hits&&m.alive;i++){hit(S,m,3);done++}S.emit({e:'fallDmg',id:m.id,drop,H,done,died:!m.alive},'01-p32');return hits}
 // [01-p33/34] Tumbado: gatear 1", levantarse cuesta la mitad del Movimiento
-function standUp(S,m){if(!m.prone||m.laidDown)return false;   // [01-p34] no puede tumbarse y levantarse en la misma fase
+function standUp(S,m){if(!m.prone||m.laidDown)return false;if(S.scenarioHooks&&S.scenarioHooks.cannotStand&&S.scenarioHooks.cannotStand(S,m))return false;   // [01-p34] no puede tumbarse y levantarse en la misma fase
   const cost=m.P.Mv/2;if(m.crawled){m.prone=false;m.stoodUp=true;S.emit({e:'standUp',id:m.id,afterCrawl:true},'01-p33');return true}   // [01-p33/34] tras gatear, lo único que puede hacer es levantarse
   if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=false;m.moved+=cost;m.stoodUp=true;S.emit({e:'standUp',id:m.id},'01-p34');return true}
 function lieDown(S,m){if(m.prone||m.stoodUp)return false;const cost=m.P.Mv/2;if(m.moveAllow-m.moved<cost-1e-9)return false;m.prone=true;m.moved+=cost;m.laidDown=true;S.emit({e:'lieDown',id:m.id},'01-p34');return true}
