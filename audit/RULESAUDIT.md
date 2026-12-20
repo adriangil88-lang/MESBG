@@ -421,3 +421,8 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 ## Fase 64 — Libro 15, lote 12: La Última Marcha de los Ents (Last March of the Ents, [15-p49-50])
 - El texto coincide con el escenario del libro básico [02-p230-231] (Flechas ardientes, Derribarlos, Liberar el río, mapa y despliegue); solo cambia la lista de participantes. Se reutilizan SC/HOOK/DEPLOY de `ents` como `entsWar` y se añade el roster: Treebeard con Merry y Pippin (pasajeros reales vía assembleForce, nueva entrada en scenroster.js), Quickbeam, Beechbone y 3 Ents contra 4 Capitanes Orcos y 48 Orcos. Oráculo 15q (10 comprobaciones; las 5 mutaciones detectadas).
 - Asunciones heredadas: radio de la presa 2" en el centro del borde oeste; golpes contra la presa aciertan automáticamente; sin límite de turnos (la partida queda sin resultado si ninguno cumple su objetivo).
+
+## Fase 65 — Libro 15, lote 13: La retirada de los Uruk-hai (The Uruk-hai Retreat, [15-p51-52])
+- Escenario urukRetreat (scen15.js; oráculo 15r, ~25 comprobaciones; mutaciones detectadas): 3 Ents a ≤6" del borde oeste; 2 Capitanes y 20 Guerreros Uruk-hai entran por el borde oeste al final del primer Movimiento Malvado (Refuerzos, sin Cargar); salen por el borde este; el Mal gana con 8 o más escapados, el Bien en cuanto ya no pueden llegar 8 o al acabar el turno 10. Restless Trees: en la Fase Final cada Uruk-hai a ≤2" de un árbol sufre un impacto de F4.
+- Asunciones: tablero 48x48; 36 árboles de copa r=1,5 en rejilla de 8" con desplazamientos fijos (terreno difícil); «a ≤2" de un árbol» medido desde la copa; los Refuerzos ocupan el borde oeste de abajo arriba.
+- Partidas IA aleatoria: terminan en 5-7 turnos (gana el Bien).

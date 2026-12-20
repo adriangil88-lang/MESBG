@@ -1560,6 +1560,36 @@ function batch15q(){const DP=require('../engine/deploy'),G=require('../engine/ge
   S.damDestroyed=true;chk(X.SC[id].evaluate(S,'turnEnd').winner==='good','RULE-EW-5b','presa destruida: gana el Bien [15-p50]');
   const T=mk();S_=T;for(const m of T.models.filter(m=>m.side==='good')){m.alive=false}chk(X.SC[id].evaluate(T,'turnEnd').winner==='evil','RULE-EW-5c','todos los Buenos abatidos: gana el Mal [15-p50]');
 }
+function batch15r(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='urukRetreat';let S_;
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:10,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil'),sc=X.SC[id];
+  chk(gd.length===3&&gd.every(m=>m.name==='Ents')&&ev.length===22&&ev.filter(m=>/Captain/.test(m.name)).length===2&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===20,'PART-UR-1','Bien: 3 Ents; Mal: 2 Capitanes y 20 Guerreros Uruk-hai [15-p51]');
+  chk(gd.every(m=>m.pos.x+m.r<=6+1e-6)&&ev.every(m=>!m.alive&&m.reserve)&&S.urAside.length===22,'RULE-UR-1','Bien a ≤6" del borde oeste; el Mal no se despliega [15-p51]');
+  { const zg=DP.DEPLOY[id](S,48,48).find(z=>z.side==='good').zone(S,gd[0]);chk(zg.test({x:6-gd[0].r-0.01,y:20})&&!zg.test({x:6-gd[0].r+0.2,y:20}),'RULE-UR-1b','zona del Bien: a ≤6" del borde oeste') }
+  chk(S.terrain.filter(t=>t.kind==='tree').length===36,'RULE-UR-2','bosque denso de árboles');
+  const h=S.scenarioHooks;h.afterMove(S,'good');chk(S.urAside.length===22,'RULE-UR-3','no entran con el Movimiento del Bien');
+  S.turn=2;h.afterMove(S,'evil');chk(S.urAside.length===22,'RULE-UR-3b','solo en el primer Movimiento Malvado');
+  S.turn=1;h.afterMove(S,'evil');const on=ev.filter(m=>m.alive);chk(S.urAside.length===0&&on.length===22&&on.every(m=>m.pos.x<=m.r+m.P0.Mv+1e-6),'RULE-UR-4','al final del primer Movimiento Malvado entran por el borde oeste (Refuerzos) [15-p51]');
+  chk(on.every(m=>m.noCharge),'RULE-UR-4b','los Refuerzos no pueden Cargar');
+  chk(S.models.every(a=>S.models.every(b=>a===b||!a.alive||!b.alive||G.dist(a.pos,b.pos)>=a.r+b.r-1e-6)),'RULE-UR-4c','sin solapes');
+  // Restless Trees
+  { const T=mk();S_=T;const u=T.models.find(m=>/^Uruk-hai Warriors?/.test(m.name)),tr=T.terrain.find(t=>t.kind==='tree');const g=require('../engine/game');const oR=g.rollToWound;let strs=[];g.rollToWound=(Sx,str,...r)=>{strs.push(str);return false};
+    try{const gapTo=p=>Math.min(...T.terrain.filter(t=>t.kind==='tree').map(t=>Math.hypot(p.x-t.c.x,p.y-t.c.y)-1.5-u.r));let nearP=null,farP=null;for(let x=1;x<47&&!(nearP&&farP);x+=0.1)for(let y=1;y<47;y+=0.7){const g0=gapTo({x,y});if(!nearP&&g0>1.85&&g0<1.95)nearP={x,y};if(!farP&&g0>2.05&&g0<2.15)farP={x,y}}
+      u.alive=true;u.pos=nearP;T.scenarioHooks.endPhase(T);const near=strs.length;strs=[];u.pos=farP;T.scenarioHooks.endPhase(T);const far=strs.length;strs=[];
+      const gd2=T.models.find(m=>m.side==='good');gd2.pos={x:nearP.x,y:nearP.y};T.scenarioHooks.endPhase(T);const goodHit=strs.length;
+      chk(near===1&&far===0&&goodHit===0,'RULE-UR-5','Restless Trees: cada Uruk-hai a ≤2" de un árbol sufre un impacto en la Fase Final; a más de 2" no; el Bien no [15-p51]');
+      u.pos={x:tr.c.x+1.5+u.r+1,y:tr.c.y};strs=[];T.scenarioHooks.endPhase(T);chk(strs.every(x=>x===4)&&strs.length>=1,'RULE-UR-5b','impacto de Fuerza 4')}finally{g.rollToWound=oR} }
+  // salida y victoria
+  { const T=mk();S_=T;const h2=T.scenarioHooks;const u=T.models.find(m=>/^Uruk-hai Warriors?/.test(m.name)),gE=T.models.find(m=>m.side==='good');
+    chk(JSON.stringify(h2.exitEdges(T,u))==='["E"]'&&h2.exitEdges(T,gE)===null,'RULE-UR-6','solo los Uruk-hai salen, por el borde este [15-p51]');
+    chk(sc.evaluate(T,'turnEnd')===null,'RULE-UR-7','sin escapados la partida sigue');
+    const ur=T.models.filter(m=>/^Uruk-hai/.test(m.name));for(const m of ur.slice(0,7)){m.alive=false;m.exited=true;m.exitEdge='E'}chk(sc.evaluate(T,'turnEnd')===null,'RULE-UR-7b','7 escapados no bastan');
+    ur[7].alive=false;ur[7].exited=true;ur[7].exitEdge='W';chk(sc.evaluate(T,'turnEnd')===null,'RULE-UR-7c','solo cuenta el borde este');
+    ur[7].exitEdge='E';let r=sc.evaluate(T,'turnEnd');chk(r&&r.winner==='evil','RULE-UR-8','8 escapados: gana el Mal [15-p51]');
+    const U=mk();S_=U;chk(sc.evaluate(U,'final').winner==='good'&&sc.turns===10,'RULE-UR-9','10 turnos: si no escapan 8, gana el Bien [15-p51]');
+    const V=mk();S_=V;const uv=V.models.filter(m=>/^Uruk-hai/.test(m.name));for(const m of uv.slice(0,15)){m.reserve=false;m.alive=false}chk(sc.evaluate(V,'turnEnd').winner==='good','RULE-UR-10','quedan menos de 8 posibles: gana el Bien');
+    const W=mk();S_=W;const uw=W.models.filter(m=>/^Uruk-hai/.test(m.name));for(const m of uw.slice(0,14)){m.reserve=false;m.alive=false}chk(sc.evaluate(W,'turnEnd')===null,'RULE-UR-10b','exactamente 8 posibles (en reserva): aún puede ganar el Mal') }
+}
 function batch15n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='eomersReturn';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const eo=gd.find(m=>/^Eomer/.test(m.name)),ga=gd.find(m=>/^Gandalf/.test(m.name)),er=gd.find(m=>/^Erkenbrand/.test(m.name)),rid=gd.find(m=>/^Rider of Rohan/.test(m.name));
@@ -1852,6 +1882,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15n"))batch15n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15o"))batch15o();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15p"))batch15p();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15q"))batch15q();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15r"))batch15r();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

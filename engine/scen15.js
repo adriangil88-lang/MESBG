@@ -448,6 +448,30 @@ PART.entsWar={good:['Treebeard with Merry & Pippin','Quickbeam','Beechbone','3 E
 SC.entsWar=Object.assign({},SC.ents,{name:'La Última Marcha de los Ents (War in Rohan)'});
 HOOK.entsWar=HOOK.ents;
 
+// 15. The Uruk-hai Retreat [15-p51-52]
+PART.urukRetreat={good:['3 Ents'],evil:['2 Uruk-hai Captains with shield','20 Uruk-hai Warriors: 10 with shield, 10 with pike']};
+const UR=48,UR_TREES=(()=>{const t=[];for(let i=0;i<6;i++)for(let j=0;j<6;j++)t.push({x:4+i*8+((j%2)?2:-2)*((i+j)%3?1:0),y:4+j*8+((i%2)?-2:2)*((i+j)%2?1:0)});return t})();   // bosque denso: 36 árboles en rejilla de 8" con desplazamientos fijos (asunción: el libro no da posiciones); copa r=1.5
+const urTreeNear=(m)=>UR_TREES.some(t=>G.dist(m.pos,t)-1.5-m.r<=2+1e-9);
+const isUruk=m=>m.side==='evil'&&/^Uruk-hai/i.test(m.name||'')&&!m.isMount;
+SC.urukRetreat={name:'La retirada de los Uruk-hai',board:{w:UR,h:UR},turns:10,
+  evaluate(S,when){const out=S.models.filter(m=>isUruk(m)&&m.exited&&m.exitEdge==='E').length;
+    if(out>=8)return{winner:'evil',why:out+' Uruk-hai escaparon por el borde este [15-p51]'};
+    const pot=out+S.models.filter(m=>isUruk(m)&&(m.alive||m.reserve)&&!m.exited).length;
+    if(pot<8)return{winner:'good',why:'ya no quedan Uruk-hai suficientes para escapar [15-p51]'};
+    return when==='final'?{winner:'good',why:out+' Uruk-hai escaparon (menos de 8)'}:null}};
+const urArrive=S=>{const asd=S.urAside||(S.urAside=[]);const arr=[];
+  for(const m of asd.slice()){let y=null;for(let k=0;k*m.r*2<=UR-2*m.r&&y==null;k++){const c=m.r+k*m.r*2;if(S.models.every(o=>o===m||!o.alive||!o.pos||Math.hypot(o.pos.x-m.r,o.pos.y-c)>=o.r+m.r-1e-6))y=c}
+    if(y==null)continue;asd.splice(asd.indexOf(m),1);m.wounds=m.P0.W;m.prone=false;m.fled=false;m.exited=false;m.reserve=false;m.deployed=true;m.charged=false;m.alive=true;
+    H.enter(S,m,'W',y);m.pos={x:m.r,y};arr.push(m)}};
+HOOK.urukRetreat={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.urAside=[];S.urTrees=UR_TREES;
+    S.terrain=(S.terrain||[]).concat(UR_TREES.map(t=>({type:'difficult',kind:'tree',c:{x:t.x,y:t.y},r:1.5})));
+    for(const m of S.models.filter(x=>x.side==='evil')){m.alive=false;m.deployed=false;m.reserve=true;S.urAside.push(m)}},   // no se despliegan: entran como Refuerzos
+  exitEdges(S,m){return isUruk(m)?['E']:null},
+  endPhase(S){const g=require('./game');for(const m of S.models.filter(x=>x.alive&&x.pos&&isUruk(x)&&urTreeNear(x))){   // Restless Trees: cada Uruk-hai a ≤2" de un árbol sufre un impacto de F4 en la Fase Final
+      S.emit({e:'restlessTree',id:m.id},'15-p51');if(g.rollToWound(S,4,m.P.D,{victim:m}))g.inflictWound(S,m,'árboles inquietos',null)}},
+  afterMove(S,sd){if(sd==='evil'&&S.turn===1)urArrive(S)}};   // al final del primer Movimiento Malvado (Refuerzos)
+
 return PART};
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
 
@@ -483,6 +507,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
   DEPLOY.edoras=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6&&p.y-m.r>=24+1e-6})},   // a ≤12" del borde norte (dentro de la ciudad)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // a ≤12" del borde sur
   DEPLOY.entsWar=DEPLOY.ents;
+  DEPLOY.urukRetreat=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})}];   // a ≤6" del borde oeste (el Mal no se despliega)
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
   DEPLOY.causeway=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=2+1e-6})},   // a ≤2" de las puertas (borde oeste)
