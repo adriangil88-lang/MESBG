@@ -265,6 +265,19 @@ HOOK.fallBackKeep={
   onDeath(S,m){if(m.side==='evil'&&/^Uruk-hai Warriors?/i.test(m.name||'')&&!(S.fkAside||(S.fkAside=[])).includes(m))S.fkAside.push(m)},
   afterMove(S,sd){if(sd==='evil')fkArrive(S)}};
 
+// 12. Ride Out [15-p40-41]
+PART.rideOut={good:['Aragorn - Strider with armour and horse','Legolas Greenleaf with armour and horse','Theoden, King of Rohan, with heavy armour, shield and armoured horse','Gamling, Captain of Rohan, with horse and Royal Standard of Rohan','4 Rohan Royal Guard: 4 with horse and throwing spear'],
+  evil:['3 Uruk-hai Captains with shield','20 Uruk-hai Warriors: 10 with shield, 10 with pike']};
+SC.rideOut={name:'Cabalgad',board:{w:48,h:48},turns:20,   // el libro no pone límite de turnos: 20 (asunción), empate si nadie ha sido aniquilado
+  evaluate(S,when){const gl=S.models.filter(m=>m.side==='good'&&!m.isMount),el=S.models.filter(m=>m.side==='evil'&&!m.isMount);
+    const ga=gl.some(m=>m.alive),ea=el.some(m=>m.alive);
+    if(!ga&&!ea)return{winner:'draw',why:'ambos bandos aniquilados'};
+    if(!ea)return{winner:'good',why:'el bando Malvado ha sido aniquilado [15-p40]'};
+    if(!ga)return{winner:'evil',why:'el bando Bueno ha sido aniquilado [15-p40]'};
+    return when==='final'?{winner:'draw',why:'límite de turnos sin aniquilar a nadie (asunción)'}:null}};
+HOOK.rideOut={
+  chargeStrPlus(S,m){return m.cav&&m.charged?1:0}};   // For Death or Glory: la Caballería amiga +1 de Fuerza en el turno en que carga [15-p41]
+
 // 2. First Battle of the Fords of Isen [15-p14-15]
 PART.fords1={good:['Théodred, Heir of Rohan with horse and shield','Elfhelm, Captain of Rohan with horse','Grimbold of Grimslade',...FORDS_GOOD],
   evil:['Vraskû','Thrydan Wolfsbane','24 Uruk-hai Scouts: 8 with Uruk-hai bow, 8 with shield, 8 with no additional equipment',...FORDS_EVIL_COMMON]};
@@ -353,6 +366,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     return[
       {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W,y:H})-m.r<=6+1e-6})},   // el resto a ≤6" de la esquina noreste
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y+m.r<=H/2+1e-6&&fkRect(p,FK_STAIRS)-m.r>=6-1e-6})}]};   // mitad sur y a ≥6" de la escalera
+  DEPLOY.rideOut=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=-1e-6&&p.x+(H-p.y)+m.r*Math.SQRT2<=6+1e-6})},   // sobre la calzada: triángulo de 6" en la esquina noroeste
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})}];   // a ≤6" del centro del tablero
   DEPLOY.raiseLadders=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})},   // sobre el Muro (a ≤6" del borde oeste)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}];   // en cualquier punto de la mitad este
   const eastOfRiver=(W,m)=>p=>p.x>=W/2+3+m.r-1e-6;

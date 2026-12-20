@@ -1453,6 +1453,31 @@ function batch15i(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w.alive&&w.pos.x+w.r<=6+1e-6&&[3.5,13,19,35,41.5].some(y=>Math.abs(w.pos.y-y)<=2+w.r),'RULE-PC-16','el Guerrero abatido vuelve por una escala (a ≤2") al final del Movimiento Malvado');}
   { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-PC-17','la partida IA vs IA termina y se evalúa')}}
 }
+function batch15m(){const DP=require('../engine/deploy'),G=require('../engine/geom'),AB=require('../engine/armybonus');const id='rideOut';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+  chk(X.SC[id].board.w===48&&X.SC[id].board.h===48,'RULE-RO-0','tablero 4\'x4\' [15-p40-41]');
+  chk(gd.length===8&&gd.every(m=>m.cav)&&gd.filter(m=>m.hero).length===4&&gd.filter(m=>/Royal Guard/.test(m.name)).length===4&&ev.length===23&&ev.filter(m=>/Captain/.test(m.name)).length===3&&ev.filter(m=>/^Uruk-hai Warriors?/.test(m.name)).length===20,'PART-RO-1','participantes: Bien 4 Héroes + 4 Guardias Reales a caballo; Mal 3 Capitanes + 20 Guerreros');
+  chk(gd.some(m=>/Gamling/.test(m.name)&&m.banner)&&gd.filter(m=>/Royal Guard/.test(m.name)).every(m=>/Throwing/i.test(m.missile||'')),'PART-RO-2','Gamling con el Estandarte Real; Guardias con lanzas arrojadizas');
+  chk(S.__miss.length===0,'RULE-RO-1','todos desplegados');
+  chk(gd.every(m=>m.alive&&m.pos.x-m.r>=-1e-6&&m.pos.x+(48-m.pos.y)<=6+1e-6),'RULE-RO-2','el Bien sobre la calzada: triángulo de 6" en la esquina noroeste [15-p40]');
+  chk(ev.every(m=>m.alive&&G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6),'RULE-RO-3','el Mal a ≤6" del centro del tablero [15-p40]');
+  chk(S.models.filter(m=>m.alive).every(m=>S.models.every(o=>o===m||!o.alive||G.dist(o.pos,m.pos)>=o.r+m.r-1e-6)),'RULE-RO-3b','sin solapes');
+  { const c=gd[0];c.charged=true;chk(AB.chargeStr(S,c)===1,'RULE-RO-4','For Death or Glory: Caballería que carga, +1 de Fuerza [15-p41]');
+    c.charged=false;chk(AB.chargeStr(S,c)===0,'RULE-RO-4b','sin cargar no hay bonificador');
+    const f=ev[0];f.charged=true;chk(AB.chargeStr(S,f)===0&&!f.cav,'RULE-RO-4c','la infantería no lo recibe');
+    const k=gd.find(m=>/Royal Guard/.test(m.name));k.charged=true;chk(AB.chargeStr(S,k)===1,'RULE-RO-4d','todos los jinetes amigos lo reciben, no solo los Héroes');
+    const ec=ev[1];ec.cav=true;ec.charged=true;chk(AB.chargeStr(S,ec)===1,'RULE-RO-4e','«amiga»: se aplica a la Caballería de cualquier bando (el Mal no tiene, pero la regla es de bando)');ec.cav=false}
+  { const spec=DP.DEPLOY[id](S,48,48),ze=spec.find(z=>z.side==='evil').zone(S,ev[0]),r=ev[0].r;chk(ze.test({x:24+6+r-0.01,y:24})&&!ze.test({x:24+6+r+0.3,y:24}),'RULE-RO-3c','zona del Mal: a ≤6" del centro del tablero [15-p40]') }
+  { const T=mk();S_=T;for(const m of T.models.filter(x=>x.side==='good'&&!x.hero))KILL(m);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RO-5c','«fuerza aniquilada» cuenta a los Héroes: con Héroes vivos el Bien sigue en pie');
+    const U=mk();S_=U;for(const m of U.models.filter(x=>x.side==='evil'&&!/Captain/.test(x.name)))KILL(m);chk(X.SC[id].evaluate(U,'turnEnd')==null,'RULE-RO-5d','con un Capitán Malvado vivo el Mal sigue en pie') }
+  { const T=mk();S_=T;chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RO-5','sin aniquilados la partida sigue');
+    for(const m of T.models.filter(x=>x.side==='evil').slice(0,22))KILL(m);chk(X.SC[id].evaluate(T,'turnEnd')==null,'RULE-RO-5b','queda un Malvado: sigue');
+    KILL(T.models.filter(x=>x.side==='evil'&&x.alive)[0]);let r=X.SC[id].evaluate(T,'turnEnd');chk(r&&r.winner==='good','RULE-RO-6','Mal aniquilado: gana el Bien [15-p40]');
+    const U=mk();S_=U;for(const m of U.models.filter(x=>x.side==='good'))KILL(m);r=X.SC[id].evaluate(U,'turnEnd');chk(r&&r.winner==='evil','RULE-RO-7','Bien aniquilado: gana el Mal [15-p40]');
+    chk(X.SC[id].evaluate(mk(),'final').winner==='draw','RULE-RO-8','al agotar el límite de turnos: empate (asunción)')}
+  { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-RO-9','la partida IA vs IA termina y se evalúa')}}
+}
 function batch15l(){const DP=require('../engine/deploy'),G=require('../engine/geom');const id='fallBackKeep';let S_;const KILL=m=>{m.wounds=1;E.inflictWound(S_,m,'prueba')};
   const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:20,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   let S=mk();S_=S;const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');const hero=n=>gd.find(m=>m.hero&&new RegExp('^'+n,'i').test(m.name));
@@ -1668,6 +1693,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15i"))batch15i();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15j"))batch15j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15k"))batch15k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15l"))batch15l();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15m"))batch15m();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

@@ -5,7 +5,7 @@ const kwHas=(m,k)=>(m.kw||[]).some(x=>norm(x)===norm(k));
 function activate(S,side,army,hooks,solo){S.bonus=S.bonus||{good:new Map(),evil:new Map()};for(const h of hooks)S.bonus[side].set(h,army);if(solo!==undefined)S.bonus[side].solo=!!solo}
 function has(S,m,hook){const b=S&&S.bonus&&S.bonus[m.side];if(!b||!b.has(hook))return false;return !!m.army&&norm(m.army)===norm(b.get(hook))}
 // Rohan: los Jinetes amigos ganan +1 Fuerza en el turno en que Cargan [02-p67 Rohan]; Águilas (Montañas Nubladas): +1 Fuerza al cargar [02-p99]
-function chargeStr(S,m){let n=0;if(eomerCharge(S,m))n++;if(m.charged){if(has(S,m,'rohanChargeStrength')&&m.cav)n++;if(has(S,m,'eagleChargeStrength')&&kwHas(m,'Eagle'))n++}return n}
+function chargeStr(S,m){let n=0;if(S&&S.scenarioHooks&&S.scenarioHooks.chargeStrPlus)n+=S.scenarioHooks.chargeStrPlus(S,m)||0;if(eomerCharge(S,m))n++;if(m.charged){if(has(S,m,'rohanChargeStrength')&&m.cav)n++;if(has(S,m,'eagleChargeStrength')&&kwHas(m,'Eagle'))n++}return n}
 // Khazâd-dûm: Enanos amigos con Khazâd-dûm o Moria repiten los 1 para Herir en combate cuerpo a cuerpo [02-p102]
 function rr1Wound(S,m){return has(S,m,'khazadReroll1ToWound')&&kwHas(m,'Dwarf')&&(kwHas(m,'Khazad-dum')||kwHas(m,'Moria'))}
 // Legión «Defenders of Helm's Deep»: Give them a Volley — arco, arco largo o arco élfico de 24" pasa a 30" si el modelo no se movió [15]

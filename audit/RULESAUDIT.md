@@ -395,3 +395,8 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Reglas: Numbers Beyond Count (los Guerreros abatidos entran por el centro del borde sur), We Stand Together (Théoden y Gamling no salen hasta que salga uno de Aragorn, Legolas o Gimli), victoria del Bien con tres Héroes fuera por las puertas, victoria del Mal cuando ya no puede.
 - Motor: hook de escenario exitOk(S,m,borde) (objects.js) para limitar por dónde del borde se puede salir.
 - Asunciones: el libro no da límite de turnos (20; gana el Mal si no se logra); los muros interiores del mapa no se modelan (solo el borde del tablero); Gamling cuenta como Héroe.
+
+## Fase 60 — Libro 15, lote 8: Cabalgad (Ride Out, [15-p40-41])
+- Escenario rideOut (scen15.js; oráculo 15m, ~25 comprobaciones propias, todas las mutaciones detectadas tras añadir sondas): tablero 48x48, calzada = triángulo de 6" en la esquina noroeste donde se despliega todo el Bien (Aragorn y Legolas con armadura y caballo —entradas nuevas en scenroster.js—, Théoden con caballo acorazado, armadura pesada y escudo, Gamling con el Estandarte Real, 4 Guardias Reales a caballo con lanzas arrojadizas), Mal a ≤6" del centro; gana quien aniquile al otro.
+- Motor: hook chargeStrPlus (armybonus.js) para For Death or Glory: Caballería amiga +1 de Fuerza en el turno en que carga (también los Guardias, no solo los Héroes).
+- Asunciones: el libro no pone límite de turnos (20, empate); la calzada se modela como triángulo de catetos 6" (el mapa la dibuja como franja diagonal en la esquina); «a ≤6" del centro» medido hasta la peana.
