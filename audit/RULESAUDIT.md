@@ -260,3 +260,10 @@ Hallazgo: los libros 13-17 traen ~119 escenarios y el motor solo tenía los 22 d
 - `engine/scenroster.js` ampliado: grupos con equipo («12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield…»), alias de nombres (Mordor Orc→Orc Warrior, etc.), «War Mumakil of Harad each with N Haradrim Warriors with bow» (comandante + bestia + tripulación vía assembleForce, con ids remapeados).
 - Hallazgo: el texto OCR del libro 14 mezcla las dos columnas (los PARTICIPANTES salen intercalados con otros apartados) y no es fiable para extraer listas automáticamente; los libros 15-17 conservan el diseño en columnas como el 13. Para el 14 hay que transcribir de las imágenes de página.
 - Pendiente: escenarios del libro 14 (~30), 15 (~25), 16 (~23), 17 (~28), más la campaña/apéndices de cada libro.
+
+## Fase 41 — Libro 14 «Gondor at War», lote 1 (engine/scen14.js)
+- Escenarios: Defensa de Osgiliath [p10] (Hordas de Mordor 4+, Faramir carga, objetivos destruidos en la Fase Final por un modelo que no luchó), Reconquista de Osgiliath [p12] (repetir heridas contra Boromir/Faramir, ¡Por Gondor! +1 herir), Emboscada en Ithilien [p14] (Cazadores ocultos: Sigilo + repetir 1s los 3 primeros turnos; Mûmakil salen por el este), Huida de Osgiliath [p18] (33% por el oeste, Hordas sin fin 4+ por E/O, Nazgûl 3+).
+- Fallo real corregido en el motor: «Bow with poisoned arrows» (Haradrim) no existía en T.MISSILE y rompía el disparo → ahora es Bow + repetir 1s al herir (Poisoned Arrows [02-p202]). Y los perfiles del libro 14 (Guritz, Enforcer de Gothmog…) ahora se registran en el constructor de ejércitos.
+- Oráculo VII: 225 comprobaciones, 0 violaciones; mutaciones detectadas: Hordas 3+, objetivo con lucha, Sigilo turno 4, radio de ¡Por Gondor!.
+- ASUNCIONES: posiciones de objetivos/puntos de refuerzo («como muestra el mapa») simétricas; Nazgûl objetivo elegido por decisión; «acción gratuita de disparo» de Cazadores ocultos solo anunciada si el motor expone S.freeShoot.
+- Pendiente del libro 14: Pelargir (edificios en llamas), resto (~25 escenarios).

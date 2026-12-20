@@ -446,7 +446,7 @@ HOOK.deepingWall={
       const m=S.decide('legionPick',{S,pool},pool);if(!m)break;if(/Captain/i.test(m.name))m.entered=true;
       m.reserve=false;m.alive=true;m.wounds=m.P0.W;m.prone=false;m.fled=false;m.moved=0;m.pos={x:hole.x,y:hole.y};if(!S.models.includes(m))S.models.push(m);spreadFrom(S,m,hole)}}};
 function spreadFrom(S,m,c){for(let k=0;k<40;k++){const a=k*0.9,rad=k*0.2;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
-const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});
+const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));
 function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;if(h&&h.setup)h.setup(S);const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}
 // Enlaza los escenarios del libro con el motor (matched.SC['book:id']): fin de turno, PV, hooks de Movimiento
 function register(){const M=require('./matched');

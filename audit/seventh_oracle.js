@@ -172,5 +172,40 @@ function trapProbes(){const T=require('../engine/traps');let S,m,tr;const base=(
 }
 trapProbes();
 
+// ---- Libro 14 «Gondor at War» [14-p10-19]: composición impresa + objetivos + reglas especiales ----
+function batch14(){let S,bo,fa;const mk=id=>{const w=world(id);w.scenarioId=id;return w};const nm=(S,re)=>S.models.find(m=>re.test(m.name));const kill=m=>{m.alive=false};const cnt=(S,sd,re)=>S.models.filter(m=>m.side===sd&&re.test(m.name)&&!m.isMount).length;
+  const ex=(S,sd)=>S.models.filter(m=>m.side===sd).length;const Wn=(id,S,when)=>{const r=X.SC[id].evaluate(S,when||'turnEnd');return r&&r.winner};
+  // Composición impresa (el OCR de la columna del libro 14 está mezclado; se compara con la transcripción de la página)
+  S=mk('defenceOsgiliath14');chk(cnt(S,'good',/Warrior of Minas Tirith/)===12&&cnt(S,'good',/Ranger of Gondor/)===12&&cnt(S,'evil',/Orc Captain/)===3&&cnt(S,'evil',/Orc Warrior/)===36,'PART14-1','Defensa de Osgiliath: 12 WMT, 12 Rangers, 3 Capitanes, 36 Orcos [14-p10]');
+  chk(S.models.filter(m=>/Orc Warrior/.test(m.name)&&m.weapon&&m.weapon.shield).length===12,'PART14-2','12 Orcos con escudo');chk(S.models.filter(m=>m.missile==='Orc bow').length===6,'PART14-3','6 Orcos con arco');
+  S=mk('retakingOsgiliath');chk(!!nm(S,/^Boromir/)&&!!nm(S,/Mordor Troll/),'PART14-4','Reconquista: Boromir y 1 Trol [14-p12]');
+  S=mk('ambushIthilien');chk(S.models.filter(m=>m.isBeast&&/Mumak/.test(m.name)).length===2&&cnt(S,'evil',/Haradrim Warrior/)===24+24&&cnt(S,'good',/Ranger of Gondor/)===24,'PART14-5','Emboscada: 2 Mûmakil, 24+24 Haradrim, 24 Rangers [14-p14]');
+  chk(S.models.filter(m=>m.side==='evil'&&/Haradrim Warrior/.test(m.name)&&m.missile==='Bow'&&m.poisonedMissile).length===24,'PART14-6','Tripulación con arco envenenado: arco + repetir 1s');
+  S=mk('escapeOsgiliath');chk(cnt(S,'evil',/Morannon Orc/)===36&&!!nm(S,/Guritz/)&&!!nm(S,/Gothmog's Enforcer/),'PART14-7','Huida: 36 Orcos, Guritz y el Enforcer [14-p18]');
+  // Defensa de Osgiliath
+  S=mk('defenceOsgiliath14');S.turn=1;let H=X.HOOK.defenceOsgiliath14;chk(S.objs.length===3,'RULE-DO-0','3 objetivos');
+  const o=S.objs[1],orc=S.models.find(m=>m.side==='evil'&&/Orc Warrior/.test(m.name));orc.pos={x:o.pos.x+orc.r+0.5,y:o.pos.y};S.turn=2;orc.fightTurn=1;H.endPhase(S);chk(o.destroyed,'RULE-DO-1','contacto en la Fase Final sin haber luchado destruye el objetivo [14-p10]');
+  const o2=S.objs[0],orc2=S.models.filter(m=>m.side==='evil'&&/Orc Warrior/.test(m.name))[1];orc2.pos={x:o2.pos.x+orc2.r+0.5,y:o2.pos.y};orc2.fightTurn=S.turn;H.endPhase(S);chk(!o2.destroyed,'RULE-DO-2','si luchó en la Fase de Lucha precedente NO lo destruye');
+  S.objs[0].destroyed=S.objs[2].destroyed=true;S.objs[1].destroyed=true;chk(Wn('defenceOsgiliath14',S)==='evil','OBJ-DO-1','los tres objetivos = Malvado');kill(nm(S,/^Faramir/));chk(Wn('defenceOsgiliath14',S)==='evil','OBJ-DO-2','Faramir muerto solo limita al Bien: con los tres objetivos destruidos gana el Malvado');
+  S=mk('defenceOsgiliath14');S.turn=10;chk(Wn('defenceOsgiliath14',S,'final')==='good','OBJ-DO-3','sin los tres objetivos al final del turno 10 = Bien');kill(nm(S,/^Faramir/));chk(Wn('defenceOsgiliath14',S,'final')==='draw','OBJ-DO-4','Faramir abatido: lo mejor para el Bien es empate [14-p10]');
+  S=mk('defenceOsgiliath14');chk(H.mustCharge(S,nm(S,/^Faramir/))===true&&!H.mustCharge(S,nm(S,/^Madril/)),'RULE-DO-3','Faramir debe cargar si puede');
+  // Hordas: 4+ por Guerrero Orco abatido
+  S=mk('defenceOsgiliath14');S.models.forEach((m,i)=>{m.pos={x:5+i%20,y:5+Math.floor(i/20)*2}});const dead=S.models.filter(m=>m.side==='evil'&&/Orc Warrior/.test(m.name)).slice(0,3);dead.forEach(kill);S.rng.d6=(()=>{const q=[4,3,6];return()=>q.shift()||1})();H.setup(S);H.afterMove(S,'evil');chk(dead[0].alive&&!dead[1].alive&&dead[2].alive,'RULE-DO-4','Hordas de Mordor: 4+ vuelve, 3 no [14-p10]');chk(dead[0].pos.x>=S.board.w-12-1e-9,'RULE-DO-5','vuelve dentro de la zona de despliegue Malvada');
+  // Reconquista
+  S=mk('retakingOsgiliath');bo=nm(S,/^Boromir/);fa=nm(S,/^Faramir/);kill(bo);chk(Wn('retakingOsgiliath',S)===null,'OBJ-RO-1','solo uno de los dos muerto: sigue');kill(fa);chk(Wn('retakingOsgiliath',S)==='evil','OBJ-RO-2','ambos muertos = Malvado [14-p12]');S.models.filter(m=>m.side==='evil').forEach(kill);chk(Wn('retakingOsgiliath',S)==='draw','OBJ-RO-3','ambos objetivos a la vez = empate');
+  S=mk('retakingOsgiliath');S.models.filter(m=>m.side==='evil').forEach(kill);chk(Wn('retakingOsgiliath',S)==='good','OBJ-RO-4','Malvados aniquilados = Bien');
+  S=mk('retakingOsgiliath');H=X.HOOK.retakingOsgiliath;chk(H.woundReroll(S,S.models.find(m=>m.side==='evil'),nm(S,/^Boromir/))&&H.woundReroll(S,S.models.find(m=>m.side==='evil'),nm(S,/^Faramir/))&&!H.woundReroll(S,S.models.find(m=>m.side==='evil'),nm(S,/^Madril/)),'RULE-RO-1','repiten heridas fallidas contra Boromir y Faramir');
+  bo=nm(S,/^Boromir/);fa=nm(S,/^Faramir/);const w1=S.models.find(m=>/Warrior of Minas Tirith/.test(m.name));S.turn=3;bo.pos={x:10,y:10};w1.pos={x:12.5,y:10};bo.charged=true;w1.charged=true;chk(H.woundPlus(S,w1,fa)===1,'RULE-RO-2','¡Por Gondor!: +1 herir si cargó a 3" de Boromir que también cargó');w1.pos={x:20,y:10};chk(H.woundPlus(S,w1,fa)===0,'RULE-RO-3','a más de 3": nada');w1.pos={x:15.5,y:10};chk(H.woundPlus(S,w1,fa)===0,'RULE-RO-3b','a 5" entre centros (>3" entre peanas): nada');w1.pos={x:12.5,y:10};bo.charged=false;fa.charged=false;chk(H.woundPlus(S,w1,fa)===0,'RULE-RO-4','si ni Boromir ni Faramir cargaron este turno: nada');
+  // Emboscada
+  S=mk('ambushIthilien');H=X.HOOK.ambushIthilien;const bs=S.models.filter(m=>m.isBeast&&/Mumak/.test(m.name));S.turn=1;chk(Wn('ambushIthilien',S)===null,'OBJ-AI-0','con Mûmakil en el tablero sigue');
+  bs.forEach(b=>{b.alive=false;b.exited=true;b.exitEdge='E'});chk(Wn('ambushIthilien',S)==='evil','OBJ-AI-1','ambos salen por el este = Malvado [14-p14]');bs[1].exited=false;bs[1].exitEdge=null;chk(Wn('ambushIthilien',S)==='draw','OBJ-AI-2','uno escapa, otro abatido = empate');bs[0].exited=false;chk(Wn('ambushIthilien',S)==='good','OBJ-AI-3','ambos abatidos = Bien');
+  chk(H.stalk(S,nm(S,/^Faramir/))&&H.shootRr1(S,nm(S,/Ranger of Gondor/)),'RULE-AI-1','Cazadores ocultos: Sigilo y repetir 1s al herir (turno 1)');S.turn=4;chk(!H.stalk(S,nm(S,/^Faramir/))&&!H.shootRr1(S,nm(S,/^Faramir/)),'RULE-AI-2','solo los tres primeros turnos');chk(!H.stalk(S,bs[0])&&!H.shootRr1(S,bs[0]),'RULE-AI-3','solo los Buenos');
+  // Huida
+  S=mk('escapeOsgiliath');const gd=S.models.filter(m=>m.side==='good');const need=Math.ceil(gd.length*0.33);chk(need===9,'OBJ-ES-0','33% de 27 = 9 modelos');
+  gd.slice(1,need+1).forEach(m=>{m.alive=false;m.exited=true;m.exitEdge='W'});chk(Wn('escapeOsgiliath',S)==='good','OBJ-ES-1','al menos el 33% sale por el oeste = Bien [14-p18]');
+  S=mk('escapeOsgiliath');const g2=S.models.filter(m=>m.side==='good');const f2=nm(S,/^Faramir/);kill(f2);g2.filter(m=>m!==f2).slice(0,need).forEach(m=>{m.alive=false;m.exited=true;m.exitEdge='W'});chk(Wn('escapeOsgiliath',S)==='draw','OBJ-ES-2','Faramir abatido: como mucho empate');
+}
+batch14();
+
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

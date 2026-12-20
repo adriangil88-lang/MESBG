@@ -98,7 +98,7 @@ function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k
   if(k==='heavyarmour')return{kind:'armour',armour:'heavy'};
   if(k==='mithrilcoat')return{kind:'armour',armour:'mithril'};
   const mt=MOUNTS[k.replace(/s$/,'')]||MOUNTS[k];if(mt)return{kind:'mount',mount:k.replace(/s$/,'')};
-  if(/^(bow|orcbow|elfbow|uruk-?haibow|dwarfbow|dwarflongbow|longbow|crossbow|elfbows|bowwithpoisonedarrows|blowpipewithpoisoneddarts)$/.test(k))return{kind:'missile',weapon:n};
+  if(/^(bow|orcbow|elfbow|uruk-?haibow|dwarfbow|dwarflongbow|longbow|crossbow|elfbows|bowwithpoisonedarrows|blowpipewithpoisoneddarts)$/.test(k))return k==='bowwithpoisonedarrows'?{kind:'missile',weapon:'Bow',poisoned:true}:{kind:'missile',weapon:n};   // Poisoned Arrows [02-p202]: arco normal; repite las heridas de 1 al disparar
   if(/^throwing(spears|axes|daggers)$/.test(k))return{kind:'thrown',weapon:n};
   if(k==='banner'||/^(thebannerof|bannerof|royalstandard)/.test(k))return{kind:'banner',name:n};
   if(k==='warhorn')return{kind:'horn'};
@@ -112,7 +112,7 @@ function applySwap(m,text,pending){const mt=/^(?:may\s+)?(?:swap|replace|cambiar
   const split=x=>x.split(/\s*(?:\+|,|&)\s*|\s+and\s+/i).map(t=>t.trim()).filter(Boolean);
   for(const src of split(mt[1])){if(norm(src)==='shield'&&m.weapon&&m.weapon.shield){m.weapon.shield=false;m.P.D-=1}}
   let ok=true;for(const dst of split(mt[2])){const k=classifyOption(dst.replace(/\s*\(.*$/,''));
-    switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=k.weapon;break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
+    switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=k.weapon;if(k.poisoned)m.poisonedMissile=true;break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
       case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
       m.weaponName=k.weapon;Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false},weaponFromText(k.weapon));break;case'shield':m.weapon.shield=true;m.P.D+=1;if(k.named)m.sr[k.named]=true;break;
       case'mount':{const mo=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount={kind:mo.kind,pony:mo.pony,P:mo.P,wounds:mo.P.W,name:mo.name};m.cav=m.cavalry=true;m.P.Mv=mo.P.Mv;m.P0.Mv=mo.P.Mv;m.moveAllow=mo.P.Mv;m.riderMv=mo.P.Mv;m.height=1.5;Object.assign(m.sr,mo.sr||{});break}
@@ -176,7 +176,7 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
         let have=m._armHave||m.armKind||null;if(!have){const w=Array.isArray(e.wargear)?e.wargear.join(' '):String(e.wargear||'');have=armKindFromText(w)}
         m.P.D+=W.armourBonus(kind,have);m._armHave=kind;m.armKind=(have==='heavydwarf'||kind==='heavydwarf')?'heavydwarf':kind==='armour'?(have||'armour'):kind;if(k.armour==='mithril')m.mithril=true;break}
       case'mount':{const mt=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount=Object.assign({kind:mt.kind,pony:mt.pony,P:mt.P,wounds:mt.P.W,name:mt.name});m.cav=m.cavalry=true;m.P.Mv=mt.P.Mv;m.P0.Mv=mt.P.Mv;m.moveAllow=mt.P.Mv;m.riderMv=mt.P.Mv;m.height=1.5;Object.assign(m.sr,mt.sr||{});break}
-      case'missile':case'thrown':m.missile=k.weapon;break;
+      case'missile':case'thrown':m.missile=k.weapon;if(k.poisoned)m.poisonedMissile=true;break;
       case'cloak':m.sr['Stalk Unseen']=true;break;                                        // [01-p90] Capa élfica
       case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'horn':m.horn=true;break;case'drum':m.drum=k.name;break;
       case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
@@ -486,7 +486,7 @@ module.exports={missileFromText,weaponFromText,applyNamed,reserveAmbush,register
 let HOBBIT_PTS={};try{HOBBIT_PTS=require('../data/hobbit_points.json')}catch(e){}   // puntos/opciones leídos de las imágenes
 let HOBBIT_WG={};try{HOBBIT_WG=require('../data/hobbit_wargear_ocr.json')}catch(e){}   // equipo leído por OCR de las páginas para perfiles sin texto en hobbit_rules.jsonl
 function registerHobbit(){const H=require('./hobbit').load();let n=0;
-  for(const p of H.all){if(!['10','13','16','17'].includes(String(p.doc)))continue;   // doc 11 = transcripción duplicada (variantes/placeholders sin pts): el doc 10 manda
+  for(const p of H.all){if(!['10','13','14','15','16','17'].includes(String(p.doc)))continue;   // doc 11 = transcripción duplicada (variantes/placeholders sin pts): el doc 10 manda
       // docs 14/15 son Legendary Legions: los monta legions.js con su propia lógica
     const name=String(p.name).replace(/\s*\(p\d+\)\s*$/,'').replace(/\s*\([a-z]\)\s*$/i,'').trim();
     const nn=norm(name);

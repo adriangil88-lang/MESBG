@@ -1,0 +1,80 @@
+'use strict';
+// Escenarios del libro 14 «Gondor at War» (pp.10-57). Cada uno cita su página [14-pNN].
+// ASUNCIONES documentadas: las posiciones de objetivos/puntos de refuerzo "como muestra el mapa" no están en el texto; se usan posiciones simétricas sobre el tablero.
+const G=require('./geom');
+module.exports=function install(SC,HOOK,H){
+const {byName,slain,side,board,exitModel,enter}=H;
+const D6=S=>S.rng.d6();
+const PART={};
+const startOf=(S,s)=>S.start&&S.start[s]!=null?S.start[s]:side(S,s).length;
+const get=(S,re)=>byName(S,re)[0];
+const isOrcW=m=>/^Orc Warrior|Mordor Orc(?! Captain)|Morannon Orc/i.test(m.name)&&!/Captain/i.test(m.name);
+const enterM=(S,m,edge,pt)=>{m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;enter(S,m,edge,pt)};
+// Colocar de nuevo un Guerrero Malvado "en cualquier punto de la zona de despliegue" (decisión de la IA/jugador por S.decide)
+function placeInZone(S,m,zone){const b=board(S);const opts=[];for(let i=0;i<24;i++){const p={x:Math.min(b.w-0.5,Math.max(0.5,zone.x0+(zone.x1-zone.x0)*((i*7%24)/23))),y:0.5+(b.h-1)*((i*5%24)/23)};opts.push(p)}
+  const free=opts.filter(p=>S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r+0.05));const p=S.decide('hordePlace',{model:m,S,zone},free.length?free:opts)||opts[0];
+  m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.pos={x:p.x,y:p.y};m.noCharge=false;S.emit({e:'arrive',side:m.side,id:m.id,at:p,edge:'zone'},'14-horde')}
+const hordes=(S,rx,zone,pg)=>{for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&rx.test(x.name)&&!x.hero)){const r=D6(S);S.emit({e:'reinforceRoll',why:'Hordas',id:m.id,dice:r,need:4},pg);if(r>=4)placeInZone(S,m,zone)}};
+const pushOrcs=0;
+
+// 1. Defence of Osgiliath [14-p10-11]
+PART.defenceOsgiliath14={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow','12 Rangers of Gondor: 8 with no additional wargear, 4 with spear'],evil:['3 Mordor Orc Captains with shield','36 Mordor Orcs: 12 with shield, 12 with spear, 6 with two-handed weapon, 6 with Orc bow']};
+SC.defenceOsgiliath14={name:'Defensa de Osgiliath',board:{w:48,h:48},turns:10,
+  evaluate(S,when){const obj=S.objs||[];if(obj.length&&obj.every(o=>o.destroyed))return{winner:'evil',why:'Destruyen los tres objetivos'}
+    if(when==='final'){const f=get(S,/^Faramir/i);return f&&slain(f)?{winner:'draw',why:'Faramir abatido: lo mejor para el Bien es empate'}:{winner:'good',why:'Impiden destruir los tres objetivos'}}return null}};
+HOOK.defenceOsgiliath14={
+  setup(S){const b=board(S);S.objs=[{x:b.w/2,y:b.h/2-12},{x:b.w/2,y:b.h/2},{x:b.w/2,y:b.h/2+12}].map((p,i)=>({id:i,pos:p,destroyed:false}));S.evilZone={x0:b.w-12,x1:b.w}},
+  mustCharge(S,m){return m.side==='good'&&/^Faramir/i.test(m.name)&&!m.faramirNoCharge},
+  afterMove(S,sd){if(sd==='evil')hordes(S,/Orc/i,S.evilZone,'14-p10')},
+  endPhase(S){for(const o of S.objs){if(o.destroyed)continue;const t=S.models.find(m=>m.alive&&m.side==='evil'&&G.dist(m.pos,o.pos)<=m.r+0.5+0.05&&m.fightTurn!==S.turn&&m.supportTurn!==S.turn);if(t){o.destroyed=true;S.emit({e:'objectiveDestroyed',id:o.id,by:t.id},'14-p10')}}}};
+
+// 2. Retaking of Osgiliath [14-p12-13]
+PART.retakingOsgiliath={good:['Boromir, Captain of the White Tower with the Banner of Minas Tirith','Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow','12 Rangers of Gondor: 8 with no additional wargear, 4 with spear'],evil:['3 Mordor Orc Captains with shield','36 Mordor Orcs: 12 with shield, 12 with spear, 6 with two-handed weapon, 6 with Orc bow','1 Mordor Troll']};
+SC.retakingOsgiliath={name:'Reconquista de Osgiliath',board:{w:48,h:48},
+  evaluate(S,when){const bo=get(S,/^Boromir/i),fa=get(S,/^Faramir/i);const evW=!side(S,'evil').some(m=>m.alive);const both=!!bo&&!!fa&&slain(bo)&&slain(fa);
+    if(evW&&both)return{winner:'draw',why:'Ambos objetivos cumplidos en el mismo turno'};
+    if(evW)return{winner:'good',why:'Fuerza Malvada aniquilada'};if(both)return{winner:'evil',why:'Boromir y Faramir abatidos'};return null}};
+HOOK.retakingOsgiliath={
+  woundReroll(S,m,t){return t&&/^(Boromir|Faramir)/i.test(t.name)&&m.side==='evil'},                                   // los Malvados repiten las heridas fallidas contra Boromir/Faramir
+  woundPlus(S,att,def){if(att.side!=='good'||!/Warrior of Minas Tirith/i.test(att.name))return 0;
+    const lead=S.models.filter(l=>l.alive&&l.side==='good'&&/^(Boromir|Faramir)/i.test(l.name)&&l.charged);
+    return lead.length&&att.charged&&lead.some(l=>G.dist(l.pos,att.pos)<=3+l.r+att.r)?1:0}};            // ¡Por Gondor!
+
+// 3. Ambush in Ithilien [14-p14-15]
+PART.ambushIthilien={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','24 Rangers of Gondor: 16 with no additional wargear, 8 with spear'],evil:['2 War Mumakil of Harad each with 12 Haradrim Warriors with bow','24 Haradrim Warriors with spear']};
+SC.ambushIthilien={name:'Emboscada en Ithilien',board:{w:48,h:48},
+  evaluate(S,when){const mk=S.models.filter(m=>m.side==='evil'&&/Mumak/i.test(m.name)&&!/crew|Commander/i.test(m.name)&&m.isBeast!==false&&m.beastId==null);
+    const beasts=S.models.filter(m=>m.side==='evil'&&/Mumak of Harad|War Mumak/i.test(m.name)&&m.isBeast);
+    if(!beasts.length)return null;const onBoard=beasts.filter(m=>m.alive);if(onBoard.length)return null;
+    const esc=beasts.filter(m=>m.exited&&m.exitEdge==='E').length;
+    return esc===2?{winner:'evil',why:'Ambos Mûmakil salieron por el este'}:esc===0?{winner:'good',why:'Ambos Mûmakil abatidos'}:{winner:'draw',why:'Uno escapó'}}};
+HOOK.ambushIthilien={
+  exitEdges(S,m){return m.isBeast&&m.side==='evil'?['E']:null},
+  stalk(S,m){return m.side==='good'&&S.turn<=3},
+  shootRr1(S,m){return m.side==='good'&&S.turn<=3},
+  gameStart(S){for(const m of S.models.filter(x=>x.side==='good'&&x.alive)){S.emit({e:'unseenHunters',id:m.id},'14-p14');if(S.freeShoot)S.freeShoot(m)}}};
+
+// 4. Escape from Osgiliath [14-p18-19]
+PART.escapeOsgiliath={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow','12 Rangers of Gondor: 8 with no additional wargear, 4 with spear'],evil:['Gothmog, Lieutenant of Sauron','Gothmog\'s Enforcer','Guritz, Master of Reserves','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear']};
+SC.escapeOsgiliath={name:'Huida de Osgiliath',board:{w:48,h:48},
+  evaluate(S,when){const g=side(S,'good');const esc=g.filter(m=>m.exited&&m.exitEdge==='W').length;const fa=get(S,/^Faramir/i);
+    const need=Math.ceil(startOf(S,'good')*0.33-1e-9);
+    if(esc>=need){return fa&&fa.exited&&fa.exitEdge==='W'?{winner:'good',why:'Escapa el 33% y Faramir'}:fa&&slain(fa)?{winner:'draw',why:'Escapa el 33% pero Faramir cayó'}:{winner:'good',why:'Escapa el 33%'}}
+    if(!g.some(m=>m.alive)){return{winner:fa&&fa.exited&&fa.exitEdge==='W'?'draw':'evil',why:'No escapa el 33%'}}return null}};
+HOOK.escapeOsgiliath={
+  exitEdges(S,m){return m.side==='good'?['W']:null},
+  afterMove(S,sd){if(sd==='evil'){const b=board(S);for(const m of S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!x.reserve&&!x.hero)){const r=D6(S);S.emit({e:'reinforceRoll',why:'Hordas sin fin',id:m.id,dice:r,need:4},'14-p18');if(r>=4){const edge=S.decide('reinforceEdge',{model:m,S},['E','W']);enterM(S,m,edge)}}}},
+  turnStart(S){const g=S.models.filter(m=>m.alive&&m.side==='good'&&!(m.hero&&0));if(!g.length)return;const t=S.decide('nazgulTarget',{S},g.filter(m=>!m.hero));if(!t)return;const r=D6(S);S.emit({e:'nazgul',id:t.id,dice:r,need:3},'14-p18');if(r>=3){t.noMoveTurn=S.turn;t.noShootTurn=S.turn;t.paralysedFear=S.turn}}};
+return PART};
+module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
+  const nm=re=>m=>re.test(m.name);
+  const half=(S,pred)=>{const ev=S.models.filter(m=>m.side==='evil');return ev};
+  DEPLOY.defenceOsgiliath14=(S,W,H)=>[{side:'good',match:any,zone:within({x:W/2,y:H/2},6)},{side:'evil',match:any,zone:E.E(W,H,12)}];
+  DEPLOY.retakingOsgiliath=(S,W,H)=>[{side:'good',match:any,zone:E.W(W,H,12)},{side:'evil',match:any,zone:E.E(W,H,12)}];
+  DEPLOY.ambushIthilien=(S,W,H)=>{const good=S.models.filter(m=>m.side==='good');const n=good.length;const A=new Set(good.filter(m=>/^Faramir/i.test(m.name)).concat(good.filter(m=>/Ranger of Gondor/i.test(m.name)).slice(0,12)).map(m=>m.id));
+    const beasts=S.models.filter(m=>m.side==='evil'&&m.isBeast);
+    return[{side:'evil',match:m=>m.isBeast,zone:E.W(W,H,2)},{side:'evil',match:any,zone:{test:p=>beasts.some(b=>b.deployed&&G.dist(b.pos,p)<=6+b.r)||true}},
+      {side:'good',match:m=>A.has(m.id),zone:E.S(W,H,6)},{side:'good',match:any,zone:E.N(W,H,6)}]};
+  DEPLOY.escapeOsgiliath=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil');const half=Math.ceil(ev.length/2);const east=new Set(ev.filter(m=>/Gothmog/i.test(m.name)).map(m=>m.id));for(const m of ev){if(east.size>=half)break;if(!/Guritz/i.test(m.name))east.add(m.id)}
+    return[{side:'good',match:any,zone:within({x:W/2,y:H/2},6)},{side:'evil',match:m=>east.has(m.id),zone:E.E(W,H,12)},{side:'evil',match:any,zone:E.W(W,H,12)}]};
+};
