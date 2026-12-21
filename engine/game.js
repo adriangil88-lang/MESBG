@@ -1261,6 +1261,7 @@ function shoot1(S,m,t){
   if(victim.warBeast&&victim.warBeast.chariot&&CH.crew(victim).length){const q=S.rng.d6();S.emit({e:'chariotInTheWay',id:victim.id,dice:q,crew:q>=5},'doc10-p33');   // En medio: 1-4 el Carro, 5-6 el tripulante más cercano al tirador [doc10-p33]
     if(q>=5){const cs=CH.crew(victim).sort((u,v)=>G.dist(u.pos,m.pos)-G.dist(v.pos,m.pos));victim=cs[0]}}
   if(w.fire){breatheFire(S,m,victim);return{ok:true,hit:true,victim}}
+  if(w.brand){S.emit({e:'brandThrown',id:m.id,target:victim.id},'17-p24');m.flaming=false;m.missile=null;setAblaze(S,victim);return{ok:true,hit:true,victim}}   // Weathertop: sin Herir; el modelo queda Prendido; la antorcha no se vuelve a usar
   if(w.web){   // Spider Webs [10-p116]: sin Herir; sufre Paralizar. Un Héroe puede gastar Destino para esquivar
     if(victim.hero&&victim.fate>0&&S.decide('webDodge',{model:victim,S},[true,false])){victim.fate--;const dq=S.rng.d6();S.emit({e:'webDodge',id:victim.id,dice:dq,left:victim.fate},'doc10-p116');if(dq>=4)return{ok:true,hit:true,victim}}
     victim.prone=true;victim.paralysed=true;S.emit({e:'spiderWeb',id:victim.id},'doc10-p116');return{ok:true,hit:true,victim}}
@@ -1595,6 +1596,8 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;
     if(!small){const d=S.rng.d6();small=(d<=3)===(l.side==='evil')?l:from;S.emit({e:'beastSizeRoll',dice:d},'01-p82')}
     if(small===l)return false;   // la perdedora es la menor: retrocede como siempre
     if(from.alive)backAway(S,from,l);return true};   // la ganadora es la menor: es ella quien retrocede
+  if(S.scenarioHooks&&S.scenarioHooks.retreatInstead)for(let i=losers.length-1;i>=0;i--){const l=losers[i],r=l.alive?S.scenarioHooks.retreatInstead(S,l,winners):null;   // Weathertop [17-p24]: el perdedor retrocede D6" en línea recta en lugar de retroceder 1" y no recibe Golpes
+    if(r&&r.by&&r.D>0){S.emit({e:'brandRetreat',id:l.id,from:r.by.id,dist:r.D},'17-p24');backAway(S,l,r.by,r.D);losers.splice(i,1)}}
   for(const l of losers){const from=winners.slice().sort((a,b)=>G.gap(l,a)-G.gap(l,b))[0];
     if(wbBack(S,l,from))continue;   // nunca Atrapada; sus oponentes retroceden en su lugar
     const d=backAway(S,l,from);if(d<1-1e-9&&!(l.sr&&l.sr['Preternatural Agility']&&!l.prone))trapped.add(l);if(l.prone||l.trapByTrap)trapped.add(l)}   // Hâsharin/Dalamyr [02-p197,p209]: nunca Atrapados en pie

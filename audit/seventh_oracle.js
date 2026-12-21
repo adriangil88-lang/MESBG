@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3271,8 +3271,90 @@ function batch17f(){const DP=require('../engine/deploy'),G=require('../engine/ge
   for(const seed of [1,2]){const SP=require('./scen_play'),r=SP.playScenario(id,seed),S=r.S;
     chk(S.turn>0&&S.models.filter(m=>m.side==='evil'&&m.reserve).length===0&&S.models.filter(m=>m.inInn&&m.reserve).length===0,'RULE-NB-12-'+seed,'partida completa: todos han entrado en juego') }
 }
+function batch17g(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),T=require('../engine/tables'),SP=require('./scen_play');
+  const id='weathertop',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd)),rws=S=>S.models.filter(m=>m.side==='evil');
+  const scr=(S,rolls)=>{const c={n:0};S.rng.d6=()=>{c.n++;return rolls.shift()};return c};
+  // ---- 7. Weathertop [17-p23-24]
+  { const S=mk(),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),ar=nm(S,/^Aragorn/),ws=rws(S);
+    chk(S.models.filter(m=>m.side==='good').length===5&&ws.length===5&&ws.filter(m=>/^The Witch-king/.test(m.name)).length===1&&ws.filter(m=>/^Ringwraith/.test(m.name)).length===4,'PART-WT-1','Frodo, Sam, Merry, Pippin, Aragorn; Rey Brujo y 4 Espectros [17-p24]');
+    chk(FX.board.w===24&&FX.board.h===24,'RULE-WT-0','tablero de 2\u2019x2\u2019');
+    chk(Math.abs(fr.pos.x-12)<1e-9&&Math.abs(fr.pos.y-12)<1e-9,'RULE-WT-1','Frodo en el centro de Weathertop');
+    const hb=['Samwise','Meriadoc','Peregrin'].map(n=>nm(S,new RegExp('^'+n)));
+    chk(hb.every(h=>G.dist(h.pos,fr.pos)<=2.5&&G.dist(h.pos,fr.pos)>=h.r+fr.r-1e-6),'RULE-WT-1b','los otros Hobbits rodean a Frodo');
+    chk(ws.every(w=>Math.abs(G.dist(w.pos,{x:12,y:12})-(6+w.r))<=0.01),'RULE-WT-2','los Espectros tocan el borde de Amon S\u00fbl (di\u00e1metro 12")');
+    chk(ws.every((w,i)=>S.models.every((n,j)=>n===w||!n.alive||G.dist(w.pos,n.pos)>=w.r+n.r-1e-6)),'RULE-WT-2b','sin solapar peanas');
+    chk(ar.alive===false&&ar.reserve===true,'RULE-WT-3','Aragorn no se despliega');
+    chk(['Samwise','Meriadoc','Peregrin'].every(n=>nm(S,new RegExp('^'+n)).flaming===true)&&ar.flaming===true&&!fr.flaming&&!ws.some(w=>w.flaming),'RULE-WT-4','Aragorn, Merry, Pippin y Sam llevan antorchas; Frodo no');
+    const mb=T.MISSILE['Flaming brand'];chk(ar.missile==='Flaming brand'&&mb&&mb.type==='thrown'&&mb.brand===true&&mb.range===6,'RULE-WT-4b','Aragorn puede lanzar su antorcha (arma arrojadiza, 6")') }
+  // Llegada de Aragorn
+  { const S=mk(),hk=S.scenarioHooks,ar=nm(S,/^Aragorn/);S.turn=1;let c=scr(S,[6]);hk.afterMove(S,'good');chk(c.n===0&&!ar.alive,'RULE-WT-5a','turno 1: no hay tirada');
+    S.turn=2;c=scr(S,[6]);hk.afterMove(S,'evil');chk(c.n===0&&!ar.alive,'RULE-WT-5b','solo al final de la Fase de Movimiento del Bien');
+    c=scr(S,[3]);hk.afterMove(S,'good');chk(c.n===1&&!ar.alive,'RULE-WT-5c','3: Aragorn no ha llegado');
+    S.turn=3;c=scr(S,[4]);hk.afterMove(S,'good');chk(c.n===1&&ar.alive===true&&!ar.reserve,'RULE-WT-5d','4+: ha llegado');
+    chk(Math.abs(G.dist(ar.pos,{x:12,y:12})-(6+ar.r))<=0.01,'RULE-WT-5e','en contacto de peana con el borde de Amon S\u00fbl');
+    chk(S.models.every(n=>n===ar||!n.alive||G.dist(n.pos,ar.pos)>=n.r+ar.r-1e-6),'RULE-WT-5f','sin solapar');
+    chk(ar.noCharge===true&&ar.moved>=ar.P0.Mv-1e-9,'RULE-WT-5g','no puede cargar (ni mover m\u00e1s) ese turno');
+    const n0=S.events.length;S.turn=4;c=scr(S,[6]);hk.afterMove(S,'good');chk(c.n===0&&S.events.length===n0,'RULE-WT-5h','ya llegado: sin m\u00e1s tiradas');
+    const S2=mk(),h2=S2.scenarioHooks,a2=nm(S2,/^Aragorn/);S2.turn=2;scr(S2,[6]);h2.afterMove(S2,'good');S2.turn=2;
+    // el punto de llegada lo elige el jugador (cualquier borde)
+    const S3=mk(3,(q,cx,o)=>q==='aragornEntry'?o[4]:q==='selectMovingModel'?null:o[0]),a3=nm(S3,/^Aragorn/);S3.turn=2;scr(S3,[5]);S3.scenarioHooks.afterMove(S3,'good');chk(Math.abs(a3.pos.x-(12-6-a3.r))<=0.5&&Math.abs(a3.pos.y-12)<=0.5,'RULE-WT-5i','el jugador elige por qu\u00e9 borde llega (oeste)') }
+  // Grito de los Nazg\u00fbl
+  { const yes=(q,cx,o)=>q==='cryNazgul'?true:q==='selectMovingModel'?null:o[0];
+    const S=mk(3,yes),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),ws=rws(S),ar=nm(S,/^Aragorn/);S.turn=1;hk.moveStart(S,'good');chk(!S.cryUsed,'RULE-WT-6a','lo usa el Mal');
+    hk.moveStart(S,'evil');chk(S.cryUsed===true&&S.cryTurn===1,'RULE-WT-6b','una vez por partida: el Mal lo usa');
+    chk(hk.courageMod(S,fr,'x')===-3&&hk.courageMod(S,ws[0],'x')===0,'RULE-WT-6c','todos los Buenos -3 al Valor; el Mal no');
+    S.turn=2;chk(hk.courageMod(S,fr,'x')===0,'RULE-WT-6d','solo hasta el final del turno');
+    hk.moveStart(S,'evil');chk(S.cryTurn===1,'RULE-WT-6e','no puede usarse otra vez');
+    S.turn=1;S.aragAuto=null;chk(true,'');
+    const S2=mk(3,yes),h2=S2.scenarioHooks,a2=nm(S2,/^Aragorn/);S2.turn=1;h2.moveStart(S2,'evil');
+    chk(S2.aragAuto===2,'RULE-WT-6f','usado antes de que llegue Aragorn: llega el turno siguiente');
+    S2.turn=2;const c=scr(S2,[1]);h2.afterMove(S2,'good');chk(c.n===0&&a2.alive===true,'RULE-WT-6g','llegada autom\u00e1tica, sin tirada');
+    const S3=mk(3,yes),h3=S3.scenarioHooks,a3=nm(S3,/^Aragorn/);S3.turn=2;scr(S3,[4]);h3.afterMove(S3,'good');S3.turn=3;h3.moveStart(S3,'evil');chk(S3.aragAuto==null,'RULE-WT-6h','si Aragorn ya ha llegado no hay llegada autom\u00e1tica');
+    const S4=mk(3,yes),h4=S4.scenarioHooks;S4.turn=3;h4.moveStart(S4,'evil');S4.turn=4;const a4=nm(S4,/^Aragorn/),c4=scr(S4,[3]);h4.afterMove(S4,'good');chk(c4.n===0&&a4.alive===true,'RULE-WT-6i','usado en el turno 3: llega en el 4 aunque la tirada fuera 3') }
+  // Antorchas: el Espectro que pierde el Duelo retrocede D6"
+  { const S=mk(),hk=S.scenarioHooks,sam=nm(S,/^Samwise/),fr=nm(S,/^Frodo/),rw=nm(S,/^Ringwraith/),wk=nm(S,/^The Witch-king/);for(const m of S.models)m.alive=false;sam.alive=fr.alive=rw.alive=wk.alive=true;sam.pos={x:5,y:5};rw.pos={x:5+sam.r+rw.r,y:5};wk.pos={x:5,y:5+sam.r+wk.r};fr.pos={x:20,y:20};
+    let c=scr(S,[4]);let r=hk.retreatInstead(S,rw,[sam]);chk(r&&r.by===sam&&r.D===4&&c.n===1,'RULE-WT-7a','Espectro que pierde contra un modelo con antorcha: retrocede D6"');
+    c=scr(S,[2]);r=hk.retreatInstead(S,wk,[sam]);chk(r&&r.D===2,'RULE-WT-7b','el Rey Brujo tambi\u00e9n es un Espectro del Anillo');
+    c=scr(S,[3]);r=hk.retreatInstead(S,sam,[rw]);chk(r===null&&c.n===0,'RULE-WT-7c','solo los Espectros');
+    rw.pos={x:5+sam.r+rw.r,y:5};c=scr(S,[3]);r=hk.retreatInstead(S,rw,[fr]);chk(r===null&&c.n===0,'RULE-WT-7d','Frodo no lleva antorcha');
+    { const o=Object.assign({},rw,{name:'Orc Warrior'});c=scr(S,[3]);chk(hk.retreatInstead(S,o,[sam])===null&&c.n===0,'RULE-WT-7g','un malvado que no es Espectro no retrocede') }
+    sam.flaming=false;r=hk.retreatInstead(S,rw,[sam]);sam.flaming=true;chk(r===null,'RULE-WT-7e','sin antorcha no hay retirada');
+    sam.pos={x:9,y:5};r=hk.retreatInstead(S,rw,[sam]);sam.pos={x:5,y:5};chk(r===null,'RULE-WT-7f','el ganador debe estar en contacto con el Espectro') }
+  for(const [name,rolls,expect] of [['gana el Bien',[6,1,5,5,5,5,5,5],true],['gana el Mal',[1,6,5,5,5,5,5,5],false]]){const S=mk();const sam=nm(S,/^Samwise/),w=nm(S,/^Ringwraith/);for(const m of S.models)m.alive=false;sam.alive=w.alive=true;sam.pos={x:10,y:10};w.pos={x:10+sam.r+w.r,y:10};S.turn=3;let i=0;S.rng.d6=()=>rolls[i++%rolls.length];
+    const x0=w.pos.x,w0=w.wounds;GM.resolveFightT(S,[sam,w]);const ev=S.events.map(e=>e.e);
+    if(expect){chk(ev.includes('brandRetreat')&&Math.abs(w.pos.x-(x0+5))<1e-6&&Math.abs(w.pos.y-10)<1e-6,'RULE-WT-8a','integraci\u00f3n ('+name+'): el Espectro retrocede 5" en l\u00ednea recta alej\u00e1ndose de la antorcha');
+      chk(!ev.includes('strikeSet')&&!ev.includes('wound')&&w.wounds===w0&&!ev.includes('backAway:1'),'RULE-WT-8b','... y no recibe Golpes') }
+    else chk(!ev.includes('brandRetreat')&&ev.includes('strikeSet'),'RULE-WT-8c','integraci\u00f3n (gana el Espectro): el Hobbit recibe Golpes normalmente') }
+  // Antorcha arrojadiza de Aragorn
+  { const S=mk(),ar=nm(S,/^Aragorn/),w=nm(S,/^Ringwraith/);for(const m of S.models)m.alive=false;ar.alive=true;ar.reserve=false;w.alive=true;ar.pos={x:10,y:10};w.pos={x:15.5,y:10};w.wounds=5;w.P0.W=5;S.turn=3;
+    chk(GM.shootTargetsT(S,ar).includes(w),'RULE-WT-9a','Aragorn puede lanzar la antorcha a 6" (blanco a 5,5")');
+    w.pos={x:17.1,y:10};chk(!GM.shootTargetsT(S,ar).includes(w),'RULE-WT-9b','alcance 6": a m\u00e1s no');w.pos={x:15.5,y:10};
+    const rolls=[6,1,1,1,1,1];S.rng.d6=()=>rolls.shift();const r=GM.shootT(S,ar,w);const ev=S.events.map(e=>e.e);
+    chk(r.hit&&ev.includes('brandThrown')&&!ev.includes('wound')||(ev.includes('wound')&&S.events.find(e=>e.e==='wound').str===9),'RULE-WT-9c','si impacta no hay tirada de Herir de F0; el blanco sufre Prender fuego (golpe de F9)');
+    chk(S.events.filter(e=>e.e==='wound').every(e=>e.str===9),'RULE-WT-9d','el \u00fanico Herir es el golpe F9 de Prender fuego, no el del proyectil');
+    chk(w.ablaze===true&&w.alive,'RULE-WT-9e','el Espectro queda Prendido');
+    chk(ar.missile==null&&ar.flaming===false,'RULE-WT-9f','una vez lanzada, no puede volver a usarla');
+    chk(!GM.shootTargetsT(S,ar).length,'RULE-WT-9g','no hay segundo lanzamiento');
+    const S2=mk(),a2=nm(S2,/^Aragorn/),w2=nm(S2,/^Ringwraith/);for(const m of S2.models)m.alive=false;a2.alive=true;a2.reserve=false;w2.alive=true;a2.pos={x:10,y:10};w2.pos={x:15.5,y:10};S2.turn=3;const r2=[2,3,3,3];S2.rng.d6=()=>r2.shift();const q=GM.shootT(S2,a2,w2);chk(!q.hit&&a2.flaming===true&&a2.missile==='Flaming brand','RULE-WT-9h','si falla, la antorcha no se gasta'+JSON.stringify(q)) }
+  // Victoria
+  { const S=mk(),fr=nm(S,/^Frodo/),ws=rws(S);chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'turnEnd')===null,'OBJ-WT-0','al empezar no termina');
+    for(const w of ws.slice(0,4))w.alive=false;chk(FX.evaluate(S,'immediate')===null,'OBJ-WT-1','faltando uno (el Rey Brujo) no gana el Bien');
+    {const S1=mk(),w1=rws(S1);for(const w of w1)w.alive=/^The Witch-king/.test(w.name);chk(FX.evaluate(S1,'immediate')===null,'OBJ-WT-1b','el Rey Brujo tambi\u00e9n cuenta: vivo, no gana el Bien')}
+    ws[4].alive=false;chk(FX.evaluate(S,'immediate').winner==='good','OBJ-WT-2','todos los Espectros abatidos: gana el Bien');
+    fr.alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-WT-3','Frodo abatido primero: gana el Mal (prevalece si coinciden)');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-WT-4','Frodo abatido: Mal');
+    const S3=mk();chk(FX.evaluate(S3,'final').winner==='draw','OBJ-WT-5','l\u00edmite: empate (asunci\u00f3n)') }
+  // Partidas completas
+  for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    const brands=S.events.filter(e=>e.e==='brandThrown').length;chk(brands<=1,'RULE-WT-10-'+seed,'partida completa: la antorcha de Aragorn se lanza como mucho una vez');
+    const arr=S.events.filter(e=>e.e==='arrive'&&e.side==='good');chk(arr.length<=1&&arr.every(e=>S.models.find(m=>m.id===e.id)&&/^Aragorn/.test(S.models.find(m=>m.id===e.id).name)),'RULE-WT-11-'+seed,'solo llega Aragorn, una vez');
+    const rolls=S.events.filter(e=>e.e==='aragornRoll');chk(rolls.every(e=>e.turn>=2&&e.phase!=null),'RULE-WT-12-'+seed,'tiradas de Aragorn solo desde el turno 2') }
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17e"))batch17e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17f"))batch17f();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

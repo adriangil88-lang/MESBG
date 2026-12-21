@@ -293,6 +293,35 @@ HOOK.nazgulBree={
     for(const w of S.models.filter(x=>isWr(x)&&x.alive).sort((a,b)=>a.id-b.id)){if(S.decide('wraithChase',{model:w,S},[true,false]))moveToward(S,w,m,w.P.Mv)}},   // cada Espectro puede moverse hacia Frodo
   afterMove(S,sd){const t=(S.mvDone[S.turn]=S.mvDone[S.turn]||{});t[sd]=true;if(t.good&&t.evil)spotCheck(S)}};   // «after both sides have moved»
 
+// ===== Escenario 7: Weathertop [17-p23-24] =====
+const WT={c:{x:12,y:12},R:6};
+const isRW=m=>m.side==='evil'&&/^(Ringwraith|The Witch-king)/i.test(m.name||'');
+PART.weathertop={good:['Frodo Baggins','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Aragorn – Strider'],evil:['The Witch-king of Angmar with Morgul Blade','4 Ringwraiths, each with no additional Might, Will or Fate']};
+SC.weathertop={name:'Weathertop',board:{w:24,h:24},turns:15,
+  evaluate(S,when){const fr=S.models.find(m=>isFrodo(m));
+    if(fr&&!fr.alive)return{winner:'evil',why:'Frodo abatido'};
+    const rw=S.models.filter(isRW);if(rw.length&&rw.every(m=>!m.alive))return{winner:'good',why:'Todos los Espectros del Anillo abatidos'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+function edgeSpot(S,m,ang){const rr=WT.R+m.r+0.001;for(let k=0;k<=90;k++)for(const sg of(k?[1,-1]:[1])){const a=ang+sg*k*Math.PI/180*2,p={x:WT.c.x+Math.cos(a)*rr,y:WT.c.y+Math.sin(a)*rr};
+    if(p.x>=m.r&&p.y>=m.r&&p.x<=24-m.r&&p.y<=24-m.r&&S.models.every(n=>n===m||!n.alive||G.dist(n.pos,p)>=n.r+m.r+0.001))return p}return null}
+function aragornArrives(S,how){const m=S.models.find(isArag);if(!m||!m.reserve||S.aragIn)return;
+  const angs=[0,1,2,3,4,5,6,7].map(i=>i*Math.PI/4),a=S.decide('aragornEntry',{model:m,S},angs),p=edgeSpot(S,m,a)||edgeSpot(S,m,a+Math.PI);if(!p)return;
+  S.aragIn=true;m.reserve=false;m.alive=true;m.pos=p;m.moved=m.moveAllow=m.P0.Mv;m.noCharge=true;if(!S.models.includes(m))S.models.push(m);
+  S.emit({e:'arrive',side:'good',id:m.id,at:p,how},'17-p24')}
+HOOK.weathertop={
+  setup(S){S.aragIn=false;S.cryUsed=false;S.aragAuto=null;
+    for(const m of S.models){if(isArag(m)){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}   // Aragorn no se despliega
+      if(m.side==='good'&&/^(Samwise|Meriadoc|Peregrin|Aragorn)/i.test(m.name||''))m.flaming=true;   // Aragorn, Merry, Pippin y Sam llevan antorchas
+      if(isArag(m))m.missile='Flaming brand'}},
+  courageMod(S,m){return cryMod(S,m)},
+  moveStart(S,sd){if(sd!=='evil'||S.cryUsed||S.cryChecked===S.turn)return;S.cryChecked=S.turn;   // Grito de los Nazgûl: una vez por partida
+    if(S.decide('cryNazgul',{S,side:'evil'},[false,true])){S.cryUsed=true;S.cryTurn=S.turn;S.emit({e:'cryNazgul'},'17-p24');if(!S.aragIn)S.aragAuto=S.turn+1}},   // si Aragorn aún no ha llegado, llega automáticamente el turno siguiente
+  afterMove(S,sd){if(sd!=='good'||S.turn<2||S.aragIn)return;   // desde el segundo turno, al final de cada Fase de Movimiento del Bien
+    if(S.aragAuto!=null&&S.turn>=S.aragAuto){aragornArrives(S,'grito');return}
+    const r=D6(S);S.emit({e:'aragornRoll',dice:r,need:4},'17-p24');if(r>=4)aragornArrives(S,'dado')},
+  retreatInstead(S,l,winners){if(!isRW(l))return null;   // un Espectro que pierde el Duelo contra un modelo con antorcha retrocede D6" directamente alejándose de él
+    const bs=winners.filter(w=>w.alive&&w.flaming&&w.side==='good'&&G.touching(w,l)).sort((a,b)=>G.gap(l,a)-G.gap(l,b));if(!bs.length)return null;
+    const d=D6(S);S.emit({e:'brandRetreatRoll',id:l.id,by:bs[0].id,dice:d},'17-p24');return{by:bs[0],D:d}}};
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -319,6 +348,11 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'good',match:m=>/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>p.x-m.r>=12-1e-6&&p.x+m.r<=24+1e-6&&pts.every(c=>GG.dist(p,c)>=BWr+m.r+0.06)})}]};   // Hobbits entre 12" y 24" del borde oeste (fuera de los Túmulos)
   DEPLOY.nazgulBree=(S,W,H)=>[{side:'good',match:m=>/^Harry Goatleaf/i.test(m.name||''),zone:(S2,m)=>({test:p=>Math.abs(p.x-3)<=0.6&&Math.abs(p.y-24)<=0.6}),snap:(S2,m)=>{m.pos={x:3,y:24}}},   // Harry Goatleaf a 3" del centro del borde oeste
     {side:'good',match:()=>true,zone:()=>({test:()=>true})},{side:'evil',match:()=>true,zone:()=>({test:()=>true})}];   // el resto entra después (Pony / puertas)
+  DEPLOY.weathertop=(S,W,H)=>[{side:'good',match:m=>/^Frodo/i.test(m.name||''),zone:()=>({test:p=>GG.dist(p,{x:12,y:12})<=0.6}),snap:(S2,m)=>{m.pos={x:12,y:12}}},   // Frodo en el centro de Weathertop
+    {side:'good',match:m=>/^(Samwise|Meriadoc|Peregrin)/i.test(m.name||''),zone:()=>({test:p=>GG.dist(p,{x:12,y:12})<=2.5}),snap:(S2,m)=>{const i=({S:0,M:1,P:2})[(m.name||'')[0]]||0,a=Math.PI/2+i*2*Math.PI/3,d=1.2;m.pos={x:12+Math.cos(a)*d,y:12+Math.sin(a)*d}}},   // los demás Hobbits rodeándolo
+    {side:'good',match:()=>true,zone:()=>({test:()=>true})},
+    {side:'evil',match:m=>/^(Ringwraith|The Witch-king)/i.test(m.name||''),zone:(S2,m)=>({test:p=>Math.abs(GG.dist(p,{x:12,y:12})-(6+m.r))<=0.5}),snap:(S2,m)=>{const a=Math.atan2(m.pos.y-12,m.pos.x-12);m.pos={x:12+Math.cos(a)*(6+m.r+0.001),y:12+Math.sin(a)*(6+m.r+0.001)}}},   // tocando el borde de Amon Sûl
+    {side:'evil',match:()=>true,zone:()=>({test:()=>true})}];
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

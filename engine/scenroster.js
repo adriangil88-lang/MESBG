@@ -26,7 +26,7 @@ function buildOne(side,id,p,extra){const v=VAR[p.name.toLowerCase().replace(/[â€
   if(p.stat){Object.assign(m.P,p.stat);if(m.P0)Object.assign(m.P0,p.stat);m.might=p.stat.M;m.will=p.stat.Wi;m.fate=p.stat.Fa}return m}
 function roster(part,startId=1){const out=[];let id=startId;
   for(const side of ['good','evil'])for(const s0 of part[side]){
-    const s=s0.replace(/^(\d+) Ringwraiths? (on horse )?with no additional Might, Will or Fate$/i,(x,n,h)=>n+' Ringwraith'+(h?' on horse':''));   // [17-p14] Nazg\u00fbl sin Poder, Voluntad ni Destino adicionales: el perfil base
+    const s=s0.replace(/^(\d+) Ringwraiths?,? (each )?(on horse )?with no additional Might, Will or Fate$/i,(x,n,e,h)=>n+' Ringwraith'+(h?' on horse':''));   // [17-p14] Nazg\u00fbl sin Poder, Voluntad ni Destino adicionales: el perfil base
     if(s==='Sharkey & Worm'){out.push(A.build(E,id++,side,'Sharkey',0,0,{}));out.push(A.build(E,id++,side,'Worm',0,0,{}));continue}
     if(s.startsWith('Farmer Maggot with')){out.push(A.build(E,id++,side,'Farmer Maggot',0,0,{}));for(const d of ['Grip','Fang','Wolf']){const m=A.build(E,id++,side,"Farmer Maggot's Dogs (Grip, Fang, Wolf)",0,0,{});m.name=d;out.push(m)}continue}
     // [14-p37] The Mumak War Leader con 12 Haradrim Warriors en el Howdah; N War Mumakil of Harad con Mahud Beastmaster y 12 Haradrim Warriors en el Howdah
