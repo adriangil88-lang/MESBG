@@ -661,7 +661,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
     const sv={moveAllow:t.moveAllow,moved:t.moved,mr:t.mr,noCharge:t.noCharge,marchDeclared:t.marchDeclared,cmd:t.cmdMove};t.mr=null;t.noCharge=true;t.marchDeclared=false;t.moveAllow=t.P0.Mv;t.moved=0;t.cmdMove=true;
     const foes=S.models.filter(x=>x.alive&&x.side!==t.side&&!x.inert);
     const opts=moveOptions0(S,t).filter(x=>x.kind==='move'&&x.dest&&foes.every(f=>Math.hypot(x.dest.x-f.pos.x,x.dest.y-f.pos.y)-f.r-t.r>1+1e-9));   // no puede entrar en la Zona de Control enemiga
-    const mv=S.decide('fellLightMove',{caster:m,target:t,S},[{kind:'stay'},...opts]);applyMoveAction(S,t,mv);
+    const from0={x:t.pos.x,y:t.pos.y};const mv=S.decide('fellLightMove',{caster:m,target:t,S},[{kind:'stay'},...opts]);applyMoveAction(S,t,mv);if(S.scenarioHooks&&S.scenarioHooks.afterFellLight)S.scenarioHooks.afterFellLight(S,m,t,from0,mv);
     t.moveAllow=sv.moveAllow;t.moved=sv.moved;t.mr=sv.mr;t.noCharge=sv.noCharge;t.marchDeclared=sv.marchDeclared;t.cmdMove=sv.cmd;t.noActiveTurn=S.turn;return}
   if(a.kind==='climbLadder'){FT.climb(S,m,a.ladder,FTD);return}
   if(a.kind==='pushLadder'){const l=a.ladder;FT.pushDown(S,m,l,S.models.filter(x=>x.alive&&x!==m&&x.side===m.side&&!isEngaged(S,x)&&G.dist(x.pos,l.top)<=x.r+0.6),FTD);return}
@@ -738,7 +738,7 @@ function sentryPhase(S,side){if(S.alarm)return;
     if(ang!==null&&ang!==undefined){const A={x:m.pos.x,y:m.pos.y};m.moved=0;const sv=m.moveAllow;m.moveAllow=dist;tryMove(S,m,{x:A.x+Math.cos(ang)*dist,y:A.y+Math.sin(ang)*dist});m.moveAllow=sv}
     m.moved=m.moveAllow}}
 function sentryAlarm(S){if(S.alarm)return;for(const m of S.models){if(!m.alive||!m.sentry||isEngaged(S,m))continue;
-    for(const n of S.models)if(n.alive&&n.side!==m.side&&!n.riding&&G.dist(m.pos,n.pos)-m.r-n.r<=(S.sentryRange||3)+1e-9&&hasLOS(S,m,n)){S.alarm=true;S.emit({e:'alarmRaised',id:m.id,by:n.id},'01-p112');for(const q of S.models)q.sentry=false;return}}}
+    for(const n of S.models)if(n.alive&&n.side!==m.side&&!n.riding&&G.dist(m.pos,n.pos)-m.r-n.r<=(S.sentryRange||3)+1e-9&&hasLOS(S,m,n)){if(S.scenarioHooks&&S.scenarioHooks.alertOne){m.sentry=false;S.emit({e:'alertOne',id:m.id,by:n.id},'17-p52');break}S.alarm=true;S.emit({e:'alarmRaised',id:m.id,by:n.id},'01-p112');for(const q of S.models)q.sentry=false;return}}}
 function syncPass(S){for(const t of S.models)if(t.passengers)for(const p of t.passengers)if(p.riding&&p.alive)p.pos={x:t.pos.x,y:t.pos.y}}
 function passengerThrown(S,p){const r=S.rng.d6();S.emit({e:'thrownRider',id:p.id,dice:r,passenger:true},'01-p112');if(r===6)return;p.inert=true;p.thrownInert=true;if(r===1){p.prone=true;if(rollToWound(S,3,p.P.D,{victim:p}))inflictWound(S,p,'Jinete Arrojado')}}
 function dismountPass(S,t,p,thrown){const a=S.rng.d6()/6*Math.PI*2;p.riding=false;p.inHowdah=false;p.beastId=null;p.pos={x:t.pos.x+Math.cos(a)*(t.r+p.r),y:t.pos.y+Math.sin(a)*(t.r+p.r)};if(p.dismountBear)require('./abilities').forceBear(S,p);S.emit({e:'passengerDismount',id:p.id,from:t.id,thrown:!!thrown},'02-p95');if(thrown)passengerThrown(S,p)}

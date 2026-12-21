@@ -657,3 +657,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Última Herida de Gollum lo somete (no lo abate). Sting: cada Combate perdido contra Frodo → prueba de Valor; si falla, sometido.
 - Victoria: sometido → Bien; Frodo muerto → Mal; sometido con Sam muerto → empate; tope de turnos = empate (asunción).
 - batch17t (1304 comprobaciones), mutaciones cerradas (supervivientes equivalentes: onCharge sin comprobar bando de Gollum). Completo 3624/0.
+
+## Fase 97 — Escenario 21 «The Dead Marshes» (libro 17, p.51-52)
+- Tablero 48x48; 6 pantanos (elipses medidas del mapa, `S.marsh`), un Espectro en el centro de cada uno; Frodo, Sam y Sméagol tocando el centro del borde oeste; Nazgûl (0 Poder, 10 Voluntad, 0 Destino) tocando el centro del borde este. Hierbas, setos y rocas no modelados.
+- Hunt the Ringbearer: todos los Malos Centinelas; nuevo `HOOK.alertOne` en `sentryAlarm` (game.js): quien ve a un Bueno queda alertado solo él, sin alarma general.
+- Don't follow the Lights: nuevo hook `afterFellLight`; si el Espectro mueve a un Bueno DENTRO del pantano (asunción: «into» = entra desde fuera), D6; 1-2 cae (Tumbado, paralizado). Rescate: un amigo que acaba su Movimiento en contacto. Baja si sigue en el pantano en la Fase Final del turno siguiente.
+- Call of the Ring: Frodo se pone el Anillo → el Nazgûl deja de ser Centinela.
+- Victoria: Frodo sale por el este → Bien; Frodo muerto → Mal; límite de turnos = empate (asunción).
+- batch17u (1378 comprobaciones), mutaciones cerradas (superviviente equivalente: el chequeo `paralysed` en la baja, redundante con `succumbed`). Completo 3691/0. Nota: la IA no suele cruzar el tablero (12/12 partidas empatadas); es calidad de IA, no de reglas.

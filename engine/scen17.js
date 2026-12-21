@@ -53,6 +53,13 @@ const ahKind=m=>m.missile?'bow':(m.weapon&&m.weapon.shield?'shield':'none');
 const ahName=(re)=>m=>re.test(m.name||'');
 const tsIsHob=m=>m.side==='good'&&/^(Frodo|Samwise)/i.test(m.name||'');
 const tsIsGol=m=>m.side==='evil'&&/^(Sm\u00e9agol|Smeagol|Gollum)/i.test(m.name||'');
+// Dead Marshes [17-p51-52]: 6 zonas de pantano medidas del mapa (4'x4'), px del dibujo -> pulgadas
+const DM_PX=[[245,75,243,78,82,38],[441,112,440,112,75,33],[99,158,105,165,83,50],[292,275,288,280,88,56],[118,409,125,405,82,55],[384,444,390,450,105,58]];
+const dmX=px=>+((px-12)*48/518).toFixed(2),dmY=py=>+(48-(py-8)*48/532).toFixed(2);
+const DM_MARSH=DM_PX.map(a=>({sx:dmX(a[0]),sy:dmY(a[1]),cx:dmX(a[2]),cy:dmY(a[3]),rx:+(a[4]*48/518).toFixed(2),ry:+(a[5]*48/532).toFixed(2)}));
+const dmIn=p=>DM_MARSH.some(z=>((p.x-z.cx)/z.rx)**2+((p.y-z.cy)/z.ry)**2<=1);
+const dmIsWr=m=>m.side==='evil'&&/^Ringwraith/i.test(m.name||'');const dmIsFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');
+const dmIsSpec=m=>m.side==='evil'&&/Spectre/i.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -687,6 +694,25 @@ HOOK.balinTomb={
     afterDuel(S,winners,w){const go=S.models.find(tsIsGol);if(!go||!go.alive||go.subdued||go.lostTurn!==S.turn)return;
       const fr=winners.find(m=>/^Frodo/i.test(m.name)&&m.side==='good'&&m.alive);if(!fr)return;
       if(!require('./game').courageTestT(S,go,'Sting')){go.subdued=true;go.paralysed=true;S.emit({e:'subdued',id:go.id,how:'Sting'},'17-p49')}}};   // Sting: pierde un Combate contra Frodo \u2192 prueba de Valor; si falla se rinde
+  PART.deadMarshes={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Sm\u00e9agol'],evil:['Ringwraith on Fell Beast with 0 Might, 10 Will and 0 Fate','6 Dead Marsh Spectres']};
+  SC.deadMarshes={name:'The Dead Marshes',board:{w:48,h:48},turns:30,
+    evaluate(S,when){const fr=S.models.find(dmIsFrodo);
+      if(fr&&fr.exited&&fr.exitEdge==='E')return{winner:'good',why:'Frodo escapa por el borde este'};
+      if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  HOOK.deadMarshes={
+    alertOne:true,                                                                   // un Centinela que ve a un Bueno solo alerta a ese modelo; no hay alarma general
+    setup(S){S.marsh=DM_MARSH;for(const m of S.models){if(m.side==='evil')m.sentry=true;
+        else if(dmIsFrodo(m)||/^Samwise/i.test(m.name||'')){m.sr=Object.assign({},m.sr,{'Stalk Unseen':true})}   // Capa \u00e9lfica
+        if(dmIsFrodo(m)){m.ring=true;m.sr=Object.assign({},m.sr,{'The One Ring':true})}}},
+    exitEdges(S,m){return dmIsFrodo(m)?['E']:[]},
+    onRingOn(S,m){if(!dmIsFrodo(m))return;for(const w of S.models)if(dmIsWr(w)&&w.alive&&w.sentry){w.sentry=false;S.emit({e:'alertOne',id:w.id,by:m.id,why:'Anillo'},'17-p52')}},   // Call of the Ring
+    afterFellLight(S,sp,t,from,mv){if(t.side!=='good'||!t.alive||!mv||mv.kind==='stay'||!dmIn(t.pos)||dmIn(from))return;   // movido DENTRO del pantano por el Espectro
+      const d=S.rng.d6();S.emit({e:'marshRoll',id:t.id,dice:d},'17-p52');
+      if(d<=2){t.prone=true;t.paralysed=true;t.succumbed=S.turn;S.emit({e:'marshFall',id:t.id},'17-p52')}},
+    afterAction(S,m){if(m.side!=='good'||!m.alive||m.paralysed||!(m.moved>1e-9))return;
+      for(const c of S.models)if(c!==m&&c.side==='good'&&c.alive&&c.paralysed&&c.succumbed!==undefined&&G.touching(m,c)){c.paralysed=false;c.succumbed=undefined;S.emit({e:'marshRescue',id:c.id,by:m.id},'17-p52')}},   // rescate: acabar su Movimiento en contacto
+    endPhase(S){for(const c of S.models)if(c.alive&&c.paralysed&&c.succumbed!==undefined&&S.turn>=c.succumbed+1&&dmIn(c.pos)){S.emit({e:'marshDrown',id:c.id},'17-p52');require('./game').removeModel(S,c,'Espectros del Pantano')}}};   // sigue en el pantano en la Fase Final del turno siguiente: baja
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -782,6 +808,10 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'evil',match:m=>/Scout Captain/i.test(m.name)||seatSet.has(m.id),zone:nearSeat},
       {side:'evil',match:()=>true,zone:nearBor},
       {side:'good',match:ahName(/^Samwise/i),zone:(S2,m)=>({test:p=>S.models.every(x=>x===m||x.side!=='good'||!x.deployed||G.dist(p,x.pos)-m.r-x.r>=12-1e-6)})}]};
+  DEPLOY.deadMarshes=(S,W,H)=>{const sp=S.models.filter(dmIsSpec);return[
+    {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&Math.abs(p.y-H/2)<=4}),snap:(S2,m)=>{m.pos={x:m.r,y:m.pos.y}}},
+    ...DM_MARSH.map((z,i)=>({side:'evil',match:m=>sp[i]===m,zone:(S2,m)=>({test:p=>Math.hypot(p.x-z.sx,p.y-z.sy)<=0.6}),snap:(S2,m)=>{m.pos={x:z.sx,y:z.sy}}})),
+    {side:'evil',match:m=>dmIsWr(m),zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&Math.abs(p.y-H/2)<=1.5}),snap:(S2,m)=>{m.pos={x:W-m.r,y:H/2}}}]};
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };

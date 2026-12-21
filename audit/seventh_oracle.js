@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -4216,6 +4216,93 @@ function batch17t(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.turn<=30,'RULE-TS-29-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
     chk(S.events.filter(e=>e.e==='disturbRoll').every((e,i,a)=>a.slice(0,i).every(x=>!x.woke)),'RULE-TS-30-'+seed,'solo se tira mientras duermen') }
 }
+function batch17u(){const DP=require('../engine/deploy'),G=require('../engine/geom'),SP=require('./scen_play');
+  const id='deadMarshes',FX=X.SC[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const specs=S=>S.models.filter(m=>/Spectre/.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const MC=[[21.59,41.95],[39.75,38.62],[8.06,34.47],[25.95,23.91],[9.82,11.82],[34.47,8.66]];
+  // ---- 21. The Dead Marshes [17-p51-52]
+  { const S=mk(),fr=nm(S,/^Frodo/),sm=nm(S,/^Sam/),go=nm(S,/^Sm/),rw=nm(S,/^Ringwraith/);
+    chk(S.models.length===10&&specs(S).length===6&&!!rw,'PART-DM-1','Frodo, Sam, Sm\u00e9agol, Nazg\u00fbl y 6 Espectros');
+    chk(FX.board.w===48&&FX.board.h===48,'RULE-DM-1','tablero de 4\u2019x4\u2019');
+    chk(S.marsh&&S.marsh.length===6,'RULE-DM-2','seis zonas de pantano');
+    chk([fr,sm,go].every(m=>Math.abs(m.pos.x-m.r)<1e-6&&Math.abs(m.pos.y-24)<=4),'RULE-DM-3','los Buenos tocan el centro del borde oeste');
+    chk(Math.abs(rw.pos.x+rw.r-48)<1e-6&&Math.abs(rw.pos.y-24)<=1.5,'RULE-DM-4','el Nazg\u00fbl toca el centro del borde este');
+    const ok=specs(S).map(m=>MC.some(c=>Math.hypot(m.pos.x-c[0],m.pos.y-c[1])<0.7)).every(Boolean)&&MC.every(c=>specs(S).some(m=>Math.hypot(m.pos.x-c[0],m.pos.y-c[1])<0.7));
+    chk(ok,'RULE-DM-5','un Espectro en el centro de cada pantano (uno por pantano)');
+    chk(S.models.filter(m=>m.side==='evil').every(m=>m.sentry===true)&&S.models.filter(m=>m.side==='good').every(m=>!m.sentry),'RULE-DM-6','todos los Malos empiezan Centinelas');
+    chk(fr.ring===true&&!!fr.sr['The One Ring']&&!sm.ring,'RULE-DM-7','Frodo porta el Anillo');
+    chk(fr.sr['Stalk Unseen']&&sm.sr['Stalk Unseen']&&!go.sr['Stalk Unseen'],'RULE-DM-8','Capa \u00e9lfica de Frodo y Sam');
+    chk(S.scenarioHooks.exitEdges(S,fr).join()==='E'&&S.scenarioHooks.exitEdges(S,sm).length===0,'RULE-DM-9','solo Frodo sale, por el este');
+    chk(rw.might===0&&rw.will===10&&rw.fate===0,'RULE-DM-10','Nazg\u00fbl con 0 Poder, 10 Voluntad y 0 Destino');
+    chk(S.marsh.every((z,i)=>Math.hypot(z.sx-MC[i][0],z.sy-MC[i][1])<0.01),'RULE-DM-11','centros de los pantanos medidos del mapa') }
+  { const S=mk(),Z=DP.DEPLOY[id](S,48,48),fr=nm(S,/^Frodo/),rw=nm(S,/^Ringwraith/),sp=specs(S);
+    chk(Z[0].zone(S,fr).test({x:fr.r,y:24+3.9})&&!Z[0].zone(S,fr).test({x:fr.r,y:24+4.5})&&!Z[0].zone(S,fr).test({x:fr.r+1,y:24}),'RULE-DM-3b','zona Buena: junto al borde oeste, cerca del centro');
+    const zr=Z.find(z=>z.side==='evil'&&z.match(rw));chk(zr.zone(S,rw).test({x:48-rw.r,y:24+1.4})&&!zr.zone(S,rw).test({x:48-rw.r,y:24+1.7})&&!zr.zone(S,rw).test({x:48-rw.r-1,y:24}),'RULE-DM-4b','zona del Nazg\u00fbl: borde este, centro');
+    const z0=Z.find(z=>z.side==='evil'&&z.match(sp[0]));chk(z0.zone(S,sp[0]).test({x:MC[0][0]+0.5,y:MC[0][1]})&&!z0.zone(S,sp[0]).test({x:MC[0][0]+0.8,y:MC[0][1]}),'RULE-DM-5b','zona del Espectro: su pantano (centro)') }
+  // Centinelas: solo se alerta el modelo que ve
+  { const S=mk(),fr=nm(S,/^Frodo/),sp=specs(S);fr.pos={x:sp[0].pos.x+3.9,y:sp[0].pos.y};const e=ev(S);E.endPhase(S);
+    chk(sp[0].sentry===false&&sp.slice(1).every(m=>m.sentry===true)&&nm(S,/^Ringwraith/).sentry===true,'RULE-DM-12','un Espectro que ve a un Bueno queda alertado; los dem\u00e1s siguen Centinelas');
+    chk(!S.alarm&&e.some(x=>x.e==='alertOne'),'RULE-DM-13','no se da la alarma general');
+    const S2=mk(),f2=nm(S2,/^Frodo/),s2=specs(S2);f2.pos={x:s2[0].pos.x+4.5,y:s2[0].pos.y};E.endPhase(S2);chk(s2.every(m=>m.sentry===true),'RULE-DM-14','a m\u00e1s de 3" nadie se alerta');
+    const S3=mk(),f3=nm(S3,/^Frodo/),s3=specs(S3);f3.pos={x:s3[0].pos.x+2,y:s3[0].pos.y};s3[1].pos={x:s3[0].pos.x-9,y:s3[0].pos.y};E.endPhase(S3);
+    chk(s3[0].sentry===false&&s3[1].sentry===true,'RULE-DM-14b','solo se alerta quien ve a un Bueno') }
+  // Call of the Ring
+  { const S=mk(),fr=nm(S,/^Frodo/),sm=nm(S,/^Sam/),rw=nm(S,/^Ringwraith/),sp=specs(S);S.scenarioHooks.onRingOn(S,sm);chk(rw.sentry===true,'RULE-DM-15','si otro se pone algo no pasa nada');
+    S.scenarioHooks.onRingOn(S,fr);chk(rw.sentry===false&&sp.every(m=>m.sentry===true),'RULE-DM-16','Frodo se pone el Anillo: el Nazg\u00fbl deja de ser Centinela (solo \u00e9l)') }
+  // Don't follow the Lights
+  { const run=(rolls,f)=>{const S=mk(),fr=nm(S,/^Frodo/),sp=specs(S)[3];const z=S.marsh[3];fr.pos={x:z.cx+z.rx*0.2,y:z.cy};scr(S,rolls.slice());const e=ev(S);f&&f(S,fr);S.scenarioHooks.afterFellLight(S,sp,fr,{x:z.cx+z.rx*3,y:z.cy},{kind:'move'});return{S,fr,e}};
+    for(const [d,fall] of [[1,true],[2,true],[3,false],[6,false]]){const r=run([d]);chk(r.e.some(x=>x.e==='marshRoll')&&(r.fr.prone===true&&r.fr.paralysed===true&&r.fr.succumbed===r.S.turn)===fall,'RULE-DM-17-'+d,'tirada '+d+(fall?': cae al pantano (Tumbado, no act\u00faa)':': no cae'))}
+    const S=mk(),fr=nm(S,/^Frodo/),sp=specs(S)[3],z=S.marsh[3];let n=0;S.rng.d6=()=>{n++;return 1};
+    fr.pos={x:z.cx,y:z.cy};S.scenarioHooks.afterFellLight(S,sp,fr,{x:z.cx+1,y:z.cy},{kind:'move'});chk(n===0&&!fr.prone,'RULE-DM-18','si ya estaba en el pantano no se mueve DENTRO: sin tirada');
+    fr.pos={x:z.cx+z.rx*3,y:z.cy};S.scenarioHooks.afterFellLight(S,sp,fr,{x:z.cx,y:z.cy},{kind:'move'});chk(n===0&&!fr.prone,'RULE-DM-19','si acaba fuera del pantano, sin tirada');
+    fr.pos={x:z.cx,y:z.cy};S.scenarioHooks.afterFellLight(S,sp,fr,{x:z.cx+z.rx*3,y:z.cy},{kind:'stay'});chk(n===0&&!fr.prone,'RULE-DM-20','si no se mueve, sin tirada');
+    S.scenarioHooks.afterFellLight(S,sp,sp,{x:z.cx+z.rx*3,y:z.cy},{kind:'move'});chk(n===0,'RULE-DM-21','solo afecta a los Buenos');
+    S.scenarioHooks.afterFellLight(S,sp,fr,{x:z.cx+z.rx*3,y:z.cy},{kind:'move'});chk(n===1,'RULE-DM-22','movido dentro: una tirada') }
+  // pantano: geometr\u00eda
+  { const S=mk(),h=S.scenarioHooks,sp=specs(S)[3],fr=nm(S,/^Frodo/),z=S.marsh[3],t=(p)=>{fr.pos=p;let n=0;S.rng.d6=()=>{n++;return 1};fr.prone=false;fr.paralysed=false;h.afterFellLight(S,sp,fr,{x:0,y:0},{kind:'move'});return n===1};
+    chk(t({x:z.cx+z.rx*0.99,y:z.cy})&&!t({x:z.cx+z.rx*1.02,y:z.cy})&&t({x:z.cx,y:z.cy+z.ry*0.99})&&!t({x:z.cx,y:z.cy+z.ry*1.02}),'RULE-DM-23','el pantano es una elipse con los semiejes medidos') }
+  // Integraci\u00f3n con la acci\u00f3n real «A Fell Light is in Them»
+  { const S=mk(),fr=nm(S,/^Frodo/),sp=specs(S)[3],z=S.marsh[3];for(const m of S.models)if(m!==fr&&m!==sp)m.pos={x:m.pos.x,y:m.pos.y>24?46:2};
+    fr.pos={x:15,y:24};fr.prone=false;sp.pos={x:z.sx,y:z.sy};
+    const inE=p=>S.marsh.some(q=>((p.x-q.cx)/q.rx)**2+((p.y-q.cy)/q.ry)**2<=1);
+    S.decide=(k,c,o)=>{if(k==='fellLightMove')return o.find(x=>x.dest&&inE(x.dest))||o[0];return o[0]};
+    scr(S,[1,1,1,1,1]);const e=ev(S);E.applyMoveActionT(S,sp,{kind:'fellLight',target:fr});
+    chk(e.some(x=>x.e==='fellLight')&&inE(fr.pos),'RULE-DM-50','el Espectro mueve a Frodo al pantano con su regla');
+    chk(e.some(x=>x.e==='marshRoll')&&fr.prone===true&&fr.paralysed===true,'RULE-DM-51','y al entrar en el pantano tira D6: con 1 cae') }
+  // rescate
+  { const mkS=()=>{const S=mk(),fr=nm(S,/^Frodo/),sm=nm(S,/^Sam/),go=nm(S,/^Sm/);fr.pos={x:10,y:24};fr.prone=true;fr.paralysed=true;fr.succumbed=S.turn;sm.pos={x:10+fr.r+sm.r,y:24};sm.moved=3;go.pos={x:30,y:30};return{S,fr,sm,go}};
+    let c=mkS();c.S.scenarioHooks.afterAction(c.S,c.sm);chk(c.fr.paralysed===false&&c.fr.succumbed===undefined,'RULE-DM-24','un amigo que acaba su Movimiento en contacto lo rescata');
+    c=mkS();c.sm.pos={x:12,y:24};c.S.scenarioHooks.afterAction(c.S,c.sm);chk(c.fr.paralysed===true,'RULE-DM-25','sin contacto no hay rescate');
+    c=mkS();c.sm.moved=0;c.S.scenarioHooks.afterAction(c.S,c.sm);chk(c.fr.paralysed===true,'RULE-DM-26','si no se ha movido, no rescata');
+    c=mkS();c.sm.paralysed=true;c.S.scenarioHooks.afterAction(c.S,c.sm);chk(c.fr.paralysed===true,'RULE-DM-27','un ca\u00eddo no rescata');
+    c=mkS();const r=c.S.models.find(m=>m.side==='evil');r.pos={x:10+c.fr.r+r.r,y:24};r.moved=3;c.S.scenarioHooks.afterAction(c.S,r);chk(c.fr.paralysed===true,'RULE-DM-28','un enemigo no rescata');
+    c=mkS();c.S.scenarioHooks.afterAction(c.S,c.go);chk(c.fr.paralysed===true,'RULE-DM-29','solo rescata quien est\u00e1 en contacto') }
+  // Fase Final: baja
+  { const mkS=(turnDelta,inM)=>{const S=mk(),fr=nm(S,/^Frodo/),sm=nm(S,/^Sam/),z=S.marsh[3];S.turn=5;fr.pos=inM?{x:z.cx,y:z.cy}:{x:z.cx+z.rx*3,y:z.cy};fr.prone=true;fr.paralysed=true;fr.succumbed=5-turnDelta;return{S,fr,sm}};
+    let c=mkS(0,true);c.S.scenarioHooks.endPhase(c.S);chk(c.fr.alive,'RULE-DM-30','el mismo turno en que cae no es baja');
+    c=mkS(1,true);c.S.scenarioHooks.endPhase(c.S);chk(!c.fr.alive,'RULE-DM-31','sigue en el pantano en la Fase Final del turno siguiente: baja');
+    c=mkS(2,true);c.S.scenarioHooks.endPhase(c.S);chk(!c.fr.alive,'RULE-DM-31b','y si pasaron m\u00e1s turnos, tambi\u00e9n');
+    c=mkS(1,false);c.S.scenarioHooks.endPhase(c.S);chk(c.fr.alive,'RULE-DM-32','fuera del pantano no se pierde');
+    c=mkS(1,true);c.fr.paralysed=false;c.fr.succumbed=undefined;c.S.scenarioHooks.endPhase(c.S);chk(c.fr.alive,'RULE-DM-33','rescatado: no es baja');
+    c=mkS(1,true);c.sm.pos={x:c.fr.pos.x,y:c.fr.pos.y+1};c.sm.paralysed=false;c.S.scenarioHooks.endPhase(c.S);chk(c.sm.alive,'RULE-DM-34','quien no ha ca\u00eddo no se ve afectado');
+    c=mkS(1,true);const e=ev(c.S);c.S.scenarioHooks.endPhase(c.S);chk(e.some(x=>x.e==='marshDrown'),'RULE-DM-35','se anuncia') }
+  // Victoria
+  { const S=mk(),fr=nm(S,/^Frodo/);chk(FX.evaluate(S,'immediate')===null,'OBJ-DM-0','al empezar no termina');
+    fr.exited=true;fr.exitEdge='E';chk(FX.evaluate(S,'immediate').winner==='good','OBJ-DM-1','Frodo sale por el este: gana el Bien');
+    fr.exitEdge='N';chk(FX.evaluate(S,'immediate')===null,'OBJ-DM-2','por otro borde no vale');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-DM-3','Frodo abatido: gana el Mal');
+    const S3=mk();nm(S3,/^Sam/).alive=false;nm(S3,/^Sm/).alive=false;chk(FX.evaluate(S3,'immediate')===null,'OBJ-DM-4','Sam o Sm\u00e9agol muertos no deciden');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-DM-5','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.models.filter(m=>m.alive&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<49),'RULE-DM-40-'+seed,'todos dentro del tablero 48x48');
+    chk(S.turn<=30,'RULE-DM-41-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
+    chk(!S.alarm,'RULE-DM-42-'+seed,'nunca hay alarma general');
+    chk(S.models.filter(m=>m.paralysed&&m.succumbed!==undefined).every(m=>m.prone),'RULE-DM-43-'+seed,'los ca\u00eddos est\u00e1n Tumbados') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4411,7 +4498,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
