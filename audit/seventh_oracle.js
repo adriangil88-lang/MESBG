@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -2469,6 +2469,55 @@ function batch16f(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['attackLorien','trappedBoth','finalLorien']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16f-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
 }
 
+function batch16g(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  // ---- Fall of Dol Guldur [16-p42-43]
+  { const S=mk('fallDolGuldur'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,R7=S.dgRuins;
+    chk(gd.length===32&&ev.length===34&&S.__miss.length===0,'PART-DG-1','Bien 32 (Galadriel, Celeborn, Rúmil, Orophin, 24 Galadhrim, 4 Guardia) y Mal 34 (6 Castellanos, 12 Orcos Cazadores, 12 Fell Wargs, 4 Arañas) [16-p43]');
+    chk(R7.length===7&&R7.every(r=>r.r===3&&r.alive&&r.pos.y-r.r>=6-1e-9),'RULE-DG-1','siete ruinas de ≤6" de diámetro, ninguna a ≤6" del borde sur [16-p43]');
+    chk(gd.every(m=>m.pos.y-m.r<=6+1e-6),'RULE-DG-2','el Bien a ≤6" del borde sur [16-p43]');
+    const inR=(m,r)=>G.dist(m.pos,r.pos)+m.r<=3+1e-6;
+    chk(ev.every(m=>R7.some(r=>inR(m,r))),'RULE-DG-3a','todo el Mal desplegado dentro de una ruina [16-p43]');
+    const cs=ev.filter(m=>/^Castellan/.test(m.name));chk(cs.length===6&&new Set(cs.map(c=>R7.findIndex(r=>inR(c,r)))).size===6,'RULE-DG-3b','un Castellano en cada ruina (6 para 7: una ruina sin Castellano, asunción) [16-p43]');
+    const cnt=R7.map(r=>ev.filter(m=>inR(m,r)).length);chk(Math.max(...cnt)-Math.min(...cnt)<=1,'RULE-DG-3c','el resto repartido por igual entre las ruinas (diferencia ≤1): '+cnt.join(','));
+    chk(cs.length===6&&cs.every(c=>c.sr&&c.sr['Morgul blade']),'RULE-DG-3d','los 6 Castellanos llevan la hoja de Morgul [16-p43]');
+    const ga=nm(S,/^Galadriel/,'good');
+    chk(ga.powers.length===1&&ga.powers[0].name==='Break Stone'&&ga.powers[0].cast===4&&ga.powers[0].range===3,'RULE-DG-4a','Galadriel solo puede lanzar Break Stone (4+, 3") [16-p43]');
+    const heroes=S.models.filter(m=>m.side==='good'&&m.hero&&!m.isMount);
+    chk(heroes.length===4&&heroes.every(m=>m.might===Math.max(0,m.P0.M-1)),'RULE-DG-5','cada Héroe Bueno empieza con 1 punto de Poder menos [16-p43]: '+heroes.map(m=>m.name+':'+m.might+'/'+m.P0.M).join(' '));
+    // Break Stone
+    const r0=R7[0];const near=(m,d)=>{m.pos={x:r0.pos.x,y:r0.pos.y-r0.r-m.r-d}};
+    ga.will=3;ga.might=0;ga.castThisTurn=false;near(ga,2.9);S.models.forEach(m=>{if(m!==ga&&m.alive&&G.dist(m.pos,r0.pos)<r0.r+m.r+6)m.pos={x:2,y:2+m.id*0.01}});
+    const opts=()=>GM.MG.castOptions(S,ga).filter(o=>o&&o.pw&&o.pw.name==='Break Stone');
+    chk(opts().some(o=>o.target===r0)&&opts().length>=1,'RULE-DG-4b','Break Stone se ofrece sobre una ruina a ≤3" [16-p43]');
+    near(ga,3.1);chk(!opts().some(o=>o.target===r0),'RULE-DG-4c','a más de 3" no se puede [16-p43]');
+    near(ga,2.9);const v1=ev[0],v2=ev[1],v3=ev[2];
+    v1.pos={x:r0.pos.x,y:r0.pos.y};v2.pos={x:r0.pos.x+r0.r+v2.r+0.9,y:r0.pos.y};v3.pos={x:r0.pos.x+r0.r+v3.r+1.2,y:r0.pos.y};
+    for(const v of[v1,v2,v3]){v.alive=true;v.P.D=9;v.P0&&(v.P0.D=9);v.wounds=1;v.P.W=1}
+    const emitted=[];const e0=S.emit;S.emit=function(e,...r){emitted.push(e);return e0.call(this,e,...r)};
+    stub(S,[3]);const ch=opts().find(o=>o.target===r0);GM.MG.cast(S,ga,ch,false);
+    chk(r0.alive&&ga.will===2,'RULE-DG-4d','con un 3 falla (4+) y la ruina sigue en pie [16-p43]');
+    ga.castThisTurn=false;stub(S,[4,6,6,6,6,6,6,6]);const ch2=opts().find(o=>o.target===r0);GM.MG.cast(S,ga,ch2,false);S.emit=e0;
+    chk(!r0.alive&&emitted.some(e=>e.e==='breakStone'),'RULE-DG-4e','con 4+ la ruina se destruye al instante [16-p43]');
+    chk(!v1.alive,'RULE-DG-4f','el modelo dentro de la ruina sufre un impacto de Fuerza 8 (D9 hiere con 6 y se tira 6) [16-p43]');
+    chk(!v2.alive,'RULE-DG-4g','el modelo a ≤1" de la ruina también [16-p43]');
+    chk(v3.alive&&v3.wounds===1,'RULE-DG-4h','el modelo a más de 1" no sufre nada [16-p43]');
+    chk(!opts().some(o=>o.target===r0),'RULE-DG-4i','una ruina destruida ya no es objetivo');
+    { const r1=R7[1],v4=ev.find(m=>m.alive&&G.dist(m.pos,r1.pos)+m.r<=3+1e-6);ga.pos={x:r1.pos.x,y:r1.pos.y-r1.r-ga.r-2.9};ga.castThisTurn=false;ga.will=3;
+      v4.pos={x:r1.pos.x,y:r1.pos.y};v4.alive=true;v4.P.D=10;v4.wounds=1;stub(S,[4,5,5,5,5,5,5,5,5,5,5,5]);
+      const ch3=GM.MG.castOptions(S,ga).find(o=>o&&o.pw&&o.pw.name==='Break Stone'&&o.target===r1);GM.MG.cast(S,ga,ch3,false);
+      chk(!r1.alive&&!v4.alive,'RULE-DG-4j','el impacto es de Fuerza 8: contra Defensa 10 hiere con 5+ (con Fuerza 7 haría falta 6) [16-p43]') }
+    chk(X.SC.fallDolGuldur.evaluate(S,'immediate')===null,'RULE-DG-6a','con 6 ruinas en pie no hay ganador');
+    R7.forEach(r=>r.alive=false);let r=X.SC.fallDolGuldur.evaluate(S,'immediate');chk(r&&r.winner==='good','RULE-DG-6b','las siete ruinas destruidas: victoria inmediata del Bien [16-p43]');
+    R7[3].alive=true;chk(X.SC.fallDolGuldur.evaluate(S,'immediate')===null,'RULE-DG-6c','con una ruina en pie no gana');
+    ga.alive=false;r=X.SC.fallDolGuldur.evaluate(S,'immediate');chk(r&&r.winner==='evil','RULE-DG-6d','si Galadriel muere gana el Mal al instante [16-p43]');ga.alive=true;
+    R7.forEach(r=>r.alive=true);chk(X.SC.fallDolGuldur.evaluate(S,'final').winner==='draw'&&X.SC.fallDolGuldur.turns===15,'RULE-DG-6e','sin límite en el libro: tope de seguridad de 15 turnos y empate (asunción)') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('fallDolGuldur',5);chk(!!r.res&&r.S.turn>=1,'RUN-16g-fallDolGuldur','partida IA completa sin errores: '+(r.res&&r.res.why))}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
@@ -2476,6 +2525,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16c"))batch16c();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16d"))batch16d();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16e"))batch16e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16f"))batch16f();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16g"))batch16g();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

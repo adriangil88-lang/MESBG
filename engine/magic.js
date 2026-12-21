@@ -11,7 +11,7 @@ function install(H){
     'Sap Will':{tgt:'enemy',dur:'instant'},'Curse':{tgt:'enemy',dur:'instant'},'Drain Courage':{tgt:'enemy',dur:'instant'},'Wither':{tgt:'enemy',dur:'instant'},
     'Call Winds':{tgt:'enemy',dur:'instant'},'Sorcerous Blast':{tgt:'enemy',dur:'instant'},'Paralyse':{tgt:'enemy',dur:'instant'},'Panic Steed':{tgt:'enemy',dur:'instant'},
     'Immobilise/Transfix':{tgt:'enemy',dur:'temporary'},'Command/Compel':{tgt:'enemy',dur:'temporary'},
-    'Instill Fear':{tgt:'allEnemies',dur:'instant'},'Decay':{tgt:'tree',dur:'instant'},'Nature\'s Wrath':{tgt:'allEnemies',dur:'instant',range:6},
+    'Instill Fear':{tgt:'allEnemies',dur:'instant'},'Decay':{tgt:'tree',dur:'instant'},'Break Stone':{tgt:'ruin',dur:'instant'},'Nature\'s Wrath':{tgt:'allEnemies',dur:'instant',range:6},
     'Strengthen Will':{tgt:'friend',dur:'instant'},'Renew':{tgt:'friend',dur:'instant'},'Refreshing Song':{tgt:'friend',dur:'instant'},'Blessing of the Valar':{tgt:'friend',dur:'instant'},
     'Bladewrath':{tgt:'friend',dur:'temporary'},'Enchanted Blades':{tgt:'friend',dur:'temporary'},'Shroud of Shadows':{tgt:'friend',dur:'temporary',filter:x=>!x.warBeast},
     'Fortify Spirit':{tgt:'friend',dur:'exhaustion'},'Aura of Command':{tgt:'self',dur:'exhaustion'},'Aura of Dismay':{tgt:'self',dur:'exhaustion'},
@@ -51,6 +51,7 @@ function install(H){
   function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(!!(m.hActs&&m.hActs.move==='channelling'||m.channelling),pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
     const en=enemies(S,m).filter(x=>!(x.shattered&&x.origSide==='good'&&m.side==='good'&&d.tgt==='enemy'&&d.dmg!==false)&&inR(x)&&!x.noMagic&&!x.invisible&&hasLOS(S,m,x));   // [01-p94] necesita Línea de Visión
     const fr=S_alive(S,m.side).filter(x=>inR(x)&&x!==m&&(!d.filter||d.filter(x)));
+    if(d.tgt==='ruin')return(S.dgRuins||[]).filter(t=>t.alive&&dist(m.pos,t.pos)-m.r-t.r<=(pw.range||3)+1e-9).map(t=>({pw,target:t}));   // [16-p43] Break Stone: solo las ruinas de Dol Guldur, alcance 3"
     if(d.tgt==='tree'){const t=S.mallornM;return t&&t.alive&&t.pos&&dist(m.pos,t.pos)-m.r-t.r<=(pw.range||6)+1e-9?[{pw,target:t}]:[]}   // [16-p37] Decay: solo el árbol Mallorn, alcance 6"
     if(d.rocky)return en.filter(x=>inRockTerrain(S,x)).map(t=>({pw,target:t}));
     if(d.tgt==='enemy')return en.filter(x=>!d.filter||d.filter(x)).map(t=>({pw,target:t}));
@@ -174,6 +175,8 @@ function install(H){
     if(m.sr&&m.sr['Powers of Nature']&&dice.includes(6)&&spend>0){m.will=Math.min(m.P0.Wi,m.will+spend);S.emit({e:'powersOfNature',id:m.id,back:spend},'02-p84')}   // la Voluntad gastada vuelve con un 6 natural
     if(!ok)return false;
     const d=POW[pw.name];
+    if(d.tgt==='ruin'){const t=tg[0];t.alive=false;S.emit({e:'breakStone',id:m.id,target:t.id},'16-p43');   // [16-p43] la ruina se destruye al instante; todo modelo dentro o a ≤1" sufre un impacto de Fuerza 8
+      for(const x of S.models.filter(o=>o.alive&&o.pos&&dist(o.pos,t.pos)-t.r-o.r<=1+1e-9).sort((a2,b2)=>a2.id-b2.id))if(x.alive)hit(S,x,8);return true}
     if(d.tgt==='tree'){const t=tg[0];S.emit({e:'decay',id:m.id,target:t.id},'16-p37');inflictWound(S,t,'Decay',m);t.P.D=Math.max(1,t.P.D-1);if(t.P0)t.P0.D=Math.max(1,t.P0.D-1);return true}   // [16-p37] el árbol sufre una Herida y su Defensa baja 1 el resto de la partida
     if(channelled&&pw.name==='Protection of the Valar')tg=[m].concat(S_alive(S,m.side).filter(x=>x!==m&&dist(m.pos,x.pos)-m.r-x.r<=3+1e-9));   // [01-p100] Canalizado: afecta a todos los amigos a 3"
     if(channelled&&pw.name==='Panic Steed'){const t0=tg[0];tg=[t0].concat(enemies(S,m).filter(x=>x!==t0&&x.alive&&x.cav&&!x.noMagic&&!x.invisible&&dist(t0.pos,x.pos)-t0.r-x.r<=3+1e-9))}   // [01-p100] Canalizado: también a todos los enemigos a 3" del objetivo (varios objetivos: resiste uno solo [01-p96])

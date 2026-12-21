@@ -477,3 +477,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Roster: Galadriel con espejo, Celeborn con armadura/escudo/espada, Moria Goblins (arco de Goblin = arco Orco), Venom-back Spiders (Giant Spider mejorada), Warg Marauders.
 - LIMITACIÓN: «habilidades especiales» no pueden elegir objetivos a >12" de noche solo está cubierto para disparos y Poderes (no hay un motor genérico de habilidades dirigidas).
 - Oráculo `batch16f` (1081/0, con 3 partidas IA). Mutaciones: 18 detectadas.
+
+## Fase 74 — Libro 16, escenario 18 (Fall of Dol Guldur)
+- Siete ruinas (`S.dgRuins`, pseudo-modelos de 6" de diámetro, repartidas 3+4, ninguna a ≤6" del borde sur) creadas en el despliegue. El Mal: un Castellano en cada ruina (6 Castellanos para 7 ruinas: una ruina queda sin Castellano, asunción) y el resto repartido por igual (diferencia ≤1); el Bien a ≤6" del sur.
+- Nuevo Poder `Break Stone` (magic.js, tipo de objetivo `ruin`): solo Galadriel, 4+, alcance 3" hasta el borde de la ruina; destruye la ruina al instante y todo modelo dentro o a ≤1" (de cualquier bando) sufre un impacto de Fuerza 8. Galadriel solo puede lanzar este Poder (setup). «Weary from War»: cada Héroe Bueno empieza con 1 punto de Poder menos.
+- Victoria: Bien al instante con las 7 ruinas destruidas; Mal al instante si muere Galadriel. El libro no pone límite de turnos: tope de seguridad de 15 turnos con empate (asunción).
+- Roster: «Castellans of Dol Guldur» (alias plural), opción «with Morgul Blade».
+- LIMITACIONES: la IA genérica no persigue el objetivo (no se acerca a las ruinas para lanzar Break Stone): lo cubre el autoaprendizaje futuro; terreno de ruinas/escombros solo decorativo.
+- Oráculo `batch16g` (1062/0, con 1 partida IA). Mutaciones: 15 detectadas; equivalente: el valor por defecto del alcance (`||3`), siempre se pasa el alcance del Poder.

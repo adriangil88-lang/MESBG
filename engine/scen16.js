@@ -323,8 +323,23 @@ HOOK.finalLorien={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};nightSetup(S);const b=board(S);S.mirrorPos={x:b.w/2,y:b.h-12}},   // el espejo de Galadriel a 12" del centro del borde norte (marcador)
   darkMagicsEvil:true,autoCourage(S,m){return m.side==='good'}};
 
+
+// ---- 18. Fall of Dol Guldur [16-p42-43] ----
+PART.fallDolGuldur={good:['Galadriel','Celeborn with heavy armour, shield and Elven-made hand-and-a-half sword','R\u00famil','Orophin','24 Galadhrim Warriors: 8 with shield, 8 with spear and shield, 8 with Elf bow','4 Guard of the Galadhrim Court'],
+  evil:['6 Castellans of Dol Guldur with Morgul Blade','12 Hunter Orcs: 4 with Orc bow, 2 with two-handed pick, 6 with no additional wargear','12 Fell Wargs','4 Mirkwood Spiders']};
+SC.fallDolGuldur={name:'La ca\u00edda de Dol Guldur',board:{w:48,h:48},turns:15,   // el libro: «la partida dura hasta que un jugador cumple su objetivo» (sin l\u00edmite): 15 turnos como tope de seguridad (asunci\u00f3n); sin ganador = empate
+  evaluate(S,when){const ga=S.models.find(isGaladriel);if(ga&&!ga.alive&&!ga.exited)return{winner:'evil',why:'Galadriel ha ca\u00eddo: victoria inmediata del Mal [16-p43]'};
+    if((S.dgRuins||[]).length&&S.dgRuins.every(r=>!r.alive))return{winner:'good',why:'las siete ruinas de Dol Guldur han sido destruidas [16-p43]'};
+    return when==='final'?{winner:'draw',why:'l\u00edmite de turnos de seguridad sin que nadie cumpla su objetivo (asunci\u00f3n)'}:null}};
+HOOK.fallDolGuldur={
+  setup(S){if(!S.dgRuins)S.dgRuins=dgRuins(board(S).w,board(S).h);
+    for(const m of S.models.filter(x=>x.alive&&isGaladriel(x)))m.powers=[{name:'Break Stone',cast:4,range:3}];   // La Dama de la Luz: solo puede lanzar Break Stone [16-p43]
+    for(const m of S.models.filter(x=>x.side==='good'&&x.hero&&!x.isMount)){m.might=Math.max(0,(m.might||0)-1);S.emit({e:'wearyFromWar',id:m.id,might:m.might},'16-p43')}}};   // Weary from War: un punto de Poder menos
+
 return PART};
 
+// Ruinas de Dol Guldur: siete, repartidas uniformemente, di\u00e1metro 6", ninguna a ≤6" del borde sur [16-p43]
+const dgRuins=(W,H)=>[[.25,.29],[.5,.29],[.75,.29],[.125,.71],[.375,.71],[.625,.71],[.875,.71]].map((p,i)=>({id:9101+i,name:'Ruina de Dol Guldur',pos:{x:W*p[0],y:H*p[1]},r:3,alive:true,isRuin:true,side:'none'}));
 module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
   const isD=m=>/^D[aá]in Ironfoot/i.test(m.name||'');
   const nearW=(d,m)=>p=>p.x-m.r<=d+1e-6,nearE=(d,m)=>p=>p.x+m.r>=48-d-1e-6;
@@ -376,6 +391,12 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
   DEPLOY.trappedBoth=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})},   // el Bien a ≤6" del centro
       {side:'evil',match:m=>(m.kw||[]).includes('Mordor'),zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})},   // los Mordor a ≤12" del borde este
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})}];   // los Moria y las Arañas a ≤12" del borde oeste
+  DEPLOY.fallDolGuldur=(S,W,H)=>{const R=S.dgRuins=dgRuins(W,H),idx=new Map();   // el Mal: un Castell\u00e1n en cada ruina y el resto repartido por igual entre las siete [16-p43]
+    const ev=S.models.filter(m=>m.side==='evil').sort((a,b)=>a.id-b.id);let j=0;
+    ev.filter(m=>/^Castellan/i.test(m.name||'')).forEach((m,i)=>idx.set(m.id,i%7));   // 6 Castellanos para 7 ruinas: una ruina se queda sin Castell\u00e1n (asunci\u00f3n)
+    ev.filter(m=>!idx.has(m.id)).forEach(m=>{idx.set(m.id,(6+j)%7);j++});
+    return[{side:'evil',match:m=>idx.has(m.id),zone:(S2,m)=>({test:p=>G.dist(p,R[idx.get(m.id)].pos)+m.r<=3+1e-6})},
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=6+1e-6})}]};   // el Bien a ≤6" del borde sur
   DEPLOY.finalLorien=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H})-m.r<=12+1e-6})},   // el Bien a ≤12" del centro del borde norte
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // el Mal a ≤12" del borde sur
 };
