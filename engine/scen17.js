@@ -108,6 +108,7 @@ const cuPlace=(S,m,c)=>{for(let k=0;k<64;k++){const a=k*Math.PI/8,d=0.02+Math.fl
 const pgDiscover=(S,why)=>{if(S.discovered)return;S.discovered=true;S.emit({e:'hobbitsDiscovered',why},'17-p63')};
 const GG=G;const EA_OX=100,EA_GC={x:24,y:24};   // segundo tablero (Grieta del Destino) desplazado 100" al este del de la Puerta Negra
 const eaIsFr=m=>/^Frodo/.test(m.name||''),eaIsSam=m=>/^Samwise/.test(m.name||''),eaIsGol=m=>/^Gollum/.test(m.name||''),eaIsTroll=m=>/^Mordor Troll Chieftain/.test(m.name||'');
+const CX=(S,k)=>require('./campaign17').has(S,k);   // bonus de campa\u00f1a «Journey of the Ringbearer» [17-p70-76]
 const GM_courageTest=(S,m,w)=>require('./game').courageTestT(S,m,w);
 const eaGate=m=>m.pos&&m.pos.x<60,eaMOrc=m=>m.side==='evil'&&(m.kw||[]).includes('Orc')&&(m.kw||[]).includes('Mordor');
 const EA_WALK={c0:{x:EA_OX+10.5,y:15.1},c1:{x:EA_OX+17.1,y:20.2},hw:1.1};
@@ -124,6 +125,12 @@ const eaPrec=()=>{const d={x:EA_WALK.c1.x-EA_WALK.c0.x,y:EA_WALK.c1.y-EA_WALK.c0
 const eaAtEdge=(m)=>{const e=eaPrec();return GG.distSeg(m.pos,e.a,e.b)<=m.r+0.02};
 const eaFreeAround=(S,m,c,r0)=>{for(let k=0;k<48;k++){const an=k*Math.PI/12+0.1,d=(r0||0)+m.r+0.02+Math.floor(k/24)*0.5,p={x:c.x+Math.cos(an)*d,y:c.y+Math.sin(an)*d};
   if(p.x>=EA_OX+m.r&&p.y>=m.r&&p.x<=EA_OX+24-m.r&&p.y<=24-m.r&&S.models.every(n=>n===m||!n.alive||!n.pos||GG.dist(n.pos,p)>=n.r+m.r+0.001)&&!S.terrain.some(f=>f.type==='obstacle'&&f.a&&f.b&&!f.scalable&&GG.distSeg(p,f.a,f.b)<m.r))return p}return{x:c.x+m.r+0.05,y:c.y}};
+const dwPlaceChasm=(S,minGood)=>{   // el Mal coloca una Marca de Abismo en una pasarela (a \u2265minGood" de todo modelo del Bien) [17-p35]
+  const ms=(S.terrain||[]).filter(f=>f.chasm),cand=dwStripDist&&dwStrips(S).filter(c=>!S.models.some(n=>n.alive&&!n.reserve&&n.pos&&rectDist(n.pos,c.R)<n.r-1e-9)&&ms.every(f=>dwStripDist(f.R,c.R)>=3-1e-9)&&(!minGood||S.models.every(n=>n.side!=='good'||!n.alive||n.reserve||!n.pos||rectDist(n.pos,c.R)-n.r>=minGood-1e-9)));
+  if(!cand.length)return;const ch=S.decide('chasmPlace',{S,side:'evil'},cand.map(c=>c.id).concat(['no']));if(!ch||ch==='no')return;
+  const c=cand.find(x=>x.id===ch);if(!c)return;const R=c.R,cx=(R.x0+R.x1)/2,cy=(R.y0+R.y1)/2;
+  const a=c.hor?{x:cx,y:R.y0-1}:{x:R.x0-1,y:cy},b=c.hor?{x:cx,y:R.y1+1}:{x:R.x1+1,y:cy};
+  S.terrain=(S.terrain||[]).concat([{type:'gap',kind:'chasm',chasm:true,a,b,width:1,depth:0,R}]);S.emit({e:'chasmMarker',sec:c.sec,at:{x:cx,y:cy}},'17-p35')};
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -327,7 +334,7 @@ function updateSeen(S){if(!S.fogOn&&S.fogOn!==undefined&&S.tomIn)return;const GM
     if(G.gap(h,w)<=6+1e-9&&require('./los').los(S,h,w)){h.seenWight=true;S.emit({e:'seenWight',id:h.id,target:w.id},'17-p20');break}}}   // «has seen a Barrow-wight» (a ≤6" con línea de visión)
 function callOffer(S,h){if(!isHobbitG(h)||!h.alive||h.paralysed||h.transfixed||!S.fogOn||S.tomCalled!=null||!h.seenWight||h.callTurn===S.turn)return;
   h.callTurn=S.turn;if(!S.decide('callTom',{model:h,S},[false,true]))return;
-  const r=D6(S);S.emit({e:'callTom',id:h.id,dice:r,need:5},'17-p20');if(r>=5){S.tomCalled=S.turn}}   // 5+: Tom entra al comienzo de la próxima Fase de Movimiento del Bien
+  const nd=CX(S,'tom4')?4:5,r=D6(S);S.emit({e:'callTom',id:h.id,dice:r,need:nd},'17-p20');if(r>=nd){S.tomCalled=S.turn}}   // 5+: Tom entra al comienzo de la próxima Fase de Movimiento del Bien
 function enterHero(S,m){const ys=[4,8,12,16,20,24,28,32,36,40,44];const y=S.decide(isTom(m)?'tomEntry':'goldEntry',{model:m,S},ys);   // el jugador elige el punto del borde oeste
   m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;H.enter(S,m,'W',y)}
 HOOK.fogBarrow={
@@ -345,8 +352,8 @@ HOOK.fogBarrow={
     else for(const w of S.models.filter(x=>isWight(x)&&x.alive).sort((a,b)=>a.id-b.id)){          // Sacrifice: empieza su movimiento en contacto con un Túmulo y un Hobbit paralizado
       if(!touchBarrow(w))continue;const hs=S.models.filter(h=>isHobbitG(h)&&h.alive&&h.paralysed&&(G.gap(w,h)<=0.02||(w.carrying&&w.carrying.model===h)));if(!hs.length)continue;
       const tg=hs.length===1?hs[0]:S.decide('sacrificeTarget',{model:w,S},hs);if(!S.decide('sacrifice',{model:w,S,target:tg},[false,true]))continue;
-      const r=D6(S);S.emit({e:'sacrificeRoll',id:w.id,target:tg.id,dice:r,need:4},'17-p20');
-      if(r>=4){if(w.carrying&&w.carrying.model===tg){w.carrying.holder=null;w.carrying=null}tg.objectModel=false;tg.sacrificed=true;S.sacrificed=(S.sacrificed||0)+1;require('./game').removeModel(S,tg,'sacrificado')}}},
+      const nd=CX(S,'sacrifice3')?3:4,r=D6(S);S.emit({e:'sacrificeRoll',id:w.id,target:tg.id,dice:r,need:nd},'17-p20');
+      if(r>=nd){if(w.carrying&&w.carrying.model===tg){w.carrying.holder=null;w.carrying=null}tg.objectModel=false;tg.sacrificed=true;S.sacrificed=(S.sacrificed||0)+1;require('./game').removeModel(S,tg,'sacrificado')}}},
   beforeMove(S,m){updateSeen(S);
     if(isHobbitG(m)){if(S.fogOn){const r=D6(S);S.emit({e:'fogRoll',id:m.id,dice:r},'17-p20');if(r===1){m.ringOpp=true;m.noCharge=true;S.emit({e:'fogLost',id:m.id},'17-p20')}}   // 1: lo mueve el Mal, sin hacerle cargar
       callOffer(S,m)}},
@@ -406,7 +413,7 @@ HOOK.nazgulBree={
       while(rem.length){const m=rem.length===1?rem[0]:S.decide('wraithOrder',{S},rem);rem.splice(rem.indexOf(m),1);enterAt(S,m,{x:m.r+0.01,y:BREE.gate.y},'evil',true,p=>p.x>=m.r)}}},
   beforeMove(S,m){
     if(isWr(m)&&S.turn>=2&&!S.spotted){const r=D6(S);S.emit({e:'huntRoll',id:m.id,dice:r},'17-p22');if(r>=4){m.ringOpp=true;S.emit({e:'huntGood',id:m.id},'17-p22')}}   // 1-3 mueve el Mal; 4+ lo mueve el Bien
-    if(isFrodo(m)&&m.alive&&!m.ringWorn&&S.innOut){const GM=require('./game');if(!GM.courageTestT(S,m,'Lure of the Ring',0))forceRingOn(S,m)}},   // «Lure of the Ring»: si falla, se pone el Anillo
+    if(isFrodo(m)&&m.alive&&!m.ringWorn&&S.innOut){const GM=require('./game');if(!GM.courageTestT(S,m,'Lure of the Ring',0)&&!(CX(S,'frodoLureRr')&&!S.lureRr&&(S.lureRr=true,S.emit({e:'lureReroll',id:m.id},'17-p72'),GM.courageTestT(S,m,'Lure of the Ring',0))))forceRingOn(S,m)}},   // «Lure of the Ring»: si falla, se pone el Anillo
   onRingOn(S,m){if(!isFrodo(m))return;if(!S.spotted){S.spotted=true;S.emit({e:'spotted',by:m.id,how:'Anillo'},'17-p22')}   // los Héroes quedan avistados al instante
     for(const w of S.models.filter(x=>isWr(x)&&x.alive).sort((a,b)=>a.id-b.id)){if(S.decide('wraithChase',{model:w,S},[true,false]))moveToward(S,w,m,w.P.Mv)}},   // cada Espectro puede moverse hacia Frodo
   afterMove(S,sd){const t=(S.mvDone[S.turn]=S.mvDone[S.turn]||{});t[sd]=true;if(t.good&&t.evil)spotCheck(S)}};   // «after both sides have moved»
@@ -436,7 +443,7 @@ HOOK.weathertop={
     if(S.decide('cryNazgul',{S,side:'evil'},[false,true])){S.cryUsed=true;S.cryTurn=S.turn;S.emit({e:'cryNazgul'},'17-p24');if(!S.aragIn)S.aragAuto=S.turn+1}},   // si Aragorn aún no ha llegado, llega automáticamente el turno siguiente
   afterMove(S,sd){if(sd!=='good'||S.turn<2||S.aragIn)return;   // desde el segundo turno, al final de cada Fase de Movimiento del Bien
     if(S.aragAuto!=null&&S.turn>=S.aragAuto){aragornArrives(S,'grito');return}
-    const r=D6(S);S.emit({e:'aragornRoll',dice:r,need:4},'17-p24');if(r>=4)aragornArrives(S,'dado')},
+    const nd=CX(S,'aragorn3')?3:CX(S,'aragorn5')?5:4,r=D6(S);S.emit({e:'aragornRoll',dice:r,need:nd},'17-p24');if(r>=nd)aragornArrives(S,'dado')},
   retreatInstead(S,l,winners){if(!isRW(l))return null;   // un Espectro que pierde el Duelo contra un modelo con antorcha retrocede D6" directamente alejándose de él
     const bs=winners.filter(w=>w.alive&&w.flaming&&w.side==='good'&&G.touching(w,l)).sort((a,b)=>G.gap(l,a)-G.gap(l,b));if(!bs.length)return null;
     const d=D6(S);S.emit({e:'brandRetreatRoll',id:l.id,by:bs[0].id,dice:d},'17-p24');return{by:bs[0],D:d}}};
@@ -469,7 +476,7 @@ HOOK.flightFord={
   setup(S){S.stepped=null;S.bruinenReady=false;S.bruinenOn=false;S.goodIn=false;
     S.ffFord=ffFord();S.terrain=(S.terrain||[]).concat([ffDeep(0,FF.y0),ffDeep(FF.y1,48),S.ffFord],treesOf(FF_TREES));
     const nz=S.models.filter(isNaz).sort((a,b)=>a.id-b.id);
-    nz.forEach((m,i)=>{m.will=m.P.Wi=m.P0.Wi=(i===0?5:3);if(i>=5){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}});   // el Rey Brujo y cuatro Espectros empiezan desplegados; los otros cuatro llegan después
+    nz.forEach((m,i)=>{m.will=m.P.Wi=m.P0.Wi=(i===0?(CX(S,'wk4will')?4:5):3);if(i>=5){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}});   // el Rey Brujo y cuatro Espectros empiezan desplegados; los otros cuatro llegan después
     for(const m of S.models){if(m.side!=='good')continue;
       if(/^(Frodo|Samwise|Aragorn)/i.test(m.name||'')){m.might=0;if(m.P)m.P.M=0;if(m.P0)m.P0.M=0}
       if(isFrodo(m)){m.fate=0;if(m.P)m.P.Fa=0;if(m.P0)m.P0.Fa=0}
@@ -486,7 +493,8 @@ HOOK.flightFord={
         while(rem.length){const m=rem.length===1?rem[0]:S.decide('ffEntryOrder',{S},rem);rem.splice(rem.indexOf(m),1);
           const ys=[4,10,16,22,28,34,40,44];const y=S.decide('ffEntry',{model:m,S},ys);m.reserve=false;m.alive=true;m.exited=false;H.enter(S,m,'W',y)}}}},
   beforeMove(S,m){if(!isNaz(m)||!m.cav||m.rollTurn===S.turn)return;m.rollTurn=S.turn;   // caballos exhaustos: D6+4" por turno
-    const d=D6(S);S.emit({e:'horseRoll',id:m.id,dice:d},'17-p26');m.moveAllow=d+4;m.collapse=(d===6)},
+    let d=D6(S);S.emit({e:'horseRoll',id:m.id,dice:d},'17-p26');if(CX(S,'horseRr')&&S.decide('horseReroll',{S,model:m,dice:d,side:'evil'},[false,true])){d=D6(S);S.emit({e:'horseRoll',id:m.id,dice:d,reroll:true},'17-p71')}   // campa\u00f1a: repiten el D6
+    m.moveAllow=d+4;m.collapse=(d===6)},
   afterAction(S,m){ffSteps(S);
     if(m.collapse&&m.alive&&m.cav&&m.moved>1e-9){m.collapse=false;S.emit({e:'horseCollapse',id:m.id},'17-p26');require('./game').thrownRiderT(S,m)}   // con un 6 el caballo se desploma tras mover: Jinete Arrojado
     if(m.side==='good')ffOffer(S)},
@@ -592,17 +600,14 @@ HOOK.balinTomb={
   const dwFall=S=>{for(const m of S.models.filter(x=>x.alive&&!x.reserve&&!x.exited&&x.pos&&!x.riding&&!x.passenger)){if(!dwOn(m.pos,m.r)){S.emit({e:'dwFall',id:m.id},'17-p35');require('./game').removeModelT(S,m,'Cae a las profundidades de Moria')}}};
   HOOK.dwarrowdelf={
     setup(S){for(const m of S.models)if(m.side==='evil'){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}
-      S.models.filter(m=>m.side==='good').sort((a,b)=>a.id-b.id).forEach((m,i)=>{m.pos={x:0.5+(i%6),y:16.5+Math.floor(i/6)}})},   // dos filas de peanas sobre la pasarela de 2" de ancho (el Mal no despliega: llega con la Persecuci\u00f3n de Trasgos
+      S.models.filter(m=>m.side==='good').sort((a,b)=>a.id-b.id).forEach((m,i)=>{m.pos={x:0.5+(i%6),y:16.5+Math.floor(i/6)}});if(CX(S,'evilChasm'))dwPlaceChasm(S,6)},   // dos filas de peanas sobre la pasarela de 2" de ancho (el Mal no despliega: llega con la Persecuci\u00f3n de Trasgos
     exitEdges(S,m){return m.side==='good'?['E']:[]},
     exitOk(S,m,e){return e==='E'&&dwOn(m.pos,m.r)&&m.pos.y>=11-m.r&&m.pos.y<=18+m.r},   // solo por la pasarela este
     afterAction(S,m){dwFall(S)},
     hazard(S,m,dest){return m.side==='good'||m.side==='evil'?!dwOn(dest,m.r):false},   // destino fuera de las pasarelas = caída mortal (para el autoaprendizaje)
     priorityDrawn(S){   // empate de Prioridad: el Mal puede colocar una Marca de Abismo
-      const ms=(S.terrain||[]).filter(f=>f.chasm),cand=dwStripDist&&dwStrips(S).filter(c=>!S.models.some(n=>n.alive&&!n.reserve&&n.pos&&rectDist(n.pos,c.R)<n.r-1e-9)&&ms.every(f=>dwStripDist(f.R,c.R)>=3-1e-9));
-      if(!cand.length)return;const ch=S.decide('chasmPlace',{S,side:'evil'},cand.map(c=>c.id).concat(['no']));if(!ch||ch==='no')return;
-      const c=cand.find(x=>x.id===ch);if(!c)return;const R=c.R,cx=(R.x0+R.x1)/2,cy=(R.y0+R.y1)/2;
-      const a=c.hor?{x:cx,y:R.y0-1}:{x:R.x0-1,y:cy},b=c.hor?{x:cx,y:R.y1+1}:{x:R.x1+1,y:cy};
-      S.terrain=(S.terrain||[]).concat([{type:'gap',kind:'chasm',chasm:true,a,b,width:1,depth:0,R}]);S.emit({e:'chasmMarker',sec:c.sec,at:{x:cx,y:cy}},'17-p35')},
+      if(CX(S,'noChasm4')&&S.turn<=4)return;   // campa\u00f1a: no se colocan Marcas de Abismo durante los cuatro primeros turnos
+      dwPlaceChasm(S,0)},
     afterMove(S,sd){dwFall(S);if(sd!=='evil')return;   // Persecuci\u00f3n de Trasgos: al final de cada Fase de Movimiento del Mal
       const pool=S.models.filter(m=>m.side==='evil'&&!m.alive&&!m.exited);let budget=S.rng.d6();S.emit({e:'pursuitRoll',dice:budget},'17-p35');const chosen=[];
       for(;;){const o=pool.filter(m=>!chosen.includes(m)&&dwWeight(m)<=budget);if(!o.length)break;
@@ -634,7 +639,7 @@ HOOK.balinTomb={
       S.emit({e:'bridgeRoll',id:m.id,dice:d,mod:S.bridge.mod,total:tot,res},'17-p37');
       if(res==='damaged')S.bridge.mod++;else if(res==='destroyed')kbBreak(S);return true},
     afterMove(S,sd){if(sd!=='evil')return;const b=S.models.find(m=>isBalrog(m)&&m.reserve);if(!b||b.noReturn)return;
-      const d=S.rng.d6();S.emit({e:'balrogRoll',dice:d,turn:S.turn,arrives:d<=S.turn},'17-p37');if(d>S.turn)return;
+      const d=S.rng.d6(),dm=d-(CX(S,'balrogMinus1')?1:0);S.emit({e:'balrogRoll',dice:d,mod:dm-d,turn:S.turn,arrives:dm<=S.turn},'17-p74');if(dm>S.turn)return;
       btEnter(S,b,{x:b.r+0.01,y:24},p=>p.x<=b.r+4)}};
     // ===== Escenario 15: Lothl\u00f3rien [17-p38-40] =====
   PART.lothlorien={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Boromir of Gondor with shield','Haldir with Elf bow','6 Wood Elf Warriors with Elf bow'],evil:['2 Moria Goblin Captains','Wild Warg Chieftain','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Orc bow','18 Wild Wargs']};
@@ -645,7 +650,8 @@ HOOK.balinTomb={
       if(esc.length>=4&&fr&&fr.exited)return{winner:'good',why:'Cuatro miembros, Frodo incluido, escapan por el borde este'};
       if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
   const loElves=S=>{if(S.elvesIn)return;const near=S.models.some(m=>m.alive&&!m.reserve&&!m.exited&&m.pos&&m.pos.x+m.r>=36-1e-9);if(!near)return;   // «as soon as any model moves within 12" of the eastern board edge»
-    S.elvesIn=true;const d=S.rng.d6(),mk=S.elfMarkers[d-1];S.emit({e:'elvesArrive',dice:d,at:mk},'17-p39');
+    S.elvesIn=true;let d=S.rng.d6();if(CX(S,'elvesRrEvil')&&S.decide('elvesForceRr',{S,side:'evil'},[false,true])){d=S.rng.d6();S.emit({e:'elvesReroll',by:'evil',dice:d},'17-p74')}
+    if(CX(S,'elvesRrGood')&&S.decide('elvesRr',{S,side:'good'},[false,true])){d=S.rng.d6();S.emit({e:'elvesReroll',by:'good',dice:d},'17-p74')}const mk=S.elfMarkers[d-1];S.emit({e:'elvesArrive',dice:d,at:mk},'17-p39');
     for(const m of S.models.filter(m=>loIsElf(m)&&m.reserve).sort((a,b)=>a.id-b.id)){btEnter(S,m,mk,p=>G.dist(p,mk)-m.r<=6+1e-9);m.noChargeTurn=S.turn}};   // no cargan el turno que llegan
   HOOK.lothlorien={
     setup(S){S.terrain=(S.terrain||[]).concat([loWater(0,LO_FORD.y0,true),loWater(LO_FORD.y0,LO_FORD.y1,false),loWater(LO_FORD.y1,48,true)]);
@@ -681,7 +687,7 @@ HOOK.balinTomb={
     exitEdges(S,m){return isFrodo(m)?['S']:[]},
     afterMove(S,sd){
       if(sd==='good'){const pend=S.models.filter(m=>m.side==='good'&&m.reserve&&!m.alive&&/^(Legolas|Gimli)/i.test(m.name||''));if(!pend.length)return;
-        if(!S.rescueArrived){const d=S.rng.d6(),t=d+S.turn;S.emit({e:'rescueRoll',dice:d,turn:S.turn,total:t,arrives:t>=10},'17-p42');if(t<10)return;S.rescueArrived=true}   // Al rescate: D6 + turno \u2265 10
+        if(!S.rescueArrived){const d=S.rng.d6(),t=d+S.turn+(CX(S,'lgPlus1')?1:0)-(CX(S,'lgMinus1')?1:0);S.emit({e:'rescueRoll',dice:d,turn:S.turn,total:t,arrives:t>=10},'17-p42');if(t<10)return;S.rescueArrived=true}   // Al rescate: D6 + turno \u2265 10
         for(const m of pend.sort((a,b)=>a.id-b.id))if(S.decide('rescueEnter',{model:m,S,side:'good'},[true,false]))asEnter(S,m,'good');return}
       if(sd!=='evil')return;const side=S.priority||'evil';   // Uruk-hai Exploradores: D6 por cada Uruk-hai fuera del tablero; 4+ entra
       for(const m of S.models.filter(x=>asIsUruk(x)&&!x.alive&&!x.exited&&(x.reserve||asIsWarrior(x))).sort((a,b)=>a.id-b.id)){const d=S.rng.d6();S.emit({e:'scoutRoll',id:m.id,dice:d},'17-p42');if(d<4)continue;
@@ -723,7 +729,7 @@ HOOK.balinTomb={
       if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
   HOOK.breakingFellowship={
     setup(S){for(const m of S.models){if(m.side==='good')m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});   // Capa \u00e9lfica para todo el Bien
-        if(bfIsBoro(m)){m.P0.W=1;m.P.W=1;m.wounds=1;m.P0.M=3;m.P.M=3;m.might=3}   // Last Stand: 3 puntos de Poder y una sola Herida
+        if(bfIsBoro(m)){const bw=CX(S,'boromir2W')?2:1,bm=CX(S,'boromir2M')?2:3;m.P0.W=bw;m.P.W=bw;m.wounds=bw;m.P0.M=bm;m.P.M=bm;m.might=bm}   // Last Stand: 3 puntos de Poder y una sola Herida
         if(bfIsLurtz(m)){m.sr=Object.assign({},m.sr,{'Shield Throw':true})}}},
     duelRrAny(S,m){return bfIsBoro(m)},            // Last Stand: repite cualquier dado de la tirada de Duelo
     woundReroll(S,m,t){return bfIsBoro(m)}};       // ...y cualquier dado al Herir
@@ -750,8 +756,8 @@ HOOK.balinTomb={
       S.tsAwake=false},
     cannotMove(S,m){return tsIsHob(m)&&!S.tsAwake},                                // no pueden mover hasta que los molesten
     beforeMove(S,m){if(S.tsAwake||!tsIsGol(m))return;const hs=S.models.filter(h=>tsIsHob(h)&&h.alive);if(!hs.length)return;
-      const d=S.rng.d6(),dist=Math.min(...hs.map(h=>G.gap(m,h)));S.emit({e:'disturbRoll',dice:d,dist:+dist.toFixed(2),woke:d===6||d>dist},'17-p49');
-      if(d===6||d>dist)tsWake(S,'ruido')},                                         // D6 antes de que Gollum mueva: mayor que la distancia, o un 6
+      const d=S.rng.d6(),dist=Math.min(...hs.map(h=>G.gap(m,h))),ig=d===6&&CX(S,'gollumIgnore6')&&!S.gIgn6&&(S.gIgn6=true),wk=!ig&&(d===6||d>dist);S.emit({e:'disturbRoll',dice:d,dist:+dist.toFixed(2),woke:wk,ignored6:ig},'17-p49');
+      if(wk)tsWake(S,'ruido')},                                         // D6 antes de que Gollum mueva: mayor que la distancia, o un 6
     onCharge(S,m,t){if(tsIsGol(m)&&t&&tsIsHob(t))tsWake(S,'ataque')},              // atacar a un Hobbit dormido los despierta
     fightStart(S){const go=S.models.find(tsIsGol);if(go&&go.alive&&S.models.some(h=>tsIsHob(h)&&h.alive&&G.touching(go,h)))tsWake(S,'ataque')},
     finalWound(S,m){if(!tsIsGol(m))return false;m.wounds=1;m.subdued=true;m.paralysed=true;m.prone=true;S.emit({e:'subdued',id:m.id,how:'herida'},'17-p49');return true},   // sometido, no abatido
@@ -797,8 +803,8 @@ HOOK.balinTomb={
       if(fr.exited&&fr.exitEdge==='E')return c.evil>c.good?{winner:'draw',why:'Frodo escapa pero el Mal controla m\u00e1s edificios'}:{winner:'good',why:'Frodo escapa por el este'};
       if(when==='final')return c.evil>c.good?{winner:'evil',why:'Fin de la partida: el Mal controla m\u00e1s edificios'}:{winner:'draw',why:'Fin de la partida sin que Frodo escape (asunci\u00f3n)'};return null}};
   const osScan=S=>{for(const m of S.models){if(m.alive||m.exited||m.reserve||m.hero||m.osOut||m.osQ||m.osCas)continue;
-      m.osCas=true;const r=S.rng.d6();S.emit({e:'reinforceRoll',why:'Refuerzos de Osgiliath',id:m.id,dice:r,need:4},'17-p55');   // cada Guerrero retirado como baja: D6
-      if(r<=3){m.osOut=true;S.emit({e:'osOut',id:m.id},'17-p55')}else m.osQ={turn:S.turn,phase:S.phase}}};   // 1-3: fuera de la partida; 4+: reentra al final de su pr\u00f3ximo Movimiento
+      m.osCas=true;const r=S.rng.d6();const nd=CX(S,m.side==='good'?'reinf3Good':'reinf3Evil')?3:4;S.emit({e:'reinforceRoll',why:'Refuerzos de Osgiliath',id:m.id,dice:r,need:nd},'17-p55');   // cada Guerrero retirado como baja: D6
+      if(r<nd){m.osOut=true;S.emit({e:'osOut',id:m.id},'17-p55')}else m.osQ={turn:S.turn,phase:S.phase}}};   // 1-3: fuera de la partida; 4+: reentra al final de su pr\u00f3ximo Movimiento
   HOOK.osgiliath17={
     exitEdges(S,m){return osIsFrodo(m)?['E']:[]},
     noHeroic(S,h,ph){return osIsSm(h)},                                       // Poor S\u00e9meagol: los Buenos no se benefician de sus Acciones Heroicas
@@ -910,7 +916,7 @@ HOOK.balinTomb={
       return null},
     endPhase(S){if(S.discovered)return;const hs=S.models.filter(pgHob),en=S.models.filter(n=>n.alive&&n.side==='evil'&&n.pos);
       if(!hs.some(h=>h.alive&&en.some(n=>G.gap(h,n)<=6+1e-9)))return;
-      const r=D6(S);S.emit({e:'discoverRoll',dice:r,need:6},'17-p63');if(r===6)pgDiscover(S,'olfato')}};
+      const r=D6(S);const nd=CX(S,'discover5')?5:6;S.emit({e:'discoverRoll',dice:r,need:nd},'17-p63');if(r>=nd)pgDiscover(S,'olfato')}};
   PART.endAllThings={good:['Frodo Baggins','Samwise Gamgee','Aragorn, King Elessar','Gandalf the White','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Meriadoc, Knight of the Mark, with shield','Peregrin, Guard of the Citadel','\u00c9omer, Marshal of the Riddermark','25 Warriors of Minas Tirith: 8 with shield, 8 with spear and shield, 8 with bow and 1 with banner','25 Warriors of Rohan: 8 with shield, 8 with throwing spear and shield, 8 with bow and 1 with banner'],
     evil:['Mordor Troll Chieftain','The Mouth of Sauron on armoured horse','Gollum','3 Morannon Orc Captains with shield','50 Morannon Orcs: 12 with shield, 12 with spear, 12 with spear and shield, 12 with no additional wargear and 2 with banner']};
   const eaGood=S=>S.models.filter(m=>m.side==='good'&&!eaIsFr(m)&&!eaIsSam(m)&&/^(Aragorn|Gandalf|Legolas|Gimli|Meriadoc|Peregrin|\u00c9omer)/.test(m.name));
@@ -940,7 +946,7 @@ HOOK.balinTomb={
     turnStart(S){const fr=S.models.find(eaIsFr);if(!fr||!fr.alive||S.ringDestroyed||S.ringCorrupted)return;
       const g=S.models.find(eaIsGol),opts=['none','exhaustion','corruption'];if(g&&!S.gollumSlain&&!g.alive&&g.reserve)opts.push('lure');
       const pw=S.decide('ringPower',{S,model:fr},opts);if(!pw||pw==='none')return;
-      const need={exhaustion:3,corruption:4,lure:5}[pw],r=S.rng.d6();S.emit({e:'ringPowerRoll',power:pw,dice:r,need},'17-p67');if(r<need)return;
+      const need={exhaustion:CX(S,'exhaust2')?2:3,corruption:4,lure:5}[pw],r=S.rng.d6();S.emit({e:'ringPowerRoll',power:pw,dice:r,need},'17-p67');if(r<need)return;
       if(pw==='exhaustion'){S.exhaust=S.turn;S.emit({e:'exhaustion',turn:S.turn},'17-p67')}
       else if(pw==='corruption'){const c=S.rng.d6();S.emit({e:'corruption',dice:c,courage:fr.P.C},'17-p67');if(c>=fr.P.C){fr.P.C--;fr.P0.C--;S.emit({e:'courageDown',value:fr.P.C},'17-p67');if(fr.P.C<=0){S.ringCorrupted=true;S.emit({e:'ringCorrupts'},'17-p67')}}}
       else if(pw==='lure'&&g)eaGollumIn(S,g,fr)},
@@ -1102,6 +1108,19 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return rules};
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
+  // ===== Bonus de campa\u00f1a de despliegue [17-p70-76]: cada regla nueva se antepone a las del escenario =====
+  const dpIn=(S,k)=>CX(S,k),nr=(p,c,m,d)=>GG.dist(p,c)-m.r<=d+1e-6;
+  const adj={
+    shortCuts:(S,W,H,r)=>{if(dpIn(S,'gildorEast'))r.unshift({side:'good',match:m=>/^Gildor/i.test(m.name||''),zone:(S2,m)=>({test:p=>nr(p,{x:W,y:H/2},m,3)&&p.x+m.r<=W&&p.y-m.r>=0&&p.y+m.r<=H})});   // Gildor a \u22643" del centro del borde este
+      if(dpIn(S,'hobbitsHedge'))r.unshift({side:'good',match:m=>/^(Frodo|Samwise|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>12-p.x-m.r>=-1e-6&&12-p.x-m.r<=0.6}),snap:(S2,m)=>{m.pos={x:12-(m.r+0.01),y:m.pos.y}}})},   // en contacto con el seto, por su lado oeste
+    buckleberryFerry:(S,W,H,r)=>{if(dpIn(S,'hobbits6to15'))r.unshift({side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=6-1e-6&&p.x+m.r<=15+1e-6})})},   // Hobbits entre 6" y 15" del borde oeste
+    oldForest:(S,W,H,r)=>{if(dpIn(S,'hobbitsCentre3'))r.unshift({side:'good',match:()=>true,zone:(S2,m)=>({test:p=>nr(p,{x:0,y:H/2},m,3)&&p.x-m.r>=0&&p.y-m.r>=0&&p.y+m.r<=H})})},   // a \u22643" del centro del borde oeste
+    gatesMoria:(S,W,H,r)=>{if(dpIn(S,'gatesDeploy3')){const gd=(p)=>{const dy=Math.max(Math.abs(p.y-GM_GATE.y)-GM_GATE.half,0);return Math.hypot(24-p.x,dy)};
+        const i=r.findIndex(x=>x.side==='good'&&String(x.zone).includes('GM_GATE'));if(i>=0)r.splice(i,1,{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r<=24+1e-6&&gd(p)-m.r<=3+1e-6})})}},   // el resto a \u22643" de las puertas
+    deadMarshes:(S,W,H,r)=>{if(dpIn(S,'dm6west'))r.unshift({side:'good',match:m=>/^(Frodo|Samwise|Sm)/i.test(m.name||''),zone:(S2,m)=>({test:p=>nr(p,{x:0,y:H/2},m,6)&&p.x-m.r>=0})});
+      if(dpIn(S,'dmRw6east'))r.unshift({side:'evil',match:m=>/^Ringwraith/i.test(m.name||''),zone:(S2,m)=>({test:p=>nr(p,{x:W,y:H/2},m,6)&&p.x+m.r<=W})})},
+    shelobsLair:(S,W,H,r)=>{if(dpIn(S,'sam6'))r.unshift({side:'good',match:m=>slIsSam(m),zone:(S2,m)=>({test:p=>nr(p,{x:0,y:H/2},m,6)&&p.x-m.r>=0})})}};   // Sam a \u22646" del centro del borde oeste
+  for(const id of Object.keys(adj)){const f0=DEPLOY[id];if(!f0)continue;DEPLOY[id]=(S,W,H)=>{const r=f0(S,W,H);adj[id](S,W,H,r);return r}}
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

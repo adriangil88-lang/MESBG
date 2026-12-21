@@ -34,12 +34,15 @@ function playTurn(S){if(S.winner)return S.winner;S.turn++;
     const to=S.decide('move',d,m);if(to==null||!d.includes(to))continue;
     if(to==='exit'){m.state='exited';m.card=null;S.log.push({e:'exit',who:m.name,turn:S.turn});if(checkWin(S))return S.winner}
     else{m.state='on';m.card=to}}
-  if(placed!=null){for(const m of S.members)if(m.state==='on'&&m.card.rank===placed){m.wounds--;S.log.push({e:'wound',who:m.name,rank:placed,turn:S.turn});if(m.wounds<=0){m.state='dead';m.card=null;S.log.push({e:'buried',who:m.name,turn:S.turn})}}
+  if(placed!=null){for(const m of S.members)if(m.state==='on'&&m.card.rank===placed){if(m.name==='Frodo Baggins'&&S.frodoIgnore&&!S.frodoIgnUsed){S.frodoIgnUsed=true;S.log.push({e:'ignoredWound',who:m.name,turn:S.turn});continue}m.wounds--;S.log.push({e:'wound',who:m.name,rank:placed,turn:S.turn});if(m.wounds<=0){m.state='dead';m.card=null;S.log.push({e:'buried',who:m.name,turn:S.turn})}}
     if(checkWin(S))return S.winner}
   if(S.hand.length){const o=buryOptions(S);if(o.length){const ch=S.decide('evilBury',[null,...o]);if(ch){S.hand.splice(S.hand.indexOf(ch.rank),1);ch.card.buried=true;S.buriedCols.push(ch.card.x);S.log.push({e:'bury',x:ch.card.x,y:ch.card.y,rank:ch.rank,turn:S.turn})}}}
   if(!S.winner&&S.turn>=40)S.winner='draw';
   return S.winner}
+// Bonus de campa\u00f1a «Journey of the Ringbearer» [17-p71]: Bien (Flight to the Ford): Frodo ignora la primera Herida; Mal: antes del primer turno entierra una carta de la columna m\u00e1s occidental (asunci\u00f3n: sin carta de la mano; cuenta como la columna enterrada de esa x)
+function applyCampaign(S,fx){fx=fx||[];if(fx.includes('frodoIgnoreWound'))S.frodoIgnore=true;
+  if(fx.includes('buryCard')){const o=S.cards.filter(c=>c.x===0&&!c.buried);if(o.length){const ch=S.decide('evilBuryWest',[null,...o]);if(ch){ch.buried=true;S.buriedCols.push(0);S.log.push({e:'bury',x:ch.x,y:ch.y,rank:ch.rank,turn:0,campaign:true})}}}}
 function play(seed,pol){const rng=require('./rng').makeRng(seed);const S=create(rng);pol=pol||{};
   S.decide=(k,o,m)=>pol[k]?pol[k](S,o,m):k==='evilBury'?(rng()<0.5?null:o[1+Math.floor(rng()*(o.length-1))]):o[Math.floor(rng()*o.length)];
   while(!S.winner)playTurn(S);return S}
-module.exports={ROWS,COLS,EAST,MEMBERS,PARTICIPANTS,create,cardAt,king,moveDests,buryOptions,playTurn,play,checkWin,nm};
+module.exports={applyCampaign,ROWS,COLS,EAST,MEMBERS,PARTICIPANTS,create,cardAt,king,moveDests,buryOptions,playTurn,play,checkWin,nm};

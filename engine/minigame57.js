@@ -14,6 +14,7 @@ function create(rng,opts){opts=opts||{};const S={rng,d6:()=>rng.d6(),turn:0,winn
   path:shuffle([1,2,3,4,5,6,7,8,9,10,11,12,13],rng),up:Array(N).fill(false),pos:{good:-1,evil:N},deck:[],discard:[],hand:{good:[],evil:[]},first:null,side:null};
   const rest=[];for(let s=0;s<3;s++)for(let v=1;v<=13;v++)rest.push(v);S.deck=shuffle(rest,rng);
   for(const sd of ['good','evil'])draw(S,sd);
+  if(opts.first==='good'||opts.first==='evil'){S.first=opts.first;S.side=S.first;S.log.push({e:'autoFirst',side:opts.first});return S}   // bonus de campa\u00f1a [17-p76]: Sam (Bien) o Gollum (Mal) tiene autom\u00e1ticamente el primer turno
   let a,b;do{a=S.d6();b=S.d6();S.log.push({e:'rollOff',good:a,evil:b})}while(a===b);S.first=a>b?'good':'evil';S.side=S.first;return S}
 function draw(S,sd){for(let i=0;i<HAND;i++){if(!S.deck.length){S.deck=shuffle(S.discard,S.rng);S.discard=[];S.log.push({e:'reshuffle'})}if(!S.deck.length)break;S.hand[sd].push(S.deck.pop())}}
 // carta del Camino a la que intenta pasar el bando

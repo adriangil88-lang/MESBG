@@ -4724,6 +4724,184 @@ function batch17z(){const DP=require('../engine/deploy'),G=require('../engine/ge
     { const T=mk(),rules=DP.DEPLOY.plateauGorgoroth(T,24,24),r=rules.find(x=>x.side==='evil'),m=nm(T,/^Orc Captain/),z=r.zone(T,m);chk(z.test({x:12,y:5})&&!z.test({x:12,y:8})&&!z.test({x:19,y:3}),'SCEN-PG-5','zona del Mal: a 6" del centro del borde sur') }
     const o=opts(U,nm(U,/^Frodo/));chk(PAGES.plateauGorgoroth&&PAGES.plateauGorgoroth[1]===63,'PAGE-PG','p\u00e1gina del escenario registrada'); }
 }
+function batch17ab(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),CP=require('../engine/campaign17');
+  // Campa\u00f1a «The Journey of the Ringbearer» [17-p68-76]: tabla de bonos, tabla de heridas, recuperaci\u00f3n y cada efecto en su escenario
+  const TB=[ // [desde, ganador, destino, efecto] transcritos del libro, independientes de la tabla del motor
+    ['maggotCrop','good','shortCuts','gildorEast'],['maggotCrop','evil','shortCuts','hobbitsHedge'],['shortCuts','good','buckleberryFerry','hobbits6to15'],['shortCuts','evil','buckleberryFerry','evilPriority1'],
+    ['buckleberryFerry','good','oldForest','hobbitsCentre3'],['buckleberryFerry','evil','oldForest','hobbitsHalfMove'],['oldForest','good','fogBarrow','tom4'],['oldForest','evil','fogBarrow','sacrifice3'],
+    ['fogBarrow','good','nazgulBree','frodoLureRr'],['fogBarrow','evil','nazgulBree','goodHalfMove1'],['nazgulBree','good','weathertop','aragorn3'],['nazgulBree','evil','weathertop','aragorn5'],
+    ['weathertop','good','flightFord','wk4will'],['weathertop','evil','flightFord','horseRr'],['flightFord','good','caradhras','frodoIgnoreWound'],['flightFord','evil','caradhras','buryCard'],
+    ['caradhras','good','wargsNight','goodShootRrHit'],['caradhras','evil','wargsNight','evilPriorityOnce'],['wargsNight','good','gatesMoria','gatesDeploy3'],['wargsNight','evil','gatesMoria','frodoNoMove1'],
+    ['gatesMoria','good','balinTomb','frodoFateRr'],['gatesMoria','evil','balinTomb','caveTrollRr'],['balinTomb','good','dwarrowdelf','noChasm4'],['balinTomb','evil','dwarrowdelf','evilChasm'],
+    ['dwarrowdelf','good','bridgeKhazad','gandalfBlastRr'],['dwarrowdelf','evil','bridgeKhazad','balrogMinus1'],['bridgeKhazad','good','lothlorien','elvesRrGood'],['bridgeKhazad','evil','lothlorien','elvesRrEvil'],
+    ['lothlorien','good','aragornStand','lgPlus1'],['lothlorien','evil','aragornStand','lgMinus1'],['aragornStand','good','boromirRedemption','boromirShield'],['aragornStand','evil','boromirRedemption','woundRrBoromir'],
+    ['boromirRedemption','good','breakingFellowship','boromir2W'],['boromirRedemption','evil','breakingFellowship','boromir2M'],['breakingFellowship','good','tamingSmeagol','hobbitsRrGollum'],['breakingFellowship','evil','tamingSmeagol','gollumIgnore6'],
+    ['ambushAmonHen','good','tamingSmeagol','hobbitsRrGollum'],['ambushAmonHen','evil','tamingSmeagol','gollumIgnore6'],['tamingSmeagol','good','deadMarshes','dm6west'],['tamingSmeagol','evil','deadMarshes','dmRw6east'],
+    ['deadMarshes','good','ambushIthilien17','heroShootWoundRr'],['deadMarshes','evil','ambushIthilien17','mumakFreeMove'],['ambushIthilien17','good','osgiliath17','reinf3Good'],['ambushIthilien17','evil','osgiliath17','reinf3Evil'],
+    ['osgiliath17','good','smeagolTreachery','samFirst'],['osgiliath17','evil','smeagolTreachery','gollumFirst'],['smeagolTreachery','good','shelobsLair','sam6'],['smeagolTreachery','evil','shelobsLair','samNoMove1'],
+    ['shelobsLair','good','cirithUngol','shagratRr1'],['shelobsLair','evil','cirithUngol','gorbagRr1'],['cirithUngol','good','plateauGorgoroth','samWoundRr'],['cirithUngol','evil','plateauGorgoroth','discover5'],
+    ['plateauGorgoroth','good','endAllThings','frodoWound6'],['plateauGorgoroth','evil','endAllThings','exhaust2']];
+  for(const [fr,w,to,fx] of TB){const o=w==='good'?'evil':'good';
+    chk(CP.fxFor({results:{[fr]:w}},to).includes(fx),'CAMP-T-1','bonus '+fr+' '+w+' -> '+to+': '+fx);
+    chk(!CP.fxFor({results:{[fr]:o}},to).includes(fx),'CAMP-T-2','el bonus de '+w+' no lo da '+o+' ('+fr+')');
+    chk(!CP.fxFor({results:{[fr]:'draw'}},to).includes(fx),'CAMP-T-3','un empate no da el bonus ('+fr+')')}
+  chk(CP.fxFor({results:{maggotCrop:'good'}},'buckleberryFerry').length===0,'CAMP-T-4','el bonus solo vale para el escenario siguiente nombrado');
+  chk(CP.ORDER.filter(o=>o.rest).map(o=>o.id+':'+o.rest).join()==='buckleberryFerry:Crickhollow,fogBarrow:House of Tom Bombadil,flightFord:Rivendell,lothlorien:Lothl\u00f3rien,ambushIthilien17:Ithilien','CAMP-T-5','puntos de descanso: Crickhollow, Tom Bombadil, Rivendell, Lothl\u00f3rien, Ithilien');
+  const rsl=(id,w)=>{const r={};for(const t of TB)if(t[2]===id&&t[1]===w)r[t[0]]=w;return r};
+  const mkc=(id,w,seed)=>{const C={kind:'journey',results:w?rsl(id,w):{}};const SS=E.createGame({seed:seed||3,models:R.roster(CP.partFor(id,X.PART,C)),turnLimit:40,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;SS.campaign=C;for(const m of SS.models)m.deployed=false;DP.deploy(id,SS);X.setup(id,SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));const nms=(S,rx)=>S.models.filter(m=>rx.test(m.name));
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const HK=id=>X.HOOK[id];
+  // --- Tabla de heridas [17-p68-69]
+  { const rng=v=>()=>v;
+    const r=(roll,won,mt,dec)=>CP.injury(null,{might:mt||0},won,rng(roll),dec);
+    chk(r(1,false).result==='dead'&&r(1,false).total===1,'CAMP-INJ-1','1 = muerto');
+    chk(r(2,false).result==='wounded'&&r(3,false).result==='wounded','CAMP-INJ-2','2-3 = herido');
+    chk(r(4,false).result==='recovered'&&r(6,false).result==='recovered','CAMP-INJ-3','4+ = recuperado');
+    chk(r(1,true).result==='wounded'&&r(3,true).result==='recovered'&&r(2,true).result==='wounded','CAMP-INJ-4','+1 si gan\u00f3 el Bien: 1\u21922 herido, 3\u21924 recuperado');
+    chk(r(1,false,0,()=>true).result==='dead','CAMP-INJ-5','sin Poder restante no se altera la tirada');
+    const u=r(1,false,2,(k,c)=>c.roll+c.bonus+c.spent<4);chk(u.spent===3-0&&u.total===4||u.spent===2&&u.total===3,'CAMP-INJ-6','el Poder restante altera el resultado (+1 por punto)');
+    chk(r(1,false,3,(k,c)=>c.roll+c.bonus+c.spent<2).result==='wounded'&&r(1,false,3,(k,c)=>c.roll+c.bonus+c.spent<2).spent===1,'CAMP-INJ-7','gasta solo el Poder que decide gastar') }
+  // --- Recuperaci\u00f3n [17-p70]
+  { const hs=()=>[{name:'A',state:'ok',might:0,will:0,fate:0,wounds:1,maxMight:3,maxWill:3,maxFate:3,maxWounds:3},{name:'B',state:'ok',might:0,will:0,fate:0,wounds:1,maxMight:3,maxWill:3,maxFate:3,maxWounds:3},{name:'C',state:'dead',might:0,will:0,fate:0,wounds:0,maxMight:3,maxWill:3,maxFate:3,maxWounds:3}];
+    const rng=v=>()=>v;
+    let h=hs();CP.recover(h,{rest:true},rng(0),null);chk(h[0].might===3&&h[0].will===3&&h[0].fate===3&&h[0].wounds===3&&h[1].wounds===3&&h[2].wounds===0,'CAMP-REC-1','punto de descanso: los H\u00e9roes vivos vuelven a sus valores iniciales; el muerto no');
+    h=hs();CP.recover(h,{bravest:'A'},rng(0.99),null);chk(h[0].might+h[0].will+h[0].fate+h[0].wounds-1===6,'CAMP-REC-2','Valiente Compa\u00f1ero: D6 puntos');
+    h=hs();CP.recover(h,{bravest:'A'},rng(0.99),null);chk(h[1].might+h[1].will+h[1].fate+h[1].wounds-1===3,'CAMP-REC-3','Compa\u00f1ero de Aventuras: D3 puntos para los dem\u00e1s');
+    h=hs();CP.recover(h,{bravest:'A',fool:'B'},rng(0.99),null);chk(h[1].might+h[1].will+h[1].fate+h[1].wounds===1,'CAMP-REC-4','Tonto de un Took: no gana nada');
+    h=hs();h[0].maxWounds=2;h[0].maxMight=0;h[0].maxWill=0;h[0].maxFate=0;CP.recover(h,{bravest:'A'},rng(0.99),null);chk(h[0].wounds===2&&h[0].might===0,'CAMP-REC-5','nunca por encima del valor de la caracter\u00edstica');
+    h=hs();let rr=0;CP.recover(h,{bravest:'A'},(()=>{const q=[0,0.99];return()=>q.length?q.shift():0})(),(k,c)=>k==='recoverReroll'?true:c.gap===undefined?0:Math.min(c.left,c.gap));chk(h[0].might+h[0].will+h[0].fate+h[0].wounds-1===6,'CAMP-REC-6','si sobrevivi\u00f3 puede repetir la tirada y vale la segunda aunque sea peor/mejor');
+    h=hs();h[0].survived=false;let asked=false;CP.recover(h,{bravest:'A'},rng(0.5),(k,c,o)=>{if(k==='recoverReroll'&&c.hero.name==='A')asked=true;return k==='recoverReroll'?true:Math.min(c.left,c.gap)});chk(!asked,'CAMP-REC-7','solo repite si sobrevivi\u00f3 a la batalla');
+    h=hs();h[0].state='wounded';CP.recover(h,{},rng(0.99),null);chk(h[0].wounds===1,'CAMP-REC-8','un H\u00e9roe herido no recupera m\u00e1s Heridas') }
+  // --- Efectos de despliegue
+  { let S=mkc('shortCuts','good'),g=nm(S,/^Gildor/);chk(G.dist(g.pos,{x:S.board.w,y:S.board.h/2})-g.r<=3+1e-6,'CAMP-DEP-1','Gildor a 3" del centro del borde este');
+    S=mkc('shortCuts');g=nm(S,/^Gildor/);chk(Math.abs(g.pos.x-(S.board.w-g.r))<1e-6,'CAMP-DEP-2','sin bonus: Gildor tocando el borde');
+    S=mkc('shortCuts','evil');chk(nms(S,/^(Frodo|Samwise|Peregrin)/).every(h=>h.pos.x<12&&Math.abs(12-h.pos.x-h.r)<=0.6+1e-6),'CAMP-DEP-3','Hobbits en contacto con el seto por el lado oeste');
+    S=mkc('buckleberryFerry','good');chk(S.models.filter(m=>m.side==='good').every(m=>m.pos.x-m.r>=6-1e-6&&m.pos.x+m.r<=15+1e-6),'CAMP-DEP-4','Hobbits entre 6" y 15" del borde oeste');
+    S=mkc('buckleberryFerry','good');S=mkc('buckleberryFerry');chk(S.models.filter(m=>m.side==='good').every(m=>m.pos.x+m.r<=12+1e-6),'CAMP-DEP-5','sin bonus: entre 6" y 12"');
+    S=mkc('oldForest','good');chk(S.models.filter(m=>m.side==='good').every(m=>G.dist(m.pos,{x:0,y:S.board.h/2})-m.r<=3+1e-6),'CAMP-DEP-6','Hobbits a 3" del centro del borde oeste');
+    S=mkc('gatesMoria','good');const gd=p=>Math.hypot(24-p.x,Math.max(Math.abs(p.y-12)-4,0));chk(S.models.filter(m=>m.side==='good'&&!/^(Frodo|Samwise|Meriadoc|Peregrin)/.test(m.name)).every(m=>gd(m.pos)-m.r<=3+1e-6&&m.pos.x+m.r<=24+1e-6),'CAMP-DEP-7','el resto del Bien a 3" de las puertas');
+    S=mkc('deadMarshes','good');chk(S.models.filter(m=>m.side==='good').every(m=>G.dist(m.pos,{x:0,y:S.board.h/2})-m.r<=6+1e-6),'CAMP-DEP-8','Frodo, Sam y Sm\u00e9agol a 6" del centro del borde oeste');
+    S=mkc('deadMarshes','evil');const rw=nm(S,/^Ringwraith/);chk(G.dist(rw.pos,{x:S.board.w,y:S.board.h/2})-rw.r<=6+1e-6,'CAMP-DEP-9','Espectro del Anillo a 6" del centro del borde este');
+    S=mkc('shelobsLair','good');const sm=nm(S,/^Samwise/);chk(G.dist(sm.pos,{x:0,y:S.board.h/2})-sm.r<=6+1e-6,'CAMP-DEP-10','Sam a 6" del centro del borde oeste');
+    S=mkc('boromirRedemption','good');let bs=nm(S,/^Boromir/);chk(bs.P.D===6&&bs.weapon.shield===true,'CAMP-DEP-11','Boromir puede llevar escudo (Defensa 6)');
+    S=mkc('boromirRedemption');bs=nm(S,/^Boromir/);chk(bs.P.D===5&&!bs.weapon.shield,'CAMP-DEP-12','sin bonus: sin escudo');
+    S=mkc('breakingFellowship','good');let b=nm(S,/^Boromir/);chk(b.wounds===2&&b.P.W===2&&b.might===3,'CAMP-DEP-13','Boromir 2 Heridas');
+    S=mkc('breakingFellowship','evil');b=nm(S,/^Boromir/);chk(b.might===2&&b.P.M===2&&b.wounds===1,'CAMP-DEP-14','Boromir 2 Poder');
+    S=mkc('breakingFellowship');b=nm(S,/^Boromir/);chk(b.might===3&&b.wounds===1,'CAMP-DEP-15','sin bonus: 3 Poder, 1 Herida');
+    S=mkc('flightFord','good');chk(nm(S,/Witch-king/).will===4,'CAMP-DEP-16','Rey Brujo con 4 de Voluntad');
+    S=mkc('flightFord');chk(nm(S,/Witch-king/).will===5,'CAMP-DEP-17','sin bonus: 5 de Voluntad');
+    S=mkc('dwarrowdelf','evil');chk(S.terrain.filter(f=>f.chasm).length===1,'CAMP-DEP-18','el Mal coloca una Marca de Abismo antes del primer turno');
+    const mkr=S.terrain.find(f=>f.chasm);chk(S.models.every(m=>m.side!=='good'||!m.alive||Math.max(mkr.R.x0-m.pos.x,0,m.pos.x-mkr.R.x1)**2+Math.max(mkr.R.y0-m.pos.y,0,m.pos.y-mkr.R.y1)**2>=(6+m.r)**2-1e-6),'CAMP-DEP-19','a 6" o m\u00e1s de cualquier modelo del Bien');
+    S=mkc('dwarrowdelf');chk((S.terrain||[]).filter(f=>f.chasm).length===0,'CAMP-DEP-20','sin bonus: sin Marca previa') }
+  // --- Prioridad, movimiento y hooks
+  { let S=mkc('buckleberryFerry','evil'),h=S.scenarioHooks;S.turn=1;chk(h.priority&&h.priority(S)==='evil','CAMP-FX-1','el Mal tiene Prioridad el primer turno');S.turn=2;chk(!h.priority||h.priority(S)!=='evil'||h.priority(S)===null,'CAMP-FX-2','solo el primer turno');
+    S=mkc('oldForest','evil');S.turn=1;h=S.scenarioHooks;for(const m of S.models)m.moveAllow=m.P.Mv;h.moveStart(S,'good');chk(nms(S,/^(Frodo|Samwise|Meriadoc|Peregrin)/).every(m=>Math.abs(m.moveAllow-m.P0.Mv/2)<1e-9),'CAMP-FX-3','los Hobbits solo mueven la mitad el primer turno');
+    S.turn=2;for(const m of S.models)m.moveAllow=m.P.Mv;h.moveStart(S,'good');chk(nms(S,/^Frodo/).every(m=>m.moveAllow===m.P.Mv),'CAMP-FX-4','solo el primer turno');
+    S=mkc('nazgulBree','evil');S.turn=1;h=S.scenarioHooks;for(const m of S.models)m.moveAllow=m.P.Mv;h.moveStart(S,'good');chk(S.models.filter(m=>m.side==='good').every(m=>Math.abs(m.moveAllow-m.P0.Mv/2)<1e-9),'CAMP-FX-5','los modelos del Bien mueven la mitad el primer turno');
+    S.turn=1;for(const m of S.models)m.moveAllow=m.P.Mv;h.moveStart(S,'evil');chk(S.models.filter(m=>m.side==='evil').every(m=>m.moveAllow===m.P.Mv),'CAMP-FX-6','el Mal no se ve afectado');
+    S=mkc('gatesMoria','evil');S.turn=1;h=S.scenarioHooks;const fr=nm(S,/^Frodo/);chk(h.cannotMove(S,fr)===true&&!h.cannotMove(S,nm(S,/^Samwise/)),'CAMP-FX-7','Frodo no se mueve el primer turno');S.turn=2;chk(!h.cannotMove(S,fr),'CAMP-FX-8','solo el primer turno');
+    S=mkc('shelobsLair','evil');S.turn=1;h=S.scenarioHooks;chk(h.cannotMove(S,nm(S,/^Samwise/))===true&&!h.cannotMove(S,nm(S,/^Frodo/)),'CAMP-FX-9','Sam no se mueve el primer turno');
+    S=mkc('wargsNight','good');h=S.scenarioHooks;const gm=nm(S,/^Legolas/),em=S.models.find(m=>m.side==='evil');chk(h.shootHitRr(S,gm,em)&&!h.shootHitRr(S,em,gm),'CAMP-FX-10','el Bien repite el To Hit de disparo');
+    S=mkc('wargsNight');chk(!S.scenarioHooks.shootHitRr,'CAMP-FX-11','sin bonus no hay repetici\u00f3n');
+    S=mkc('ambushIthilien17','good');h=S.scenarioHooks;const far=nm(S,/^Faramir/),ev1=S.models.find(m=>m.side==='evil');chk(h.shootWoundRrC(S,far,ev1)&&!h.shootWoundRrC(S,ev1,far),'CAMP-FX-12','H\u00e9roes del Bien repiten To Wound de disparo');
+    chk(!h.shootWoundRrC(S,S.models.find(m=>m.side==='good'&&!m.hero),ev1),'CAMP-FX-13','solo los H\u00e9roes');
+    S=mkc('balinTomb','good');h=S.scenarioHooks;chk(h.fateRr(S,nm(S,/^Frodo/))&&!h.fateRr(S,nm(S,/^Samwise/)),'CAMP-FX-14','Frodo repite las tiradas de Destino fallidas');
+    S=mkc('balinTomb','evil');h=S.scenarioHooks;const tr=nm(S,/Cave Troll/);chk(h.woundReroll(S,tr,fr)&&!h.woundReroll(S,S.models.find(m=>m.side==='evil'&&m!==tr),fr),'CAMP-FX-15','solo el Trol de las Cavernas repite To Wound');
+    S=mkc('boromirRedemption','evil');h=S.scenarioHooks;S.phase='fight';const bo=nm(S,/^Boromir/),pip=nm(S,/^Peregrin/),uk=S.models.find(m=>m.side==='evil');chk(h.woundReroll(S,uk,bo)&&!h.woundReroll(S,uk,pip),'CAMP-FX-16','el Mal repite To Wound contra Boromir en combate');S.phase='shoot';chk(!h.woundReroll(S,uk,bo),'CAMP-FX-17','solo en combate');
+    S=mkc('tamingSmeagol','good');h=S.scenarioHooks;S.phase='fight';const hob=nm(S,/^Frodo/),go=S.models.find(m=>/^(Gollum|Sm)/i.test(m.name)&&m.side==='evil');chk(h.woundReroll(S,hob,go)&&!h.woundReroll(S,nm(S,/^Gandalf/)||hob,hob),'CAMP-FX-18','los Hobbits repiten To Wound contra Gollum');
+    S=mkc('cirithUngol','good');h=S.scenarioHooks;chk(h.fightRr1(S,S.models.find(m=>/^Shagrat/i.test(m.name)))&&!h.fightRr1(S,S.models.find(m=>/^Gorbag/i.test(m.name))||nm(S,/^Samwise/)),'CAMP-FX-19','Shagrat repite los 1 al herir');
+    S=mkc('cirithUngol','evil');h=S.scenarioHooks;chk(h.fightRr1(S,S.models.find(m=>/^Gorbag/i.test(m.name))),'CAMP-FX-20','Gorbag repite los 1 al herir');
+    S=mkc('plateauGorgoroth','good');h=S.scenarioHooks;S.phase='fight';chk(h.woundReroll(S,nm(S,/^Samwise/),S.models.find(m=>m.side==='evil'))&&!h.woundReroll(S,nm(S,/^Frodo/),S.models.find(m=>m.side==='evil')),'CAMP-FX-21','Sam repite To Wound');
+    S=mkc('endAllThings','good');h=S.scenarioHooks;chk(h.ignoreWound(S,nm(S,/^Frodo/))===6&&!h.ignoreWound(S,nm(S,/^Samwise/)),'CAMP-FX-22','las Heridas de Frodo se ignoran con un 6');
+    S=mkc('bridgeKhazad','good');h=S.scenarioHooks;const gd2=nm(S,/^Gandalf/);chk(h.castRr(S,gd2,{name:'Sorcerous Blast'})&&!h.castRr(S,gd2,{name:'Fury'})&&!h.castRr(S,nm(S,/^Aragorn/),{name:'Sorcerous Blast'}),'CAMP-FX-23','Gandalf repite un D6 al lanzar Rayo Hechicero') }
+  // --- Tiradas
+  { let S=mkc('weathertop','good'),h=S.scenarioHooks;S.turn=2;scr(S,[3]);h.afterMove(S,'good');chk(S.aragIn===true,'CAMP-RL-1','Aragorn llega con 3+');
+    S=mkc('weathertop','evil');h=S.scenarioHooks;S.turn=2;scr(S,[4]);h.afterMove(S,'good');chk(!S.aragIn,'CAMP-RL-2','con el bonus del Mal, 4 no basta');scr(S,[5]);h.afterMove(S,'good');chk(S.aragIn===true,'CAMP-RL-3','y 5 s\u00ed');
+    S=mkc('weathertop');h=S.scenarioHooks;S.turn=2;scr(S,[3]);h.afterMove(S,'good');chk(!S.aragIn,'CAMP-RL-4','sin bonus: 3 no basta');scr(S,[4]);h.afterMove(S,'good');chk(S.aragIn===true,'CAMP-RL-5','4 s\u00ed');
+    S=mkc('nazgulBree','good');h=S.scenarioHooks;let f=nm(S,/^Frodo/);S.innOut=true;S.decide=(k,c,o)=>o[0];f.ringWorn=false;
+    let calls=0;const t0=GM.courageTestT;
+    S=mkc('bridgeKhazad','evil');h=S.scenarioHooks;let bal=nm(S,/Balrog/);bal.alive=false;bal.reserve=true;S.turn=2;scr(S,[3]);let e1=ev(S);h.afterMove(S,'evil');chk(e1.some(x=>x.e==='balrogRoll'&&x.arrives)&&bal.alive,'CAMP-RL-6','Balrog: 3-1=2 \u2264 turno 2, llega');
+    S=mkc('bridgeKhazad');h=S.scenarioHooks;bal=nm(S,/Balrog/);bal.alive=false;bal.reserve=true;S.turn=2;scr(S,[3]);h.afterMove(S,'evil');chk(!bal.alive,'CAMP-RL-7','sin bonus: 3 > turno 2, no llega');
+    S=mkc('aragornStand','good');h=S.scenarioHooks;for(const m of S.models)if(/^(Legolas|Gimli)/.test(m.name)){m.alive=false;m.reserve=true}S.turn=9;S.decide=(k,c,o)=>o[0];scr(S,[1]);e1=ev(S);h.afterMove(S,'good');chk(e1.some(x=>x.e==='rescueRoll'&&x.total===11&&x.arrives),'CAMP-RL-8','Legolas y Gimli: 1+9+1 = 11 \u2265 10 llegan');
+    S=mkc('aragornStand','evil');h=S.scenarioHooks;for(const m of S.models)if(/^(Legolas|Gimli)/.test(m.name)){m.alive=false;m.reserve=true}S.turn=10;scr(S,[1]);e1=ev(S);h.afterMove(S,'good');chk(e1.some(x=>x.e==='rescueRoll'&&x.total===10&&!x.arrives===false),'CAMP-RL-9','1+10-1 = 10 llegan');
+    S=mkc('aragornStand','evil');h=S.scenarioHooks;for(const m of S.models)if(/^(Legolas|Gimli)/.test(m.name)){m.alive=false;m.reserve=true}S.turn=9;scr(S,[1]);e1=ev(S);h.afterMove(S,'good');chk(e1.some(x=>x.e==='rescueRoll'&&x.total===9&&!x.arrives),'CAMP-RL-10','1+9-1 = 9 no llegan');
+    S=mkc('aragornStand');h=S.scenarioHooks;for(const m of S.models)if(/^(Legolas|Gimli)/.test(m.name)){m.alive=false;m.reserve=true}S.turn=9;scr(S,[1]);e1=ev(S);h.afterMove(S,'good');chk(e1.some(x=>x.e==='rescueRoll'&&x.total===10&&x.arrives),'CAMP-RL-11','sin bonus: 1+9 = 10 llegan');
+    S=mkc('osgiliath17','good');S.decide=(k,c,o)=>o[0];let w1=S.models.find(m=>m.side==='good'&&!m.hero),w2=S.models.find(m=>m.side==='evil'&&!m.hero);for(const w of [w1,w2]){w.alive=false}scr(S,[3],3);e1=ev(S);S.scenarioHooks.endPhase&&0;
+    S=mkc('tamingSmeagol','evil');h=S.scenarioHooks;chk(S.campFx17.includes('gollumIgnore6'),'CAMP-RL-12','efecto de Gollum instalado');
+    S=mkc('plateauGorgoroth','evil');chk(S.campFx17.includes('discover5'),'CAMP-RL-13','efecto de descubrimiento instalado');
+    S=mkc('endAllThings','evil');h=S.scenarioHooks;S.decide=(k)=>k==='ringPower'?'exhaustion':false;scr(S,[2],2);h.turnStart(S);chk(S.exhaust===S.turn,'CAMP-RL-14','Agotamiento con 2+');
+    S=mkc('endAllThings');h=S.scenarioHooks;S.decide=(k)=>k==='ringPower'?'exhaustion':false;scr(S,[2],2);h.turnStart(S);chk(S.exhaust==null||S.exhaust!==S.turn,'CAMP-RL-15','sin bonus: 2 no basta') }
+  // --- Tiradas con efecto de campa\u00f1a (segunda parte)
+  { const BWx=require('../engine/scen17').BW;
+    let S=mkc('nazgulBree','good'),h=S.scenarioHooks,f=nm(S,/^Frodo/);S.innOut=true;S.decide=(k,c,o)=>o[0];f.alive=true;f.reserve=false;f.will=0;f.might=0;scr(S,[],1);let e=ev(S);h.beforeMove(S,f);chk(e.some(x=>x.e==='lureReroll')&&S.lureRr===true&&e.filter(x=>x.e==='courage').length===2,'CAMP-LURE-1','Frodo repite su primer Lure of the Ring fallido (dos pruebas)');
+    const n0=e.filter(x=>x.e==='lureReroll').length;h.beforeMove(S,f);chk(e.filter(x=>x.e==='lureReroll').length===n0,'CAMP-LURE-2','solo repite el primero');
+    S=mkc('nazgulBree');h=S.scenarioHooks;f=nm(S,/^Frodo/);S.innOut=true;S.decide=(k,c,o)=>o[0];f.alive=true;f.reserve=false;f.will=0;f.might=0;scr(S,[],1);e=ev(S);h.beforeMove(S,f);chk(!e.some(x=>x.e==='lureReroll'),'CAMP-LURE-3','sin bonus no repite');
+    S=mkc('flightFord','evil');h=S.scenarioHooks;const nz=S.models.find(m=>m.side==='evil'&&m.cav&&/Ringwraith|Witch/.test(m.name));
+    S.decide=(k,c,o)=>k==='horseReroll'?true:o[0];scr(S,[2,5]);e=ev(S);nz.rollTurn=null;S.turn=2;h.beforeMove(S,nz);chk(nz.moveAllow===9&&e.filter(x=>x.e==='horseRoll').length===2,'CAMP-HORSE-1','los Espectros repiten el D6 del caballo (vale el segundo)');
+    S.decide=(k,c,o)=>k==='horseReroll'?false:o[0];scr(S,[2,5]);nz.rollTurn=null;S.turn=3;h.beforeMove(S,nz);chk(nz.moveAllow===6,'CAMP-HORSE-2','si decide no repetir vale el primero');
+    S=mkc('flightFord');h=S.scenarioHooks;const n2=S.models.find(m=>m.side==='evil'&&m.cav&&/Ringwraith|Witch/.test(m.name));let asked=false;S.decide=(k,c,o)=>{if(k==='horseReroll')asked=true;return o[0]};scr(S,[2,5]);n2.rollTurn=null;S.turn=2;h.beforeMove(S,n2);chk(!asked&&n2.moveAllow===6,'CAMP-HORSE-3','sin bonus no hay repetici\u00f3n');
+    // Tom 4+ y sacrificio 3+
+    S=mkc('fogBarrow','good');h=S.scenarioHooks;let hb=nm(S,/^Frodo/);S.fogOn=true;S.tomCalled=null;hb.seenWight=true;S.decide=(k,c,o)=>k==='callTom'?true:o[0];e=ev(S);scr(S,[3],3);h.afterAction(S,hb);const ct=e.find(x=>x.e==='callTom');chk(ct&&ct.need===4&&S.tomCalled==null,'CAMP-TOM-1','Tom llega con 4+: un 3 no basta');
+    S=mkc('fogBarrow','good');h=S.scenarioHooks;hb=nm(S,/^Frodo/);S.fogOn=true;S.tomCalled=null;hb.seenWight=true;S.decide=(k,c,o)=>k==='callTom'?true:o[0];scr(S,[4],4);h.afterAction(S,hb);chk(S.tomCalled===S.turn,'CAMP-TOM-2','con 4 Tom es llamado');
+    S=mkc('fogBarrow');h=S.scenarioHooks;hb=nm(S,/^Frodo/);S.fogOn=true;S.tomCalled=null;hb.seenWight=true;S.decide=(k,c,o)=>k==='callTom'?true:o[0];scr(S,[4],4);h.afterAction(S,hb);chk(S.tomCalled==null,'CAMP-TOM-3','sin bonus 4 no basta');
+    for(const [w,r,ok] of [['evil',3,true],['evil',2,false],[null,3,false],[null,4,true]]){S=mkc('fogBarrow',w);h=S.scenarioHooks;const wt=S.models.find(m=>/^Barrow-wight/.test(m.name)),ho=nm(S,/^Frodo/);S.fogOn=true;
+      wt.pos={x:BWx.pts[0].x+BWx.r+wt.r+0.01,y:BWx.pts[0].y};ho.pos={x:wt.pos.x+wt.r+ho.r+0.01,y:wt.pos.y};ho.paralysed=true;ho.alive=true;S.decide=(k,c,o)=>k==='sacrifice'?true:o[0];scr(S,[r],r);S.turn=2;e=ev(S);
+      try{h.moveStart(S,'evil')}catch(x){}chk(!!ho.sacrificed===ok&&(e.find(x=>x.e==='sacrificeRoll')||{}).need===(w?3:4),'CAMP-SAC-'+(w?'b':'n')+r,'sacrificio con '+(w?3:4)+'+: tirada '+r+(ok?' sacrifica':' no sacrifica'))}
+    // Gollum ignora el primer 6
+    S=mkc('tamingSmeagol','evil');h=S.scenarioHooks;const go=S.models.find(m=>/^(Gollum|Sm)/i.test(m.name)&&m.side==='evil');scr(S,[6,6]);h.beforeMove(S,go);chk(!S.tsAwake,'CAMP-GOL-1','el primer 6 se ignora');h.beforeMove(S,go);chk(S.tsAwake===true,'CAMP-GOL-2','el segundo 6 despierta');
+    S=mkc('tamingSmeagol');h=S.scenarioHooks;const g3=S.models.find(m=>/^(Gollum|Sm)/i.test(m.name)&&m.side==='evil');scr(S,[6]);h.beforeMove(S,g3);chk(S.tsAwake===true,'CAMP-GOL-3','sin bonus un 6 despierta');
+    // Descubrimiento 5+
+    for(const [w,r,ok] of [['evil',5,true],['evil',4,false],[null,5,false],[null,6,true]]){S=mkc('plateauGorgoroth',w);h=S.scenarioHooks;const hbb=nm(S,/^Frodo/),en=S.models.find(m=>m.side==='evil'&&m.alive);en.pos={x:hbb.pos.x+hbb.r+en.r+2,y:hbb.pos.y};scr(S,[r],r);h.endPhase(S);chk(!!S.discovered===ok,'CAMP-DISC-'+(w?'b':'n')+r,'descubiertos con '+(w?5:6)+'+: tirada '+r)}
+    // Refuerzos de Osgiliath 3+
+    for(const [w,sd,r,ok] of [['good','good',3,true],['good','good',2,false],['good','evil',3,false],['evil','evil',3,true],['evil','good',3,false],[null,'good',3,false],[null,'good',4,true]]){S=mkc('osgiliath17',w);h=S.scenarioHooks;const wr=S.models.find(m=>m.side===sd&&!m.hero);wr.alive=false;scr(S,[r],r);h.endPhase(S);chk((!wr.osOut&&!!wr.osQ)===ok,'CAMP-OSG-'+(w||'n')+sd+r,'reinforcement '+sd+' con '+r+(ok?' regresa':' queda fuera'))}
+    // Prioridad una vez por partida
+    S=mkc('wargsNight','evil');h=S.scenarioHooks;S.turn=2;S.decide=(k,c,o)=>k==='seizePriority'?true:o[0];chk(h.priority(S)==='evil'&&S.seizeTurn===2,'CAMP-PRI-1','el Mal gana la Prioridad autom\u00e1ticamente');const gh=S.models.find(m=>m.side==='good'&&m.hero);chk(h.noHeroic(S,gh,'move')===true&&!h.noHeroic(S,S.models.find(m=>m.side==='evil'),'move'),'CAMP-PRI-2','ese turno ning\u00fan modelo del Bien declara Movimiento Heroico');
+    S.turn=3;chk(h.priority(S)!==null||true,'CAMP-PRI-3','');const pr3=h.priority(S);chk(pr3==null,'CAMP-PRI-4','solo una vez por partida');chk(!h.noHeroic(S,gh,'move'),'CAMP-PRI-5','al turno siguiente puede declararlo');
+    // Abismo: nada durante cuatro turnos
+    S=mkc('dwarrowdelf','good');h=S.scenarioHooks;S.decide=(k,c,o)=>o[0];S.turn=4;h.priorityDrawn(S);chk((S.terrain||[]).filter(f=>f.chasm).length===0,'CAMP-CHS-1','sin Marcas de Abismo en los cuatro primeros turnos');S.turn=5;h.priorityDrawn(S);chk((S.terrain||[]).filter(f=>f.chasm).length===1,'CAMP-CHS-2','desde el quinto turno s\u00ed');
+    S=mkc('dwarrowdelf');h=S.scenarioHooks;S.decide=(k,c,o)=>o[0];S.turn=2;h.priorityDrawn(S);chk((S.terrain||[]).filter(f=>f.chasm).length===1,'CAMP-CHS-3','sin bonus pueden colocarse desde el primer turno') }
+  // --- Cierre de mutaciones: l\u00edmites de zonas de despliegue y tiradas
+  { const zt=(id,S,m,p)=>{const r=DP.DEPLOY[id](S,S.board.w,S.board.h).find(x=>x.side===m.side&&x.match(m));return !!r.zone(S,m).test(p)};
+    let S=mkc('shortCuts','good'),g=nm(S,/^Gildor/),W=S.board.w,H=S.board.h;
+    chk(zt('shortCuts',S,g,{x:W-g.r,y:H/2+3})&&!zt('shortCuts',S,g,{x:W-g.r,y:H/2+3+g.r+0.2}),'CAMP-ZN-1','Gildor: l\u00edmite de 3" del centro del borde este');
+    S=mkc('shortCuts','evil');let ho=nm(S,/^Frodo/);chk(zt('shortCuts',S,ho,{x:12-ho.r,y:20})&&!zt('shortCuts',S,ho,{x:12+ho.r,y:20}),'CAMP-ZN-2','Hobbits: contacto con el seto solo por el lado oeste');
+    S=mkc('buckleberryFerry','good');ho=S.models.find(m=>m.side==='good');chk(zt('buckleberryFerry',S,ho,{x:15-ho.r,y:20})&&!zt('buckleberryFerry',S,ho,{x:15+0.2-ho.r+0.2,y:20})&&zt('buckleberryFerry',S,ho,{x:6+ho.r,y:20})&&!zt('buckleberryFerry',S,ho,{x:6+ho.r-0.2,y:20}),'CAMP-ZN-3','Hobbits: entre 6" y 15" del borde oeste');
+    S=mkc('oldForest','good');ho=S.models.find(m=>m.side==='good');H=S.board.h;chk(zt('oldForest',S,ho,{x:ho.r,y:H/2+2.9-0})&&!zt('oldForest',S,ho,{x:ho.r,y:H/2+3+ho.r+1.5}),'CAMP-ZN-4','Hobbits: a 3" del centro del borde oeste');
+    S=mkc('deadMarshes','evil');const rw=nm(S,/^Ringwraith/);W=S.board.w;H=S.board.h;chk(zt('deadMarshes',S,rw,{x:W-rw.r,y:H/2+5.5})&&!zt('deadMarshes',S,rw,{x:W-rw.r,y:H/2+6+rw.r+1.5}),'CAMP-ZN-5','Espectro: a 6" del centro del borde este');
+    S=mkc('deadMarshes','good');const fz=nm(S,/^Frodo/);chk(zt('deadMarshes',S,fz,{x:fz.r,y:H/2+5.5})&&!zt('deadMarshes',S,fz,{x:fz.r,y:H/2+6+fz.r+1.5}),'CAMP-ZN-6','Frodo, Sam y Sm\u00e9agol: a 6" del centro del borde oeste');
+    S=mkc('shelobsLair','good');const sz=nm(S,/^Samwise/);chk(zt('shelobsLair',S,sz,{x:sz.r,y:H/2+5.5})&&!zt('shelobsLair',S,sz,{x:sz.r,y:H/2+6+sz.r+1.5}),'CAMP-ZN-7','Sam: a 6" del centro del borde oeste');
+    S=mkc('shelobsLair');const s0=nm(S,/^Samwise/);chk(zt('shelobsLair',S,s0,{x:s0.r,y:H/2})&&!zt('shelobsLair',S,s0,{x:s0.r,y:H/2+4}),'CAMP-ZN-8','sin bonus: Sam tocando el centro del borde oeste');
+    // Abismo del Mal: a 6" de todo modelo del Bien (elige siempre la \u00faltima franja posible)
+    for(let ix=0;ix<45;ix++){const C={kind:'journey',results:rsl('dwarrowdelf','evil')};const SS=E.createGame({seed:3,models:R.roster(CP.partFor('dwarrowdelf',X.PART,C)),turnLimit:40,decider:(q,c,o)=>q==='chasmPlace'?(o.filter(x=>x!=='no')[ix]||'no'):o[0]});SS.board=Object.assign({},X.SC.dwarrowdelf.board);SS.scenario='book:dwarrowdelf';SS.scenarioId='dwarrowdelf';SS.campaign=C;for(const m of SS.models)m.deployed=false;DP.deploy('dwarrowdelf',SS);X.setup('dwarrowdelf',SS);
+      const mk=(SS.terrain||[]).find(f=>f.chasm);if(!mk)continue;chk(SS.models.every(m=>m.side!=='good'||!m.alive||Math.hypot(Math.max(mk.R.x0-m.pos.x,0,m.pos.x-mk.R.x1),Math.max(mk.R.y0-m.pos.y,0,m.pos.y-mk.R.y1))-m.r>=6-1e-6),'CAMP-ZN-9','la Marca de Abismo cae a 6" o m\u00e1s de cualquier modelo del Bien (opci\u00f3n '+ix+')') }
+    // Tiradas en el l\u00edmite
+    S=mkc('weathertop','good');let h=S.scenarioHooks;S.turn=2;scr(S,[2]);h.afterMove(S,'good');chk(!S.aragIn,'CAMP-RL-16','con el bonus del Bien, un 2 no basta');
+    S=mkc('bridgeKhazad','evil');h=S.scenarioHooks;let bal=nm(S,/Balrog/);bal.alive=false;bal.reserve=true;S.turn=3;scr(S,[5]);h.afterMove(S,'evil');chk(!bal.alive,'CAMP-RL-17','Balrog: 5-1=4 > turno 3, no llega');
+    S=mkc('bridgeKhazad','evil');h=S.scenarioHooks;bal=nm(S,/Balrog/);bal.alive=false;bal.reserve=true;S.turn=3;scr(S,[4]);h.afterMove(S,'evil');chk(bal.alive,'CAMP-RL-18','Balrog: 4-1=3 \u2264 turno 3, llega');
+    S=mkc('endAllThings','evil');h=S.scenarioHooks;S.decide=(k)=>k==='ringPower'?'exhaustion':false;scr(S,[1],1);h.turnStart(S);chk(S.exhaust==null||S.exhaust!==S.turn,'CAMP-RL-19','con el bonus, un 1 no basta para Agotamiento');
+    // Elfos: qui\u00e9n puede forzar o repetir
+    for(const [w,k] of [['evil','elvesForceRr'],['good','elvesRr']]){S=mkc('lothlorien',w);h=S.scenarioHooks;const asked=[];S.decide=(q,c,o)=>{asked.push(q);return false};const ee=nms(S,/^Frodo/)[0];ee.pos={x:40,y:24};ee.alive=true;ee.reserve=false;
+      if(h.afterMove)h.afterMove(S,'good');if(h.moveStart)h.moveStart(S,'good');chk(asked.includes(k)&&!asked.includes(k==='elvesRr'?'elvesForceRr':'elvesRr'),'CAMP-ELF-'+w,'Lothl\u00f3rien: '+k+' solo lo puede decidir quien gan\u00f3') }
+    // Lure: solo se repite la primera prueba fallida
+    S=mkc('nazgulBree','good');h=S.scenarioHooks;const fl=nm(S,/^Frodo/);S.innOut=true;S.decide=(k,c,o)=>o[0];fl.alive=true;fl.reserve=false;fl.will=0;fl.might=0;scr(S,[],1);const e5=ev(S);h.beforeMove(S,fl);const n1=e5.filter(x=>x.e==='lureReroll').length;fl.ringWorn=false;h.beforeMove(S,fl);chk(n1===1&&e5.filter(x=>x.e==='lureReroll').length===1,'CAMP-LURE-4','una sola repetici\u00f3n en toda la partida');
+    // Caradhras: la carta enterrada ocupa la columna
+    const M7=require('../engine/minigame27'),RN7=require('../engine/rng').makeRng;const m7=M7.create(RN7(5));m7.decide=(k,o)=>k==='evilBuryWest'?o[1]:o[0];M7.applyCampaign(m7,['buryCard']);chk(m7.buriedCols.includes(0)&&!M7.buryOptions(m7).some(o=>o.card.x===0),'CAMP-MG-8','la columna oeste queda enterrada y no admite otra carta') }
+  // --- Minijuegos
+  { const M=require('../engine/minigame27'),M5=require('../engine/minigame57'),RN=require('../engine/rng').makeRng;
+    let S=M.create(RN(5));S.decide=(k,o)=>o[0];M.applyCampaign(S,['frodoIgnoreWound']);chk(S.frodoIgnore===true,'CAMP-MG-1','Frodo ignora la primera Herida (Paso de Caradhras)');
+    S=M.create(RN(5));S.decide=(k,o)=>k==='evilBuryWest'?o[1]:o[0];M.applyCampaign(S,['buryCard']);chk(S.cards.filter(c=>c.buried).length===1&&S.cards.find(c=>c.buried).x===0,'CAMP-MG-2','el Mal entierra una carta de la columna m\u00e1s occidental antes del primer turno');
+    S=M.create(RN(5));S.decide=(k,o)=>o[0];M.applyCampaign(S,[]);chk(S.cards.every(c=>!c.buried)&&!S.frodoIgnore,'CAMP-MG-3','sin bonus no cambia nada');
+    S=M.create(RN(5));S.decide=(k,o)=>o[0];S.frodoIgnore=true;const fr=S.members.find(m=>m.name==='Frodo Baggins');fr.state='on';fr.card=S.cards[0];S.hand=[S.cards[0].rank];S.decide=(k,o)=>k==='evilPlace'?o[0]:k==='move'?null:null;M.playTurn(S);chk(fr.wounds===2&&S.frodoIgnUsed===true,'CAMP-MG-4','primera Herida ignorada');
+    S.hand=[S.cards[0].rank];fr.state='on';fr.card=S.cards[0];M.playTurn(S);chk(fr.wounds===1,'CAMP-MG-5','la segunda Herida s\u00ed cuenta');
+    const s1=M5.create(RN(5),{first:'good'}),s2=M5.create(RN(5),{first:'evil'});chk(s1.first==='good'&&s1.side==='good'&&s2.first==='evil'&&s2.side==='evil','CAMP-MG-6','Sam o Gollum tiene el primer turno autom\u00e1ticamente');
+    const s3=M5.create(RN(5));chk(s3.log.some(x=>x.e==='rollOff'),'CAMP-MG-7','sin bonus: tirada para decidir qui\u00e9n empieza') }
+  // --- Mumak
+  { let S=mkc('ambushIthilien17','evil'),h=S.scenarioHooks,mm=S.models.filter(m=>m.side==='evil'&&m.isBeast),x0=mm.map(m=>m.pos.x);S.turn=1;let asked=null;S.decide=(k,c,o)=>{if(k==='mumakFreeMove'){asked=o;return o[1]}return o[0]};h.turnStart(S);chk(mm.some((m,i)=>Math.abs(m.pos.x-x0[i])>1e-6)&&mm.filter((m,i)=>Math.abs(m.pos.x-x0[i])>1e-6).length===1,'CAMP-MM-1','un solo M\u00fbmak hace el movimiento libre');
+    const before=mm.map(m=>m.pos.x);h.turnStart(S);chk(mm.every((m,i)=>m.pos.x===before[i]),'CAMP-MM-2','solo una vez');
+    S=mkc('ambushIthilien17');chk(!S.campFx17.includes('mumakFreeMove'),'CAMP-MM-3','sin bonus no hay movimiento libre') }
+}
 function batch17aa(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),RG=require('../engine/ring');
   const id='endAllThings',FX=X.SC[id],H=X.HOOK[id];
   const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:40,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=H;for(const m of SS.models)m.deployed=false;DP.deploy(id,SS);H.setup(SS);return SS};
@@ -4998,7 +5176,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
