@@ -534,3 +534,14 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Cambios de motor: `onRingOn`, `canEnter(S,m,dest,from)`, `swimCourage/swimBank`, `m.onBoat` en `ignoresWater`, `swimPhaseT`. Compartidos: `ringAlarm`, `cryStart`, `cryMod`.
 - ASUNCIONES: radio del transbordador 2"; tamaño de copas 1,5"; sin tope de turnos impreso (15, empate).
 - Oráculo `batch17b` (1076/0, 19 mutaciones detectadas tras una sonda de 6" exactos) y `batch17c` (1088/0, 17 mutaciones detectadas tras sondas de frontera y de rumbo).
+
+### Fase 80 — libro 17, escenario 4: «The Old Forest» [17-p17-18]
+- Tablero de 2'x2' (24"). Participantes: Bien = Frodo, Sam, Merry y Pippin; Mal = «None. No, really!» (el oráculo lee el texto y comprueba que no hay lista del Mal). Los únicos modelos del Mal son los Árboles de «The Trees are Alive!» (perfil impreso 6" 2/5+ 3 3 1 1 2; sin Zona de Control).
+- Despliegue: los Hobbits tocan el borde oeste «lo más cerca posible del centro» (y = 12 ± r, 12 ± 3r).
+- Árboles vivos: al principio de cada turno el Mal tira un D6 = número máximo de Árboles que puede mover; cada Árbol elegido se mueve D6" (por autoaprendizaje/decisión `treeMove`); los demás no se mueven (`cannotMove`).
+- Heridas del Árbol: no muere; por cada Herida retrocede 1" de su atacante (o del enemigo más cercano si no hay atacante identificado). Además retrocede como cualquier perdedor de un combate y «hace sitio» como cualquier modelo [01-p46-47].
+- Inconsciente: la última Herida de un Hobbit lo deja Paralizado (y Tumbado) con 1 Herida; se recupera con la regla de Paralizar de siempre.
+- Victoria: Bien si los cuatro Hobbits salen por el este en el mismo turno (se anota `exitTurn`); Mal si al final de cualquier turno los cuatro están inconscientes. Sin tope de turnos en el libro: empate a 15 (asunción).
+- Motor: nueva bandera `noZoC` (sin Zona de Control de movimiento, pero sí traba en combate por contacto de peana).
+- ASUNCIONES: 37 Árboles leídos del mapa (los solapados se descartan); peana de 50 mm; el retroceso por Herida es inmediato (no al final del combate); un Hobbit que sale antes que los demás hace imposible la victoria del Bien (lectura literal de «in the same turn»).
+- Oráculo `batch17d` (1091/0): 24 mutaciones del escenario detectadas (tras sondas de escala del mapa y de `exitTurn`).

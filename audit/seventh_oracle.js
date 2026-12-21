@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -13,7 +13,8 @@ function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
     if(t&&id==='maggotCrop'){const L=TXT(d,p),i0=L.findIndex(l=>l.includes('PARTICIPANTS')),col=L[i0].indexOf('PARTICIPANTS');let tx='';for(const l of L.slice(i0+1)){const c=l.slice(col).trim();if(/^Whilst/.test(c))break;tx+=c+' '}   // la lista Evil de este escenario va seguida de una nota en la misma columna
       const mm=/Evil[\u2018\u2019']*:\s*([^.]*?)\./.exec(tx);if(mm)t.evil=mm[1].split(/;\s*/).map(x=>x.trim()).filter(Boolean)}
-    chk(!!t&&t.good.length&&t.evil.length,'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
+    if(t&&id==='oldForest'&&t.evil.length===1&&/^None/i.test(t.evil[0]))t.evil=[];   // «Evil: None. No, really!»
+    chk(!!t&&t.good.length&&(t.evil.length||id==='oldForest'),'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
     for(const sd of ['good','evil']){const a=t[sd].map(norm).sort(),b=P[sd].map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
 participantsAxis();
 // ---- Sondas de condiciones de victoria ----
@@ -3026,7 +3027,66 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16k"))batch16k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16l"))batch16l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17a"))batch17a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17b"))batch17b();
+function batch17d(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const mk=(seed,dec)=>{const id='oldForest',SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const OFX=X.SC.oldForest;
+  // ---- 4. The Old Forest [17-p17-18]
+  { const S=mk(),hk=S.scenarioHooks,hb=S.models.filter(m=>m.side==='good'),tr=S.models.filter(m=>m.side==='evil');
+    chk(hb.length===4&&tr.length>=35&&tr.every(m=>m.name==='Tree'),'PART-OF-1','4 Hobbits y solo \u00c1rboles del lado del Mal [17-p18]');
+    chk(OFX.board.w===24&&OFX.board.h===24,'RULE-OF-0','tablero de 2\u2019x2\u2019 (24") [17-p17]');
+    const t=tr[0].P0;chk(t.Mv===6&&t.F===2&&t.Sh===5&&t.S===3&&t.D===3&&t.A===1&&t.W===1&&t.C===2,'RULE-OF-1','perfil del \u00c1rbol 6" 2/5+ 3 3 1 1 2');
+    const r=hb[0].r;chk(hb.every(m=>Math.abs(m.pos.x-m.r)<1e-6),'RULE-OF-2a','los Hobbits tocan el borde oeste');
+    chk(JSON.stringify(hb.map(m=>+m.pos.y.toFixed(3)).sort((a,b)=>a-b))===JSON.stringify([12-3*r,12-r,12+r,12+3*r].map(v=>+v.toFixed(3))),'RULE-OF-2b','lo m\u00e1s cerca posible del centro (12")');
+    { const rl=DP.DEPLOY.oldForest(S,24,24),z=rl[0].zone(S,hb[0]);chk(z.test({x:r,y:12})&&!z.test({x:r+1,y:12})&&!z.test({x:r,y:20}),'RULE-OF-2c','zona de despliegue pegada al borde oeste') }
+    chk(tr.every(m=>m.noZoC===true&&m.isOldTree),'RULE-OF-3a','los \u00c1rboles no tienen Zona de Control');
+    chk(hk.exitEdges(S,hb[0]).join()==='E'&&hk.exitEdges(S,tr[0]).length===0,'RULE-OF-4a','los Hobbits salen por el este');
+    { const q=hb[3];S.turn=5;hk.onExit(S,q);chk(q.exitTurn===5,'RULE-OF-4b','se anota el turno de salida de cada Hobbit');
+      const ref=[[75,138],[381,113],[243,300],[325,345]].map(([x,y])=>({x:(x-55)*24/355,y:(y-58)*24/355}));   // posiciones leídas del mapa: 355 px = 24"
+      chk(ref.every(r=>tr.some(m=>Math.hypot(m.pos.x-r.x,m.pos.y-r.y)<0.35)),'RULE-OF-1b','\u00c1rboles colocados como en el mapa (escala 355 px = 24")') }
+    // victoria
+    chk(OFX.evaluate(S,'turnEnd')===null,'OBJ-OF-0','al empezar no termina');
+    const ex=(m,tn,e)=>{m.alive=false;m.exited=true;m.exitEdge=e||'E';hk.onExit(S,Object.assign(m,{}));m.exitTurn=tn};
+    S.turn=4;for(const m of hb){m.alive=false;m.exited=true;m.exitEdge='E';m.exitTurn=4}chk(OFX.evaluate(S,'immediate').winner==='good','OBJ-OF-1','los cuatro por el este en el mismo turno: Bien');
+    hb[2].exitTurn=3;chk(OFX.evaluate(S,'immediate')===null,'OBJ-OF-2','si no salen el mismo turno no gana el Bien');hb[2].exitTurn=4;hb[1].exitEdge='N';chk(OFX.evaluate(S,'immediate')===null,'OBJ-OF-3','otro borde no vale');hb[1].exitEdge='E';
+    for(const m of hb){m.alive=true;m.exited=false;m.exitEdge=null;m.exitTurn=null;m.knockedOut=true;m.paralysed=true}
+    chk(OFX.evaluate(S,'turnEnd').winner==='evil','OBJ-OF-4','cuatro inconscientes al final del turno: Mal');chk(OFX.evaluate(S,'immediate')===null,'OBJ-OF-5','solo cuenta al final del turno');
+    hb[0].knockedOut=false;chk(OFX.evaluate(S,'turnEnd')===null,'OBJ-OF-6','con uno consciente no gana el Mal');hb[0].knockedOut=true;hb[3].paralysed=false;chk(OFX.evaluate(S,'turnEnd')===null,'OBJ-OF-7','recuperado de la par\u00e1lisis ya no est\u00e1 inconsciente');
+    chk(OFX.evaluate(S,'final').winner==='draw','OBJ-OF-8','l\u00edmite: empate (asunci\u00f3n)') }
+  // Heridas de Hobbit: inconsciente; del \u00c1rbol: retrocede
+  { const S=mk(),hk=S.scenarioHooks,hb=S.models.filter(m=>m.side==='good'),tr=S.models.filter(m=>m.side==='evil'),h=hb[0];
+    h.wounds=0;chk(hk.finalWound(S,h,tr[0],'combate')===true&&h.wounds===1&&h.paralysed===true&&h.knockedOut===true&&h.prone===true&&h.alive,'RULE-OF-5a','\u00daltima Herida de un Hobbit: inconsciente = Paralizado, no muere');
+    h.wounds=0;chk(hk.finalWound(S,h,tr[0],'combate')===true&&h.wounds===1&&h.paralysed,'RULE-OF-5b','herido de nuevo inconsciente: sigue inconsciente');
+    const w=tr[5];for(const m of S.models)if(m!==w&&m.side==='evil')m.pos={x:-50,y:-50};
+    for(const m of hb)m.pos={x:3,y:3+m.id};const a=hb[0];a.pos={x:12,y:12};w.pos={x:12+a.r+w.r,y:12};w.wounds=0;
+    chk(hk.finalWound(S,w,a,'combate')===true&&w.alive&&w.wounds===1,'RULE-OF-6a','el \u00c1rbol no muere al perder su \u00faltima Herida');
+    chk(Math.abs(G.dist(w.pos,a.pos)-(a.r+w.r+1))<1e-6&&Math.abs(w.pos.y-12)<1e-6,'RULE-OF-6b','retrocede 1" por cada Herida, alej\u00e1ndose de su atacante');
+    w.wounds=0;hk.finalWound(S,w,a,'combate');chk(Math.abs(G.dist(w.pos,a.pos)-(a.r+w.r+2))<1e-6,'RULE-OF-6c','dos Heridas: 2" en total');
+    w.pos={x:12+a.r+w.r,y:12};w.wounds=0;hk.finalWound(S,w,null,'disparo');chk(G.dist(w.pos,a.pos)>a.r+w.r+0.99,'RULE-OF-6d','sin atacante identificado retrocede del enemigo m\u00e1s cercano') }
+  // Los \u00c1rboles se mueven: dado al principio del turno, hasta ese n\u00famero de \u00c1rboles, D6" cada uno
+  { const rolls=[],S=mk(3,(q,c,o)=>q==='treeMove'?o[1]:o[0]),hk=S.scenarioHooks,tr=S.models.filter(m=>m.side==='evil');S.rng.d6=()=>rolls.shift();S.turn=1;
+    rolls.push(3,5,2,4);hk.moveStart(S,'good');chk(S.treeN===3&&rolls.length===3,'RULE-OF-7a','el Mal tira un D6 al principio del turno (3 \u00c1rboles)');
+    chk(tr.every(m=>hk.cannotMove(S,m)===true),'RULE-OF-7b','antes de elegir, ning\u00fan \u00c1rbol se mueve');
+    hk.moveStart(S,'evil');const go=tr.filter(m=>m.treeGo===1);chk(go.length===3&&rolls.length===0,'RULE-OF-7c','hasta tantos \u00c1rboles como el dado');
+    chk(JSON.stringify(go.map(m=>m.moveAllow))===JSON.stringify([5,2,4])&&go.every(m=>hk.cannotMove(S,m)===false)&&tr.filter(m=>m.treeGo!==1).every(m=>hk.cannotMove(S,m)===true),'RULE-OF-7d','cada \u00c1rbol elegido se mueve D6" y los dem\u00e1s no');
+    hk.moveStart(S,'evil');hk.moveStart(S,'good');chk(S.treeN===3&&go.length===3&&tr.filter(m=>m.treeGo===1).length===3,'RULE-OF-7e','una vez por turno');
+    S.turn=2;rolls.push(1,6);hk.moveStart(S,'evil');chk(S.treeN===1&&tr.filter(m=>m.treeGo===2).length===1&&tr.filter(m=>m.treeGo===2)[0].moveAllow===6,'RULE-OF-7f','nuevo turno: nuevo dado (1 \u00c1rbol, D6" = 6)');
+    { const S2=mk(3,(q,c,o)=>q==='treeMove'?null:o[0]),h2=S2.scenarioHooks;S2.rng.d6=()=>2;S2.turn=1;h2.moveStart(S2,'evil');chk(S2.models.filter(m=>m.treeGo===1).length===0,'RULE-OF-7g','el Mal puede mover menos \u00c1rboles que el dado ("up to")') } }
+  // Zona de Control: el \u00c1rbol no la tiene pero s\u00ed traba en combate
+  { const S=mk(),tr=S.models.filter(m=>m.side==='evil'),a=S.models.find(m=>m.side==='good');for(const m of tr)m.pos={x:-50,y:-50};for(const m of S.models.filter(m=>m.side==='good'&&m!==a))m.pos={x:2,y:2+m.id};
+    const w=tr[0];w.pos={x:12,y:12};a.pos={x:12-(w.r+a.r)-2,y:12};a.moveAllow=6;a.moved=0;
+    GM.tryMoveT(S,a,{x:12-(w.r+a.r)-0.5,y:12});const d1=G.dist(a.pos,w.pos)-a.r-w.r;
+    const b=tr[1];b.noZoC=false;w.pos={x:-50,y:-50};b.pos={x:12,y:12};a.pos={x:12-(b.r+a.r)-2,y:12};a.moved=0;GM.tryMoveT(S,a,{x:12-(b.r+a.r)-0.5,y:12});const d2=G.dist(a.pos,b.pos)-a.r-b.r;
+    chk(Math.abs(d1-0.5)<1e-6&&d2>0.5+1,'RULE-OF-3b','sin Zona de Control un Hobbit se acerca a 0,5" de un \u00c1rbol; con ella (control) no podr\u00eda');
+    a.pos={x:12-(b.r+a.r),y:12};b.noZoC=true;chk(GM.isEngagedT?GM.isEngagedT(S,a)===true:require('../engine/game').isEngaged(S,a)===true,'RULE-OF-3c','en contacto de peana con un \u00c1rbol se traba y se lucha') }
+  // Partidas completas: los \u00c1rboles solo se mueven si el Mal los eligi\u00f3 (o retroceden por una Herida)
+  for(const seed of [1,2,3]){ let bad=0,turns=0;const H=X.HOOK.oldForest,old=H.endPhase,snap=new Map();
+    H.endPhase=function(S){turns++;for(const m of S.models)if(m.isOldTree){const q=snap.get(m.id);if(q&&G.dist(q,m.pos)>1e-9&&m.treeGo!==S.turn&&m.treeWoundTurn!==S.turn&&!m.fought&&!S.events.some(e=>e.turn===S.turn&&e.e==='makeWay'&&e.id===m.id))bad++;if(m.treeGo===S.turn&&q&&G.dist(q,m.pos)>6+1e-6+0)bad++;snap.set(m.id,{x:m.pos.x,y:m.pos.y})}};
+    // la instant\u00e1nea se toma tambi\u00e9n al inicio de cada turno: se guarda en el propio endPhase del turno anterior
+    let r;try{r=SP.playScenario('oldForest',seed)}finally{if(old)H.endPhase=old;else delete H.endPhase}
+    chk(bad===0&&turns>0,'RULE-OF-8-'+seed,'partida completa: solo se mueven los \u00c1rboles elegidos (o retroceden por perder/ser heridos) ('+bad+' movimientos ilegales en '+turns+' turnos)') }
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17c"))batch17c();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17d"))batch17d();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

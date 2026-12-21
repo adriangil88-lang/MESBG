@@ -87,7 +87,7 @@ const barrierFoes=(S,m)=>(S.terrain&&S.terrain.some(BR.isBarrier)&&!m.inHowdah)?
 const engagedWith=(S,m)=>{const a=touchEng(S,m),b=barrierFoes(S,m);return b.length?[...new Set([...a,...b])]:a};
 const isEngaged=(S,m)=>engagedWith(S,m).length>0;
 // [01-p25] Zona de Control: anillo de 1"; un modelo Tumbado no tiene ZC; un modelo trabado la anula
-function hasCZ(S,m){return m.alive&&!m.prone&&!m.invisible&&touchEng(S,m).length===0} // [01-p50] la ZC del defensor solo la anula un enemigo en contacto de peana
+function hasCZ(S,m){return m.alive&&!m.prone&&!m.invisible&&!m.noZoC&&touchEng(S,m).length===0} // [01-p50] la ZC del defensor solo la anula un enemigo en contacto de peana
 function czSet(S,m){return enemies(S,m).filter(n=>hasCZ(S,n)&&G.inCZ(m,n))}
 // ---- Fase de Prioridad ---- [01-p22]
 function priorityPhase(S){const w=priorityPhaseX(S);ABL.afterPriority(S);ABL.watcher(S);return w}

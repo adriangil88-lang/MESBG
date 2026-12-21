@@ -146,7 +146,39 @@ function rowFerry(S,mv){const f=S.ferry;if(!f||f.movedTurn===S.turn)return;f.mov
   const dx=nx-f.pos.x,dy=ny-f.pos.y;f.pos={x:nx,y:ny};
   for(const x of aboard){x.pos={x:x.pos.x+dx,y:x.pos.y+dy};x.moved=x.moveAllow;x.moveForgone=true}   // los que van a bordo se mueven con él y no pueden moverse solos
   S.emit({e:'ferryMove',dist:d,to:f.pos},'17-p16');syncBoat(S)}
+// 4. The Old Forest [17-p17-18]: tablero 2'x2'
+// «Evil: None»: los Árboles (perfil impreso en «The Trees are Alive!») son los únicos modelos del Mal. Posiciones leídas del mapa; peana asumida de 50 mm.
+const OF_TREES=[[75,138],[100,122],[165,122],[228,127],[266,130],[322,148],[360,168],[381,113],[112,165],[152,168],[205,145],[238,158],[275,175],[120,200],[178,190],[318,205],[385,205],[145,245],[190,238],[238,238],[278,232],[298,268],[350,232],[85,293],[137,300],[195,305],[243,300],[298,300],[330,300],[105,325],[160,347],[190,350],[245,355],[280,340],[325,345],[380,330],[75,355]].map(([x,y])=>({x:Math.round((x-55)/14.79*10)/10,y:Math.round((y-58)/14.79*10)/10}));
+const isTree=m=>m.side==='evil'&&!!m.isOldTree;
+const isHobOF=m=>m.side==='good'&&/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(m.name||'');
+PART.oldForest={good:['Frodo Baggins','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took'],evil:[]};
+SC.oldForest={name:'El Bosque Viejo',board:{w:24,h:24},turns:15,
+  evaluate(S,when){const hb=S.models.filter(isHobOF);
+    if(hb.length&&hb.every(m=>m.exited&&m.exitEdge==='E')&&hb.every(m=>m.exitTurn===hb[0].exitTurn))return{winner:'good',why:'Los cuatro Hobbits salen por el este en el mismo turno'};   // «in the same turn»
+    if(when==='turnEnd'&&hb.length&&hb.every(m=>m.alive&&m.knockedOut&&m.paralysed))return{winner:'evil',why:'Al final del turno los cuatro Hobbits están inconscientes'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+HOOK.oldForest={
+  setup(S){const G2=require('./game'),DPm=require('./deploy');let n=0;
+    for(const t of OF_TREES){const m=G2.mkModel(S.models.length+3000+n++,'evil','Tree',{Mv:6,F:2,Sh:5,S:3,D:3,A:1,W:1,C:2,M:0,Wi:0,Fa:0},t.x,t.y,{base:50,kw:['Tree']});   // 6" 2/5+ 3 3 1 1 2 [17-p18]
+      m.isOldTree=true;m.noZoC=true;m.treeGo=0;S.models.push(m);if(DPm.nudgeFree)DPm.nudgeFree(S,m)}   // «have no Control Zone»
+    S.treeN=0;S.treeTurn=0},
+  exitEdges(S,m){return isHobOF(m)?['E']:[]},
+  onExit(S,m){m.exitTurn=S.turn},
+  cannotMove(S,m){return isTree(m)&&m.treeGo!==S.turn},                       // un Árbol solo se mueve si el Mal lo ha elegido este turno
+  moveStart(S,sd){
+    if(S.treeTurn!==S.turn){S.treeTurn=S.turn;S.treeN=D6(S);S.emit({e:'treeRoll',dice:S.treeN},'17-p18')}   // «At the start of each turn, the Evil player rolls a D6»
+    if(sd!=='evil'||S.treeChosen===S.turn)return;S.treeChosen=S.turn;
+    const left=()=>S.models.filter(m=>isTree(m)&&m.alive&&m.treeGo!==S.turn);let k=S.treeN;
+    while(k>0&&left().length){const pick=S.decide('treeMove',{S,left:k},[null,...left()]);if(!pick)break;   // hasta tantos árboles como indique el dado
+      pick.treeGo=S.turn;pick.moved=0;pick.moveAllow=D6(S);S.emit({e:'treeAwake',id:pick.id,dist:pick.moveAllow},'17-p18');k--}},   // D6" por turno
+  finalWound(S,m,by,why){
+    if(isTree(m)){m.wounds=m.P0.W;m.treeWoundTurn=S.turn;let f=by&&by.alive?by:null;if(!f){let bd=1e9;for(const n of S.models)if(n.alive&&n.side!==m.side){const d=G.dist(n.pos,m.pos);if(d<bd){bd=d;f=n}}}
+      if(f)require('./game').backAwayT(S,m,f,1);S.emit({e:'treeBackAway',id:m.id},'17-p18');return true}   // las Heridas no matan al Árbol: retrocede 1" por cada una (si puede)
+    if(isHobOF(m)){m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;S.emit({e:'knockedOut',id:m.id},'17-p18');return true}   // inconsciente = Paralizar
+    return false}};
+
 return PART};
+
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
   const near=(R,m,p)=>rectDist(p,R)>=m.r-1e-6&&rectDist(p,R)<=m.r+0.02;   // en contacto de peana con el rectángulo (sin solaparlo)
   const touchBand=(m,p,ax,v,sgn)=>0;
@@ -162,6 +194,8 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
   DEPLOY.maggotCrop=(S,W,H)=>[{side:'good',match:m=>isDogRe.test(m.name||''),zone:(S2,m)=>({test:p=>rectDist(p,FM.kennel)>=m.r-1e-6&&rectDist(p,FM.kennel)<=m.r+0.6}),snap:(S2,m)=>{const R=FM.kennel,q={x:Math.min(Math.max(m.pos.x,R.x0),R.x1),y:Math.min(Math.max(m.pos.y,R.y0),R.y1)},d=Math.hypot(m.pos.x-q.x,m.pos.y-q.y)||1;   // la rejilla de despliegue es gruesa: se pega la peana a la perrera
       m.pos={x:q.x+(m.pos.x-q.x)/d*(m.r+0.01),y:q.y+(m.pos.y-q.y)/d*(m.r+0.01)}}},                      // Grip, Fang y Wolf tocando la perrera
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,FM.stash)+m.r<=3+1e-6})}];                                                    // los cuatro Hobbits a ≤3" del Marcador de Alijo
+  DEPLOY.oldForest=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.abs(p.x-m.r)<=0.6&&Math.abs(p.y-12)<=4*m.r+0.6}),
+    snap:(S2,m)=>{const hs=S2.models.filter(x=>x.side==='good'&&/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(x.name||'')).sort((x,y)=>x.id-y.id),i=hs.indexOf(m),r=m.r;m.pos={x:r,y:12+(2*i-3)*r}}}];   // tocando el borde oeste lo más cerca posible del centro
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.rowFerry=null;
