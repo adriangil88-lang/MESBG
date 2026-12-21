@@ -89,7 +89,7 @@ function build(E,id,side,name,x,y,o={}){const e=profile(name);
   if(/durin.?s axe/i.test([].concat(e.wargear||[]).join(' '))&&!(mm.sr&&mm.sr["Durin's Axe"])){mm.sr["Durin's Axe"]=true;Object.assign(mm.weapon,{kind:'axe',grip:'two',master:true})}   // Hacha de Durin (Balin) [02-p101/p103]
   if(/warden.?s sword/i.test([].concat(e.wargear||[]).join(' '))&&mm.weapon)Object.assign(mm.weapon,{kind:'sword',grip:'hh',master:true});   // La Espada del Guardián: espada a una mano y media Maestra [doc14-p79]
   mm.armKind=armKindFromText([].concat(e.wargear||[]).join(' ').split(/\.\s/)[0]);   // [01-p92][01-p110] tipo de armadura (para mejoras y pruebas de Nadar)
-  return mm}   // el escudo del equipo base ya cuenta en la Defensa del perfil: solo marca el Golpe Especial Escudo [doc10-p19]
+  mm.ptsBase=parseInt(e.pts)||0;return mm}   // el escudo del equipo base ya cuenta en la Defensa del perfil: solo marca el Golpe Especial Escudo [doc10-p19]
 // Clasificador de opciones del equipo [02] -> efecto en el motor. kind: shield|armour|mount|missile|thrown|banner|horn|drum|cloak|weapon|swap|named
 function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k=norm(n);
   if(/^(swap|replace|cambiar|may swap)/i.test(n))return{kind:'swap',name:n};
@@ -100,7 +100,7 @@ function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k
   if(k==='heavyarmour')return{kind:'armour',armour:'heavy'};
   if(k==='mithrilcoat')return{kind:'armour',armour:'mithril'};
   const mt=MOUNTS[k.replace(/s$/,'')]||MOUNTS[k];if(mt)return{kind:'mount',mount:k.replace(/s$/,'')};
-  if(/^(bow|orcbow|elfbow|uruk-?haibow|dwarfbow|dwarflongbow|longbow|crossbow|elfbows|bowwithpoisonedarrows|blowpipewithpoisoneddarts)$/.test(k))return k==='bowwithpoisonedarrows'?{kind:'missile',weapon:'Bow',poisoned:true}:{kind:'missile',weapon:n};   // Poisoned Arrows [02-p202]: arco normal; repite las heridas de 1 al disparar
+  if(/^(bow|orcbow|elfbow|uruk-?haibow|dwarfbow|dwarflongbow|longbow|crossbow|esgarothbow|dwarflongbows|elfbows|bowwithpoisonedarrows|blowpipewithpoisoneddarts)$/.test(k))return k==='bowwithpoisonedarrows'?{kind:'missile',weapon:'Bow',poisoned:true}:{kind:'missile',weapon:n};   // Poisoned Arrows [02-p202]: arco normal; repite las heridas de 1 al disparar
   if(/^throwing(spears|axes|daggers)$/.test(k))return{kind:'thrown',weapon:n};
   if(k==='banner'||/^(thebannerof|bannerof|royalstandard)/.test(k))return{kind:'banner',name:n};
   if(k==='warhorn')return{kind:'horn'};
@@ -168,7 +168,7 @@ function applyNamed(m,name,e){const k=norm(name);const ab=(e.abilities||[]).find
     case /^(breathefire|wyrmtongue|morgulblade|trollchain|mirrorofgaladriel|anduril)/.test(k):on();return true;   // marcadas; su mecánica propia se cablea en su regla
     default:return false}}
 function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;const applied=[],named=[],pending=[];
-  for(const c of chosen||[]){const opt=(e.options||[]).find(o=>norm(o.name)===norm(c))||(e.options||[]).find(o=>norm(o.name).startsWith(norm(c)));
+  for(const c of chosen||[]){const opt=(e.options||[]).find(o=>norm(o.name)===norm(c))||(e.options||[]).find(o=>norm(o.name).startsWith(norm(c)))||(e.options||[]).find(o=>/^(may)?swap/.test(norm(o.name))&&norm(o.name).endsWith(norm(c)));   // «may swap shield for mattock» se pide como «mattock» [16-p9]
     if(!opt){pending.push({name:c,why:'opción no existe para '+unitName});continue}
     points+=opt.pts||0;const k=classifyOption(opt.name);
     switch(k.kind){
@@ -186,6 +186,7 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
       case'swap':{const r=applySwap(m,k.name,pending);if(!r)named.push(opt.name);break}
       default:if(!applyNamed(m,opt.name,e)){named.push(opt.name)}}
     applied.push({name:opt.name,pts:opt.pts||0,kind:k.kind})}
+  m.ptsOpt=(m.ptsOpt||0)+points;   // puntos de las opciones (para «puntos de modelos muertos» de los escenarios [16-p10])
   return{points,applied,named,pending}}
 function armyList(name){return LISTS.find(l=>norm(l.army)===norm(name))||null}
 // Nivel de alianza entre dos ejércitos [02-p241]: historical|convenient|impossible; el de un ejército consigo mismo = 'same'

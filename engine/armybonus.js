@@ -66,7 +66,7 @@ const auraFearless=(S,m)=>haldirNear(S,m)||balrogNear(S,m)||/^Clansmen of Lamedo
 function bannerRange(S,m){return ((has(S,m,'dunlendingPride')||(m.sr&&m.sr['The Serpent Banner']))?6:3)+((S.scenarioHooks&&S.scenarioHooks.bannerRangeBonus)?S.scenarioHooks.bannerRangeBonus(S,m):0)}   // + regla de escenario (Inspiring Heraldry [14-p66])
 // The Beornings — Great Resilience: cada Herida a un Oso amigo se ignora con 5+ como si se gastara Destino [16]
 function bearIgnoreWound(S,m){return has(S,m,'greatResilience')&&kwHas(m,'Bear')?5:0}
-function easterlingDuelReroll(S,m){return m.hero&&kwHas(m,'Easterling')&&has(S,m,'easterlingHeroesDuel')}
+function easterlingDuelReroll(S,m){return m.hero&&kwHas(m,'Easterling')&&(has(S,m,'easterlingHeroesDuel')||!!(S.scenarioHooks&&S.scenarioHooks.easterlingDuelRr))}   // «Heroes of the Easterlings» también como regla de escenario [16-p10]
 // Assault upon Helm's Deep — Commander of the Uruk-hai: el Capitán Uruk-hai elegido líder pasa a Ataques 3 y Heridas 3 [15]
 function legionLeader(S,l){if(has(S,l,'commanderUruk')&&kwHas(l,'Uruk-hai')&&/Captain/i.test(l.name)){for(const P of [l.P,l.P0]){P.A=3;P.W=3}l.wounds=3;l.maxWounds=3}}
 // ---- Poderes de legión de un solo uso (declaración al inicio de la Lucha) ----

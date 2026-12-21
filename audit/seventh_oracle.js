@@ -4,10 +4,10 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
-  const seg=L.slice(i0+1,i0+14).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
+  const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
   for(const l of seg){if(/^Good:/i.test(l)){cur='good';out.good+=l.replace(/^Good:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
   const sp=s=>s.split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
@@ -2082,7 +2082,84 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15q"))batch15q();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15r"))batch15r();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15s"))batch15s();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15t"))batch15t();
+
+function batch16a(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),AB=require('../engine/armybonus'),ABL=require('../engine/abilities');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  // ---- Crossing of the River Carnen [16-p8-9]
+  { const S=mk('carnen'),gd=unit(S,'good'),ev=unit(S,'evil');
+    chk(gd.length===22&&ev.length===28&&S.start.evil===28,'PART-CA-1','Bien: Brand, Capitán y 20 Guerreros de Dale; Mal: Rutabi, Capitán, Sacerdote, 20 Guerreros y 5 Kataphrakts');
+    chk(S.__miss.length===0&&gd.every(m=>m.deployed===true&&m.pos.x-m.r<=12+1e-6)&&ev.every(m=>m.deployed===true&&m.pos.x+m.r>=36-1e-6),'RULE-CA-1','el Bien a ≤12" del borde oeste y el Mal a ≤12" del este [16-p9]');
+    chk(S.terrain.filter(t=>t.kind==='water'&&t.deep).length===2,'RULE-CA-2','el río cuenta como agua profunda salvo el vado [16-p9]');
+    const ws=S.scenarioHooks.woundReroll,ea=nm(S,/^Easterling Warrior/,'evil'),dw=nm(S,/^Warriors? of Dale/,'good');S.phase='fight';
+    chk(ws(S,ea,dw)===true&&ws(S,dw,ea)===false,'RULE-CA-3a','¡Hacia Erebor!: solo los Easterlings repiten las heridas fallidas [16-p9]');S.phase='shoot';chk(ws(S,ea,dw)===false,'RULE-CA-3b','…solo en la Fase de Lucha');
+    const E0=unit(S,'evil');const west=n=>{E0.forEach((m,i)=>{m.alive=true;m.pos={x:i<n?10:40,y:5+i}});return X.SC.carnen.evaluate(S,'final')};
+    chk(west(9).winner==='good'&&west(10).winner==='evil','RULE-CA-4a','el Mal gana con 33% o más (10 de 28) en la orilla oeste; 9 no bastan [16-p9]');
+    const br=nm(S,/^Brand/,'good');br.alive=false;chk(west(9).winner==='draw'&&west(10).winner==='evil','RULE-CA-4b','con Brand muerto, lo mejor para el Bien es empatar [16-p9]');br.alive=true;
+    E0.forEach((m,i)=>{m.pos={x:23+(i%2)*0.5,y:5+i}});chk(X.SC.carnen.evaluate(S,'final').winner==='good','RULE-CA-4c','los modelos dentro del río no cuentan como llegados');
+    E0.forEach((m,i)=>{m.pos={x:i<10?20.5:40,y:5+i}});chk(X.SC.carnen.evaluate(S,'final').winner==='evil','RULE-CA-4d','a 20,5" (junto a la orilla oeste, fuera del río) sí cuenta como llegado');
+    chk(X.SC.carnen.evaluate(S,'turnEnd')===null&&X.SC.carnen.turns===10,'RULE-CA-5','dura 10 turnos [16-p9]') }
+  // ---- The Hosts Clash [16-p10-11]
+  { const S=mk('hostsClash'),gd=unit(S,'good'),ev=unit(S,'evil');
+    chk(gd.length===65&&ev.length===76,'PART-HC-1','Bien 65 modelos y Mal 76 (conteo impreso)');
+    chk(S.__miss.length===0&&gd.every(m=>m.pos.y+m.r>=36-1e-6)&&ev.every(m=>m.pos.y-m.r<=12+1e-6),'RULE-HC-1','el Bien a ≤12" del borde norte y el Mal a ≤12" del sur [16-p11]');
+    const h=S.scenarioHooks,bw=nm(S,/^Easterling Warrior/,'evil'),wd=nm(S,/^Warriors? of Dale/,'good');
+    const arq=gd.find(m=>/^Warriors? of Dale/.test(m.name)&&/bow/i.test(String(m.missile&&(m.missile.kind||m.missile.name)||m.missile||'')));const cb=gd.find(m=>/^Iron Hills Dwarf|^Iron Hills Dwarves/.test(m.name)&&/crossbow/i.test(String(m.missile&&(m.missile.kind||m.missile.name)||m.missile||'')));
+    chk(!!arq&&!!cb&&h.mustCharge(S,arq)===false&&h.mustCharge(S,cb)===false,'RULE-HC-2a','¡A la guerra!: arco, arco de Esgaroth y ballesta no están obligados a Cargar [16-p11]');
+    const sp=gd.find(m=>/^Iron Hills Dwarf|^Iron Hills Dwarves/.test(m.name)&&!m.missile);chk(h.mustCharge(S,sp)===true&&h.mustCharge(S,nm(S,/^Rutabi/,'evil'))===true,'RULE-HC-2b','…el resto, de ambos bandos, debe Cargar');
+    chk(h.bondForged===true&&h.easterlingDuelRr===true&&AB.easterlingDuelReroll(S,nm(S,/^Rutabi/,'evil'))===true&&AB.easterlingDuelReroll(S,nm(S,/^Easterling Warrior/,'evil'))===false,'RULE-HC-3','Héroes de los Easterlings: solo los Héroes Easterling repiten un D6 de Duelo [16-p11]');
+    // Un Vínculo Forjado en la Guerra: Dáin o Brand Atrapado -> el otro Combate Heroico gratis
+    const dain=nm(S,/^D[aá]in/,'good'),brand=nm(S,/^Brand/,'good');const orig=GM.wouldBeTrapped;
+    chk(ABL.freeJoin(S,dain)===null&&ABL.freeJoin(S,brand)===null,'RULE-HC-4a','sin aliado Atrapado no hay Combate Heroico gratis');
+    const eng=GM.wouldBeTrapped;chk(typeof eng==='function','RULE-HC-4b','el motor expone wouldBeTrapped');
+    const ptsG=gd.reduce((a,m)=>a+(m.ptsBase||0)+(m.ptsOpt||0),0);chk(ptsG>0&&nm(S,/^Brand/,'good').ptsBase===110,'RULE-HC-5a','cada modelo lleva sus puntos (Brand 110)');
+    const wr=nm(S,/^Warriors? of Dale/,'good');const sh=gd.filter(m=>/^Warriors? of Dale/.test(m.name)&&m.weapon&&m.weapon.shield).length;chk(sh>0&&(wr.ptsBase||0)>0,'RULE-HC-5b','los puntos base de un Guerrero de Dale son >0');
+    const ek=ev.filter(m=>!/^(The Dragon|Rutabi|Br)/.test(m.name));ek.slice(0,3).forEach(m=>m.alive=false);gd.slice(0,2).forEach(m=>m.alive=false);
+    const lost=sd=>S.models.filter(m=>m.side===sd&&!m.alive&&!m.exited).reduce((a,m)=>a+(m.ptsBase||0)+(m.ptsOpt||0),0);const r=X.SC.hostsClash.evaluate(S,'final');
+    chk(r.winner===(lost('evil')>lost('good')?'good':lost('good')>lost('evil')?'evil':'draw'),'RULE-HC-6a','gana quien más puntos de modelos enemigos haya matado [16-p11]');
+    ek.forEach(m=>m.alive=true);gd.forEach(m=>m.alive=true);chk(X.SC.hostsClash.evaluate(S,'final').winner==='draw'&&X.SC.hostsClash.turns===15,'RULE-HC-6b','sin bajas: empate; 15 turnos [16-p11]');
+    const dr=nm(S,/^Dragon Cult Acolytes?/,'evil');dr.alive=false;chk(X.SC.hostsClash.evaluate(S,'final').winner==='good','RULE-HC-6c','un Acólito muerto da puntos al Bien');dr.alive=true }
+  // ---- Plains of Erebor [16-p12-13]
+  { const S=mk('plainsErebor'),gd=unit(S,'good'),ev=unit(S,'evil');
+    chk(gd.length===4+12+6+13&&ev.length===3+21+12+6+2,'PART-PE-1','Bien 35 y Mal 44 (conteo impreso)');
+    chk(S.__miss.length===0&&gd.every(m=>m.pos.y-m.r>=24-1e-6)&&ev.every(m=>m.pos.y+m.r<=24+1e-6),'RULE-PE-1','el Bien en la mitad norte y el Mal en la sur [16-p13]');
+    chk(ev.every(m=>gd.every(g=>G.dist(m.pos,g.pos)-m.r-g.r>=1-1e-6)),'RULE-PE-1b','el Mal no despliega a ≤1" de un enemigo [16-p13]');
+    const put=(arr,pt)=>arr.forEach((m,i)=>{m.pos={x:pt.x+(i%4)*0.3,y:pt.y+Math.floor(i/4)*0.3}});
+    const far=(arr)=>arr.forEach((m,i)=>{m.pos={x:2+i*0.2,y:2}});
+    // objetivos: centro (24,24); (36,36); (12,36)
+    far(gd);far(ev);put(gd.slice(0,3),{x:24,y:24});put(ev.slice(0,2),{x:24,y:24.5});put(gd.slice(3,5),{x:36,y:36});put(gd.slice(5,6),{x:12,y:36});
+    chk(X.SC.plainsErebor.evaluate(S,'final').winner==='good','RULE-PE-2a','el Bien controla 2 objetivos (centro 3 vs 2 y NE) -> gana [16-p13]');
+    far(gd);far(ev);put(ev.slice(0,3),{x:24,y:24});put(gd.slice(0,2),{x:24,y:24});put(gd.slice(2,4),{x:12,y:36});put(ev.slice(3,4),{x:12,y:36});
+    chk(X.SC.plainsErebor.evaluate(S,'final').winner==='draw','RULE-PE-2b','un objetivo cada uno (centro Mal 3-2, NO Bien 2-1): empate [16-p13]');
+    far(gd);far(ev);put(ev.slice(0,3),{x:24,y:24});put(ev.slice(3,5),{x:12,y:36});put(gd.slice(0,1),{x:24,y:24});put(gd.slice(1,2),{x:12,y:36});
+    chk(X.SC.plainsErebor.evaluate(S,'final').winner==='evil','RULE-PE-2c','el Mal controla 2 objetivos: gana [16-p13]');
+    far(gd);far(ev);put(gd.slice(0,2),{x:24,y:24});put(ev.slice(0,2),{x:24,y:24});chk(X.SC.plainsErebor.evaluate(S,'final').winner==='draw','RULE-PE-2d','mismo número de modelos: nadie controla el objetivo [16-p13]');
+    far(gd);far(ev);gd.slice(0,2).forEach(m=>m.pos={x:24+3+m.r+0.2,y:24});chk(X.SC.plainsErebor.evaluate(S,'final').winner==='draw'&&S.scenarioHooks.bondForged===true,'RULE-PE-2e','a más de 3" del marcador no se controla; Vínculo Forjado activo [16-p13]');
+    gd.slice(0,2).forEach(m=>m.pos={x:24+2.9+m.r-0.01,y:24});far(ev);const gg=X.SC.plainsErebor.evaluate(S,'final');chk(gg.why.indexOf('Bien 1')>=0,'RULE-PE-2f','a ≤3" (borde de peana) sí controla el marcador [16-p13]');
+    far(gd);far(ev);gd.slice(0,2).forEach(m=>m.pos={x:24+3.5+m.r,y:24});chk(X.SC.plainsErebor.evaluate(S,'final').why.indexOf('Bien 0')>=0,'RULE-PE-2g','a 3,5" del marcador (borde de peana) no controla [16-p13]');
+    chk(X.SC.plainsErebor.turns===10&&X.SC.plainsErebor.evaluate(S,'turnEnd')===null,'RULE-PE-3','10 turnos; se evalúa solo al final [16-p13]') }
+  // ---- Death of Brand [16-p14-15]
+  { const S=mk('deathBrand'),gd=unit(S,'good'),ev=unit(S,'evil'),br=nm(S,/^Brand/,'good'),da=nm(S,/^D[aá]in/,'good');
+    chk(gd.length===2+6+12&&ev.length===2+20+2,'PART-DB-1','Bien 20 y Mal 24 (conteo impreso)');
+    chk(S.__miss.length===0&&G.dist(br.pos,{x:24,y:24})<=0.7,'RULE-DB-1a','Brand en el centro del tablero [16-p15]');
+    chk(gd.filter(m=>/^Knights of Dale/.test(m.name)).every(m=>G.dist(m.pos,br.pos)-br.r-m.r<=3+1e-6),'RULE-DB-1b','los Caballeros de Dale a ≤3" de Brand [16-p15]');
+    chk(ev.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=12+1e-6&&gd.filter(g=>/^(Brand|Knights)/.test(g.name)).every(g=>G.dist(m.pos,g.pos)-m.r-g.r>=6-1e-6)),'RULE-DB-1c','el Mal a ≤12" del centro y a ≥6" de los Buenos ya desplegados [16-p15]');
+    chk(gd.filter(m=>!/^(Brand|Knights)/.test(m.name)).every(m=>G.dist(m.pos,{x:24,y:48})-m.r<=12+1e-6),'RULE-DB-1d','el resto del Bien a ≤12" del centro del borde norte [16-p15]');
+    chk(br.P.F===6&&br.P0.F===6,'RULE-DB-2','el último combate de Brand: Pelea 6 [16-p15]');
+    const h=S.scenarioHooks;chk(h.freeHeroicCombat(S,da)===true&&h.freeHeroicCombat(S,br)===false,'RULE-DB-3','Aliados en la guerra: Dáin declara un Combate Heroico por turno gratis, Brand no [16-p15]');
+    br.alive=false;chk(X.SC.deathBrand.evaluate(S,'immediate').winner==='evil','RULE-DB-4a','el Mal gana al instante si Brand cae [16-p15]');br.alive=true;
+    chk(X.SC.deathBrand.evaluate(S,'turnEnd')===null&&X.SC.deathBrand.evaluate(S,'final').winner==='good'&&X.SC.deathBrand.turns===10,'RULE-DB-4b','10 turnos: el Bien gana si Brand vive [16-p15]') }
+  // ---- Equipo del libro 16 en el reparto [02-p184/185, 16-p9]
+  { const S=mk('hostsClash');const bd=S.models.filter(m=>m.side==='evil'&&m.upgrade==='Black Dragons');
+    chk(bd.length===18&&bd.every(m=>m.P.F===4&&m.P.C===4)&&bd.filter(m=>m.weapon&&m.weapon.shield).length>=9&&bd.filter(m=>m.weapon&&m.weapon.kind==='pike').length===9,'RULE-EQ16-1','18 Black Dragons: Pelea 4 y Valor 4; 9 con escudo y 9 con pica y escudo');
+    const cap=nm(S,/^Easterling Captain/,'evil');chk(cap.cav===true&&cap.weapon.shield===true,'RULE-EQ16-2','Capitán Easterling con caballo acorazado, espada y escudo');
+    const eb=S.models.filter(m=>m.side==='good'&&/^Warriors of Dale/.test(m.name)&&m.missile==='Esgaroth bow');chk(eb.length===6,'RULE-EQ16-3','6 Guerreros de Dale con arco de Esgaroth [16-p11]');
+    const ih=S.models.filter(m=>m.side==='good'&&/^Iron Hills Dwarves/.test(m.name));chk(ih.filter(m=>m.missile==='Crossbow').length===6&&ih.filter(m=>m.sr&&m.sr.Mattock).length===6&&ih.filter(m=>m.weapon&&m.weapon.shield).length===13&&ih.length===25,'RULE-EQ16-4','25 Enanos de las Colinas de Hierro: 6 con ballesta y 6 con mattock (cambian el escudo; 12 con lanza y 1 con estandarte lo conservan) [16-p11]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['carnen','plainsErebor','deathBrand','hostsClash']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-AP16-'+id,'la partida IA vs IA termina y se evalúa')}}
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

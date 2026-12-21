@@ -100,7 +100,7 @@ function freeJoin(S,h){if(!h.alive||!h.hero||h.hActs&&h.hActs.fight)return null;
   if(sr(h,'For Theoden!')){const t=S.models.find(x=>x.alive&&x.side===h.side&&/^Theoden/i.test(x.name)&&E().engagedWith(S,x).length&&G.gap(h,x)<=12+1e-9);if(t)return t}
   if(sr(h,"Let him go or I'll have you, Longshanks!")){const t=S.models.find(x=>x.alive&&x.side===h.side&&/^Frodo\b/i.test(x.name||'')&&E().engagedWith(S,x).length&&G.gap(h,x)<=6+1e-9);if(t)return t}   // Sam [02-p13]: Combate Heroico gratis si Frodo está trabado a ≤6"
   const AB_=AB();const pairs=[[/^Dain/i,/^Brand/i,'bondForged'],[/^Brand/i,/^Dain/i,'bondForged'],[/^Thorin III/i,/^Bard II/i,'heirsKingdoms'],[/^Bard II/i,/^Thorin III/i,'heirsKingdoms']];
-  for(const [me,al,hook] of pairs){if(!me.test(h.name)||!AB_.has(S,h,hook))continue;
+  for(const [me,al,hook] of pairs){if(!me.test(h.name)||!(AB_.has(S,h,hook)||(hook==='bondForged'&&S.scenarioHooks&&S.scenarioHooks.bondForged)))continue;   // [16-p10..p14] «A Bond Forged in War» también como regla especial de escenario
     const t=S.models.find(x=>x.alive&&x.side===h.side&&al.test(x.name)&&E().wouldBeTrapped(S,x));if(t)return t}
   return null}
 function joinOptions(S,m,ally,opts){const eng=E().engagedWith(S,ally);
