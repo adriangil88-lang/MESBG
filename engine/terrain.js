@@ -5,7 +5,8 @@ const G=require('./geom');const T=require('./tables');
 // [01-p27] Terreno difícil: la distancia recorrida dentro cuenta doble si parte de la peana está dentro
 // [01-p110] Agua: poco profunda = terreno difícil salvo caballos, Wargs, Caballería y Monstruos; la Bestia de Guerra y quien vuela no la sufren
 const isMon=m=>!!m.monster||(m.kw||[]).includes('Monster');
-function ignoresWater(m,f){const sr=m.sr||{};
+function ignoresWater(m,f){const sr=m.sr||{};if(m.onBoat)return true;   // a bordo de un bote/transbordador no se está en el agua [17-p16]
+  
   if(m.warBeast||sr['Spectral Walk']||(sr.Fly&&!m.cav&&!m.flyOff&&!m.prone))return true;
   if(f&&f.deep)return false;
   return !!(m.cav||isMon(m)||(m.kw||[]).some(k=>/^(Warg|Horse|Cavalry)$/.test(k))||/warg|horse/i.test(m.name||''))}

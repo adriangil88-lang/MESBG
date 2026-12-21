@@ -13,6 +13,28 @@ const wallsOf=(R,h,kind,gaps)=>{const seg=(a,b)=>({type:'obstacle',kind,scalable
   const add=(a,b,g)=>{if(!g){o.push(seg(a,b));return}const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},d=Math.hypot(b.x-a.x,b.y-a.y),u={x:(b.x-a.x)/d,y:(b.y-a.y)/d},hg=g/2;
     o.push(seg(a,{x:mid.x-u.x*hg,y:mid.y-u.y*hg}));o.push(seg({x:mid.x+u.x*hg,y:mid.y+u.y*hg},b))};
   add({x:R.x0,y:R.y0},{x:R.x1,y:R.y0},gaps&&gaps.s);add({x:R.x1,y:R.y0},{x:R.x1,y:R.y1},gaps&&gaps.e);add({x:R.x1,y:R.y1},{x:R.x0,y:R.y1},gaps&&gaps.n);add({x:R.x0,y:R.y1},{x:R.x0,y:R.y0},gaps&&gaps.w);return o};
+// Bosque denso [17-p14]: copas del mapa (px del PDF -> pulgadas), terreno difícil de 1,5" de radio (asunción de tamaño)
+const SC_TREES=[[97,117],[108,113],[95,157],[185,115],[205,170],[250,118],[290,80],[293,147],[350,145],[365,70],[375,100],[235,215],[262,195],[272,185],[177,236],[250,175],[335,190],[365,195],[330,215],[375,258],[270,255],[300,265],[310,285],[85,280],[95,312],[120,300],[195,290],[200,345],[335,338],[375,360],[265,370],[255,385],[300,385]]
+  .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));
+const treesOf=pts=>pts.map(t=>({type:'difficult',kind:'tree',c:{x:t.x,y:t.y},r:1.5}));
+// Un modelo se mueve hasta d" hacia otro (movimiento libre del escenario: «each Ringwraith will move up to 6" towards Frodo if able»)
+function moveToward(S,w,t,d){const g=require('./game');const dx=t.pos.x-w.pos.x,dy=t.pos.y-w.pos.y,L=Math.hypot(dx,dy);if(L<=w.r+t.r+0.02)return 0;
+  const go=Math.min(d,L-w.r-t.r-0.01),dest={x:w.pos.x+dx/L*go,y:w.pos.y+dy/L*go},sv={moveAllow:w.moveAllow,moved:w.moved,mr:w.mr},p0={x:w.pos.x,y:w.pos.y};
+  w.mr=null;w.moveAllow=d+1e-6;w.moved=0;let r=g.tryMoveT(S,w,dest);let got=Math.hypot(w.pos.x-p0.x,w.pos.y-p0.y);
+  for(let k=0;k<12&&(!r||!r.ok||r.failed)&&got<1e-6;k++){const f=1-(k+1)*0.08;r=g.tryMoveT(S,w,{x:p0.x+dx/L*go*f,y:p0.y+dy/L*go*f});got=Math.hypot(w.pos.x-p0.x,w.pos.y-p0.y)}
+  w.moveAllow=sv.moveAllow;w.moved=sv.moved;w.mr=sv.mr;return got}
+// Compartidos por los escenarios de los Nazgûl [17-p14, p16]: alarma por el Anillo y Cry of the Nazgûl
+function ringAlarm(S,m){if(!/^Frodo/i.test(m.name||'')||m.side!=='good'||S.alarm)return;S.alarm=true;S.emit({e:'alarmRaised',by:m.id,why:'Anillo'},'17-p14');   // «the alarm is immediately raised»
+  for(const w of S.models.filter(x=>x.side==='evil'&&/^Ringwraith/i.test(x.name||'')&&x.alive))moveToward(S,w,m,6)}   // cada Espectro mueve hasta 6" hacia Frodo si puede
+function cryStart(S){if(S.alarm&&!S.cryUsed&&S.cryChecked!==S.turn){S.cryChecked=S.turn;   // una vez por partida, tras la Prioridad, con la alarma dada
+  if(S.decide('cryNazgul',{S,side:'evil'},[false,true])){S.cryUsed=true;S.cryTurn=S.turn;S.emit({e:'cryNazgul'},'17-p14')}}}
+const cryMod=(S,m)=>m.side==='good'&&S.cryTurn===S.turn?-3:0;
+const BF_TREES=[[145,95],[150,110],[165,75],[195,90],[215,130],[265,128],[250,80],[115,95],[100,170],[115,200],[130,260],[180,225],[215,270],[180,260],[150,375],[180,380],[220,390],[255,370],[255,260],[225,310],[265,300],[160,190],[130,310],[95,370],[240,215],[130,130],[190,130],[205,170],[262,205]]
+  .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));
+const BF={river:{x0:36,x1:42},ferry:{x:36,y:24,r:2}};   // el Brandywine a 6" del borde este y de 6" de ancho; el transbordador en el centro de la orilla oeste [17-p16]
+const bfRiver=()=>({type:'difficult',kind:'water',deep:true,poly:[[BF.river.x0,0],[BF.river.x1,0],[BF.river.x1,48],[BF.river.x0,48]],c:{x:39,y:24},r:Math.hypot(3,24)});
+const onFerry=(S,m)=>!!S.ferry&&m.alive&&G.dist(m.pos,S.ferry.pos)<=S.ferry.r+1e-9;
+function syncBoat(S){if(!S.ferry)return;for(const m of S.models)m.onBoat=onFerry(S,m)}
 module.exports=function install(SC,HOOK,H){
 const{byName,side,board,exitModel}=H;
 const PART={};
@@ -68,12 +90,78 @@ HOOK.maggotCrop={
 function dropToken(S,m){const o=m.carrying;if(!o)return;let best={x:m.pos.x+m.r,y:m.pos.y};
   for(let i=0;i<16;i++){const an=i*Math.PI/8,p={x:m.pos.x+Math.cos(an)*(m.r+0.01),y:m.pos.y+Math.sin(an)*(m.r+0.01)};if(S.models.every(n=>!n.alive||n===m||G.dist(n.pos,p)>=n.r+0.01)){best=p;break}}
   o.pos=best;o.holder=null;m.carrying=null;S.emit({e:'dropObject',id:m.id},'17-p11')}
+
+// 2. Short Cuts make Long Delays [17-p13-14]: tablero 4'x4'
+const isFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');
+const isWraith=m=>m.side==='evil'&&/^Ringwraith/i.test(m.name||'');
+const isHobbitG=m=>m.side==='good'&&/^(Frodo|Samwise|Peregrin|Meriadoc)/i.test(m.name||'');
+PART.shortCuts={good:['Frodo Baggins','Samwise Gamgee','Peregrin Took','Gildor Inglorion'],evil:['3 Ringwraiths with no additional Might, Will or Fate']};
+SC.shortCuts={name:'Atajos que alargan el camino',board:{w:48,h:48},turns:15,
+  evaluate(S,when){const fr=S.models.find(isFrodo),ws=S.models.filter(isWraith);
+    if(fr&&fr.exited&&fr.exitEdge==='E')return{winner:'good',why:'Frodo escapa por el borde este'};
+    if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido'};
+    if(ws.length&&ws.every(m=>!m.alive))return{winner:'good',why:'Los tres Espectros del Anillo han sido abatidos'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+HOOK.shortCuts={
+  setup(S){const b=board(S);S.terrain=(S.terrain||[]).concat([{type:'obstacle',kind:'hedge',scalable:true,h:1,a:{x:12,y:0},b:{x:12,y:b.h},elevated:false}],treesOf(SC_TREES));   // seto N-S a 12" del borde oeste; bosque denso
+    for(const m of S.models)if(isFrodo(m)){m.ring=true;m.sr=m.sr||{};m.sr['The One Ring']=true}   // Frodo es el Portador [01-p91]
+    for(const m of S.models){if(isWraith(m)){m.sentry=true}                                  // los Espectros siguen las reglas de Centinelas
+      else if(m.side==='good'){m.sr=m.sr||{};m.sr['Stalk Unseen']=true}}},                   // todos los Buenos: Acechar sin ser visto (los Espectros no ven bien de día)
+  exitEdges(S,m){return isFrodo(m)?['E']:[]},
+  onRingOn(S,m){ringAlarm(S,m)},
+  moveStart(S,sd){
+    cryStart(S);
+    if(sd==='good'&&!S.alarm)for(const m of S.models.filter(x=>x.alive&&isHobbitG(x))){   // Lost in the Woods: Valor al inicio de su movimiento; si fallan, los mueve el Malvado
+      if(!require('./game').courageTestT(S,m,'Perdidos en el bosque',0)){m.ringOpp=true;S.emit({e:'lostInWoods',id:m.id},'17-p14')}}},
+  courageMod(S,m){return cryMod(S,m)}};   // el grito: -3 al Valor de todos los Buenos hasta el final del turno
+
+// 3. Buckleberry Ferry [17-p15-16]: tablero 4'x4'
+PART.buckleberryFerry={good:['Frodo Baggins','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took'],evil:['3 Ringwraiths with no additional Might, Will or Fate']};
+SC.buckleberryFerry={name:'El Transbordador de Gamoburgo',board:{w:48,h:48},turns:15,
+  evaluate(S,when){const fr=S.models.find(isFrodo);
+    if(fr&&fr.exited&&fr.exitEdge==='E')return{winner:'good',why:'Frodo escapa por el borde este'};
+    if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+HOOK.buckleberryFerry={
+  setup(S){S.terrain=(S.terrain||[]).concat([bfRiver()],treesOf(BF_TREES));S.ferry={pos:{x:BF.ferry.x,y:BF.ferry.y},r:BF.ferry.r,movedTurn:0};
+    for(const m of S.models)if(isFrodo(m)){m.ring=true;m.sr=m.sr||{};m.sr['The One Ring']=true}
+    for(const m of S.models)if(isWraith(m))m.sentry=true;syncBoat(S)},
+  exitEdges(S,m){return isFrodo(m)?['E']:[]},
+  onRingOn(S,m){ringAlarm(S,m)},
+  moveStart(S,sd){cryStart(S);syncBoat(S)},
+  courageMod(S,m){return cryMod(S,m)},
+  canEnter(S,m,dest,from){if(!isWraith(m)||!from)return true;   // los Nazgûl no pueden entrar en el agua bajo ninguna circunstancia
+    const R=BF.river,x0=R.x0-m.r,x1=R.x1+m.r;const ax=from.x,bx=dest.x;if(Math.max(ax,bx)<=x0||Math.min(ax,bx)>=x1)return true;
+    return !(Math.min(ax,bx)<x1&&Math.max(ax,bx)>x0&&!onFerry(S,{pos:dest,alive:true}))},   // cualquier parte del recorrido sobre el río queda prohibida
+  swimCourage(S,m){return !require('./game').courageTestT(S,m,'Vadear el Brandywine',0)},      // Valor antes de la tirada de Nadar [17-p16]
+  swimBank(S,m){return m.pos.x<(BF.river.x0+BF.river.x1)/2?{x:BF.river.x0-m.r-0.01,y:m.pos.y}:{x:BF.river.x1+m.r+0.01,y:m.pos.y}},   // la orilla más cercana
+  moveOptions(S,m){if(!S.ferry||!m.alive||S.ferry.movedTurn===S.turn||!onFerry(S,m)||require('./game').isEngaged(S,m))return[];   // el Transbordador solo se mueve con al menos un modelo a bordo
+    return[{kind:'scenarioAct',label:'Remar el Transbordador',run(S,mv){rowFerry(S,mv)}}]},
+  afterAction(S,m){syncBoat(S)},
+  endPhase(S){syncBoat(S)}};
+function rowFerry(S,mv){const f=S.ferry;if(!f||f.movedTurn===S.turn)return;f.movedTurn=S.turn;
+  const aboard=S.models.filter(x=>onFerry(S,x));if(!aboard.length)return;
+  const d=S.rng.d6(),ang=S.decide('ferryHeading',{S,model:mv,dist:d},[0,1,2,3,4,5,6,7].map(i=>i*Math.PI/4));
+  let nx=f.pos.x+Math.cos(ang)*d,ny=f.pos.y+Math.sin(ang)*d;nx=Math.min(Math.max(nx,BF.river.x0),BF.river.x1);ny=Math.min(Math.max(ny,f.r),48-f.r);   // el Transbordador se queda en el río
+  const dx=nx-f.pos.x,dy=ny-f.pos.y;f.pos={x:nx,y:ny};
+  for(const x of aboard){x.pos={x:x.pos.x+dx,y:x.pos.y+dy};x.moved=x.moveAllow;x.moveForgone=true}   // los que van a bordo se mueven con él y no pueden moverse solos
+  S.emit({e:'ferryMove',dist:d,to:f.pos},'17-p16');syncBoat(S)}
 return PART};
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
   const near=(R,m,p)=>rectDist(p,R)>=m.r-1e-6&&rectDist(p,R)<=m.r+0.02;   // en contacto de peana con el rectángulo (sin solaparlo)
+  const touchBand=(m,p,ax,v,sgn)=>0;
+  DEPLOY.shortCuts=(S,W,H)=>{const ws=S.models.filter(m=>m.side==='evil').sort((x,y)=>x.id-y.id);const at=new Map([[ws[0]&&ws[0].id,'N'],[ws[1]&&ws[1].id,'S'],[ws[2]&&ws[2].id,'W']]);
+    const edgePos=(e,m)=>e==='N'?{x:24,y:H-m.r}:e==='S'?{x:24,y:m.r}:e==='W'?{x:m.r,y:24}:{x:W-m.r,y:24};
+    const edgeZone=(e,m)=>({test:p=>{const q=edgePos(e,m);return Math.abs(p.x-q.x)<=0.6&&Math.abs(p.y-q.y)<=0.6}});
+    return[{side:'evil',match:m=>at.has(m.id),zone:(S2,m)=>edgeZone(at.get(m.id),m),snap:(S2,m)=>{m.pos=edgePos(at.get(m.id),m)}},       // un Espectro tocando el centro de cada borde N, S y O
+      {side:'good',match:m=>/^Gildor/i.test(m.name||''),zone:(S2,m)=>edgeZone('E',m),snap:(S2,m)=>{m.pos=edgePos('E',m)}},                 // Gildor tocando el centro del borde este
+      {side:'good',match:m=>/^(Frodo|Samwise|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>Math.abs(p.x-12)>=m.r-1e-6&&Math.abs(p.x-12)<=m.r+0.6}),
+        snap:(S2,m)=>{const sg=m.pos.x>=12?1:-1;m.pos={x:12+sg*(m.r+0.01),y:m.pos.y}}}]};   // los Hobbits en contacto de peana con el seto (a uno u otro lado)
+  DEPLOY.buckleberryFerry=(S,W,H)=>[{side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>Math.abs(p.x-24)+m.r<=3+1e-6})},                         // los Espectros a ≤3" de la línea central N-S
+    {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=6-1e-6&&p.x+m.r<=12+1e-6})}];                                          // los Hobbits entre 6" y 12" del borde oeste
   DEPLOY.maggotCrop=(S,W,H)=>[{side:'good',match:m=>isDogRe.test(m.name||''),zone:(S2,m)=>({test:p=>rectDist(p,FM.kennel)>=m.r-1e-6&&rectDist(p,FM.kennel)<=m.r+0.6}),snap:(S2,m)=>{const R=FM.kennel,q={x:Math.min(Math.max(m.pos.x,R.x0),R.x1),y:Math.min(Math.max(m.pos.y,R.y0),R.y1)},d=Math.hypot(m.pos.x-q.x,m.pos.y-q.y)||1;   // la rejilla de despliegue es gruesa: se pega la peana a la perrera
       m.pos={x:q.x+(m.pos.x-q.x)/d*(m.r+0.01),y:q.y+(m.pos.y-q.y)/d*(m.r+0.01)}}},                      // Grip, Fang y Wolf tocando la perrera
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,FM.stash)+m.r<=3+1e-6})}];                                                    // los cuatro Hobbits a ≤3" del Marcador de Alijo
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
-module.exports.FM=FM;
+module.exports.FM=FM;module.exports.BF=BF;module.exports.rowFerry=null;

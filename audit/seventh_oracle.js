@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -2849,6 +2849,101 @@ function batch17a(){const DP=require('../engine/deploy'),G=require('../engine/ge
     S.plunderStash=4;chk(mc.evaluate(S,'turnEnd')===null,'RULE-MC-13a','4 fichas: no termina');S.plunderStash=5;const r5=mc.evaluate(S,'turnEnd');chk(r5&&r5.winner==='evil','RULE-MC-13b','5 fichas: gana el \u00ablvil\u00bb de inmediato');
     S.plunderStash=0;for(const h of hb)if(h.alive){h.alive=false;h.exited=true}chk(mc.evaluate(S,'turnEnd').winner==='good','RULE-MC-13c','todos los Hobbits huyen: gana el Bien') }
 }
+function batch17b(){const DP=require('../engine/deploy'),G=require('../engine/geom');
+  const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);if(X.HOOK[id].setup)X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  // ---- 2. Short Cuts make Long Delays [17-p13-14]
+  { const S=mk('shortCuts'),gd=S.models.filter(m=>m.side==='good'),ws=S.models.filter(m=>m.side==='evil'),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),gi=nm(S,/^Gildor/);
+    chk((S.__miss||[]).length===0&&gd.length===4&&ws.length===3&&ws.every(m=>m.name==='Ringwraith'),'PART-SC-1','Frodo, Sam, Pippin, Gildor y 3 Espectros [17-p14]');
+    chk(ws.every(m=>m.might===0&&m.fate===0),'PART-SC-2','Espectros sin Poder ni Destino adicionales');
+    const hed=(S.terrain||[]).find(f=>f.kind==='hedge');chk(!!hed&&hed.a.x===12&&hed.b.x===12&&hed.a.y===0&&hed.b.y===48,'RULE-SC-1','seto N-S a 12" del borde oeste');
+    const hb=gd.filter(m=>/^(Frodo|Samwise|Peregrin)/.test(m.name));chk(hb.every(m=>Math.abs(Math.abs(m.pos.x-12)-m.r)<=0.02),'RULE-SC-2','Hobbits en contacto de peana con el seto');
+    chk(G.dist(gi.pos,{x:48,y:24})-gi.r<=0.02&&Math.abs(gi.pos.y-24)<1e-6,'RULE-SC-3','Gildor tocando el centro del borde este');
+    const pos=ws.map(m=>[Math.round(m.pos.x*100)/100,Math.round(m.pos.y*100)/100]);const r0=ws[0].r;
+    chk(Math.abs(ws[0].pos.x-24)<1e-6&&Math.abs(ws[0].pos.y-(48-r0))<1e-6&&Math.abs(ws[1].pos.x-24)<1e-6&&Math.abs(ws[1].pos.y-r0)<1e-6&&Math.abs(ws[2].pos.x-r0)<1e-6&&Math.abs(ws[2].pos.y-24)<1e-6,'RULE-SC-4','un Espectro tocando el centro de cada borde N, S y O');
+    chk(ws.every(m=>m.sentry===true)&&gd.every(m=>m.sr['Stalk Unseen']),'RULE-SC-5','Espectros Centinelas; todos los Buenos con Acechar sin ser visto');
+    chk(JSON.stringify(hk.exitEdges(S,fr))==='["E"]'&&hk.exitEdges(S,gi).length===0&&hk.exitEdges(S,ws[0]).length===0,'RULE-SC-6','Frodo sale por el este; nadie m\u00e1s');
+    { const rl=DP.DEPLOY.shortCuts(S,48,48);chk(rl[0].zone(S,ws[0]).test({x:24,y:47.6})&&!rl[0].zone(S,ws[0]).test({x:24,y:46.5})&&rl[2].zone(S,hb[0]).test({x:12+hb[0].r,y:20})&&!rl[2].zone(S,hb[0]).test({x:12+hb[0].r+0.8,y:20})&&!rl[2].zone(S,hb[0]).test({x:12,y:20}),'RULE-SC-6b','zonas de despliegue (bordes y seto)') }
+    // victoria
+    const SCx=X.SC.shortCuts;chk(SCx.evaluate(S,'turnEnd')===null,'OBJ-SC-0','al empezar no termina');
+    fr.alive=false;fr.exited=true;fr.exitEdge='W';chk(SCx.evaluate(S,'turnEnd')===null||SCx.evaluate(S,'turnEnd').winner!=='good','OBJ-SC-1','salir por otro borde no gana');
+    fr.exitEdge='E';chk(SCx.evaluate(S,'turnEnd').winner==='good','OBJ-SC-2','Frodo escapa por el este: gana el Bien');
+    fr.exited=false;fr.exitEdge=null;fr.alive=false;chk(SCx.evaluate(S,'turnEnd').winner==='evil','OBJ-SC-3','Frodo abatido: gana el Mal');
+    fr.alive=true;ws[0].alive=false;ws[1].alive=false;chk(SCx.evaluate(S,'turnEnd')===null,'OBJ-SC-4','dos Espectros abatidos: sigue');ws[2].alive=false;chk(SCx.evaluate(S,'turnEnd').winner==='good','OBJ-SC-5','los tres abatidos: gana el Bien') }
+  // anillo y alarma
+  { const S=mk('shortCuts'),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),ws=S.models.filter(m=>m.side==='evil');chk(fr.ring===true,'RULE-SC-7a','Frodo es Portador del Anillo');
+    fr.pos={x:20,y:24};const d0=ws.map(w=>G.dist(w.pos,fr.pos));S.alarm=false;hk.onRingOn(S,nm(S,/^Samwise/));chk(S.alarm===false,'RULE-SC-7b','solo si Frodo se pone el Anillo');
+    hk.onRingOn(S,fr);const d1=ws.map(w=>G.dist(w.pos,fr.pos));chk(S.alarm===true,'RULE-SC-7c','la alarma salta de inmediato');
+    chk(ws.every((w,i)=>d0[i]-d1[i]<=6+1e-6&&d0[i]-d1[i]>=6-1e-6),'RULE-SC-7d','cada Espectro mueve hacia Frodo, hasta 6"'); }
+  // perdidos en el bosque
+  { const S=mk('shortCuts',3,(q,c,o)=>o[0]),hk=S.scenarioHooks,hs=S.models.filter(m=>/^(Frodo|Samwise|Peregrin)/.test(m.name)),gi=nm(S,/^Gildor/),rolls=[];S.rng.d6=()=>rolls.shift();
+    for(const h of S.models){h.might=0;h.will=0}
+    rolls.push(1,1,6,6,1,1);hk.moveStart(S,'good');chk(hs[0].ringOpp===true&&hs[1].ringOpp!==true&&hs[2].ringOpp===true&&!gi.ringOpp&&rolls.length===0,'RULE-SC-8a','Valor al inicio del movimiento de cada Hobbit: quien falla lo mueve el Mal; Gildor no prueba');
+    for(const h of hs)h.ringOpp=false;rolls.length=0;rolls.push(1,1);hk.moveStart(S,'evil');chk(rolls.length===2&&hs.every(h=>!h.ringOpp),'RULE-SC-8b','solo al inicio del movimiento de los Buenos');
+    S.alarm=true;rolls.length=0;rolls.push(1,1);hk.moveStart(S,'good');chk(rolls.length===2&&hs.every(h=>!h.ringOpp),'RULE-SC-8c','con la alarma dada, los Hobbits act\u00faan con normalidad') }
+  // grito del Nazgul
+  { const S=mk('shortCuts',3,(q,c,o)=>q==='cryNazgul'?o[1]:o[0]),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),ws=S.models.filter(m=>m.side==='evil');S.turn=2;
+    hk.moveStart(S,'evil');chk(!S.cryUsed,'RULE-SC-9a','sin alarma no hay grito');
+    S.alarm=true;hk.moveStart(S,'evil');chk(S.cryUsed===true&&S.cryTurn===2,'RULE-SC-9b','con la alarma, el Mal puede usarlo (tras la Prioridad)');
+    chk(hk.courageMod(S,fr)===-3&&hk.courageMod(S,ws[0])===0&&hk.courageMod(S,nm(S,/^Gildor/))===-3,'RULE-SC-9c','Valor -3 a todos los Buenos, no a los Malos');
+    S.turn=3;chk(hk.courageMod(S,fr)===0,'RULE-SC-9d','solo hasta el final del turno');
+    S.cryChecked=null;hk.moveStart(S,'evil');chk(S.cryTurn===2,'RULE-SC-9e','una vez por partida') }
+  { const S=mk('shortCuts',3,(q,c,o)=>q==='cryNazgul'?o[0]:o[0]),hk=S.scenarioHooks;S.alarm=true;S.turn=2;hk.moveStart(S,'evil');chk(!S.cryUsed&&hk.courageMod(S,nm(S,/^Frodo/))===0,'RULE-SC-9f','si el Mal no lo usa, no hay penalizaci\u00f3n') }
+}
+function batch17c(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),BF=require('../engine/scen17').BF;
+  const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);if(X.HOOK[id].setup)X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  // ---- 3. Buckleberry Ferry [17-p15-16]
+  { const S=mk('buckleberryFerry'),hb=S.models.filter(m=>m.side==='good'),ws=S.models.filter(m=>m.side==='evil'),hk=S.scenarioHooks,fr=nm(S,/^Frodo/);
+    chk((S.__miss||[]).length===0&&hb.length===4&&ws.length===3,'PART-BF-1','4 Hobbits y 3 Espectros [17-p16]');
+    const rv=(S.terrain||[]).find(f=>f.kind==='water');chk(!!rv&&rv.deep===true&&rv.poly[0][0]===36&&rv.poly[1][0]===42,'RULE-BF-1','el Brandywine: agua profunda a 6" del borde este y de 6" de ancho');
+    chk(S.ferry&&S.ferry.pos.x===36&&S.ferry.pos.y===24,'RULE-BF-2','el Transbordador en el centro de la orilla oeste');
+    chk(ws.every(m=>Math.abs(m.pos.x-24)+m.r<=3+1e-6)&&hb.every(m=>m.pos.x-m.r>=6-1e-6&&m.pos.x+m.r<=12+1e-6),'RULE-BF-3','Espectros a \u22643" de la l\u00ednea central; Hobbits entre 6" y 12" del oeste');
+    { const rl=DP.DEPLOY.buckleberryFerry(S,48,48),zw=rl[0].zone(S,ws[0]),zh=rl[1].zone(S,hb[0]),r=ws[0].r;
+      chk(zw.test({x:27-r,y:20})&&!zw.test({x:27-r+0.1,y:20})&&zw.test({x:21+r,y:20})&&!zw.test({x:21+r-0.1,y:20}),'RULE-BF-3b','Espectros: frontera de 3" (base entera)');
+      chk(zh.test({x:6+r,y:20})&&!zh.test({x:6+r-0.1,y:20})&&zh.test({x:12-r,y:20})&&!zh.test({x:12-r+0.1,y:20}),'RULE-BF-3c','Hobbits: fronteras 6" y 12" (base entera)') }
+    chk(ws.every(m=>m.sentry)&&fr.ring===true,'RULE-BF-4','Espectros Centinelas; Frodo Portador');
+    // Nazgul no entran en el agua
+    const w=ws[0];w.pos={x:30,y:10};chk(hk.canEnter(S,w,{x:34,y:10},w.pos)===true,'RULE-BF-5a','el Espectro puede moverse por tierra junto al r\u00edo');
+    chk(hk.canEnter(S,w,{x:38,y:10},w.pos)===false&&hk.canEnter(S,w,{x:44,y:10},w.pos)===false&&hk.canEnter(S,w,{x:36.5,y:10},w.pos)===false,'RULE-BF-5b','no entra en el agua ni la cruza (ni aunque acabe en la otra orilla)');
+    chk(hk.canEnter(S,w,{x:36-w.r+0.1,y:10},w.pos)===false&&hk.canEnter(S,w,{x:42+w.r-0.1,y:10},{x:46,y:10})===false&&hk.canEnter(S,w,{x:42+w.r,y:10},{x:46,y:10})===true,'RULE-BF-5d','fronteras de la orilla: cualquier parte de la peana en el agua está prohibida');
+    chk(hk.canEnter(S,w,{x:36-w.r,y:10},w.pos)===true&&hk.canEnter(S,hb[0],{x:44,y:10},{x:30,y:10})===true,'RULE-BF-5c','en la orilla (base fuera del r\u00edo) s\u00ed; los Hobbits no tienen esa restricci\u00f3n');
+    // victoria
+    const SCx=X.SC.buckleberryFerry;chk(SCx.evaluate(S,'turnEnd')===null,'OBJ-BF-0','al empezar no termina');
+    fr.alive=false;fr.exited=true;fr.exitEdge='N';chk(!SCx.evaluate(S,'turnEnd')||SCx.evaluate(S,'turnEnd').winner!=='good','OBJ-BF-1','otro borde no gana');
+    fr.exitEdge='E';chk(SCx.evaluate(S,'turnEnd').winner==='good','OBJ-BF-2','Frodo sale por el este: Bien');fr.exited=false;fr.exitEdge=null;chk(SCx.evaluate(S,'turnEnd').winner==='evil','OBJ-BF-3','Frodo abatido: Mal');
+    ws[0].alive=false;ws[1].alive=false;ws[2].alive=false;fr.alive=true;chk(SCx.evaluate(S,'turnEnd')===null,'OBJ-BF-4','abatir a los Espectros no da la victoria al Bien aqu\u00ed') }
+  // Valor antes de nadar y nadar a la orilla
+  { const S=mk('buckleberryFerry',3,(q,c,o)=>o[0]),hk=S.scenarioHooks,hb=S.models.filter(m=>m.side==='good'),rolls=[];S.rng.d6=()=>rolls.shift();for(const m of hb){m.might=0;m.will=0;m.fate=0}
+    const h=hb[2];h.pos={x:37,y:20};rolls.push(1,1);chk(hk.swimCourage(S,h)===true&&rolls.length===0,'RULE-BF-6a','Valor fallado (2d6 bajo): debe nadar a la orilla');rolls.push(6,6);chk(hk.swimCourage(S,h)===false,'RULE-BF-6b','Valor superado');
+    chk(JSON.stringify(hk.swimBank(S,h))===JSON.stringify({x:36-h.r-0.01,y:20}),'RULE-BF-6c','orilla oeste m\u00e1s cercana desde x=37');h.pos={x:41,y:20};chk(hk.swimBank(S,h).x===42+h.r+0.01,'RULE-BF-6d','orilla este m\u00e1s cercana desde x=41');
+    // inicio de movimiento en el agua: courage falla (1,1), swim 2-5 (3) = mitad, avanza hacia la orilla y no hace m\u00e1s
+    for(const m of hb)if(m!==h)m.pos={x:5,y:5};for(const w of S.models.filter(m=>m.side==='evil'))w.pos={x:20,y:40};
+    h.pos={x:38,y:20};h.moveAllow=h.P.Mv;h.moved=0;rolls.length=0;rolls.push(1,1,3);GM.swimPhaseT(S,'good');
+    chk(h.alive&&h.pos.x<38-1e-6&&h.pos.x>=38-h.P.Mv/2-1e-6&&h.moveForgone===true,'RULE-BF-7a','Valor fallado: nada hacia la orilla m\u00e1s cercana con su movimiento (mitad), sin m\u00e1s acciones');
+    h.pos={x:5,y:6};const h2=hb[3];h2.pos={x:38,y:30};h2.moveAllow=h2.P.Mv;h2.moved=0;h2.moveForgone=false;rolls.length=0;rolls.push(6,6,3);GM.swimPhaseT(S,'good');chk(h2.pos.x===38&&!h2.moveForgone,'RULE-BF-7b','Valor superado: act\u00faa con normalidad (solo la prueba de Nadar)');
+    const h3=hb[1];h3.pos={x:38,y:12};h3.moveAllow=h3.P.Mv;h3.moved=0;rolls.length=0;rolls.push(1,1,1);GM.swimPhaseT(S,'good');chk(!h3.alive,'RULE-BF-7c','con un 1 en Nadar se hunde') }
+  // el Transbordador
+  { const S=mk('buckleberryFerry',3,(q,c,o)=>o[0]),hk=S.scenarioHooks,hb=S.models.filter(m=>m.side==='good'),rolls=[];S.rng.d6=()=>rolls.shift();const a=hb[0],b=hb[1];
+    for(const m of S.models)if(m!==a&&m!==b)m.pos={x:5,y:5+m.id};a.pos={x:36,y:24};b.pos={x:37,y:24};S.turn=1;hk.moveStart(S,'good');
+    chk(a.onBoat&&b.onBoat,'RULE-BF-8a','a bordo: dentro del Transbordador');hb[2].pos={x:30,y:30};hk.afterAction(S,hb[2]);chk(!hb[2].onBoat,'RULE-BF-8b','fuera: no');
+    chk(hk.moveOptions(S,a).length===1&&hk.moveOptions(S,hb[2]).length===0,'RULE-BF-8c','solo los modelos a bordo pueden remar');
+    rolls.push(4);hk.moveOptions(S,a)[0].run(S,a);
+    chk(Math.abs(S.ferry.pos.x-40)<1e-6&&Math.abs(S.ferry.pos.y-24)<1e-6,'RULE-BF-9a','D6" (4): el Transbordador avanza al este 4"');
+    chk(Math.abs(a.pos.x-40)<1e-6&&Math.abs(b.pos.x-41)<1e-6&&a.moved===a.moveAllow&&a.moveForgone===true&&b.moveForgone===true,'RULE-BF-9b','los de a bordo se mueven con \u00e9l y no pueden moverse solos');
+    chk(hk.moveOptions(S,a).length===0,'RULE-BF-9c','una vez por turno');
+    { const c=hb[2];c.pos={x:S.ferry.pos.x+2.6,y:S.ferry.pos.y};hk.afterAction(S,c);chk(!c.onBoat,'RULE-BF-8d','a 2,6" del centro (radio 2") no está a bordo');c.pos={x:S.ferry.pos.x+1.9,y:S.ferry.pos.y};hk.afterAction(S,c);chk(c.onBoat===true,'RULE-BF-8e','a 1,9" sí');c.pos={x:30,y:30};hk.afterAction(S,c) }
+    S.turn=2;rolls.push(6);for(const m of [a,b]){m.moved=0;m.moveForgone=false}hk.moveOptions(S,a)[0].run(S,a);chk(Math.abs(S.ferry.pos.x-42)<1e-6,'RULE-BF-9d','no sale del r\u00edo (x m\u00e1ximo 42)');
+    S.turn=3;a.pos={x:5,y:6};b.pos={x:5,y:7};hk.afterAction(S,a);chk(hk.moveOptions(S,hb[2]).length===0&&hk.moveOptions(S,a).length===0,'RULE-BF-9e','sin nadie a bordo no se mueve');
+ }
+  { const S=mk('buckleberryFerry',3,(q,c,o)=>q==='ferryHeading'?o[2]:o[0]),hk=S.scenarioHooks,hb=S.models.filter(m=>m.side==='good'),rolls=[3,3,3];S.rng.d6=()=>rolls.shift();const a=hb[0];
+    for(const m of S.models)if(m!==a)m.pos={x:5,y:5+m.id};a.pos={x:36,y:24};S.turn=1;hk.moveStart(S,'good');const opt=hk.moveOptions(S,a)[0];opt.run(S,a);
+    chk(Math.abs(S.ferry.pos.x-36)<1e-6&&Math.abs(S.ferry.pos.y-27)<1e-6,'RULE-BF-9g','el jugador elige el rumbo del Transbordador (norte, 3")');
+    { const y0=S.ferry.pos.y;rolls.push(3);opt.run(S,a);chk(S.ferry.pos.y===y0,'RULE-BF-9h','forzando un segundo movimiento en el mismo turno no se mueve (una vez por turno)') } }
+  // grito y anillo (compartidos con Short Cuts)
+  { const S=mk('buckleberryFerry',3,(q,c,o)=>q==='cryNazgul'?o[1]:o[0]),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),ws=S.models.filter(m=>m.side==='evil');S.turn=2;fr.pos={x:20,y:24};
+    hk.onRingOn(S,fr);chk(S.alarm===true,'RULE-BF-10a','el Anillo da la alarma');hk.moveStart(S,'evil');chk(S.cryUsed===true&&hk.courageMod(S,fr)===-3&&hk.courageMod(S,ws[0])===0,'RULE-BF-10b','Cry of the Nazg\u00fbl: -3 de Valor a los Buenos') }
+}
 function batch16k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
   const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
   const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
@@ -2930,6 +3025,8 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16j"))batch16j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16k"))batch16k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16l"))batch16l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17a"))batch17a();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17b"))batch17b();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17c"))batch17c();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

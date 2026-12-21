@@ -10,7 +10,7 @@ function ringStart(S,m,H){if(!m.ring||!m.alive)return;
     // quitarse el Anillo: prueba de Valor en cualquier punto de su Fase de Movimiento
     if(S.decide('ringRemove',{model:m,S},[false,true])){if(H.courageTest(S,m,'quitarse el Anillo',0,true)){m.ringWorn=false;m.invisible=false;m.ringOff=true;S.emit({e:'ringOff',id:m.id},'01-p91')}}}
   else if(!m.ringWorn&&!m.ringOff){
-    if(S.decide('ringPutOn',{model:m,S},[false,true])){m.ringWorn=true;m.ringJustOn=true;m.invisible=!exempt(m);S.emit({e:'ringOn',id:m.id},'01-p91')
+    if(S.decide('ringPutOn',{model:m,S},[false,true])){m.ringWorn=true;m.ringJustOn=true;m.invisible=!exempt(m);S.emit({e:'ringOn',id:m.id},'01-p91');if(S.scenarioHooks&&S.scenarioHooks.onRingOn)S.scenarioHooks.onRingOn(S,m)
       if(m.cav&&m.mount){require('./game').thrownRider(S,m,0)}}}}   // [01-p91] la montura se desboca
 function endTurn(S){for(const m of S.models){m.ringJustOn=false;m.ringOff=false;m.ringOpp=false;m.fHalf=false;if(m.ringWorn&&m.alive)m.invisible=!exempt(m)}}
 // Combate: enemigo trabado con un Portador invisible reduce a la mitad su Lucha [01-p91]
