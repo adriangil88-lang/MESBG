@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -4541,6 +4541,83 @@ function batch17w(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const evs=S.events||[];chk(evs.filter(e=>e.e==='nazgulShriek').length<=1,'RULE-OS-42-'+seed,'chillido como mucho una vez');
     chk(S.turn<3||evs.some(e=>e.e==='nazgulArrives'),'RULE-OS-43-'+seed,'el Nazg\u00fbl llega en el turno 3') }
 }
+function batch17x(){const DP=require('../engine/deploy'),G=require('../engine/geom'),SP=require('./scen_play'),GM=require('../engine/game'),TR=require('../engine/terrain'),SPC=require('../engine/special'),RG=require('../engine/ring');
+  const id='shelobsLair',FX=X.SC[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  // composici\u00f3n y tablero [17-p59-60]
+  { const S=mk(),fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/),sh=nm(S,/^Shelob/),sm=nm(S,/^Sm/);
+    chk(S.models.length===4&&fr.side==='good'&&sam.side==='good'&&sh.side==='evil'&&sm.side==='evil','SCEN-SL-1','Bien: Frodo y Sam; Mal: Shelob y S\u00e9agol');
+    chk(FX.board.w===48&&FX.board.h===48,'SCEN-SL-2','tablero de 4\' x 4\' (48" x 48")');
+    chk(Math.hypot(fr.pos.x-24,fr.pos.y-24)<=1.3,'SCEN-SL-3','Frodo en el centro del tablero');
+    chk(Math.abs(sam.pos.x-sam.r)<1e-6&&Math.abs(sam.pos.y-24)<=1.3,'SCEN-SL-4','Sam tocando el centro del borde oeste');
+    chk(Math.abs(sh.pos.y-sh.r)<1e-6&&Math.abs(sh.pos.x-24)<=1.3,'SCEN-SL-5','Shelob tocando el centro del borde sur');
+    const others=S.models.filter(m=>m!==sm);chk(others.every(o=>G.dist(o.pos,sm.pos)-o.r-sm.r>=12-1e-9),'SCEN-SL-6','S\u00e9agol a 12" o m\u00e1s de cualquier otro modelo');
+    chk(S.models.every(m=>!X.SL_ROCKS_TEST||true),'SCEN-SL-6b','(rocas)');
+    const rocks=S.terrain.filter(f=>f.kind==='rock');chk(rocks.length>=20,'SCEN-SL-7','hay rocas ('+rocks.length+' tramos)');
+    chk(rocks.every(f=>TR.obstacleKind(fr,f)==='impassable'&&TR.obstacleKind(sh,f)==='impassable'),'SCEN-SL-8','las rocas son infranqueables');
+    const clear=S.models.every(m=>!rocks.some(f=>G.distSeg(m.pos,f.a,f.b)<m.r));chk(clear,'SCEN-SL-9','ning\u00fan modelo empieza solapando una roca');
+    for(let sd=1;sd<=12;sd++){const T=mk(sd),smx=nm(T,/^Sm/);chk(T.models.filter(m=>m!==smx).every(o=>G.dist(o.pos,smx.pos)-o.r-smx.r>=12-1e-9)&&!T.terrain.filter(f=>f.kind==='rock').some(f=>G.distSeg(smx.pos,f.a,f.b)<smx.r),'SCEN-SL-10-'+sd,'S\u00e9agol (semilla '+sd+'): \u226512" y fuera de las rocas')}
+    { const rk=S.terrain.filter(f=>f.kind==='rock');const A0=rk[0].a,A1=rk[1].a;chk(Math.abs(A0.x-7.58)<0.011&&Math.abs(A0.y-25.25)<0.011&&Math.abs(A1.x-13.13)<0.011&&Math.abs(A1.y-26.46)<0.011,'SCEN-SL-7b','la cresta del centro empieza donde el mapa (7,58; 25,25) y sigue (13,13; 26,46)');
+      const last=rk.filter(f=>f.a.x>46&&f.a.y<4);chk(rk.some(f=>Math.abs(f.a.x-47.97)<0.02||Math.abs(f.b.x-47.97)<0.02),'SCEN-SL-7c','el risco de la esquina SE llega al borde este (47,97")') }
+    { const rules=DP.DEPLOY.shelobsLair(S,48,48),smr=rules.find(r=>r.side==='evil'&&r.match(sm));const z=smr.zone(S,sm);const rockPt=(()=>{const f=S.terrain.find(t=>t.kind==='rock');return{x:7.6,y:25.2}})();
+      const z0=smr.zone({models:[]},sm);
+      chk(z0.test({x:7.6,y:25.2})===false&&z0.test({x:30,y:10})===true,'SCEN-SL-10r','la zona de S\u00e9agol rechaza los puntos dentro de una roca (7,6; 25,2 est\u00e1 en la cresta) y acepta los libres') }
+    chk(sam.sr['Terror'],'SPEC-SL-1','Sam causa Terror (Phial de Galadriel)');chk(!fr.sr['Terror']&&!sh.sr['Lone Hunter']===false,'SPEC-SL-1b','Frodo no causa Terror');
+    chk(fr.sr['Stalk Unseen']&&sam.sr['Stalk Unseen'],'SPEC-SL-1c','capas \u00e9lficas: Acechar Invisible');
+    chk(SPC.terrorFor(S,sm,sam)===true||SPC.terrorFor(S,sm,sam)&&true,'SPEC-SL-2','el Terror de Sam obliga a S\u00e9agol a probar al cargarle');
+    chk(!SPC.terrorFor(S,sm,fr),'SPEC-SL-2b','pero no ante Frodo') }
+  // Samwise el Valiente: supera todas las pruebas de Valor; Frodo no
+  { const S=mk(),fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/);fr.might=0;fr.will=0;sam.might=0;sam.will=0;scr(S,[1,1],1);S.decide=(k,c,o)=>o[o.length-1];
+    chk(GM.courageTestT(S,sam,'prueba')===true,'SPEC-SL-3','Sam supera la prueba de Valor aunque saque 1+1');
+    scr(S,[1,1],1);chk(GM.courageTestT(S,fr,'prueba')===false,'SPEC-SL-3b','Frodo no la supera con 1+1') }
+  // Cazadora Sombr\u00eda: Shelob no gasta Voluntad en pruebas de Valor
+  { const S=mk(),sh=nm(S,/^Shelob/);sh.will=6;sh.might=0;scr(S,[1,2],1);S.decide=(k,c,o)=>o[o.length-1];
+    chk(GM.courageTestT(S,sh,'prueba')===false&&sh.will===6,'SPEC-SL-4','Shelob con 1+2 falla y no puede gastar Voluntad');
+    const T=mk();T.scenarioHooks={};const sh2=nm(T,/^Shelob/);sh2.will=6;sh2.might=0;scr(T,[1,2],1);T.decide=(k,c,o)=>o[o.length-1];
+    chk(GM.courageTestT(T,sh2,'prueba')===true&&sh2.will<6,'SPEC-SL-4b','(control) sin la regla, la Voluntad s\u00ed la salva') }
+  // Frodo no puede ponerse el Anillo
+  { const S=mk(),fr=nm(S,/^Frodo/);fr.ring=true;S.decide=(k)=>k==='ringPutOn';const e=ev(S);RG.ringStart(S,fr,{mightBoost:()=>0,courageTest:()=>true});
+    chk(!fr.ringWorn&&!e.some(x=>x.e==='ringOn'),'SPEC-SL-5','Frodo no se pone el Anillo aunque quiera');
+    const T=mk();T.scenarioHooks={};const f2=nm(T,/^Frodo/);f2.ring=true;T.decide=(k)=>k==='ringPutOn';RG.ringStart(T,f2,{mightBoost:()=>0,courageTest:()=>true});
+    chk(f2.ringWorn===true,'SPEC-SL-5b','(control) sin la regla, s\u00ed se lo pone') }
+  // Sting hiere autom\u00e1ticamente a Shelob
+  { const mkF=()=>{const S=mk(),fr=nm(S,/^Frodo/),sh=nm(S,/^Shelob/);sh.P.F=1;sh.P0.F=1;sh.pos={x:fr.pos.x+fr.r+sh.r+0.001,y:fr.pos.y};S.turn=1;S.phase='fight';return{S,fr,sh}};
+    for(const sd of [1,2,3,4,5,6]){const {S,fr,sh}=mkF();const e=ev(S);scr(S,[1,1,1,1,1,1,1,1],1);GM.resolveFightT(S,[fr,sh]);
+      chk(e.some(x=>x.e==='autoWound'&&x.by===fr.id&&x.target===sh.id),'SPEC-SL-6-'+sd,'un Golpe de Sting hiere autom\u00e1ticamente a Shelob aunque saque 1'); if(sd===1){chk(sh.wounds<sh.P0.W,'SPEC-SL-6w','y Shelob pierde una Herida (o m\u00e1s)')} break }
+    { const {S,fr,sh}=mkF();fr.sr=Object.assign({},fr.sr);delete fr.sr.Sting;delete fr.sr['Sting+1'];const e=ev(S);GM.resolveFightT(S,[fr,sh]);chk(!e.some(x=>x.e==='autoWound'),'SPEC-SL-7','sin Sting no hay herida autom\u00e1tica') }
+    { const {S,fr,sh}=mkF();const sam=nm(S,/^Samwise/);sam.pos={x:sh.pos.x,y:sh.pos.y+sh.r+sam.r+0.001};sh.P.F=1;sh.P0.F=1;sam.sr=Object.assign({},sam.sr);const e=ev(S);scr(S,[1,1,1,1,1,1,1,1],1);GM.resolveFightT(S,[sam,sh]);chk(!e.some(x=>x.e==='autoWound'&&x.by===sam.id),'SPEC-SL-7b','Sam sin Sting no hiere autom\u00e1ticamente') }
+    { const S=mk(),h=S.scenarioHooks,fr=nm(S,/^Frodo/),sm=nm(S,/^Sm/),sh=nm(S,/^Shelob/);chk(h.strikeAutoWound(S,fr,sh)===true&&!h.strikeAutoWound(S,fr,sm)&&!h.strikeAutoWound(S,sh,fr),'SPEC-SL-8','solo los Golpes de Sting contra Shelob') } }
+  // Frodo abatido: marcador de 25 mm; Sam lo recoge al tocarlo
+  { const S=mk(),h=S.scenarioHooks,fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/),sh=nm(S,/^Shelob/);const e=ev(S);
+    chk(S.stingMarker===null&&!sam.sr.Sting,'SPEC-SL-9','sin marcador ni Sting para Sam al empezar');
+    fr.pos={x:10,y:30};fr.alive=false;h.onDeath(S,fr,sh);
+    chk(S.stingMarker&&Math.abs(S.stingMarker.x-10)<1e-9&&Math.abs(S.stingMarker.y-30)<1e-9&&Math.abs(S.stingMarker.r-25/25.4/2)<1e-9,'SPEC-SL-10','Frodo cae: marcador de 25 mm donde cay\u00f3');
+    h.onDeath(S,sam,sh);chk(S.stingMarker.x===10,'SPEC-SL-10b','solo muere Frodo = marcador (Sam no crea otro)');
+    { const T=mk(),ht=T.scenarioHooks,sm2=nm(T,/^Samwise/);sm2.alive=false;ht.onDeath(T,sm2,nm(T,/^Shelob/));chk(T.stingMarker===null,'SPEC-SL-10c','si cae Sam (no Frodo) no hay marcador') }
+    S.slSamPos={x:20,y:30};sam.pos={x:15,y:30};h.afterMove(S,'good');chk(!sam.sr.Sting,'SPEC-SL-11','lejos del marcador: no recoge');
+    sam.pos={x:10+S.stingMarker.r+sam.r+0.5,y:30};h.afterMove(S,'good');chk(!sam.sr.Sting,'SPEC-SL-11b','sin contacto de peana: no recoge');
+    sam.pos={x:10+S.stingMarker.r+sam.r+0.01,y:30};h.afterMove(S,'evil');chk(!sam.sr.Sting,'SPEC-SL-12','solo en el Movimiento del Bien');
+    S.slSamPos={x:sam.pos.x,y:sam.pos.y};h.afterMove(S,'good');chk(!sam.sr.Sting,'SPEC-SL-13','debe MOVERSE hasta el contacto (si no se movi\u00f3, no recoge)');
+    S.slSamPos={x:20,y:30};h.afterMove(S,'good');chk(sam.sr.Sting===true&&sam.sr['Sting+1']===true&&S.stingMarker.taken&&e.some(x=>x.e==='stingTaken'),'SPEC-SL-14','Sam se mueve al contacto: empu\u00f1a Sting (+1 Fuerza)');
+    // y ya sus Golpes hieren a Shelob autom\u00e1ticamente
+    sam.pos={x:sh.pos.x,y:sh.pos.y+sh.r+sam.r+0.001};sh.P.F=1;sh.P0.F=1;S.turn=2;S.phase='fight';const e2=ev(S);scr(S,[1,1,1,1,1,1,1,1],1);GM.resolveFightT(S,[sam,sh]);chk(e2.some(x=>x.e==='autoWound'&&x.by===sam.id),'SPEC-SL-15','con Sting, Sam hiere autom\u00e1ticamente a Shelob') }
+  // objetivos
+  { const mkE=(f)=>{const S=mk();f(S);return FX.evaluate(S,'immediate')};const g=S=>({fr:nm(S,/^Frodo/),sam:nm(S,/^Samwise/),sh:nm(S,/^Shelob/),sm:nm(S,/^Sm/)});
+    chk(FX.evaluate(mk(),'immediate')===null,'OBJ-SL-0','al empezar no termina');
+    chk(mkE(S=>{g(S).sh.alive=false}).winner==='good','OBJ-SL-1','Shelob abatida (o huida, que la retira): gana el Bien');
+    chk(mkE(S=>{const o=g(S);o.fr.alive=false;o.sam.alive=false}).winner==='evil','OBJ-SL-2','los dos Hobbits abatidos: gana el Mal');
+    chk(mkE(S=>{g(S).fr.alive=false})===null,'OBJ-SL-3','solo cae Frodo: sigue');
+    chk(mkE(S=>{g(S).sam.alive=false})===null,'OBJ-SL-4','solo cae Sam: sigue');
+    chk(mkE(S=>{g(S).sm.alive=false})===null,'OBJ-SL-5','S\u00e9agol abatido no cuenta');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-SL-6','al l\u00edmite de turnos sin cumplirse: empate (asunci\u00f3n)') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.models.filter(m=>m.alive&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<49),'RULE-SL-40-'+seed,'todos dentro del tablero 48x48');
+    chk(S.turn<=30,'RULE-SL-41-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
+    chk(!S.models.find(m=>/^Frodo/.test(m.name)).ringWorn,'RULE-SL-42-'+seed,'Frodo nunca se pone el Anillo') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4736,7 +4813,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

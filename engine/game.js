@@ -810,7 +810,9 @@ function strikeAttack0(S,wm,tgt,n,itw){
     if(wm.thrElk&&wm.mount&&wm.charged&&!wm.bladewrath)str=5;   // Thranduil sobre su Alce: si carga, sus Golpes son de Fuerza 5 [doc10-p72]
     let def=defOf(tgt,part,S);if(wm.sr&&wm.sr['Piercing Talons']&&wm.charged&&(wm.chargedAt===tgt.id||tgt.charged))def=Math.max(1,def-2);   // Garras Perforantes [doc10-p103]: -2 a la Defensa del cargado y de quien contracargue
     if(wmod.defUsesC)def=part==='mount'&&tgt.mount?tgt.mount.P.C||def:tgt.P.C+((tgt.sr&&tgt.sr['Steely Nerve'])?2:0);   // Nervios de acero [02-p202]: +2 al Valor frente a Espadas de los Muertos   // [01-p104] Enemigos Ancestrales
-    const wok=rollToWound(S,str,def,ctx);
+    const sAuto=!!(S.scenarioHooks&&S.scenarioHooks.strikeAutoWound&&S.scenarioHooks.strikeAutoWound(S,wm,tgt,part));   // escenario: ciertos Golpes hieren automáticamente
+    if(sAuto)S.emit({e:'autoWound',by:wm.id,target:tgt.id},'scenario');
+    const wok=sAuto||rollToWound(S,str,def,ctx);
     if(!wok&&part==='rider'&&tgt.sr&&tgt.sr['Riding Dagger']&&wm.hero&&wm.alive&&G.dist(wm.pos,tgt.pos)-wm.r-tgt.r<=0.05&&!wm._rdg){   // Sharku [02-p174]: Golpe de Fuerza 4 inmediato contra el Héroe que falla
       wm._rdg=true;try{S.emit({e:'ridingDagger',id:tgt.id,target:wm.id},'02-p174');if(rollToWound(S,4,defOf(wm,'rider',S),{by:tgt,victim:wm}))inflictWound(S,wm,'Riding Dagger',tgt,1)}finally{wm._rdg=false}}
     if(wok){const n=wmod.bane?Math.ceil(S.rng.d6()/2):wmod.wounds;S.emit({e:'strikeWounds',n},'01-p103');const club=!!(wm.sr&&wm.sr['Crushing Club']);const flail=!!(wm.sr&&wm.sr['Stone Flail']);const exec=(wm.sr&&wm.sr.Executioner&&S.lastWoundDie===6)||flail;const nn=club?(part==='mount'?n:Math.ceil(S.rng.d6()/2)*n):n;if(club)S.emit({e:'crushingClubWounds',n:nn},'doc10-p99');for(let i=0;i<nn&&tgt.alive;i++)hurt(S,tgt,part,'combate',wm,exec&&part!=='mount'?'d3':undefined);if(flail&&tgt.alive&&part!=='mount'&&!tgt.prone)knockProne(S,tgt);if(club&&tgt.alive&&part!=='mount'&&!tgt.prone){const q=S.rng.d6();S.emit({e:'crushingClub',id:tgt.id,dice:q},'doc10-p99');if(q>=3)knockProne(S,tgt)}}}}
@@ -1006,7 +1008,8 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
   const gsW=!pass?ABL.goodSortLend(S,m,'will'):()=>{},gsM=!pass?ABL.goodSortLend(S,m,'might'):()=>{};   // A Good Sort Really [doc10-p42]
   if(!pass&&m.hero&&(m.will+m.might)>0){ // [01-p68/p75] Voluntad y/o Poder suben el resultado; se pueden mezclar
     const need=10-tot,opts=[null];
-    for(let w=0;w<=Math.min(m.will,need);w++){const k=need-w;if(k>=0&&k<=m.might)opts.push({will:w,might:k})}
+    const wCap=(S.scenarioHooks&&S.scenarioHooks.noWillCourage&&S.scenarioHooks.noWillCourage(S,m))?0:m.will;   // escenario: no puede gastar Voluntad en pruebas de Valor
+    for(let w=0;w<=Math.min(wCap,need);w++){const k=need-w;if(k>=0&&k<=m.might)opts.push({will:w,might:k})}
     const ch=opts.length>1?S.decide('courageBoost',{model:m,need,S},opts):null;
     if(ch){m.will-=ch.will;m.might-=ch.might;tot+=ch.will+ch.might;pass=tot>=10;
       S.emit({e:'courageBoost',id:m.id,will:ch.will,might:ch.might,total:tot,pass},'01-p75')}}

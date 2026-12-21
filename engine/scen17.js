@@ -67,6 +67,16 @@ const osCtl=S=>{let g=0,e=0;for(const b of OS_B){const n=sd=>S.models.filter(m=>
 const osIsFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');
 const osIsWr=m=>m.side==='evil'&&/^Ringwraith/i.test(m.name||'');
 const osIsSm=m=>m.side==='good'&&/^(Sm\u00e9agol|Smeagol)/i.test(m.name||'');
+// Shelob's Lair [17-p59-60]: tablero 4'x4'; rocas infranqueables medidas del mapa (px -> pulgadas)
+const SL_PX=([x,y])=>({x:+((x-30)*0.101).toFixed(2),y:+((490-y)*0.101).toFixed(2)});
+const SL_ROCKS=[[[105,240],[160,228],[250,212],[330,185],[440,155],[447,185],[410,205],[330,235],[250,242],[170,246]],[[30,362],[120,352],[250,350],[215,365],[130,380],[70,392],[30,398]],
+  [[360,15],[505,15],[505,100],[470,85],[420,50]],[[415,470],[440,440],[480,410],[505,380],[505,490],[430,490]],
+  ...[[185,145],[262,132],[300,140],[385,300],[345,345],[322,380],[105,270],[270,430]].map(([cx,cy])=>[[cx-14,cy],[cx,cy-8],[cx+14,cy],[cx,cy+8]])].map(poly=>poly.map(SL_PX));
+const slInPoly=(p,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
+const slInRock=(p,r)=>SL_ROCKS.some(poly=>slInPoly(p,poly)||poly.some((a,i)=>{const b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<r}));
+const slRockWalls=()=>{const o=[];for(const poly of SL_ROCKS)poly.forEach((a,i)=>o.push({type:'obstacle',kind:'rock',scalable:false,h:6,a,b:poly[(i+1)%poly.length],elevated:false}));return o};
+const slIsFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');const slIsSam=m=>m.side==='good'&&/^Samwise/i.test(m.name||'');
+const slIsShelob=m=>m.side==='evil'&&/^Shelob/i.test(m.name||'');const slIsSm=m=>m.side==='evil'&&/^(Sm\u00e9agol|Smeagol)/i.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -762,6 +772,26 @@ HOOK.balinTomb={
         const pt=S.decide('osPoint',{model:m,S,side:sd},edge==='W'||edge==='E'?[3,6,9,12,15,18,21]:[6,12,18,24,30,36,42]);
         m.osQ=null;m.osCas=false;
         m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt);S.emit({e:'arrive',side:sd,id:m.id,edge},'17-p55')}}};
+  PART.shelobsLair={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee'],evil:['Shelob','Sm\u00e9agol']};   // Elven Cloak: Acechar Invisible (setup)
+  SC.shelobsLair={name:"Shelob's Lair",board:{w:48,h:48},turns:30,
+    evaluate(S,when){const sh=S.models.find(slIsShelob),hs=S.models.filter(m=>m.side==='good'&&(slIsFrodo(m)||slIsSam(m)));
+      if(sh&&!sh.alive)return{winner:'good',why:'Shelob abatida o huye del campo'};
+      if(hs.length&&hs.every(h=>!h.alive))return{winner:'evil',why:'Los dos Hobbits abatidos'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  HOOK.shelobsLair={
+    setup(S){S.terrain=(S.terrain||[]).concat(slRockWalls());
+      for(const m of S.models){if(slIsFrodo(m)||slIsSam(m))m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});   // Capa \u00e9lfica
+        if(slIsSam(m)){m.sr.Terror=true;S.emit({e:'phial',id:m.id},'17-p60')}}   // Phial de Galadriel: Sam causa Terror
+      S.stingMarker=null;S.slSamPos=null},
+    noRing(S,m){return slIsFrodo(m)},                                                  // No aqu\u00ed, tan cerca del Ojo
+    autoCourage(S,m){return slIsSam(m)},                                               // Samwise el Valiente: supera todas las pruebas de Valor
+    noWillCourage(S,m){return slIsShelob(m)},                                          // Cazadora Sombr\u00eda: sin Voluntad para el Valor
+    strikeAutoWound(S,wm,tgt){return!!(wm.sr&&wm.sr.Sting&&slIsShelob(tgt)&&wm.side==='good')},   // Sting: sus Golpes hieren a Shelob autom\u00e1ticamente
+    onDeath(S,m){if(slIsFrodo(m)&&!S.stingMarker){S.stingMarker={x:m.pos.x,y:m.pos.y,r:25/25.4/2};S.emit({e:'stingMarker',x:+m.pos.x.toFixed(2),y:+m.pos.y.toFixed(2)},'17-p60')}},   // marcador de 25mm
+    turnStart(S){const sam=S.models.find(slIsSam);S.slSamPos=sam&&sam.pos?{x:sam.pos.x,y:sam.pos.y}:null},
+    afterMove(S,sd){if(sd!=='good'||!S.stingMarker||S.stingMarker.taken)return;const sam=S.models.find(slIsSam);if(!sam||!sam.alive||!sam.pos)return;
+      const mk=S.stingMarker,moved=!S.slSamPos||Math.hypot(sam.pos.x-S.slSamPos.x,sam.pos.y-S.slSamPos.y)>1e-9;
+      if(moved&&Math.hypot(sam.pos.x-mk.x,sam.pos.y-mk.y)-sam.r-mk.r<=0.03){mk.taken=true;sam.sr=Object.assign({},sam.sr,{Sting:true,'Sting+1':true});S.emit({e:'stingTaken',id:sam.id},'17-p60')}}};   // Sam empu\u00f1a Sting desde ese momento
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -872,6 +902,10 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=9-1e-9&&p.x+m.r<=W-9+1e-9&&p.y+m.r<=H-9+1e-9})},
     {side:'evil',match:m=>/^Ringwraith/i.test(m.name||''),zone:{test:()=>true}},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r<=3+1e-9||p.x-m.r>=W-3-1e-9||p.y-m.r>=H-3-1e-9})}];
+  DEPLOY.shelobsLair=(S,W,H)=>[{side:'good',match:m=>slIsFrodo(m),zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
+    {side:'good',match:m=>slIsSam(m),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6+1e-9&&Math.abs(p.y-H/2)<=1.2}),snap:(S2,m)=>{m.pos={x:m.r,y:H/2}}},                 // Sam tocando el centro del borde oeste
+    {side:'evil',match:m=>slIsShelob(m),zone:(S2,m)=>({test:p=>p.y-m.r<=0.6+1e-9&&Math.abs(p.x-W/2)<=1.2}),snap:(S2,m)=>{m.pos={x:W/2,y:m.r}}},                  // Shelob tocando el centro del borde sur
+    {side:'evil',match:m=>slIsSm(m),zone:(S2,m)=>({test:p=>!slInRock(p,m.r)&&S2.models.every(o=>o===m||!o.alive||!o.pos||o.deployed!==true||Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-m.r>=12-1e-9)})}];   // Sm\u00e9agol a \u226512\" de cualquier otro modelo
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };
