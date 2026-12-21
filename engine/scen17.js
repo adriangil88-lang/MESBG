@@ -46,6 +46,11 @@ const bfIsBoro=m=>m.side==='good'&&/^Boromir/i.test(m.name||'');
 const bfIsLurtz=m=>m.side==='evil'&&/^Lurtz/i.test(m.name||'');
 const bfKind=m=>m.missile?'bow':(m.weapon&&m.weapon.shield?'shield':'none');
 const bfTrio=m=>m.side==='good'&&/^(Aragorn|Legolas|Gimli)/i.test(m.name||'');
+const AH_SEAT={x0:37,x1:42.5,y0:21.5,y1:25};
+const AH_BOATS=[{x:1.5,y:22.5,r:1.5},{x:1.5,y:25.5,r:1.5}];
+const ahGap=(p,m,b)=>G.dist(p,b)-m.r-b.r;
+const ahKind=m=>m.missile?'bow':(m.weapon&&m.weapon.shield?'shield':'none');
+const ahName=(re)=>m=>re.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -649,6 +654,16 @@ HOOK.balinTomb={
         if(bfIsLurtz(m)){m.sr=Object.assign({},m.sr,{'Shield Throw':true})}}},
     duelRrAny(S,m){return bfIsBoro(m)},            // Last Stand: repite cualquier dado de la tirada de Duelo
     woundReroll(S,m,t){return bfIsBoro(m)}};       // ...y cualquier dado al Herir
+  // ===== Escenario 19: Ambush at Amon Hen [17-p47-48] (versi\u00f3n del libro 17; prevalece sobre la de Return of the King) =====
+  PART.ambushAmonHen={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Boromir of Gondor'],evil:['Lurtz','Uruk-hai Scout Captain','24 Uruk-hai Scouts: 8 with no additional equipment, 8 with shield, 8 with Uruk-hai bow']};
+  SC.ambushAmonHen={name:'Ambush at Amon Hen',board:{w:48,h:48},turns:30,
+    evaluate(S,when){const r=SC.amonHen.evaluate(S);if(r)return r;
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  HOOK.ambushAmonHen=Object.assign({},HOOK.amonHen,{
+    finalWound(S,m){if(m.side!=='good'||!/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(m.name||''))return false;   // un Hobbit con su \u00faltima Herida nunca muere (tampoco si ya est\u00e1 inconsciente)
+      m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;if(!m.koObj)m.koObj={id:'ko'+m.id,pos:{x:m.pos.x,y:m.pos.y},heavy:true,holder:null,model:m,ko:true};S.emit({e:'knockedOut',id:m.id},'17-p47');return true},
+    setup(S){HOOK.amonHen.setup(S);S.boats=AH_BOATS.map(b=>Object.assign({},b));
+      S.terrain=(S.terrain||[]).concat(wallsOf(AH_SEAT,1,'seat').map(o=>Object.assign(o,{scalable:true})))}});   // el Asiento de la Vista es un obst\u00e1culo
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -728,6 +743,22 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'evil',match:bfIsLurtz,zone:(S2,m)=>({test:p=>Math.hypot(p.x-24,p.y-24)<=m.r+0.5}),snap:(S2,m)=>{m.pos={x:24,y:24}}},
       {side:'evil',match:m=>!bfIsLurtz(m)&&(near.has(m.id)||/Scout Captain/i.test(m.name)),zone:(S2,m)=>({test:p=>{const b=bor();return !!b&&G.dist(p,b.pos)-m.r-b.r<=12+1e-6}})},
       {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>trio().some(t=>G.dist(p,t.pos)-m.r-t.r<=12+1e-6)})}]};
+  DEPLOY.ambushAmonHen=(S,W,H)=>{S.boats=AH_BOATS.map(b=>Object.assign({},b));
+    const sc=S.models.filter(asIsWarrior).sort((a,b)=>a.id-b.id),cnt={},seatSet=new Set();
+    for(const m of sc){const k=ahKind(m);cnt[k]=(cnt[k]||0)+1;if(cnt[k]<=4)seatSet.add(m.id)}   // 12 Exploradores (4 de cada tipo) junto al Asiento; los otros 12 junto a Lurtz
+    const bor=()=>S.models.find(m=>m.side==='good'&&/^Boromir/i.test(m.name)&&m.deployed);
+    const boatGap=(p,m)=>Math.min(...S.boats.map(b=>ahGap(p,m,b)));
+    const mates=m=>S.models.filter(x=>x.side==='good'&&x.deployed&&x!==m&&/^(Boromir|Meriadoc|Peregrin)/i.test(x.name));
+    const trioZone=(S2,m)=>({test:p=>{const g=boatGap(p,m);return g>=6-1e-6&&g<=12+1e-6&&mates(m).every(x=>G.dist(p,x.pos)-m.r-x.r<=1+1e-6)}});
+    const nearSeat=(S2,m)=>({test:p=>rectDist(p,AH_SEAT)-m.r<=6+1e-6&&rectDist(p,AH_SEAT)>=m.r-1e-6});
+    const nearBor=(S2,m)=>({test:p=>{const b=bor();if(!b)return false;const g=G.dist(p,b.pos)-m.r-b.r;return g>=6-1e-6&&g<=12+1e-6}});
+    return[{side:'good',match:ahName(/^(Aragorn|Frodo)/i),zone:(S2,m)=>({test:p=>rectDist(p,AH_SEAT)>=m.r-1e-6&&rectDist(p,AH_SEAT)<=m.r+0.6}),snap:(S2,m)=>{const q=AH_SEAT,cx=Math.max(q.x0,Math.min(q.x1,m.pos.x)),cy=Math.max(q.y0,Math.min(q.y1,m.pos.y)),dx=m.pos.x-cx,dy=m.pos.y-cy,L=Math.hypot(dx,dy)||1;m.pos={x:cx+dx/L*(m.r+0.01),y:cy+dy/L*(m.r+0.01)}}},
+      {side:'good',match:ahName(/^(Legolas|Gimli)/i),zone:(S2,m)=>({test:p=>Math.hypot(W-p.x,H-p.y)-m.r<=6+1e-6&&p.x+m.r<=W&&p.y+m.r<=H})},
+      {side:'good',match:ahName(/^Boromir/i),zone:(S2,m)=>({test:p=>{const g=boatGap(p,m);return g>=6-1e-6&&g<=12+1e-6}})},
+      {side:'good',match:ahName(/^(Meriadoc|Peregrin)/i),zone:trioZone},
+      {side:'evil',match:m=>/Scout Captain/i.test(m.name)||seatSet.has(m.id),zone:nearSeat},
+      {side:'evil',match:()=>true,zone:nearBor},
+      {side:'good',match:ahName(/^Samwise/i),zone:(S2,m)=>({test:p=>S.models.every(x=>x===m||x.side!=='good'||!x.deployed||G.dist(p,x.pos)-m.r-x.r>=12-1e-6)})}]};
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

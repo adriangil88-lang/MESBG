@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -4077,6 +4077,86 @@ function batch17r(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.turn<=30,'RULE-BF-28-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
     chk(S.events.filter(e=>e.e==='shieldThrow').length<=1,'RULE-BF-29-'+seed,'el escudo se arroja como mucho una vez') }
 }
+function batch17s(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='ambushAmonHen',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const good=S=>S.models.filter(m=>m.side==='good'),evil=S=>S.models.filter(m=>m.side==='evil'),nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const sc=S=>evil(S).filter(m=>/^Uruk-hai Scouts?$/.test(m.name));
+  const kind=m=>m.missile?'bow':(m.weapon&&m.weapon.shield?'shield':'none');
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const SEAT={x0:37,x1:42.5,y0:21.5,y1:25},rd=p=>Math.hypot(Math.max(SEAT.x0-p.x,0,p.x-SEAT.x1),Math.max(SEAT.y0-p.y,0,p.y-SEAT.y1));
+  const HOB=/^(Frodo|Samwise|Meriadoc|Peregrin)/;
+  // ---- 19. Ambush at Amon Hen [17-p47-48]
+  { const S=mk(),fr=nm(S,/^Frodo/),sm=nm(S,/^Samwise/),me=nm(S,/^Meriadoc/),pi=nm(S,/^Peregrin/),ar=nm(S,/^Aragorn/),lg=nm(S,/^Legolas/),gm=nm(S,/^Gimli/),bo=nm(S,/^Boromir/),lu=nm(S,/^Lurtz/),cap=nm(S,/Scout Captain/);
+    chk(good(S).length===8&&evil(S).length===26&&sc(S).length===24&&!!lu&&!!cap,'PART-AH-1','Frodo, Sam, Merry, Pippin, Aragorn, Legolas, Gimli y Boromir; Lurtz, Capit\u00e1n y 24 Exploradores [17-p48]');
+    chk(sc(S).filter(m=>kind(m)==='none').length===8&&sc(S).filter(m=>kind(m)==='shield').length===8&&sc(S).filter(m=>kind(m)==='bow').length===8,'PART-AH-2','8 sin equipo, 8 con escudo y 8 con arco Uruk-hai');
+    chk(good(S).every(m=>m.sr&&m.sr['Stalk Unseen']),'RULE-AH-0','todos los modelos del Bien llevan Capa \u00c9lfica');
+    chk(S.boats&&S.boats.length===2&&S.boats.every(b=>b.x<=3),'RULE-AH-1','dos botes en el borde oeste, en el punto X');
+    chk((S.terrain||[]).some(f=>f.kind==='seat'),'RULE-AH-2','el Asiento de la Vista es un obst\u00e1culo en la mitad este');
+    chk(Math.abs(rd(fr.pos)-fr.r)<0.05&&Math.abs(rd(ar.pos)-ar.r)<0.05,'RULE-AH-3','Aragorn y Frodo en contacto de peana con el Asiento');
+    chk([lg,gm].every(m=>Math.hypot(48-m.pos.x,48-m.pos.y)-m.r<=6+1e-6),'RULE-AH-4','Legolas y Gimli a 6" de la esquina noreste');
+    const bg=(m)=>Math.min(...S.boats.map(b=>G.dist(m.pos,b)-b.r-m.r));
+    chk([bo,me,pi].every(m=>bg(m)>=6-1e-6&&bg(m)<=12+1e-6),'RULE-AH-5','Merry, Pippin y Boromir entre 6" y 12" de los botes ('+[bo,me,pi].map(m=>bg(m).toFixed(1))+')');
+    chk(G.gap(me,bo)<=1+1e-6&&G.gap(pi,bo)<=1+1e-6&&G.gap(me,pi)<=1+1e-6,'RULE-AH-6','a no m\u00e1s de 1" entre s\u00ed');
+    const nearSeat=evil(S).filter(m=>m!==lu&&rd(m.pos)-m.r<=6+1e-6),nearBo=evil(S).filter(m=>{const g=G.dist(m.pos,bo.pos)-m.r-bo.r;return g>=6-1e-6&&g<=12+1e-6});
+    chk(nearSeat.includes(cap)&&nearSeat.filter(m=>m!==cap).length>=12,'RULE-AH-7','Capit\u00e1n y 12 Exploradores a 6" del Asiento');
+    chk(nearBo.includes(lu)&&sc(S).filter(m=>nearBo.includes(m)).length>=12,'RULE-AH-8','Lurtz y los otros 12 Exploradores entre 6" y 12" de Boromir');
+    chk(good(S).filter(m=>m!==sm).every(m=>G.dist(sm.pos,m.pos)-sm.r-m.r>=12-1e-6),'RULE-AH-9','Sam a m\u00e1s de 12" de cualquier otro miembro de la Compa\u00f1\u00eda');
+    chk(evil(S).every(m=>m.alive)&&good(S).every(m=>m.alive),'RULE-AH-9b','todos desplegados') }
+  { const S=mk(),rules=DP.DEPLOY&&DP.DEPLOY[id]?DP.DEPLOY[id](S,48,48):null,lg=nm(S,/^Legolas/),bo=nm(S,/^Boromir/),sk=sc(S)[0];
+    if(rules){const zl0=rules[1].zone(S,lg);chk(!zl0.test({x:42.7,y:42.7})&&zl0.test({x:44,y:44}),'RULE-AH-4c','Legolas/Gimli: a 7" de la esquina no');
+      const za=rules[0].zone(S,nm(S,/^Aragorn/));chk(za.test({x:SEAT.x0-nm(S,/^Aragorn/).r-0.3,y:23})&&!za.test({x:SEAT.x0-nm(S,/^Aragorn/).r-1.5,y:23}),'RULE-AH-3b','Aragorn/Frodo: en contacto de peana con el Asiento');
+      const S9=mk(),bo2=nm(S9,/^Boromir/),me2=nm(S9,/^Meriadoc/),b0=S9.boats[0];bo2.pos={x:b0.x+b0.r+bo2.r+11.6,y:b0.y};nm(S9,/^Peregrin/).deployed=false;const zm=DP.DEPLOY[id](S9,48,48)[3].zone(S9,me2);chk(zm.test({x:bo2.pos.x-bo2.r-me2.r-0.5,y:bo2.pos.y})&&!zm.test({x:bo2.pos.x+bo2.r+me2.r+0.5,y:bo2.pos.y}),'RULE-AH-6b','Merry y Pippin: entre 6" y 12" de los botes y a 1" de Boromir') }
+    if(rules){const zl=rules[1].zone(S,lg);chk(zl.test({x:44.5,y:44.5})&&!zl.test({x:41,y:41})&&!zl.test({x:48,y:36}),'RULE-AH-4b','zona de Legolas/Gimli: 6" de la esquina noreste');
+      const zb=rules[2].zone(S,bo);chk(zb.test({x:1.5+1.5+bo.r+7,y:24})&&!zb.test({x:1.5+1.5+bo.r+5,y:24})&&!zb.test({x:1.5+1.5+bo.r+13,y:24}),'RULE-AH-5b','zona de Boromir: 6"-12" de los botes');
+      const zs=rules[4].zone(S,sk);chk(zs.test({x:SEAT.x0-sk.r-5.9,y:23})&&!zs.test({x:SEAT.x0-sk.r-6.1,y:23}),'RULE-AH-7b','zona junto al Asiento: 6"');
+      const zl2=rules[5].zone(S,sk);chk(zl2.test({x:bo.pos.x+bo.r+sk.r+6.1,y:bo.pos.y})&&zl2.test({x:bo.pos.x+bo.r+sk.r+11.9,y:bo.pos.y})&&!zl2.test({x:bo.pos.x+bo.r+sk.r+5.9,y:bo.pos.y})&&!zl2.test({x:bo.pos.x+bo.r+sk.r+12.1,y:bo.pos.y}),'RULE-AH-8b','zona de Lurtz: no m\u00e1s cerca de 6" ni m\u00e1s lejos de 12" de Boromir');
+      const zsam=rules[6].zone(S,nm(S,/^Samwise/)),fr=nm(S,/^Frodo/);const sm0=nm(S,/^Samwise/),oth=good(S).filter(m=>m!==sm0);const far=[];for(let x=1;x<47;x+=1)for(let y=1;y<47;y+=1)if(oth.every(m=>G.dist({x,y},m.pos)-sm0.r-m.r>=12+1e-6))far.push({x,y});const near=[];for(let x=1;x<47;x+=1)for(let y=1;y<47;y+=1)if(oth.some(m=>G.dist({x,y},m.pos)-sm0.r-m.r<12-1e-6))near.push({x,y});chk(far.length>0&&far.every(p=>zsam.test(p))&&near.every(p=>!zsam.test(p)),'RULE-AH-9c','zona de Sam: a 12" o más de cualquier otro miembro de la Compañía')} }
+  // Hobbits inconscientes
+  { const S=mk(),hk=S.scenarioHooks,me=nm(S,/^Meriadoc/),fr=nm(S,/^Frodo/),bo=nm(S,/^Boromir/);me.wounds=0;const e=ev(S);const r=hk.finalWound(S,me);
+    chk(r===true&&me.wounds===1&&me.paralysed&&me.knockedOut&&e.some(x=>x.e==='knockedOut'&&x.id===me.id),'RULE-AH-10','un Hobbit con su \u00faltima Herida no muere: recupera 1 Herida y queda inconsciente (Paralizado)');
+    fr.wounds=0;chk(hk.finalWound(S,fr)===true&&fr.wounds===1&&fr.knockedOut,'RULE-AH-10b','tambi\u00e9n Frodo (y Sam y Pippin)');
+    fr.wounds=0;chk(hk.finalWound(S,fr)===true&&fr.wounds===1&&fr.knockedOut,'RULE-AH-10c','un Hobbit ya inconsciente que vuelve a perder su última Herida sigue sin morir');
+    chk(hk.finalWound(S,bo)===false,'RULE-AH-11','Boromir muere de forma normal') }
+  { const S=mk(),hk=S.scenarioHooks,me=nm(S,/^Meriadoc/),sk=sc(S)[0];hk.finalWound(S,me);sk.pos={x:me.pos.x+me.r+sk.r+0.005,y:me.pos.y};S.decide=(k,c,o)=>k==='pickUp'?true:o[0];hk.afterAction(S,sk);
+    chk(sk.carrying&&sk.carrying.model===me&&sk.carrying.heavy===true,'RULE-AH-12','cualquier modelo Malvado lo lleva como Objeto Pesado');
+    sk.pos={x:sk.pos.x+2,y:sk.pos.y};hk.afterAction(S,sk);chk(Math.abs(me.pos.x-sk.pos.x)<1e-9,'RULE-AH-13','viaja con su portador');
+    chk(['N','S','E'].every(x=>hk.exitEdges(S,sk).includes(x))&&!hk.exitEdges(S,sk).includes('W'),'RULE-AH-14','se captura saliendo por cualquier borde menos el oeste');
+    chk(!hk.exitEdges(S,sc(S)[1])||hk.exitEdges(S,sc(S)[1]).length===0,'RULE-AH-14b','sin Hobbit no hay salida');
+    hk.exit(S,sk,{edge:'N'});chk(S.captured.has(me.id)&&me.exited&&!me.alive&&me.exitEdge==='N','RULE-AH-15','Hobbit capturado al salir por el norte') }
+  { const S=mk(),hk=S.scenarioHooks,me=nm(S,/^Meriadoc/),sk=sc(S)[0];hk.finalWound(S,me);sk.pos={x:me.pos.x+me.r+sk.r+0.005,y:me.pos.y};S.decide=(k,c,o)=>k==='pickUp'?true:o[0];hk.afterAction(S,sk);
+    const r=hk.exit(S,sk,{edge:'W'});chk(!S.captured.has(me.id),'RULE-AH-16','por el borde oeste (el r\u00edo) no cuenta como captura ('+r+')') }
+  { const S=mk(),hk=S.scenarioHooks,me=nm(S,/^Meriadoc/),sk=sc(S)[0],bo=nm(S,/^Boromir/);hk.finalWound(S,me);sk.pos={x:me.pos.x+me.r+sk.r+0.005,y:me.pos.y};S.decide=(k,c,o)=>k==='pickUp'?false:o[0];hk.afterAction(S,sk);chk(!sk.carrying,'RULE-AH-17','recoger es opcional');
+    sk.paralysed=true;S.decide=(k,c,o)=>k==='pickUp'?true:o[0];hk.afterAction(S,sk);chk(!sk.carrying,'RULE-AH-17b','un Paralizado no recoge') }
+  { const S=mk(),hk=S.scenarioHooks,me=nm(S,/^Meriadoc/),bo=nm(S,/^Boromir/);hk.finalWound(S,me);bo.pos={x:me.pos.x+me.r+bo.r+0.005,y:me.pos.y};const e=ev(S);hk.afterAction(S,bo);
+    chk(!me.knockedOut&&!me.paralysed&&me.prone===true&&me.wounds===1&&e.some(x=>x.e==='revive'),'RULE-AH-18','un Bueno en contacto lo revive; empieza su movimiento Tumbado');
+    const S2=mk(),h2=S2.scenarioHooks,m2=nm(S2,/^Meriadoc/),b2=nm(S2,/^Boromir/);h2.finalWound(S2,m2);b2.pos={x:m2.pos.x+m2.r+b2.r+3,y:m2.pos.y};h2.afterAction(S2,b2);chk(m2.knockedOut,'RULE-AH-19','sin contacto no se revive') }
+  // Legiones de Isengard
+  { const S=mk(),hk=S.scenarioHooks,w=sc(S).slice(0,3);for(const m of w){m.alive=false;m.wounds=0}const cap=nm(S,/Scout Captain/),lu=nm(S,/^Lurtz/);cap.alive=false;lu.alive=false;S.turn=2;
+    const e=ev(S);scr(S,[3],3);hk.afterMove(S,'good');chk(!e.some(x=>x.e==='reinforceRoll'),'RULE-AH-20','solo al final de la Fase de Movimiento del Mal');
+    hk.afterMove(S,'evil');const rolls=e.filter(x=>x.e==='reinforceRoll');chk(rolls.length===3&&rolls.every(x=>x.need===4)&&w.every(m=>!m.alive),'RULE-AH-21','una tirada por Guerrero abatido (Lurtz y el Capit\u00e1n, H\u00e9roes, no); un 3 no basta');
+    chk(!cap.alive&&!lu.alive,'RULE-AH-22','los H\u00e9roes abatidos no vuelven') }
+  { const S=mk(),hk=S.scenarioHooks,w=sc(S).slice(0,2);for(const m of w){m.alive=false;m.wounds=0;m.prone=true}S.turn=2;const edges=[];S.decide=(k,c,o)=>{if(k==='reinforceEdge'){edges.push(o.join(''));return c.model===w[0]?'N':'S'}return o[0]};scr(S,[4],4);hk.afterMove(S,'evil');
+    chk(w.every(m=>m.alive&&m.wounds===m.P0.W&&!m.prone)&&edges.every(x=>x==='NES'),'RULE-AH-23','con 4+ vuelve con todas sus Heridas, por el borde norte, este o sur (no el oeste)');
+    chk(w[0].pos.y>=48-w[0].r-4&&w[1].pos.y<=w[1].r+4,'RULE-AH-23b','por el borde elegido') }
+  // Victoria
+  { const S=mk(),fr=nm(S,/^Frodo/);chk(FX.evaluate(S,'immediate')===null,'OBJ-AH-0','al empezar no termina');
+    fr.alive=false;fr.exited=true;fr.exitEdge='W';chk(FX.evaluate(S,'immediate').winner==='good','OBJ-AH-1','Frodo llega a los botes: gana el Bien');
+    S.captured=new Set([nm(S,/^Meriadoc/).id]);chk(FX.evaluate(S,'immediate').winner==='good','OBJ-AH-2','con un solo Hobbit capturado sigue ganando el Bien');
+    S.captured.add(nm(S,/^Peregrin/).id);chk(FX.evaluate(S,'immediate').winner==='draw','OBJ-AH-3','con dos capturados, el Mal puede reclamar el empate');
+    const S2=mk();S2.captured=new Set([nm(S2,/^Samwise/).id,nm(S2,/^Peregrin/).id]);const f2=nm(S2,/^Frodo/);f2.alive=false;f2.exited=true;f2.exitEdge='W';chk(FX.evaluate(S2,'immediate').winner==='draw','OBJ-AH-3b','Sam cuenta entre los Hobbits restantes');
+    const S3=mk();const f3=nm(S3,/^Frodo/);S3.captured=new Set([f3.id]);f3.alive=false;f3.exited=true;f3.exitEdge='N';chk(FX.evaluate(S3,'immediate').winner==='evil','OBJ-AH-4','Frodo capturado: gana el Mal');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-AH-5','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)') }
+  // Frodo y los botes
+  { const S=mk(),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),bt=S.boats[0];fr.pos={x:bt.x+bt.r+fr.r+3,y:bt.y};fr.moveAllow=6;fr.moved=0;chk(hk.moveOptions(S,fr).some(o=>o.kind==='exitBoard'),'RULE-AH-24','Frodo gana si puede mover hasta tocar los botes');
+    fr.pos={x:bt.x+bt.r+fr.r+8,y:bt.y};chk(!hk.moveOptions(S,fr).some(o=>o.kind==='exitBoard'),'RULE-AH-25','si no llega, no');
+    const sm=nm(S,/^Samwise/);sm.pos={x:bt.x+bt.r+sm.r+1,y:bt.y};sm.moveAllow=6;sm.moved=0;chk(!hk.moveOptions(S,sm).some(o=>o.kind==='exitBoard'),'RULE-AH-26','solo Frodo escapa');
+    fr.pos={x:bt.x+bt.r+fr.r+1,y:bt.y};fr.paralysed=true;chk(!hk.moveOptions(S,fr).some(o=>o.kind==='exitBoard'),'RULE-AH-27','inconsciente no puede') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<49),'RULE-AH-28-'+seed,'todos dentro del tablero 48x48');
+    chk(S.turn<=30,'RULE-AH-29-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4272,7 +4352,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
