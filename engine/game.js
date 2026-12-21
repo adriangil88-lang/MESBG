@@ -303,7 +303,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
   const cbPre=m.sr&&m.sr['Crushing Blow']?new Set(S.models.filter(x=>x!==m&&x.alive&&G.touching(m,x)).map(x=>x.id)):null;
   m.pos={x:dest.x,y:dest.y};m.moved+=cost;
   if(cbPre)crushingBlow(S,m,cbPre);   // [doc10-p102]
-  if(chargeTarget){heavyCharged(S,chargeTarget);m.chargedAt=chargeTarget.id;m.charged=true;if(!G.touching(m,chargeTarget)&&BR.defends(S,m,chargeTarget))m.barAtt=true}
+  if(chargeTarget){heavyCharged(S,chargeTarget);m.chargedAt=chargeTarget.id;m.charged=true;if(S.scenarioHooks&&S.scenarioHooks.onCharge)S.scenarioHooks.onCharge(S,m,chargeTarget);if(!G.touching(m,chargeTarget)&&BR.defends(S,m,chargeTarget))m.barAtt=true}
   S.emit({e:chargeTarget?'charge':'move',id:m.id,to:dest,len:+(cost+carry).toFixed(2),target:chargeTarget&&chargeTarget.id},'01-p24');
   return{ok:true,used:cost};
 }
@@ -1180,7 +1180,7 @@ function breatheFire(S,m,center){const hit=S.models.filter(x=>x.alive&&x!==m&&(x
     if(rollToWound(S,10,x.P.D,{victim:x}))inflictWound(S,x,'aliento de dragón',m,x.wounds);
     if(x.alive&&!x.ablaze){x.ablaze=true;S.emit({e:'ablaze',id:x.id},'01-p107')}}}
 function shootTargets(S,m){if(!canShoot(S,m))return[];const w=T.MISSILE[m.missile];
-  return enemies(S,m).filter(n=>!(n.traitorHidden)&&!modelsInWay(S,m,n).some(x=>x.traitorHidden&&x.side!==m.side)&&!(n.sr&&(n.sr['Tom is Master']||n.sr['River-daughter']))&&!(m.boltMode&&!CH.inArc(S,m,n))&&!(n.shattered&&n.origSide==='good'&&m.side==='good')&&hasLOS(S,m,n)&&!(S.whirl&&S.whirl.length&&w.str<=6&&SG.whirlNear(S,m.pos,n.pos,n))&&G.gap(m,n)<=w.range+AB.volleyRange(S,m,w)+1e-9&&(!S.darkNight||S.isLit(n)||(m.sr&&m.sr['Cave Dweller'])||G.gap(m,n)<=12+1e-9)&&fogSees(S,m,n,'shoot'))}   // [06-p4] iluminados y Morador de las Cuevas no tienen el límite de 12"
+  return enemies(S,m).filter(n=>!(n.traitorHidden)&&!modelsInWay(S,m,n).some(x=>x.traitorHidden&&x.side!==m.side)&&!(n.sr&&(n.sr['Tom is Master']||n.sr['River-daughter']))&&!(m.boltMode&&!CH.inArc(S,m,n))&&!(n.shattered&&n.origSide==='good'&&m.side==='good')&&hasLOS(S,m,n)&&!(S.scenarioHooks&&S.scenarioHooks.noTarget&&S.scenarioHooks.noTarget(S,m,n))&&!(S.whirl&&S.whirl.length&&w.str<=6&&SG.whirlNear(S,m.pos,n.pos,n))&&G.gap(m,n)<=w.range+AB.volleyRange(S,m,w)+1e-9&&(!S.darkNight||S.isLit(n)||(m.sr&&m.sr['Cave Dweller'])||G.gap(m,n)<=12+1e-9)&&fogSees(S,m,n,'shoot'))}   // [06-p4] iluminados y Morador de las Cuevas no tienen el límite de 12"
 const segSegT=(p,q,a,b)=>{const d=(q.x-p.x)*(b.y-a.y)-(q.y-p.y)*(b.x-a.x);if(Math.abs(d)<1e-12)return null;const t=((a.x-p.x)*(b.y-a.y)-(a.y-p.y)*(b.x-a.x))/d,u=((a.x-p.x)*(q.y-p.y)-(a.y-p.y)*(q.x-p.x))/d;return(t>=0&&t<=1&&u>=0&&u<=1)?t:null};
 function modelsInWay(S,m,t){const out=[];for(const n of S.models){if(!n.alive||n===m||n===t)continue;if(m.boltMode&&n.id===m.chariotCrew)continue;if(n.riding||(m.riding&&n.id===m.beastId))continue;
   if(G.segHitsCircle(m.pos,t.pos,n.pos,n.r)){ // [01-p39] amigo en contacto de peana de igual o menor tamaño no estorba
@@ -1539,7 +1539,7 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;
    while(passes<2&&guard++<20){let did=false;
      if(shieldOK[turn]&&!shieldDone[turn]){const go=S.decide('shielding',{side:turn,S,fight,seenOpp:[...declared].some(m=>m.side!==turn)||!!shieldDone[other(turn)]},[false,true]);
        if(go){shieldDone[turn]=true;did=true;for(const m of fight.filter(m=>m.side===turn&&m.alive))m.shielding=true;S.emit({e:'shielding',side:turn},'01-p92')}}
-     for(const m of fight){if(m.side!==turn||declared.has(m))continue;const opts=optsFor(m);if(!opts)continue;
+     for(const m of fight){if(m.side!==turn||declared.has(m))continue;if(S.scenarioHooks&&S.scenarioHooks.noSpecialStrike&&S.scenarioHooks.noSpecialStrike(S,m))continue;const opts=optsFor(m);if(!opts)continue;
        const ch=S.decide('specialStrike',{model:m,S,fight,seenOpp:[...declared].some(x=>x.side!==turn)||!!shieldDone[other(turn)]},opts);if(!ch)continue;
        declared.add(m);did=true;m.sstrike=ch;S.emit({e:'specialStrike',id:m.id,kind:ch},'01-p88');
        if(ch==='feint'){m.fDelta=Math.ceil(S.rng.d6()/2)} // F - D3 [01-p88]

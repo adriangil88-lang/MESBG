@@ -25,7 +25,8 @@ function buildOne(side,id,p,extra){const v=VAR[p.name.toLowerCase().replace(/[â€
   const m=A.build(E,id,side,p.name,0,0,{});const opts=[...(p.opts||[]),...(extra||[])];if(p.opt)opts.push(p.opt);if(opts.length)A.applyOptions(m,p.name,opts);if(p.post==='dernhelm'){m.sr=m.sr||{};m.sr['Resistant to Magic']=true;m.merry=true}   // Merry a bordo: Resistant to Magic y A3 [14-p84]; Merry no se modela como modelo aparte
   if(p.stat){Object.assign(m.P,p.stat);if(m.P0)Object.assign(m.P0,p.stat);m.might=p.stat.M;m.will=p.stat.Wi;m.fate=p.stat.Fa}return m}
 function roster(part,startId=1){const out=[];let id=startId;
-  for(const side of ['good','evil'])for(const s of part[side]){
+  for(const side of ['good','evil'])for(const s0 of part[side]){
+    const s=s0.replace(/^(\d+) Ringwraiths? with no additional Might, Will or Fate$/i,'$1 Ringwraith');   // [17-p14] Nazg\u00fbl sin Poder, Voluntad ni Destino adicionales: el perfil base
     if(s==='Sharkey & Worm'){out.push(A.build(E,id++,side,'Sharkey',0,0,{}));out.push(A.build(E,id++,side,'Worm',0,0,{}));continue}
     if(s.startsWith('Farmer Maggot with')){out.push(A.build(E,id++,side,'Farmer Maggot',0,0,{}));for(const d of ['Grip','Fang','Wolf']){const m=A.build(E,id++,side,"Farmer Maggot's Dogs (Grip, Fang, Wolf)",0,0,{});m.name=d;out.push(m)}continue}
     // [14-p37] The Mumak War Leader con 12 Haradrim Warriors en el Howdah; N War Mumakil of Harad con Mahud Beastmaster y 12 Haradrim Warriors en el Howdah

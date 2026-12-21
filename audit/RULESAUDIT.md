@@ -521,3 +521,9 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Oráculo `batch16l` (1085/0). Mutaciones: 20; detectadas 18; supervivientes equivalentes: `!x.passengers` (un solo Beorn) y el límite ≤/< del 25% (no hay frontera entera con 103/142 modelos).
 - LIMITACIÓN: la IA genérica no persigue los objetivos (Torre, centro, salida de Thranduil); queda al autoaprendizaje.
 - Pendiente: libros 17 y 18; hechizos canalizados.
+
+## Fase 79 — Libro 17 «Quest of the Ringbearer» (`engine/scen17.js`), escenario 1: «Farmer Maggot's Crop» [17-p10-11]
+- Nuevo archivo `scen17.js` (PART/SC/HOOK/DEPLOY) cableado en scenarios.js y deploy.js. Nuevos ganchos genéricos del motor: `onCharge(S,m,objetivo)`, `noSpecialStrike(S,m)`, `noTarget(S,m,n)` (disparo/piedras).
+- Maggot (llega al final de la Fase de Movimiento del Bien, D6 3+, tocando su casa, sin cargar ese turno y actuando con normalidad), Grip/Fang/Wolf (Terror; una Herida → perrera, sin actuar hasta que Maggot la toque; alerta a Maggot), 4 Hobbits con 3 Heridas sin Poder/Voluntad/Destino (huyen con 3), Frodo sin Anillo, Fichas de Botín (Objeto Ligero: se ganan en el campo en la Fase Final si no se luchó ni disparó; se sueltan al cargar/ser cargado; solo se sueltan voluntariamente en contacto con el Alijo), 5 fichas en el Alijo = victoria inmediata del «Mal»; todos huyen = Bien.
+- ASUNCIONES: posiciones de casa, perrera y campo leídas del mapa [17-p11]; campo con dos salidas de 2" (este y oeste); sin tope de turnos impreso: 15 y empate; los Hobbits sí pueden golpear a los perros (el libro solo prohíbe golpear a Maggot); la variante para cinco jugadores no se implementa.
+- Oráculo `batch17a` (1080/0): 21 mutaciones detectadas (2 supervivientes iniciales cubiertos con sondas de zona y perfil base). `/tmp/full2.sh`: 2367/0.

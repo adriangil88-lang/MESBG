@@ -4,15 +4,17 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
   for(const l of seg){if(/^[‘'’]?Good[‘'’]?:/i.test(l)){cur='good';out.good+=l.replace(/^[‘'’]?Good[‘'’]?:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
   const sp=s=>s.split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
+    if(t&&id==='maggotCrop'){const L=TXT(d,p),i0=L.findIndex(l=>l.includes('PARTICIPANTS')),col=L[i0].indexOf('PARTICIPANTS');let tx='';for(const l of L.slice(i0+1)){const c=l.slice(col).trim();if(/^Whilst/.test(c))break;tx+=c+' '}   // la lista Evil de este escenario va seguida de una nota en la misma columna
+      const mm=/Evil[\u2018\u2019']*:\s*([^.]*?)\./.exec(tx);if(mm)t.evil=mm[1].split(/;\s*/).map(x=>x.trim()).filter(Boolean)}
     chk(!!t&&t.good.length&&t.evil.length,'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
-    for(const sd of ['good','evil']){const a=t[sd].map(norm).sort(),b=P[sd].map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
+    for(const sd of ['good','evil']){const a=t[sd].map(norm).sort(),b=P[sd].map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
 participantsAxis();
 // ---- Sondas de condiciones de victoria ----
 function world(id,seed){const models=R.roster(X.PART[id]);const S=E.createGame({seed:seed||1,models,turnLimit:12,decider:(k,c,o)=>o[0]});S.board=Object.assign({},X.SC[id].board);S.models.forEach((m,i)=>{m.pos={x:2+i*0.5,y:2};m.deployed=true});S.turn=1;X.setup(id,S);if(!S.start)S.start={good:S.models.filter(m=>m.side==='good').length,evil:S.models.filter(m=>m.side==='evil').length};return S}
@@ -2790,6 +2792,63 @@ function batch16l(){const DP=require('../engine/deploy'),G=require('../engine/ge
       for(const m of evx)m.alive=true;chk(SC.evaluate(S,'turnEnd')===null,'RULE-FA-14c','sin fuerzas al 25%: no termina') }
   }
 }
+function batch17a(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),FM=require('../engine/scen17').FM;
+  const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);if(X.HOOK[id].setup)X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const rd=(p,R)=>Math.hypot(Math.max(R.x0-p.x,0,p.x-R.x1),Math.max(R.y0-p.y,0,p.y-R.y1));
+  // ---- 1. Farmer Maggot's Crop [17-p10-11]
+  { const S=mk('maggotCrop'),hb=S.models.filter(m=>m.side==='evil'),dg=S.models.filter(m=>/^(Grip|Fang|Wolf)$/.test(m.name)),mg=nm(S,/^Farmer Maggot$/);
+    chk((S.__miss||[]).length===0&&hb.length===4&&dg.length===3&&!!mg,'PART-MC-1','Maggot, 3 perros y 4 Hobbits [17-p11]');
+    chk(dg.every(m=>m.alive&&rd(m.pos,FM.kennel)<=m.r+0.02+1e-9&&rd(m.pos,FM.kennel)>=m.r-1e-6),'RULE-MC-1','Grip, Fang y Wolf desplegados tocando la perrera');
+    { const rl=DP.DEPLOY.maggotCrop(S,48,48),zh=rl[1].zone(S,hb[0]),r0=hb[0].r;
+      chk(zh.test({x:24+3-r0,y:12})&&!zh.test({x:24+3-r0+0.1,y:12})&&zh.test({x:24,y:12-3+r0})&&!zh.test({x:24,y:12-3+r0-0.1}),'RULE-MC-2c','Hobbits: frontera de 3" (base entera) alrededor del Alijo');
+      const zd=rl[0].zone(S,dg[0]);chk(!zd.test({x:12.5,y:36})&&zd.test({x:FM.kennel.x1+dg[0].r+0.3,y:36})&&!zd.test({x:FM.kennel.x1+dg[0].r+0.7,y:36}),'RULE-MC-1b','Perros: zona pegada a la perrera') }
+    chk(hb.every(m=>m.P0.W===3&&m.P0.M===0&&m.P0.Wi===0&&m.P0.Fa===0),'RULE-MC-4b','perfil base de los Hobbits: 3 Heridas, 0 Poder/Voluntad/Destino');
+    chk(hb.every(m=>G.dist(m.pos,FM.stash)+m.r<=3+1e-6),'RULE-MC-2','los Hobbits a \u22643" del Marcador de Alijo');
+    chk(FM.stash.y===12&&FM.stash.x===24,'RULE-MC-2b','el Marcador de Alijo a 12" del centro del borde sur');
+    chk(mg.reserve===true&&!mg.alive,'RULE-MC-3','Maggot se mantiene aparte (llegar\u00e1 despu\u00e9s)');
+    chk(hb.every(m=>m.wounds===3&&m.P.W===3&&m.might===0&&m.will===0&&m.fate===0&&!m.ring),'RULE-MC-4','Hobbits con 3 Heridas, sin Poder, Voluntad ni Destino; Frodo sin Anillo [17-p11]');
+    chk(dg.every(m=>m.sr.Terror)&&mg.sr.Terror,'RULE-MC-5','Maggot y sus perros tienen Terror');
+    const hk=S.scenarioHooks;
+    chk(hk.cannotStrike(S,hb[0],mg)===true&&hk.cannotStrike(S,hb[0],dg[0])===false&&hk.cannotStrike(S,mg,hb[0])===false,'RULE-MC-6a','ning\u00fan Hobbit golpea a Maggot (a los perros s\u00ed)');
+    chk(hk.noSpecialStrike(S,hb[1])===true&&hk.noSpecialStrike(S,mg)===false,'RULE-MC-6b','los Hobbits no hacen Golpes Especiales');
+    chk(hk.noTarget(S,hb[2],mg)===true&&hk.noTarget(S,hb[2],dg[0])===false&&hk.noTarget(S,mg,hb[2])===false,'RULE-MC-6c','ni lanzan piedras contra Maggot');
+    // perro herido -> perrera, alerta
+    const d=dg[0];d.pos={x:30,y:30};d.wounds=0;const fw=hk.finalWound(S,d);
+    chk(fw===true&&d.kenneled===true&&S.maggotAlert===true&&rd(d.pos,FM.kennel)<=d.r+0.02+1e-9&&d.wounds===d.P0.W&&d.alive,'RULE-MC-7a','una Herida a un perro: no muere, va a la perrera y Maggot queda alertado');
+    chk(hk.cannotMove(S,d)===true&&hk.cannotMove(S,dg[1])===false,'RULE-MC-7b','el perro en la perrera no hace nada');
+    // Maggot toca la perrera -> el perro actua
+    mg.alive=true;mg.reserve=false;mg.pos={x:FM.kennel.x1+mg.r+0.01,y:36};hk.afterAction(S,mg);chk(d.kenneled===false,'RULE-MC-7c','Maggot toca la perrera: el perro act\u00faa');
+    mg.pos={x:30,y:30};d.kenneled=true;hk.afterAction(S,mg);chk(d.kenneled===true,'RULE-MC-7d','sin tocarla, sigue en la perrera');
+    // Hobbit con 3 heridas huye
+    const f=hb[0];f.wounds=0;chk(hk.finalWound(S,f)===true&&!f.alive&&f.exited,'RULE-MC-8','3 Heridas: el Hobbit huye (se retira)') }
+  // llegada de Maggot
+  { const S=mk('maggotCrop'),hk=S.scenarioHooks,mg=nm(S,/^Farmer Maggot$/),rolls=[];let r=0;S.rng.d6=()=>{r++;return rolls.shift()};
+    rolls.push(6);hk.afterMove(S,'good');chk(mg.reserve===true&&rolls.length===1,'RULE-MC-9a','sin alerta no tira ni llega');
+    rolls.length=0;S.maggotAlert=true;rolls.push(2);hk.afterMove(S,'evil');chk(mg.reserve===true&&rolls.length===1,'RULE-MC-9b','solo al final de la Fase de Movimiento del Bien');
+    rolls.length=0;rolls.push(2);hk.afterMove(S,'good');chk(mg.reserve===true&&rolls.length===0,'RULE-MC-9c','con 2 no llega (3+)');
+    rolls.push(3,1,1,1,1,1,1,1,1);hk.afterMove(S,'good');chk(mg.alive&&!mg.reserve&&mg.noCharge===true,'RULE-MC-9d','con 3 llega y no puede cargar ese turno');
+    chk(rd(mg.pos,FM.house)<=mg.r+0.02+1e-6||rd(mg.pos,FM.house)<=mg.r+Math.max(mg.P0.Mv,0)+1e-6,'RULE-MC-9e','Maggot se coloca tocando su casa (y luego puede mover)') }
+  // botin
+  { const S=mk('maggotCrop'),hk=S.scenarioHooks,hb=S.models.filter(m=>m.side==='evil'),mc=X.SC.maggotCrop;
+    const fld={x:(FM.field.x0+FM.field.x1)/2,y:(FM.field.y0+FM.field.y1)/2};
+    hb[0].pos=Object.assign({},fld);hb[1].pos={x:fld.x+1,y:fld.y};hb[2].pos={x:fld.x,y:fld.y+1};hb[1].fought=true;hb[2].fired=true;hb[3].pos={x:5,y:5};
+    hk.endPhase(S);chk(!!hb[0].carrying&&hb[0].carrying.plunder&&hb[0].carrying.heavy===false,'RULE-MC-10a','Hobbit en el campo que no luch\u00f3 ni dispar\u00f3: gana una Ficha de Bot\u00edn (Objeto Ligero)');
+    chk(!hb[1].carrying&&!hb[2].carrying&&!hb[3].carrying,'RULE-MC-10b','si luch\u00f3, dispar\u00f3 o no est\u00e1 en el campo, no la gana');
+    hk.endPhase(S);chk(S.plunder.length===1,'RULE-MC-10c','solo una ficha por Hobbit');
+    const x=FM.field.x1+hb[3].r-0.05;hb[3].pos={x:x+0.0,y:fld.y};hb[3].fought=false;hb[3].fired=false;hk.endPhase(S);chk(!!hb[3].carrying,'RULE-MC-10d','una parte de la peana en el campo basta');
+    hb[3].carrying=null;S.plunder.pop();hb[3].pos={x:FM.field.x1+hb[3].r+0.05,y:fld.y};hk.endPhase(S);chk(!hb[3].carrying,'RULE-MC-10e','totalmente fuera: no');
+    // cargar suelta la ficha
+    const tok=hb[0].carrying;hk.onCharge(S,hb[0],nm(S,/^Grip/));chk(!hb[0].carrying&&!tok.holder&&G.dist(tok.pos,hb[0].pos)<=hb[0].r+0.2,'RULE-MC-11a','cargando suelta la ficha a \u22641" [17-p11]');
+    hb[0].carrying=tok;tok.holder=hb[0];hk.onCharge(S,nm(S,/^Grip/),hb[0]);chk(!hb[0].carrying,'RULE-MC-11b','siendo cargado tambi\u00e9n');
+    // alijo
+    S.decide=()=>true;hb[0].pos={x:FM.stash.x+hb[0].r+FM.stash.r+0.01,y:FM.stash.y};hb[0].carrying=tok;tok.holder=hb[0];tok.stashed=false;hk.afterAction(S,hb[0]);
+    chk(S.plunderStash===1&&!hb[0].carrying,'RULE-MC-12a','soltar la ficha en contacto con el Alijo la cuenta');
+    hb[1].pos={x:FM.stash.x+hb[1].r+FM.stash.r+0.5,y:FM.stash.y};const t2={id:'t2',plunder:true,holder:hb[1],pos:hb[1].pos};hb[1].carrying=t2;hk.afterAction(S,hb[1]);chk(S.plunderStash===1&&hb[1].carrying===t2,'RULE-MC-12b','lejos del Alijo no se puede soltar voluntariamente');
+    // fin
+    S.plunderStash=4;chk(mc.evaluate(S,'turnEnd')===null,'RULE-MC-13a','4 fichas: no termina');S.plunderStash=5;const r5=mc.evaluate(S,'turnEnd');chk(r5&&r5.winner==='evil','RULE-MC-13b','5 fichas: gana el \u00ablvil\u00bb de inmediato');
+    S.plunderStash=0;for(const h of hb)if(h.alive){h.alive=false;h.exited=true}chk(mc.evaluate(S,'turnEnd').winner==='good','RULE-MC-13c','todos los Hobbits huyen: gana el Bien') }
+}
 function batch16k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
   const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
   const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
@@ -2870,6 +2929,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16i"))batch16i();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16j"))batch16j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16k"))batch16k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16l"))batch16l();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17a"))batch17a();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
