@@ -17,7 +17,7 @@ function nudgeFree(S,m){const o=S.models.filter(n=>n!==m&&n.alive);if(o.every(n=
 function autoDeploy(S,rules){const W=(S.board&&S.board.w)||48,H=(S.board&&S.board.h)||48;const missing=[];
   for(const r of rules){const ms=S.models.filter(m=>m.side===r.side&&!m.deployed&&!m.reserve&&!m.traitorPending&&r.match(m));
     for(const m of ms.sort((a,b)=>(b.hero?1:0)-(a.hero?1:0))){const z=typeof r.zone==='function'?r.zone(S,m,W,H):r.zone;
-      if(!place(S,m,z,W,H,Math.max(0.5,m.r))){missing.push(m.id)}else{if(r.prone)m.prone=true;if(r.onWall)m.onWall=true}}}
+      if(!place(S,m,z,W,H,Math.max(0.5,m.r))){missing.push(m.id)}else{if(r.snap)r.snap(S,m,W,H);if(r.prone)m.prone=true;if(r.onWall)m.onWall=true}}}
   // Gríma, A Traitor Within [02-p172]: se coloca como miembro de la banda enemiga elegida, justo tras desplegarla
   for(const g of S.models.filter(x=>x.traitorPending&&x.alive)){const foes=S.models.filter(x=>x.alive&&x.side!==g.side&&x.deployed!==false&&x.pos&&!x.inert);
     const wbs=[...new Set(foes.map(x=>x.warband))];if(!foes.length){missing.push(g.id);continue}

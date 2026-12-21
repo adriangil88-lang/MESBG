@@ -166,8 +166,8 @@ function catapultArea(S,e,v,o,hitS){const near=S.models.filter(x=>x.alive&&x!==v
       if(x.cav&&H.thrownRider)H.thrownRider(S,x)}   // Caballería: prueba de Jinete Lanzado
     for(const x of list){if(x.alive)H.hit3(S,x,hitS||6)}}   // impacto F6 (F4 Ballista de Iron Hills) a todo modelo a 2"
   return near}
-// Windlance [doc10-p49]: Máquina de asedio pequeña (Fuerza 10, Defensa 10, 3 Heridas, Superior Construction); su único tripulante es el Héroe (Bard / Girion), que puede alejarse más de 6" y gastar Poder en Impactar/Herir/Dispersión; Accurate: dispersión 3"
-function armWindlance(m,crew){m.siege={large:false,str:10,range:48,hp:3,volley:false,family:'windlance',scatter:3,blackArrow:/Bard/i.test((crew&&crew.name)||'')};m.P.D=10;
+// Windlance [doc10-p49]: alcance 60" (alcance 48" [01-p115] +12" de Superior Construction [01-p120]). Máquina de asedio pequeña (Fuerza 10, Defensa 10, 3 Heridas, Superior Construction); su único tripulante es el Héroe (Bard / Girion), que puede alejarse más de 6" y gastar Poder en Impactar/Herir/Dispersión; Accurate: dispersión 3"
+function armWindlance(m,crew){m.siege={large:false,str:10,range:60,hp:3,volley:false,family:'windlance',scatter:3,blackArrow:/Bard/i.test((crew&&crew.name)||'')};m.P.D=10;
   if(crew){crew.siegeOf=m.id;crew.windlanceCrew=true;crew.crewFamily='windlance'}return m}
 function armCatapult(m){m.catapult={large:true,str:10,range:96,volley:true,area:catapultArea};return m}
 // Raise the Ladders! [02-p183]: la Assault Ballista nomina un punto de las almenas a alcance; tirada de Impactar normal; si impacta, una escala a 6" de la base del muro se mueve al muro y se alza; los portadores la sueltan y uno sube y cuenta como cargando

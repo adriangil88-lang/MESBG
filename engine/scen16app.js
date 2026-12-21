@@ -3,10 +3,16 @@
 // ASUNCIONES documentadas: las posiciones «como muestra el mapa» no están en el texto; el tablero es 48"x48" salvo indicación; sin límite de turnos en el libro: tope de seguridad y empate (asunción).
 // Norte = borde y=H, sur = borde y=0, oeste = x=0, este = x=W.
 const G=require('./geom');
+const isElfHost=m=>m.side==='good'&&!m.isMount&&!m.sepMount&&/Mirkwood (Elf|Elves|Captain)|^Thranduil/i.test(m.name||'');   // «los Elfos» [16-p104]: Thranduil, su Capit\u00e1n y los 24 Elfos de Mirkwood (la hueste de Thranduil entra junta; mismo criterio que scenarios.js)
 module.exports=function install(SC,HOOK,H){
 const{side,board}=H;
 const PART={};
 const evAlive=S=>S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.sepMount&&m.alive&&!m.exited).length;
+
+// ---- A2. Battle for Dale [16-p103-104] ----
+PART.battleForDale={good:['Bard the Bowman with armour','Bain, Son of Bard','Sigrid & Tilda','Percy','Hilda Bianca','Alfrid the Councillor','Gandalf the Grey','Bilbo Baggins, Master Burglar','Thranduil, King of the Woodland Realm','Mirkwood Elf Captain','36 Lake-town Militia: 12 with shield, 12 with spear, 12 with bow','24 Mirkwood Elves: 8 with shield, 8 with Elven-made glaive, 8 with Elf bow'],
+  evil:['4 Gundabad Orc Captains with shield','48 Gundabad Orcs: 24 with shield, 24 with spear','4 Ogres']};
+SC.battleForDale.turns=15;   // el libro: hasta que una fuerza quede en el 25%; tope de 15 turnos (asunci\u00f3n), con el mismo recuento de objetivos [16-p104]
 
 // ---- A4. The High Pass [16-p108-109] ----
 PART.highPass={good:['Beorn','Grimbeorn','12 Beornings: 8 with hand-and-a-half axe, 4 with great bow'],
@@ -20,9 +26,27 @@ HOOK.highPass={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.fog=true},   // Thick Fog: no se ve (ni se dispara ni se carga) a m\u00e1s de 12"; a m\u00e1s de 6" hace falta un D6 de 4+ [16-p109]
   exitEdges(S,m){return m.side==='evil'?['E']:[]}};
 
+// ---- A1. Destruction of Dale [16-p102-103] (mismas reglas que [doc10-p134-135]: SC/HOOK ya definidos en scenarios.js) ----
+PART.destructionOfDale={good:['Girion, Lord of Dale with Windlance','2 Captains of Dale','30 Warriors of Dale: 9 with shield, 12 with spear and shield, 9 with Esgaroth bow'],evil:['Smaug']};
+{const ev0=SC.destructionOfDale.evaluate;
+ SC.destructionOfDale.turns=15;   // el libro: «lucha a muerte»; tope de seguridad de 15 turnos con empate (asunci\u00f3n)
+ SC.destructionOfDale.evaluate=function(S,when){const sm=S.models.filter(m=>/^Smaug/i.test(m.name));
+   if(sm.length&&sm.every(m=>!m.alive&&!m.reserve))return{winner:'good',why:'Smaug fue abatido [16-p102]'};
+   const men=side(S,'good').filter(m=>!(m.siege&&!m.siegeOf));   // la m\u00e1quina de asedio no es una fuerza combatiente: sin Girion ni Guerreros no hay Hombres de Dale (asunci\u00f3n)
+   if(men.length&&men.every(m=>!m.alive))return{winner:'evil',why:'Los Hombres de Dale fueron aniquilados [16-p102]'};
+   return when==='final'?{winner:'draw',why:'l\u00edmite de turnos sin aniquilar a nadie (asunci\u00f3n)'}:null}}
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{within,any,G:GG}=D;
+  DEPLOY.battleForDale=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil').sort((x,y)=>x.id-y.id),near=new Set();ev.forEach((m,i)=>{if(i%2===0)near.add(m.id)});   // mitad (alternando) a ≤12" del sur; la otra mitad entre 12" y 24"
+    return[{side:'good',match:m=>!isElfHost(m),zone:(S2,m)=>({test:p=>p.y-m.r>=H-12-1e-6})},   // todo menos los Elfos, a ≤12" del borde norte
+      {side:'evil',match:m=>near.has(m.id),zone:(S2,m)=>({test:p=>p.y+m.r<=12+1e-6})},
+      {side:'evil',match:m=>!near.has(m.id),zone:(S2,m)=>({test:p=>p.y-m.r>=12-1e-6&&p.y+m.r<=24+1e-6})}]};
+  const WL=m=>m.siege&&m.siege.family==='windlance'&&!m.siegeOf;
+  DEPLOY.destructionOfDale=(S,W,H)=>[{side:'good',match:WL,zone:(S2,m)=>({test:p=>GG.dist(p,{x:W/2,y:H/2})<=0.75}),snap:(S2,m)=>{m.pos={x:W/2,y:H/2}}},   // la Windlance en lo alto de la torre del centro
+    {side:'good',match:m=>/^Girion/i.test(m.name||''),zone:(S2,m)=>({test:p=>{const w=S2.models.find(WL);return !!w&&GG.dist(p,w.pos)-m.r-w.r<=0.75}}),snap:(S2,m)=>{const w=S2.models.find(WL);m.pos={x:w.pos.x+w.r+m.r+0.001,y:w.pos.y}}},   // Girion la tripula: en contacto
+    {side:'good',match:any,zone:(S2,m)=>({test:p=>{const w=S2.models.find(WL);return p.x-m.r>=6-1e-6&&W-p.x-m.r>=6-1e-6&&p.y-m.r>=6-1e-6&&H-p.y-m.r>=6-1e-6&&(!w||GG.dist(p,w.pos)-m.r-w.r>=6-1e-6)}})}];   // el resto a \u22656" de todo borde y de la Windlance; Smaug no se despliega [16-p102]
   DEPLOY.highPass=(S,W,H)=>[{side:'evil',match:any,zone:(S2,m)=>({test:p=>GG.dist(p,{x:0,y:H/2})-m.r<=12+1e-6})},   // el Mal a \u226412" del centro del borde oeste
     {side:'good',match:m=>/^Beorn$/i.test(m.name||''),zone:(S2,m)=>({test:p=>GG.dist(p,{x:W/2,y:H-m.r})<=0.75})},   // Beorn tocando el centro del borde norte
     {side:'good',match:m=>/^Grimbeorn/i.test(m.name||''),zone:(S2,m)=>({test:p=>GG.dist(p,{x:W/2,y:m.r})<=0.75})},   // Grimbeorn tocando el centro del borde sur

@@ -2660,6 +2660,129 @@ function batch16i(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('highPass',5);chk(!!r.res&&r.S.turn>=1,'RUN-16i-highPass','partida IA completa sin errores: '+(r.res&&r.res.why))}
 }
 
+const SC16=id=>X.SC[id];
+function batch16j(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SGm=GM.SGT();
+  const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  // ---- Destruction of Dale [16-p102-103]
+  { const S=mk('destructionOfDale'),gi=nm(S,/^Girion/,'good'),wl=S.models.find(m=>m.siege&&m.siege.family==='windlance'),sm=nm(S,/^Smaug/,'evil');
+    const men=S.models.filter(m=>m.side==='good'&&m!==wl),cap=men.filter(m=>/^Captains? of Dale/.test(m.name)),war=men.filter(m=>/^Warriors? of Dale/.test(m.name));
+    chk(men.length===33&&cap.length===2&&war.length===30&&!!gi&&!!wl&&S.models.filter(m=>m.side==='evil').length===1,'PART-DD-1','Girion con Windlance, 2 Capitanes de Dale, 30 Guerreros de Dale y Smaug [16-p102]');
+    const sh=war.filter(m=>m.weapon&&m.weapon.shield&&m.weapon.kind!=='spear'&&!m.missile),sp=war.filter(m=>m.weapon&&m.weapon.kind==='spear'),bw=war.filter(m=>m.missile==='Esgaroth bow'||/Esgaroth/i.test(m.missile||''));
+    chk(bw.length===9&&sp.length===12&&sh.length===9,'PART-DD-2','9 con escudo, 12 con lanza y escudo, 9 con arco de Esgaroth [16-p102]');
+    chk(wl.siege&&wl.siege.str===10&&wl.P.D===10&&wl.P0.W===3&&wl.siege.large===false&&wl.siege.scatter===3&&wl.siege.range===60,'RULE-DD-0','Windlance: F10, D10, 3 Heridas, peque\u00f1a, dispersi\u00f3n 3", alcance 48+12 de Superior Construction [doc10-p49][01-p115][01-p120]');
+    chk(gi.siegeOf===wl.id&&gi.windlanceCrew===true,'RULE-DD-0b','Girion es la \u00fanica tripulaci\u00f3n [doc10-p49]');
+    chk(S.__miss.length===0,'RULE-DD-1a','todos desplegados');
+    chk(G.dist(wl.pos,{x:24,y:24})<=0.8,'RULE-DD-1b','la Windlance sobre la torre del centro [16-p102]');
+    chk(G.gap(gi,wl)<=0.05+1e-6,'RULE-DD-1c','Girion en contacto de peana con la Windlance (operativa)');
+    const rest=men.filter(m=>m!==gi);
+    chk(rest.every(m=>m.pos.x-m.r>=6-1e-6&&48-m.pos.x-m.r>=6-1e-6&&m.pos.y-m.r>=6-1e-6&&48-m.pos.y-m.r>=6-1e-6&&G.dist(m.pos,wl.pos)-m.r-wl.r>=6-1e-6),'RULE-DD-1d','el resto a \u22656" de todo borde y de la Windlance [16-p102]');
+    chk(sm.reserve===true&&sm.alive===false&&!sm.deployed,'RULE-DD-2','Smaug no se despliega: espera en reserva [16-p102]');
+    chk(S.noMissingScale===true,'RULE-DD-3','Smaug sin Escama Perdida en este escenario [16-p102]');
+    const hk=S.scenarioHooks;chk(hk.autoCourage(S,gi)===true&&hk.autoCourage(S,cap[0])===false,'RULE-DD-4a','Girion supera todas las pruebas de Valor');
+    chk(hk.rerollOne(S,gi)===true&&hk.rerollOne(S,gi)===false,'RULE-DD-4b','Girion repite un solo D6 por turno [16-p102]');S.turn=2;chk(hk.rerollOne(S,gi)===true,'RULE-DD-4c','y de nuevo el turno siguiente');S.turn=1;
+    chk(!SC16('destructionOfDale').evaluate(S,'turnEnd'),'RULE-DD-5a','Smaug en reserva: no gana nadie');
+    const SCd=SC16('destructionOfDale');chk(SCd.turns===15&&SCd.evaluate(S,'final').winner==='draw','RULE-DD-5b','tope de 15 turnos con empate (asunci\u00f3n)');
+    { const rl=DP.DEPLOY.destructionOfDale(S,48,48),zr=rl[2].zone(S,rest[0]),r0=rest[0].r,wp=wl.pos,ok=p=>zr.test(p);const far={x:wp.x,y:wp.y};
+      const base=(x,y)=>({x,y});
+      chk(ok(base(24,r0+6))&&!ok(base(24,r0+5.9)),'RULE-DD-1e','a ≥6" del borde sur [16-p102]');
+      chk(ok(base(24,48-r0-6))&&!ok(base(24,48-r0-5.9)),'RULE-DD-1f','a ≥6" del borde norte');
+      chk(ok(base(r0+6,40))&&!ok(base(r0+5.9,40)),'RULE-DD-1g','a ≥6" del borde oeste');
+      chk(ok(base(48-r0-6,40))&&!ok(base(48-r0-5.9,40)),'RULE-DD-1h','a ≥6" del borde este');
+      chk(ok(base(wp.x+wl.r+r0+6,wp.y))&&!ok(base(wp.x+wl.r+r0+5.9,wp.y)),'RULE-DD-1i','a ≥6" de la Windlance [16-p102]') }
+    // llegada de Smaug
+    const edgeOf=m=>m.pos.x-m.r<=0.6?'W':48-m.pos.x-m.r<=0.6?'E':m.pos.y-m.r<=0.6?'S':'N';
+    const arrive=(dice,pick)=>{const S2=mk('destructionOfDale',3,(q,c,o)=>q==='smaugEdge'?(S2.__who=c.chooser,pick):o[0]);S2.turn=1;stub(S2,[dice]);const h=S2.scenarioHooks;h.afterMove(S2,'good');const early=S2.models.find(m=>/^Smaug/.test(m.name)).reserve;h.afterMove(S2,'evil');return{S2,early,who:S2.__who,sm:S2.models.find(m=>/^Smaug/.test(m.name))}};
+    let t=arrive(3,'W');chk(t.early===true&&t.who==='good'&&t.sm.alive&&!t.sm.reserve&&edgeOf(t.sm)==='W','RULE-DD-6a','1-3: elige el borde el Bien; solo tras el Movimiento del Mal [16-p102]');
+    t=arrive(4,'E');chk(t.who==='evil'&&edgeOf(t.sm)==='E','RULE-DD-6b','4+: elige el Mal [16-p102]');
+    t=arrive(1,'S');chk(t.who==='good'&&edgeOf(t.sm)==='S','RULE-DD-6c','un 1 tambi\u00e9n: el Bien');
+    t=arrive(6,'N');chk(t.who==='evil'&&edgeOf(t.sm)==='N','RULE-DD-6d','un 6: el Mal');
+    { const S2=mk('destructionOfDale');S2.turn=2;const h=S2.scenarioHooks;h.afterMove(S2,'evil');chk(S2.models.find(m=>/^Smaug/.test(m.name)).reserve===true,'RULE-DD-6e','solo llega en la 1.\u00aa Fase de Movimiento del Mal') }
+    // victoria
+    { const S2=mk('destructionOfDale'),s2=nm(S2,/^Smaug/,'evil');s2.reserve=false;s2.alive=false;chk(SCd.evaluate(S2,'turnEnd').winner==='good','RULE-DD-7a','Smaug abatido: gana el Bien');
+      const S3=mk('destructionOfDale');for(const m of S3.models)if(m.side==='good'&&!(m.siege&&!m.siegeOf))m.alive=false;chk(SCd.evaluate(S3,'turnEnd').winner==='evil','RULE-DD-7b','aniquilados los Hombres de Dale (la m\u00e1quina sola no cuenta): gana el Mal');
+      const S4=mk('destructionOfDale');for(const m of S4.models)if(m.side==='good'&&!/^Warriors? of Dale/.test(m.name)&&!(m.siege&&!m.siegeOf))m.alive=false;chk(SCd.evaluate(S4,'turnEnd')===null,'RULE-DD-7c','quedan Guerreros: sigue') }
+    // la Windlance dispara a Smaug
+    { const S2=mk('destructionOfDale'),g2=nm(S2,/^Girion/,'good'),w2=S2.models.find(m=>m.siege&&m.siege.family==='windlance'),s2=nm(S2,/^Smaug/,'evil');
+      for(const m of S2.models)if(m!==g2&&m!==w2&&m!==s2)m.pos={x:1+m.id*0.01,y:1};
+      s2.reserve=false;s2.alive=true;s2.deployed=true;w2.alive=true;w2.fired=false;w2.sgMoved=false;g2.moved=0;
+      const at=d=>{s2.pos={x:w2.pos.x+w2.r+s2.r+d,y:w2.pos.y};return SGm.targets(S2,w2).includes(s2)};
+      chk(at(50)===true&&at(59.5)===true&&at(61)===false,'RULE-DD-8a','la Windlance alcanza a Smaug hasta 60" [doc10-p49]');
+      g2.moved=2;chk(at(30)===false&&SGm.canFire(S2,w2)===false,'RULE-DD-8b','Girion que se ha movido no la opera');g2.moved=0;
+      g2.pos={x:w2.pos.x+10,y:w2.pos.y};chk(SGm.canFire(S2,w2)===false,'RULE-DD-8c','Girion fuera de contacto de peana no la opera (aunque pueda alejarse >6")');
+      g2.pos={x:w2.pos.x+w2.r+g2.r,y:w2.pos.y};chk(SGm.canFire(S2,w2)===true,'RULE-DD-8d','en contacto, la opera: una sola tripulaci\u00f3n basta (m\u00e1quina peque\u00f1a)') }
+  }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('destructionOfDale',5);chk(!!r.res&&r.S.turn>=1,'RUN-16j-dd','partida IA completa sin errores: '+(r.res&&r.res.why))}
+}
+
+function batch16k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
+  const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const isElf=m=>(m.kw||[]).includes('Mirkwood');
+  // ---- Battle for Dale [16-p103-104]
+  { const S=mk('battleForDale'),gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil'),elves=gd.filter(isElf),rest=gd.filter(m=>!isElf(m));
+    chk(gd.length===71&&ev.length===56&&elves.length===26&&S.__miss.length===0,'PART-BD-1','Bien 71 (11 H\u00e9roes, 36 Milicia, 24 Elfos) y Mal 56 (4 Capitanes, 48 Orcos, 4 Ogros) [16-p104]');
+    const mil=gd.filter(m=>/Lake-town Militia/.test(m.name));chk(mil.length===36&&mil.filter(m=>m.missile).length===12&&mil.filter(m=>m.weapon.kind==='spear').length===12&&mil.filter(m=>m.weapon.shield&&!m.missile&&m.weapon.kind!=='spear').length===12,'PART-BD-2','36 Milicia: 12 escudo, 12 lanza, 12 arco [16-p104]');
+    const mel=gd.filter(m=>/Mirkwood Elves/.test(m.name));chk(mel.length===24&&mel.filter(m=>m.missile).length===8&&mel.filter(m=>m.weapon.shield).length>=8,'PART-BD-3','24 Elfos de Mirkwood: 8 escudo, 8 glaive, 8 arco [16-p104]');
+    const org=ev.filter(m=>/Gundabad Orc Warrior|Gundabad Orcs/.test(m.name));chk(org.length===48&&org.filter(m=>m.weapon.shield).length===24&&org.filter(m=>m.weapon.kind==='spear').length===24&&ev.filter(m=>/Captain/.test(m.name)&&m.weapon.shield).length===4&&ev.filter(m=>/Ogre/.test(m.name)).length===4,'PART-BD-4','48 Orcos de Gundabad: 24 escudo, 24 lanza; 4 Capitanes con escudo; 4 Ogros [16-p104]');
+    chk(!!nm(S,/^Sigrid/,'good')&&!!nm(S,/^Tilda/,'good')&&!!nm(S,/^Bard/,'good')&&!!nm(S,/^Thranduil/,'good')&&!!nm(S,/^Mirkwood Captain/,'good'),'PART-BD-5','Sigrid y Tilda son dos modelos; Bard, Thranduil y el Capit\u00e1n de Mirkwood presentes');
+    chk(rest.length===45&&rest.every(m=>m.alive&&m.pos.y-m.r>=48-12-1e-6),'RULE-BD-1','todos menos los Elfos, a \u226412" del borde norte [16-p104]');
+    chk(elves.every(m=>m.reserve===true&&!m.alive&&!m.deployed),'RULE-BD-2','los Elfos se mantienen aparte [16-p104]');
+    const nr=ev.filter(m=>m.pos.y+m.r<=12+1e-6),fr=ev.filter(m=>m.pos.y-m.r>=12-1e-6&&m.pos.y+m.r<=24+1e-6);
+    chk(nr.length===28&&fr.length===28,'RULE-BD-3','el Mal: mitad a \u226412" del sur y la otra mitad entre 12" y 24" [16-p104]');
+    chk(S.start.good===71&&S.start.evil===56,'RULE-BD-4','n\u00famero inicial: cuenta tambi\u00e9n a los Elfos apartados');
+    const mk5=[[12,36],[36,36],[12,24],[24,24],[36,24]];chk(S.objectives.length===5&&mk5.every(([x,y],i)=>S.objectives[i].x===x&&S.objectives[i].y===y),'RULE-BD-5','cinco marcadores seg\u00fan el mapa (asunci\u00f3n de lectura del mapa [16-p104])');
+    const hk=S.scenarioHooks;chk(hk.noDubious(S,nm(S,/^Alfrid/,'good'))===true,'RULE-BD-6a','Alfrid no puede usar Dubious Counsel [16-p104]');
+    chk(hk.castCheck(S,nm(S,/^Gandalf/,'good'))===true&&hk.castCheck(S,nm(S,/^Thranduil/,'good'))===false,'RULE-BD-6b','Radagast\u2019s Staff: solo Gandalf');
+    { const rl=DP.DEPLOY.battleForDale(S,48,48),zg=rl[0].zone(S,rest[0]),zn=rl[1].zone(S,ev[0]),zf=rl[2].zone(S,ev[1]),r0=rest[0].r,e0=ev[0].r;
+      chk(zg.test({x:24,y:36+r0})&&!zg.test({x:24,y:36+r0-0.1}),'RULE-BD-1b','el Bien: base entera a ≤12" del norte (frontera) [16-p104]');
+      chk(zn.test({x:24,y:12-e0})&&!zn.test({x:24,y:12-e0+0.1}),'RULE-BD-3b','Mal cercano: base entera a ≤12" del sur (frontera)');
+      chk(zf.test({x:24,y:12+e0})&&!zf.test({x:24,y:12+e0-0.1})&&zf.test({x:24,y:24-e0})&&!zf.test({x:24,y:24-e0+0.1}),'RULE-BD-3c','Mal lejano: base entera entre 12" y 24" del sur (fronteras)') }
+    { const S5=mk('battleForDale');chk(S5.models.filter(m=>m.side==='good'&&m.reserve).length===26&&X.SC.battleForDale.evaluate(S5,'turnEnd')===null,'RULE-BD-8f','los Elfos apartados cuentan como parte de la fuerza (no hay fin del 25% al empezar)');
+      for(const m of S5.models)if(m.side==='good'&&!m.reserve)m.alive=false;chk(X.SC.battleForDale.evaluate(S5,'turnEnd')===null,'RULE-BD-8g','con solo los Elfos apartados aún en reserva (26 de 71 > 25%) no termina') }
+    // llegada de los Elfos
+    hk.afterMove(S,'good');chk(elves.every(m=>m.reserve===true),'RULE-BD-7a','no en la 1.\u00aa Fase de Movimiento');
+    S.turn=2;hk.afterMove(S,'evil');chk(elves.every(m=>m.reserve===true),'RULE-BD-7b','no al final de la Fase de Movimiento del Mal');
+    hk.afterMove(S,'good');chk(elves.every(m=>m.alive&&!m.reserve&&m.pos&&m.pos.y<=m.P0.Mv+m.r+1e-6&&m.pos.x>=24-9&&m.pos.x<=24+9),'RULE-BD-7c','al final de la 2.\u00aa Fase de Movimiento del Bien entran por las puertas (centro del borde sur) [16-p104]');
+    const before=elves.map(m=>m.pos.x+','+m.pos.y).join();S.turn=2;hk.afterMove(S,'good');chk(elves.map(m=>m.pos.x+','+m.pos.y).join()===before,'RULE-BD-7d','solo entran una vez');
+  }
+  // Fin y recuento
+  { const SC=X.SC.battleForDale,S=mk('battleForDale'),gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');
+    for(const m of S.models){m.alive=true;m.reserve=false;m.deployed=true;m.pos={x:2+(m.id%40)*0.001,y:2}}   // todos lejos de los marcadores
+    const th=nm(S,/^Thranduil/,'good'),bd=nm(S,/^Bard/,'good');
+    chk(SC.evaluate(S,'turnEnd')===null,'RULE-BD-8a','sin fuerza al 25%: no termina');
+    const kill=(arr,n)=>{let k=0;for(const m of arr){if(k>=n)break;if(m.alive&&m!==th&&m!==bd){m.alive=false;k++}}};
+    kill(gd,53);chk(SC.evaluate(S,'turnEnd')===null,'RULE-BD-8b','el Bien con 18 de 71 (>25% = 17,75): sigue');
+    kill(gd,1);chk(SC.evaluate(S,'turnEnd')!==null,'RULE-BD-8c','el Bien con 17 de 71 (\u226425%): termina');
+    for(const m of gd)m.alive=true;kill(ev,41);chk(SC.evaluate(S,'turnEnd')===null,'RULE-BD-8d','el Mal con 15 de 56 (>25% = 14): sigue');
+    kill(ev,1);chk(SC.evaluate(S,'turnEnd')!==null,'RULE-BD-8e','el Mal con 14 de 56 (=25%): termina');
+    for(const m of ev)m.alive=true;kill(ev,45);   // el Mal al 25% -> fin; recuento
+    const mkr=S.objectives;const put=(arr,pt,k,d)=>{let n=0;for(const m of arr){if(n>=k)break;if(m.alive&&!m.__used){m.__used=true;m.pos={x:pt.x+d,y:pt.y};n++}}};
+    const live=arr=>arr.filter(m=>m.alive&&!m.__used&&m!==th&&m!==bd);
+    put(live(gd),mkr[0],2,0);put(live(ev),mkr[0],1,0);   // marcador 0: Bien 2 v 1 -> Bien
+    put(live(gd),mkr[1],1,0);put(live(ev),mkr[1],1,0);   // marcador 1: empate -> nadie
+    put(live(ev),mkr[2],1,0);                              // marcador 2: Mal 1 v 0
+    let r=SC.evaluate(S,'turnEnd');chk(r.winner==='draw','RULE-BD-9a','Bien 1 objetivo, Mal 1, empate a 1: empate [16-p104]');
+    put(live(gd),mkr[3],1,0);r=SC.evaluate(S,'turnEnd');chk(r.winner==='good','RULE-BD-9b','Bien 2 v Mal 1: gana el Bien');
+    put(live(ev),mkr[4],2,0);put(live(ev),mkr[3],2,0);r=SC.evaluate(S,'turnEnd');chk(r.winner==='evil','RULE-BD-9c','Mal captura m\u00e1s: gana el Mal [16-p104]');
+    const g1=live(gd)[0];g1.__used=true;const ed=ev.find(m=>m.alive&&!m.__used);
+    // frontera de 3" (a la peana)
+    const S2=mk('battleForDale');for(const m of S2.models){m.alive=false}const a=S2.models.find(m=>m.side==='good'&&m.alive===false&&!isElf(m)&&!m.isMount);a.alive=true;a.pos={x:12+3+a.r,y:36};
+    const SC2=X.SC.battleForDale;S2.start={good:1,evil:100};   // el Mal a 0 -> fin
+    chk(SC2.evaluate(S2,'turnEnd').why.includes('Buenos 1'),'RULE-BD-10a','a exactamente 3" de la peana cuenta');
+    a.pos={x:12+3.2+a.r,y:36};chk(SC2.evaluate(S2,'turnEnd').why.includes('Buenos 0'),'RULE-BD-10b','a m\u00e1s de 3" no cuenta');
+    // Thranduil y Bard caídos: lo mejor es empate
+    const S3=mk('battleForDale');const t3=nm(S3,/^Thranduil/,'good'),b3=nm(S3,/^Bard/,'good');for(const m of S3.models){m.reserve=false}
+    for(const m of S3.models.filter(m=>m.side==='evil'))m.alive=false;
+    const g3=S3.models.filter(m=>m.side==='good'&&m!==t3&&m!==b3);g3.forEach((m,i)=>{m.alive=true;m.pos={x:[12,36,12][i%3]+1,y:[36,36,24][i%3]}});
+    t3.alive=false;b3.alive=false;chk(X.SC.battleForDale.evaluate(S3,'turnEnd').winner==='draw','RULE-BD-11a','Thranduil y Bard muertos: lo mejor, empate [16-p104]');
+    b3.alive=true;b3.pos={x:50,y:50};chk(X.SC.battleForDale.evaluate(S3,'turnEnd').winner==='good','RULE-BD-11b','si uno sobrevive, el Bien puede ganar');
+    S3.turn=15;const S4=mk('battleForDale');chk(X.SC.battleForDale.turns===15&&X.SC.battleForDale.evaluate(S4,'final')!==null,'RULE-BD-12','tope de 15 turnos: se aplica el recuento (asunci\u00f3n)');
+  }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('battleForDale',5);chk(!!r.res&&r.S.turn>=1,'RUN-16k-bd','partida IA completa sin errores: '+(r.res&&r.res.why))}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
@@ -2670,6 +2793,8 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16f"))batch16f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16g"))batch16g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16h"))batch16h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16i"))batch16i();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16j"))batch16j();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16k"))batch16k();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

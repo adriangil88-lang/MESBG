@@ -229,7 +229,7 @@ HOOK.destructionOfDale={
   afterMove(S,side){if(side!=='evil'||S.turn!==1)return;
     for(const m of S.models.filter(x=>x.reserve&&/^Smaug/i.test(x.name))){m.reserve=false;
       const d=D6(S);const chooser=d<=3?'good':'evil';S.emit({e:'smaugComes',dice:d,chooser},'doc10-p135');   // The Coming of Smaug: 1-3 elige el Bueno, 4+ el Malo
-      const edge=S.decide('smaugEdge',{S,chooser},['N','S','E','W']);enter(S,m,edge)}},
+      const edge=S.decide('smaugEdge',{S,chooser,side:chooser},['N','S','E','W']);enter(S,m,edge)}},
   rerollOne(S,m){   // The Lord of Dale: Girion puede repetir un D6 por turno (ASUNCIÓN documentada: tiradas de Impactar de su arco y de la Windlance)
     if(!/^Girion/i.test(m.name)||m.girionRrTurn===S.turn)return false;if(!S.decide('girionReroll',{S,model:m},[true,false]))return false;m.girionRrTurn=S.turn;S.emit({e:'girionReroll',id:m.id},'doc10-p135');return true}};
 // Libro Hobbit: 2. La Batalla de Azanulbizar [doc10-p136-137]
@@ -288,10 +288,10 @@ SC.battleForDale={name:'La batalla por Dale',board:{w:48,h:48},
 HOOK.battleForDale={
   setup(S){S.objectives=S.objectives||[{x:12,y:36},{x:36,y:36},{x:12,y:24},{x:24,y:24},{x:36,y:24}];   // marcadores de objetivo, medidos del mapa [doc10-p155]
     S.start={good:S.models.filter(m=>m.side==='good'&&!m.isMount).length,evil:S.models.filter(m=>m.side==='evil'&&!m.isMount).length};
-    for(const m of S.models.filter(x=>!x.isMount&&x.side==='good'&&/Mirkwood Elf|^Thranduil/i.test(x.name))){m.alive=false;m.reserve=true}},   // The Elven Host: aparte para más tarde
+    for(const m of S.models.filter(x=>!x.isMount&&x.side==='good'&&/Mirkwood (Elf|Elves|Captain)|^Thranduil/i.test(x.name))){m.alive=false;m.reserve=true}},   // The Elven Host: aparte para más tarde
   afterMove(S,side){if(side!=='good'||S.turn!==2)return;
     for(const m of S.models.filter(x=>x.reserve&&x.side==='good')){m.reserve=false;m.alive=true;enter(S,m,'S',S.decide('daleGate',{S,model:m},[18,21,24,27,30]))}},   // por las puertas de Dale (centro del borde sur)
-  noDubious(S,m){return /^Alfid/i.test(m.name)},   // You're not a Man, you're a Weasel
+  noDubious(S,m){return /^Alfrid/i.test(m.name)},   // You're not a Man, you're a Weasel
   castCheck(S,m){return /^Gandalf/i.test(m.name)}};   // Radagast's Staff
 // Libro Hobbit: 10. La Batalla de los Cinco Ejércitos [doc10-p152-153]
 const fiveCount=(S,side)=>S.models.filter(m=>m.side===side&&!m.isMount);

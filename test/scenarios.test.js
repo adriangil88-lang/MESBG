@@ -319,7 +319,7 @@ console.log('escenarios ok');
  o=[6,7,8,9,10,11,12,13].map(i=>mk(i,'evil','Gundabad Orc'));const S=G([bard,th,el,m1,m2,...o]);S.board={w:48,h:48};X.setup('battleForDale',S);
  assert(el.reserve&&th.reserve&&S.objectives.length===5);
  S.turn=2;X.HOOK.battleForDale.afterMove(S,'good');assert(el.alive&&th.alive,'los Elfos entran por las puertas');
- assert(X.HOOK.battleForDale.noDubious(S,mk(9,'good','Alfid the Councillor')));
+ assert(X.HOOK.battleForDale.noDubious(S,mk(9,'good','Alfrid the Councillor')));
  m1.pos={x:12,y:36};m2.pos={x:36,y:36};o.forEach((x,i)=>{x.pos={x:100+i,y:100}});o.slice(0,6).forEach(x=>x.alive=false);   // Malignos ≤25%
  const r=X.evaluate('battleForDale',S,'turnEnd');assert.strictEqual(r.winner,'good',r.why);
  bard.alive=false;th.alive=false;assert.strictEqual(X.evaluate('battleForDale',S,'turnEnd').winner,'draw','sin Thranduil ni Bard, empate');
