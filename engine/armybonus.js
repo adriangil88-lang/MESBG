@@ -119,7 +119,8 @@ function mahudPass(S,m){return has(S,m,'mahudPride')&&kwHas(m,'Mahud')&&!m.hero&
 // Rivendell: a 6" del líder del ejército, repite los disparos fallados si no se movió [02-p77]
 function rivendellReroll(S,m){return has(S,m,'rivendellRerollShots')&&!(m.moved>0)&&alive(S,m.side).some(k=>k.leader&&X.gap(m,k)<=6+1e-9)}
 // Fuerza Rota: Isengard no prueba hasta perder el 66 %; Fellowship (Frodo vivo) y Barad-dûr (Sauron con 3+ Heridas) nunca se Rompen en fuerza propia [02]
-function brokenOverride(S,side){const b=S.bonus&&S.bonus[side];if(!b||!b.solo)return null;const ms=alive(S,side);
+function brokenOverride(S,side){if(S.scenarioHooks&&S.scenarioHooks.alwaysBroken&&S.scenarioHooks.alwaysBroken(S,side))return{always:true};   // «La fuerza cuenta como Rota» por regla de escenario [16-p23]
+  const b=S.bonus&&S.bonus[side];if(!b||!b.solo)return null;const ms=alive(S,side);
   if(b.has('isengardBroken66'))return{fraction:0.66};
   if(b.has('fellowshipNeverBroken')){if(ms.some(k=>/^Frodo/i.test(k.name)))return{never:true};return null}
   if(b.has('baradDurNeverBroken')){const s=S.models.find(k=>k.side===side&&/Sauron/i.test(k.name)&&k.army&&/barad/i.test(norm(k.army)));if(s){if(!s.alive)return{always:true};return s.wounds>=3?{never:true}:null}return null}

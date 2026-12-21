@@ -42,6 +42,7 @@ function shortestPath(from,to,obstacles,margin=0,walls,wr=0){
   if(MM){if(MM.size>150000)MM.clear();MM.set(mk,res)}return res}
 function shortestPath0(from,to,obstacles,margin,W,wr,wallHit,fine){
   const pts=[from,to];const circ=obstacles.map(o=>({c:o.pos,r:o.r+o.extra+margin}));
+  {const dx=from.x-to.x,dy=from.y-to.y;if(!circ.some(o=>segHitsCircle(from,to,o.c,o.r))&&!(W&&W.some(w=>wallHit(from,to,w))))return{length:Math.sqrt(dx*dx+dy*dy),path:[from,to]}}   // línea recta libre: es el camino más corto (A* lo devolvería tras expandir todos los nodos); mismo resultado, sin O(n²·m)
   circ.forEach((o,oi)=>{const nv=fine&&fine.has(oi)?144:8,R=o.r/Math.cos(Math.PI/nv);for(let k=0;k<nv;k++){const ang=(k+0.5)*2*Math.PI/nv;pts.push({x:o.c.x+R*Math.cos(ang),y:o.c.y+R*Math.sin(ang)})}});   // polígono circunscrito: 8 lados; 48 en los obstáculos que el camino rodea (el rodeo mide casi lo mismo que el arco exacto)
   if(W){const seen=new Set();for(const w of W)for(const e of [w.a,w.b]){const k=e.x+','+e.y;if(seen.has(k))continue;seen.add(k);const R=(wr+0.02)/Math.cos(Math.PI/8);for(let k2=0;k2<8;k2++){const ang=(k2+0.5)*Math.PI/4;pts.push({x:e.x+R*Math.cos(ang),y:e.y+R*Math.sin(ang)})}}}
   const vis=(p,q)=>!circ.some(o=>segHitsCircle(p,q,o.c,o.r))&&!(W&&W.some(w=>wallHit(p,q,w)));

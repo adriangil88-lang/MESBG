@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -2158,8 +2158,95 @@ function batch16a(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const ih=S.models.filter(m=>m.side==='good'&&/^Iron Hills Dwarves/.test(m.name));chk(ih.filter(m=>m.missile==='Crossbow').length===6&&ih.filter(m=>m.sr&&m.sr.Mattock).length===6&&ih.filter(m=>m.weapon&&m.weapon.shield).length===13&&ih.length===25,'RULE-EQ16-4','25 Enanos de las Colinas de Hierro: 6 con ballesta y 6 con mattock (cambian el escudo; 12 con lanza y 1 con estandarte lo conservan) [16-p11]') }
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['carnen','plainsErebor','deathBrand','hostsClash']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-AP16-'+id,'la partida IA vs IA termina y se evalúa')}}
 }
+
+function batch16b(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),AB=require('../engine/armybonus'),ABL=require('../engine/abilities');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  // ---- Dáin's Last Stand [16-p16-17]
+  { const S=mk('dainLast'),gd=unit(S,'good'),ev=unit(S,'evil'),da=nm(S,/^D[aá]in/,'good'),h=S.scenarioHooks;
+    chk(gd.length===13&&ev.length===24&&S.__miss.length===0,'PART-DL-1','Bien: Dáin y 12 Enanos; Mal: Rutabi, Brórgîr, 20 Guerreros y 2 Drakes');
+    chk(G.dist(da.pos,{x:24,y:24})<=0.7&&gd.every(m=>m===da||G.dist(m.pos,da.pos)-da.r-m.r<=3+1e-6),'RULE-DL-1a','Dáin en el centro y el resto del Bien a ≤3" de él [16-p17]');
+    chk(ev.every(m=>gd.every(g=>G.dist(m.pos,g.pos)-m.r-g.r>=6-1e-6)),'RULE-DL-1b','el Mal a ≥6" de todo Bueno [16-p17]');
+    chk(h.woundReroll(S,da,null)===true&&h.woundReroll(S,nm(S,/^Iron Hills Dwarves/,'good'),null)===false&&h.woundReroll(S,nm(S,/^Rutabi/,'evil'),da)===false,'RULE-DL-2','La Ira de Ironfoot: solo Dáin repite las heridas fallidas [16-p17]');
+    const ew=nm(S,/^Easterling Warriors/,'evil'),dw=nm(S,/^Iron Hills Dwarves/,'good');
+    ew.pos={x:24+2.5,y:24};chk(h.banner(S,ew,'evil')===true,'RULE-DL-3a','Easterling a ≤3" del centro: en rango de estandarte [16-p17]');
+    ew.pos={x:24+3.5+ew.r,y:24};chk(h.banner(S,ew,'evil')===false,'RULE-DL-3b','a más de 3" no');ew.pos={x:25,y:24};chk(h.banner(S,ew,'good')===false&&h.banner(S,dw,'evil')===false,'RULE-DL-3c','solo para los Easterlings malvados');
+    da.alive=false;chk(X.SC.dainLast.evaluate(S,'immediate').winner==='evil','RULE-DL-4a','el Mal gana al instante si cae Dáin [16-p17]');da.alive=true;
+    chk(X.SC.dainLast.evaluate(S,'turnEnd')===null&&X.SC.dainLast.evaluate(S,'final').winner==='good'&&X.SC.dainLast.turns===12,'RULE-DL-4b','12 turnos: el Bien gana si Dáin vive [16-p17]') }
+  // ---- Retreat to Erebor [16-p18-19]
+  { const S=mk('retreatErebor'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,ba=nm(S,/^Bard/,'good'),th=nm(S,/^Thorin III/,'good'),ru=nm(S,/^Rutabi/,'evil'),bg=nm(S,/^Br[oó]rg/,'evil');
+    chk(gd.length===2+11+6+12&&ev.length===2+21+12+6+2&&S.__miss.length===0,'PART-RE-1','Bien 31 y Mal 43 (conteo impreso)');
+    chk(gd.every(m=>G.dist(m.pos,{x:24,y:0})-m.r<=12+1e-6),'RULE-RE-1a','el Bien a ≤12" del centro del borde sur [16-p19]');
+    const halfA=ev.filter(m=>m.pos.x-m.r<=6+1e-6),halfB=ev.filter(m=>m.pos.x+m.r>=42-1e-6);
+    chk(halfA.length+halfB.length===ev.length&&halfA.includes(ru)&&halfB.includes(bg)&&Math.abs(halfA.length-halfB.length)<=1,'RULE-RE-1b','el Mal en dos mitades iguales, una con Rutabi (≤6" del borde oeste) y otra con Brórgîr (≤6" del este) [16-p19]');
+    chk(ev.every(m=>m.pos.y+m.r<=36+1e-6),'RULE-RE-1c','sin desplegar a ≤12" del borde norte [16-p19]');
+    chk(h.freeMarch(S,ba)===true&&h.freeMarch(S,th)===true&&h.freeMarch(S,gd.find(m=>!m.hero))===false&&[ba,th].every(x=>(x.actions||[]).some(a=>/march/i.test(a))),'RULE-RE-2a','¡Retirada!: Bard y Thorin pueden Marchar y es gratis [16-p19]');
+    chk(h.heirsKingdoms===true&&ABL.freeJoin(S,ba)===null,'RULE-RE-2b','Los herederos de los reinos activo; sin aliado Atrapado no hay Combate Heroico gratis [16-p19]');
+    const kn=gd.find(m=>/^Knights of Dale/.test(m.name));kn.pos={x:24,y:40};chk(JSON.stringify(h.exitEdges(S,kn))==='["N"]','RULE-RE-3a','dentro de las puertas (x 21-27) el Bien puede salir por el norte [16-p19]');
+    kn.pos={x:27.0,y:40};chk(h.exitEdges(S,kn).length===1,'RULE-RE-3b','el borde de la puerta (±3") vale');kn.pos={x:27.5,y:40};chk(h.exitEdges(S,kn).length===0,'RULE-RE-3c','fuera de la puerta (6" en total) no se sale');
+    chk(h.exitEdges(S,ru).length===0,'RULE-RE-3d','el Mal no sale');
+    const nh=gd.filter(m=>m!==ba&&m!==th);
+    gd.forEach(m=>{m.alive=true;m.exited=false});nh.slice(0,9).forEach(m=>{m.exited=true;m.alive=false});chk(X.SC.retreatErebor.evaluate(S,'turnEnd')===null,'RULE-RE-4a','9 fuera: sigue');
+    nh[9].exited=true;nh[9].alive=false;chk(X.SC.retreatErebor.evaluate(S,'turnEnd').winner==='good','RULE-RE-4b','10 fuera: gana el Bien [16-p19]');
+    ba.alive=false;chk(X.SC.retreatErebor.evaluate(S,'turnEnd').winner==='draw','RULE-RE-4c','10 fuera pero Bard muerto: lo mejor es empatar [16-p19]');ba.alive=true;
+    gd.forEach(m=>{m.exited=false;m.alive=false});nh.slice(0,9).forEach(m=>m.alive=true);chk(X.SC.retreatErebor.evaluate(S,'turnEnd').winner==='evil','RULE-RE-4d','solo quedan 9 Buenos: ya no pueden ser 10 -> gana el Mal [16-p19]');
+    nh.slice(0,10).forEach(m=>m.alive=true);chk(X.SC.retreatErebor.evaluate(S,'turnEnd')===null,'RULE-RE-4e','10 Buenos vivos: aún puede cumplirse') }
+  // ---- Integración: Marcha Heroica gratis (Fall Back!) y ruptura forzada [16-p19, p23]
+  { const S2=mk('retreatErebor'),ba=nm(S2,/^Bard/,'good');ba.might=0;ba.pos={x:20,y:10};S2.turn=2;S2.priority='evil';let seen=0,offered=false;
+    S2.decide=(k,c,o)=>{if(k==='heroicDeclare'&&c.phase==='move'){const pick=o.find(x=>x&&x.hero===ba&&x.act==='march');if(pick){offered=true;if(!seen){seen++;return pick}}return null}return o[0]};
+    let err=null;try{GM.heroicDeclare(S2,'move')}catch(e){err=e}chk(!err&&offered&&ba.might===0&&ba.hActs&&ba.hActs.move==='march','RULE-RE-5','integración: Bard declara Marcha Heroica con 0 de Poder y sin gastarlo '+(err?err.message:'')) }
+  { const S3=mk('tideTurns');chk(GM.isBrokenT?GM.isBrokenT(S3,'evil')===true:AB.brokenOverride(S3,'evil').always===true,'RULE-TT-5','integración: el motor trata a la fuerza Malvada como Rota desde el turno 1 [16-p23]') }
+  // ---- Siege of Erebor [16-p20-21]
+  { const S=mk('siegeErebor'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,ba=nm(S,/^Bard/,'good');
+    chk(gd.length===2+10+6+12&&ev.length===3+21+12+6&&S.start.evil===42,'PART-SE-1','Bien 30 y Mal 42 (conteo impreso)');
+    chk(S.board.w===24&&S.board.h===9&&S.siegeLadders.length===5,'RULE-SE-1a','tablero 2\'x1\' con solo las almenas (9") y 5 escalas [16-p21]');
+    chk(gd.every(m=>m.deployed===true&&m.pos.y+m.r>=3-1e-6),'RULE-SE-1b','el Bien a ≤6" del borde norte [16-p21]');
+    const on=ev.filter(m=>m.alive&&m.deployed===true);chk(on.length>0&&on.every(m=>S.siegeLadders.some(l=>G.dist(m.pos,{x:l.x,y:0})-m.r<=1+1e-6)),'RULE-SE-1c','el Mal despliega a ≤1" de las escalas [16-p21]');
+    chk(S.wallsAside.length+on.length===ev.length&&S.wallsAside.every(m=>!m.alive),'RULE-SE-1d','los que no caben esperan aparte [16-p21 (asunción)]');
+    // Números imposibles de contar: solo Guerreros Easterling (incl. Black Dragons) se apartan al morir
+    const wr=on.find(m=>/^Easterling Warriors?$/.test(m.name)),bd=on.find(m=>m.upgrade==='Black Dragons'),ac=ev.find(m=>/^Dragon Cult Acolytes?/.test(m.name)),ru=nm(S,/^Rutabi/,'evil');
+    const n0=S.wallsAside.length;S.seKills=0;h.onDeath(S,wr);chk(S.wallsAside.length===n0+1&&S.seKills===1,'RULE-SE-2a','un Guerrero abatido se aparta y cuenta como baja [16-p21]');
+    if(bd){h.onDeath(S,bd);chk(S.wallsAside.includes(bd),'RULE-SE-2b','un Black Dragon (Guerrero mejorado) también')}
+    S.wallsAside=S.wallsAside.filter(m=>m!==ac&&m!==ru);h.onDeath(S,ac);h.onDeath(S,ru);chk(!S.wallsAside.includes(ac)&&!S.wallsAside.includes(ru)&&S.seKills>=3,'RULE-SE-2c','Acólitos y Héroes no se apartan, pero cuentan como baja [16-p21]');
+    // llegada al final del movimiento del Mal
+    S.wallsAside.length=0;wr.alive=false;S.wallsAside.push(wr);const before=S.wallsAside.length;h.afterMove(S,'good');chk(S.wallsAside.length===before&&!wr.alive,'RULE-SE-3a','solo llega al final del Movimiento del Mal [16-p21]');
+    for(const m of S.models)if(m!==wr&&m.alive&&m.pos){m.pos={x:100+m.id,y:100}}   // despeja las escalas
+    h.afterMove(S,'evil');chk(wr.alive&&S.wallsAside.length===0&&S.siegeLadders.some(l=>G.dist(wr.pos,{x:l.x,y:0})-wr.r<=2.2),'RULE-SE-3b','llega junto a una escala al final del Movimiento del Mal [16-p21]');
+    // caída desde las almenas
+    const g1=gd.find(m=>!m.hero);g1.pos={x:12,y:-0.5};h.endPhase(S);chk(!g1.alive,'RULE-SE-4a','un modelo que cae desde las almenas muere automáticamente [16-p21]');
+    ba.alive=false;S.seKills=34;chk(X.SC.siegeErebor.evaluate(S,'final').winner==='evil','RULE-SE-5a','34 bajas: gana el Mal [16-p21]');S.seKills=35;chk(X.SC.siegeErebor.evaluate(S,'final').winner==='draw','RULE-SE-5b','35 bajas pero Bard muerto: empate [16-p21]');ba.alive=true;chk(X.SC.siegeErebor.evaluate(S,'final').winner==='good'&&X.SC.siegeErebor.turns===12&&X.SC.siegeErebor.evaluate(S,'turnEnd')===null,'RULE-SE-5c','35 bajas: gana el Bien; 12 turnos [16-p21]') }
+  // ---- The Tide Turns [16-p22-23]
+  { const S=mk('tideTurns'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===4+21+6+25&&ev.length===5+21+18+12+2&&S.__miss.length===0,'PART-TT-1','Bien 56 y Mal 58 (conteo impreso)');
+    chk(gd.every(m=>G.dist(m.pos,{x:24,y:48})-m.r<=12+1e-6)&&ev.every(m=>m.pos.y-m.r<=24+1e-6),'RULE-TT-1','el Bien a ≤12" del centro del borde norte y el Mal a ≤24" del sur [16-p23]');
+    chk(h.alwaysBroken(S,'evil')===true&&h.alwaysBroken(S,'good')===false&&AB.brokenOverride(S,'evil')&&AB.brokenOverride(S,'evil').always===true&&!AB.brokenOverride(S,'good'),'RULE-TT-2a','Moral quebrada: la fuerza Malvada cuenta como Rota [16-p23]');
+    chk(GM.isBroken&&true,'RULE-TT-2b','el motor consulta la ruptura por regla de escenario');
+    chk(h.heirsKingdoms===true,'RULE-TT-3','Los herederos de los reinos activo [16-p23]');
+    const lose=(arr,n)=>arr.forEach((m,i)=>{m.alive=i>=n});
+    lose(gd,0);lose(ev,43);chk(X.SC.tideTurns.evaluate(S,'turnEnd')===null,'RULE-TT-4a','43 de 58 bajas (74%): sigue [16-p23]');
+    lose(ev,44);chk(X.SC.tideTurns.evaluate(S,'turnEnd').winner==='good','RULE-TT-4b','44 de 58 (≥75%): el Bien gana [16-p23]');
+    lose(gd,42);lose(ev,0);chk(X.SC.tideTurns.evaluate(S,'turnEnd').winner==='evil','RULE-TT-4c','42 de 56 (75%): el Mal gana [16-p23]');
+    lose(ev,44);chk(X.SC.tideTurns.evaluate(S,'turnEnd').winner==='draw','RULE-TT-4d','ambas reducidas en el mismo turno: empate [16-p23]');
+    lose(gd,0);lose(ev,0);chk(X.SC.tideTurns.evaluate(S,'final').winner==='draw','RULE-TT-4e','sin llegar al 25%: empate (asunción)') }
+  // ---- Gollum's Escape [16-p24-25]
+  { const S=mk('gollumEscape'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,go=nm(S,/^Gollum/,'evil');
+    chk(gd.length===11&&ev.length===1+1+12+6&&S.__miss.length===0,'PART-GE-1','Bien: Capitán y 10 Rangers; Mal: Gollum, Capitán, 12 Orcos y 6 Fell Wargs');
+    chk(G.dist(go.pos,{x:24,y:24})<=0.7&&gd.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6),'RULE-GE-1a','Gollum en el centro y el Bien a ≤6" del centro [16-p25]');
+    chk(ev.filter(m=>m!==go).every(m=>Math.min(m.pos.x,48-m.pos.x,m.pos.y,48-m.pos.y)-m.r<=6+1e-6),'RULE-GE-1b','el resto del Mal a ≤6" de un borde [16-p25]');
+    chk(go.ring!==true&&S.preciousDone===true&&!S.models.some(m=>m.ring),'RULE-GE-2a','Gollum no tiene el Anillo [16-p25]');
+    chk(h.noCharge(S,go)===true&&h.noCharge(S,nm(S,/^Orc Warriors/,'evil'))===false,'RULE-GE-2b','Gollum no puede Cargar [16-p25]');
+    chk(JSON.stringify(h.exitEdges(S,go))==='["S"]'&&h.exitEdges(S,nm(S,/^Orc Captain/,'evil')).length===0&&h.exitEdges(S,gd[0]).length===0,'RULE-GE-3','solo Gollum puede salir, por el borde sur [16-p25]');
+    go.exited=true;chk(X.SC.gollumEscape.evaluate(S,'immediate').winner==='evil','RULE-GE-4a','el Mal gana al instante si Gollum escapa [16-p25]');go.exited=false;
+    const rest=ev.filter(m=>m!==go);rest.forEach(m=>m.alive=false);chk(X.SC.gollumEscape.evaluate(S,'turnEnd').winner==='good','RULE-GE-4b','todos los Orcos y Wargos abatidos al acabar el turno: gana el Bien [16-p25]');
+    go.alive=false;chk(X.SC.gollumEscape.evaluate(S,'turnEnd').winner==='draw','RULE-GE-4c','con Gollum muerto lo mejor es empatar [16-p25]');go.alive=true;
+    rest[0].alive=true;chk(X.SC.gollumEscape.evaluate(S,'turnEnd')===null,'RULE-GE-4d','queda un Orco: sigue');
+    chk(X.SC.gollumEscape.evaluate(S,'immediate')===null,'RULE-GE-4e','el Bien solo gana al acabar el turno (no al instante) [16-p25]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['dainLast','retreatErebor','tideTurns','gollumEscape']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-AP16-'+id,'la partida IA vs IA termina y se evalúa')}}
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

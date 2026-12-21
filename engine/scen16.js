@@ -17,6 +17,7 @@ const carnenRiver=(W,H)=>{const x0=W/2-3,x1=W/2+3,f0=H/2-3,f1=H/2+3;
   const mk=(y0,y1)=>({type:'difficult',kind:'water',deep:true,poly:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],c:{x:W/2,y:(y0+y1)/2},r:Math.hypot(3,(y1-y0)/2)});
   return[mk(0,f0),mk(f1,H)]};
 
+const SE_W=24,SE_H=9,SE_LAD=[0.5,1.5,2.5,3.5,4.5].map(f=>f*SE_W/5);   // tablero 2'x1' del que solo se juegan las almenas (9" al norte; los 3" del sur son la llanura); 5 escalas repartidas por igual sobre el parapeto (asunción: el mapa no da cotas)
 module.exports=function install(SC,HOOK,H){
 const{side,board}=H;
 const PART={};
@@ -70,9 +71,97 @@ HOOK.deathBrand={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};const br=S.models.find(isBrand);if(br){br.P.F=6;br.P0.F=6}},   // El último combate de Brand: Pelea 6
   freeHeroicCombat(S,h){return isDain(h)}};   // Aliados en la guerra: Dáin declara un Combate Heroico cada turno sin gastar Poder
 
+// 5. Dáin's Last Stand [16-p16-17]
+PART.dainLast={good:['Dáin Ironfoot, King Under the Mountain','12 Iron Hills Dwarves with spear'],
+  evil:['Rutabi, General of the Dragon Legion','Brórgîr the Conjurer','20 Easterling Warriors: 8 with shield, 4 with shield and pike, 8 with bow','2 Rhûnish War Drakes']};
+SC.dainLast={name:'La última batalla de Dáin',board:{w:48,h:48},turns:12,
+  evaluate(S,when){const d=S.models.find(isDain);if(d&&!d.alive&&!d.exited)return{winner:'evil',why:'Dáin ha caído [16-p17]'};
+    return when==='final'?{winner:'good',why:'Dáin sigue vivo tras 12 turnos [16-p17]'}:null}};
+HOOK.dainLast={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  woundReroll(S,m,t){return isDain(m)},   // La Ira de Ironfoot: Dáin repite todas las tiradas fallidas para Herir
+  banner(S,f,sd){const b=board(S);return sd==='evil'&&f.side==='evil'&&isEast(f)&&G.dist(f.pos,{x:b.w/2,y:b.h/2})-f.r<=3+1e-9}};   // La victoria al alcance: Easterlings a ≤3" del centro cuentan como en rango de un estandarte
+
+// 6. Retreat to Erebor [16-p18-19]
+PART.retreatErebor={good:['Bard II, Prince of Dale','Thorin III Stonehelm','11 Warriors of Dale: 3 with shield, 4 with spear and shield, 3 with Esgaroth bow, 1 with banner','6 Knights of Dale','12 Iron Hills Dwarves: 6 with spear, 3 with mattock, 3 with crossbow'],
+  evil:['Rutabi, General of the Dragon Legion','Brórgîr the Conjurer','21 Easterling Warriors: 8 with shield, 4 with shield and pike, 8 with bow, 1 with banner','12 Black Dragons: 6 with shield, 6 with pike and shield','6 Dragon Cult Acolytes','2 Rhûnish War Drakes']};
+const isHeir=m=>m.side==='good'&&/^(Bard II|Thorin III)/i.test(m.name||'');
+const ER_GATE=3;   // puertas de Erebor: 6" de ancho en total, en el centro del borde norte [16-p19]
+SC.retreatErebor={name:'Retirada a Erebor',board:{w:48,h:48},turns:15,   // el libro no pone límite de turnos: 15 (asunción)
+  evaluate(S,when){const out=S.models.filter(m=>m.side==='good'&&m.exited).length,inb=S.models.filter(m=>m.side==='good'&&m.alive&&!m.exited).length;
+    const heir=S.models.some(m=>isHeir(m)&&!m.alive&&!m.exited);
+    if(out>=10)return{winner:heir?'draw':'good',why:out+' Buenos han cruzado las puertas de Erebor (10 o más)'+(heir?'; Bard o Thorin han caído: lo mejor es empatar [16-p19]':'')};
+    if(out+inb<10)return{winner:'evil',why:'solo quedan '+(out+inb)+' Buenos en total: ya no pueden ser 10 [16-p19]'};
+    return when==='final'?{winner:'evil',why:'el Bien no ha logrado cruzar las puertas a tiempo (límite de turnos: asunción)'}:null}};
+HOOK.retreatErebor={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};
+    for(const h of S.models.filter(isHeir))if(!(h.actions||[]).some(a=>/march/i.test(a)))h.actions=(h.actions||[]).concat(['Heroic March'])},   // ¡Retirada!: Bard y Thorin pueden declarar Marcha Heroica aunque no puedan normalmente...
+  freeMarch(S,h){return isHeir(h)},   // ...y sin gastar Poder
+  heirsKingdoms:true,   // Los herederos de los reinos
+  exitEdges(S,m){if(m.side!=='good')return[];const b=board(S);return Math.abs(m.pos.x-b.w/2)<=ER_GATE+1e-9?['N']:[]}};   // solo por las puertas (6" en el centro del borde norte)
+
+// 7. Siege of Erebor [16-p20-21]
+PART.siegeErebor={good:['Bard II, Prince of Dale','Thorin III Stonehelm','10 Warriors of Dale: 3 with shield, 4 with spear & shield, 3 with Esgaroth bow','6 Knights of Dale','12 Iron Hills Dwarves: 6 with spear, 3 with mattock, 3 with crossbow'],
+  evil:['Rutabi, General of the Dragon Legion','Easterling Captain with shield','Easterling Dragon Knight','21 Easterling Warriors: 8 with shield, 4 with shield and pike, 8 with bow, 1 with banner','12 Black Dragons: 6 with shield, 6 with pike and shield','6 Dragon Cult Acolytes']};
+// (SE_W/SE_H/SE_LAD se declaran arriba, a nivel de módulo)
+const isUnderWar=m=>m.side==='evil'&&/^Easterling Warriors?$/i.test(m.name||'');   // «Easterling Warrior» (incluye a los Black Dragons, que son Guerreros mejorados)
+const seAside=S=>S.wallsAside||(S.wallsAside=[]);
+function seSpot(S,m,l){const xs=[0];for(let k=1;k<12;k++)xs.push(k*m.r*2,-k*m.r*2);
+  for(let j=0;j<3;j++)for(const dx of xs){if(Math.abs(dx)>2+1e-9)continue;const p={x:l.x+dx,y:m.r+0.02+j*m.r*2};if(p.x<m.r||p.x>SE_W-m.r)continue;if(S.models.every(o=>o===m||!o.alive||!o.pos||G.dist(o.pos,p)>=o.r+m.r-1e-6))return p}return null}   // en contacto con el parapeto junto a la escala, hasta 3 filas (asunción)
+const seFell=(S,m)=>{if(m&&m.alive&&m.pos&&m.pos.y<-1e-9){S.emit({e:'fellFromWall',id:m.id},'16-p21');require('./game').removeModel(S,m,'caída desde las murallas');if(!m.alive)HOOK.siegeErebor.onDeath(S,m)}};   // empujado desde las almenas: muere
+const seArrive=S=>{const asd=seAside(S),arrived=[];
+  for(const m of asd.slice()){const opts=S.siegeLadders.filter(l=>seSpot(S,m,l));if(!opts.length)continue;
+    const l=opts.length>1?S.decide('ladderEntry',{model:m,S},opts):opts[0];const p=seSpot(S,m,l);
+    m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.deployed=true;m.pos=p;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;m.charged=false;m.onWall=true;
+    asd.splice(asd.indexOf(m),1);arrived.push(m);S.emit({e:'arrive',side:'evil',id:m.id,ladder:l.i,why:'Numbers beyond Count'},'16-p21')}
+  if(arrived.length)require('./game').moveGroup(S,'evil',arrived)};
+SC.siegeErebor={name:'Asedio de Erebor',board:{w:SE_W,h:SE_H},turns:12,
+  evaluate(S,when){if(when!=='final')return null;const k=S.seKills||0,heir=S.models.some(m=>isHeir(m)&&!m.alive&&!m.exited);
+    return{winner:k>=35?(heir?'draw':'good'):'evil',why:k+' Malvados abatidos (35 o más para el Bien)'+(heir?'; Bard o Thorin han caído: lo mejor es empatar [16-p21]':'')}}};
+HOOK.siegeErebor={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.seKills=0;S.wallsAside=[];
+    S.siegeLadders=SE_LAD.map((x,i)=>({i,x,y:0}));
+    for(const m of S.models)m.onWall=true;
+    for(const m of S.models.filter(x=>x.side==='evil'&&x.deployed!==true)){m.alive=false;m.deployed=false;m.reserve=false;seAside(S).push(m)}},   // los que no caben a ≤1" de las escalas esperan igual que los Guerreros abatidos (asunción)
+  onDeath(S,m){if(m.side==='evil'){S.seKills=(S.seKills||0)+1;if(isUnderWar(m)&&!seAside(S).includes(m))seAside(S).push(m)}},   // Numbers beyond Count: el Guerrero abatido se aparta
+  spot:(S,m,l)=>seSpot(S,m,l),
+  afterHurl(S,m){seFell(S,m)},
+  endPhase(S){for(const m of S.models)seFell(S,m)},
+  afterMove(S,sd){if(sd==='evil')seArrive(S)}};
+
+// 8. The Tide Turns [16-p22-23]
+PART.tideTurns={good:['Bard II, Prince of Dale','Thorin III Stonehelm','Captain of Dale with shield','Iron Hills Dwarf Captain','21 Warriors of Dale: 6 with shield, 8 with spear and shield, 6 with Esgaroth bow, 1 with banner','6 Knights of Dale','25 Iron Hills Dwarves: 12 with spear, 6 with mattock, 6 with crossbow, 1 with banner'],
+  evil:['The Dragon Emperor of Rhûn','Rutabi, General of the Dragon Legion','Brórgîr the Conjurer','Easterling Captain with shield','Easterling Dragon Knight','21 Easterling Warriors: 8 with shield, 4 with shield and pike, 8 with bow, 1 with banner','18 Black Dragons: 9 with shield, 9 with pike and shield','12 Dragon Cult Acolytes','2 Rhûnish War Drakes']};
+const reduced=(S,sd)=>{const st=(S.start&&S.start[sd])||S.models.filter(m=>m.side===sd).length;return S.models.filter(m=>m.side===sd&&!m.alive&&!m.exited).length>=0.75*st-1e-9};   // «reducida al 25%» = al menos el 75% de bajas
+SC.tideTurns={name:'El rumbo de la marea',board:{w:48,h:48},turns:15,   // el libro no pone límite de turnos: 15 (asunción)
+  evaluate(S,when){if(when==='immediate')return null;const g=reduced(S,'good'),e=reduced(S,'evil');
+    if(g&&e)return{winner:'draw',why:'ambas fuerzas reducidas al 25% en el mismo turno [16-p23]'};
+    if(e)return{winner:'good',why:'la fuerza Malvada reducida al 25% [16-p23]'};
+    if(g)return{winner:'evil',why:'la fuerza Buena reducida al 25% [16-p23]'};
+    return when==='final'?{winner:'draw',why:'límite de turnos sin que ninguna fuerza llegue al 25% (asunción)'}:null}};
+HOOK.tideTurns={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length}},
+  heirsKingdoms:true,
+  alwaysBroken(S,sd){return sd==='evil'}};   // Moral quebrada: la fuerza Malvada cuenta como Rota
+
+// 9. Gollum's Escape [16-p24-25]
+PART.gollumEscape={good:['Mirkwood Ranger Captain','10 Mirkwood Rangers'],
+  evil:['Gollum','Orc Captain with shield','12 Orc Warriors: 4 with shield, 4 with spear, 2 with two-handed weapon, 2 with Orc bow','6 Fell Wargs']};
+const isGollum=m=>/^Gollum/i.test(m.name||'');
+SC.gollumEscape={name:'La huida de Gollum',board:{w:48,h:48},turns:15,   // el libro no pone límite de turnos: 15 (asunción)
+  evaluate(S,when){const go=S.models.find(isGollum);if(go&&go.exited)return{winner:'evil',why:'Gollum ha escapado por el borde sur [16-p25]'};
+    if(when==='immediate')return null;const rest=S.models.filter(m=>m.side==='evil'&&!isGollum(m)&&m.alive&&!m.exited);
+    if(!rest.length)return{winner:go&&!go.alive?'draw':'good',why:'todos los Orcos y Wargos abatidos'+(go&&!go.alive?'; Gollum ha muerto: lo mejor es empatar [16-p25]':' [16-p25]')};
+    return when==='final'?{winner:'draw',why:'límite de turnos sin objetivo cumplido (asunción)'}:null}};
+HOOK.gollumEscape={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.preciousDone=true;for(const m of S.models.filter(isGollum))m.ring=false},   // Gollum no tiene el Anillo en este escenario
+  noCharge(S,m){return isGollum(m)},   // no puede cargar (sí lucha si lo cargan)
+  exitEdges(S,m){return isGollum(m)?['S']:[]}};
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
+  const isD=m=>/^D[aá]in Ironfoot/i.test(m.name||'');
   const nearW=(d,m)=>p=>p.x-m.r<=d+1e-6,nearE=(d,m)=>p=>p.x+m.r>=48-d-1e-6;
   DEPLOY.carnen=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})},   // a ≤12" del borde oeste
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})}];   // a ≤12" del borde este
@@ -84,4 +173,21 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
     return[{side:'good',match:m=>/^Brand, King/i.test(m.name||''),zone:within({x:W/2,y:H/2},0.6)},   // Brand en el centro
       {side:'good',match:m=>/^Knights? of Dale/i.test(m.name||''),zone:(S2,m)=>({test:p=>G.dist(p,br.pos)-br.r-m.r<=3+1e-6})},   // los Caballeros a ≤3" de él
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=12+1e-6&&S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>=6-1e-6)})},   // a ≤12" del centro y a ≥6" de todo Bueno
-      {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H})-m.r<=12+1e-6})}]}};   // el resto a ≤12" del centro del borde norte
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H})-m.r<=12+1e-6})}]};   // el resto a ≤12" del centro del borde norte
+  DEPLOY.dainLast=(S,W,H)=>{
+    return[{side:'good',match:isD,zone:within({x:W/2,y:H/2},0.6)},   // Dáin en el centro
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>{const d=S2.models.find(isD);return G.dist(p,d.pos)-d.r-m.r<=3+1e-6}})},   // el resto a ≤3" de él
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>=6-1e-6)})}]};   // en cualquier punto a ≥6" de todo Bueno
+  DEPLOY.retreatErebor=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil').sort((a,b)=>a.id-b.id),ru=ev.find(m=>/^Rutabi/i.test(m.name)),bg=ev.find(m=>/^Br[oó]rg[iî]r/i.test(m.name));
+    const rest=ev.filter(m=>m!==ru&&m!==bg),halfW=new Set([ru.id,...rest.filter((m,i)=>i%2===0).map(m=>m.id)]);   // dos mitades (casi) iguales, cada una con un Héroe con nombre
+    return[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:0})-m.r<=12+1e-6})},   // a ≤12" del centro del borde sur
+      {side:'evil',match:m=>halfW.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r<=6+1e-6&&p.y+m.r<=H-12+1e-6})},   // la mitad de Rutabi: a ≤6" del borde oeste y no a ≤12" del norte
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r>=W-6-1e-6&&p.y+m.r<=H-12+1e-6})}]};   // la de Brórgîr: a ≤6" del borde este
+  DEPLOY.siegeErebor=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-6-1e-6})},   // a ≤6" del borde norte
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>SE_LAD.some(x=>G.dist(p,{x,y:0})-m.r<=1+1e-6)&&p.y-m.r>=-1e-6})}];   // a ≤1" de una Escala
+  DEPLOY.tideTurns=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H})-m.r<=12+1e-6})},   // a ≤12" del centro del borde norte
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=24+1e-6})}];   // a ≤24" del borde sur
+  DEPLOY.gollumEscape=(S,W,H)=>[{side:'evil',match:m=>/^Gollum/i.test(m.name||''),zone:within({x:W/2,y:H/2},0.6)},   // Gollum en el centro (lo coloca el Mal primero)
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})},   // el Bien a ≤6" del centro
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>Math.min(p.x,W-p.x,p.y,H-p.y)-m.r<=6+1e-6})}];   // el resto del Mal a ≤6" de cualquier borde
+};
