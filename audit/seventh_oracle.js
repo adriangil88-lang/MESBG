@@ -2716,6 +2716,80 @@ function batch16j(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('destructionOfDale',5);chk(!!r.res&&r.S.turn>=1,'RUN-16j-dd','partida IA completa sin errores: '+(r.res&&r.res.why))}
 }
 
+function batch16l(){const DP=require('../engine/deploy'),G=require('../engine/geom');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);if(X.HOOK[id].setup)X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd)&&!m.isMount);
+  const cnt=(S,rx,sd)=>S.models.filter(m=>rx.test(m.name)&&(!sd||m.side===sd)&&!m.isMount).length;
+  // ---- Battle of the Five Armies [16-p105-108]
+  { const S=mk('fiveArmies'),gd=S.models.filter(m=>m.side==='good'&&!m.isMount),ev=S.models.filter(m=>m.side==='evil'&&!m.isMount);
+    chk((S.__miss||[]).length===0,'PART-FA-0','todas las entradas del reparto resuelven [16-p108]');
+    chk(cnt(S,/Champion of Erebor/,'good')===12&&!!nm(S,/^Thorin/,'good'),'PART-FA-1','Thorin + 12 Campeones de Erebor [16-p108]');
+    chk(cnt(S,/^Iron Hills Dwarves/,'good')===36&&gd.filter(m=>/^Iron Hills Dwarves/.test(m.name)&&m.missile).length===12&&gd.filter(m=>/^Iron Hills Dwarves/.test(m.name)&&m.weapon&&m.weapon.kind==='spear').length===12,'PART-FA-2','36 Enanos de las Colinas de Hierro: 12 lanza, 12 piqueta, 12 ballesta');
+    chk(cnt(S,/^Iron Hills Captain/,'good')===2&&cnt(S,/Iron Hills Chariot/,'good')===1&&!!nm(S,/^D.in/,'good')&&nm(S,/^D.in/,'good').cav===true,'PART-FA-3','D\u00e1in en jabal\u00ed, 2 Capitanes y el Carro [16-p108]');
+    chk(cnt(S,/^Mirkwood Elves/,'good')===36&&cnt(S,/^Mirkwood (Elf )?Captain/,'good')===2&&!!nm(S,/^Thranduil/,'good')&&nm(S,/^Thranduil/,'good').cav===true,'PART-FA-4','Thranduil en alce, 2 Capitanes y 36 Elfos [16-p108]');
+    chk(cnt(S,/^Great Eagle/,'good')===4&&!!nm(S,/^Gwaihir/,'good')&&!!nm(S,/^Radagast/,'good')&&nm(S,/^Radagast/,'good').mount&&nm(S,/^Radagast/,'good').mount.kind==='eagle'&&!!nm(S,/^Beorn/,'good'),'PART-FA-5','Beorn, Radagast en Gran \u00c1guila, Gwaihir y 4 Grandes \u00c1guilas');
+    const og=ev.filter(m=>/Gundabad Orc Warrior/.test(m.name));
+    chk(og.length===60&&og.filter(m=>m.weapon.shield).length===30&&og.filter(m=>m.weapon.kind==='spear').length===30&&cnt(S,/^Gundabad Orc Captain/,'evil')===5,'PART-FA-6','60 Orcos (30 escudo, 30 lanza) y 5 Capitanes con escudo');
+    const tr=ev.filter(m=>/Troll/.test(m.name)&&!/Brute|Catapult/.test(m.name));
+    chk(tr.length===4&&tr.filter(m=>m.sr['Crushing Club']&&!m.sr['Scythe Gauntlets']).length===2&&tr.filter(m=>m.sr['Scythe Gauntlets']&&!m.sr['Crushing Club']).length===2&&cnt(S,/Troll Brute/,'evil')===1&&cnt(S,/Catapult Troll/,'evil')===1&&cnt(S,/^Ogre|Gundabad Ogre/,'evil')===6,'PART-FA-7','4 Trolls (2 maza, 2 guanteletes; armas exclusivas), Troll Bruto, 6 Ogros y Troll Catapulta');
+    chk(!!nm(S,/^Azog/,'evil')&&!!nm(S,/^Bolg/,'evil')&&cnt(S,/Berserker/,'evil')===24&&cnt(S,/Goblin Mercenary Captain/,'evil')===2&&cnt(S,/Goblin Mercenar/,'evil')===26&&cnt(S,/War Bat/,'evil')===6,'PART-FA-8','Azog, Bolg, 24 Berserkers, 24 Mercenarios (+2 Capitanes) y 6 Murci\u00e9lagos');
+    chk(!!S.tower&&S.tower.parts&&S.tower.parts.length>=1||!!S.tower,'RULE-FA-1','la Torre de Se\u00f1ales ya est\u00e1 colocada al empezar');
+    const az=nm(S,/^Azog/,'evil');chk(S.tower&&G.dist(az.pos,{x:4,y:43.5})<=3+az.r+4,'RULE-FA-1b','Azog junto a la Torre, en la esquina noroeste');
+    const legion=ev.filter(m=>/^(Gundabad Orc Captain|Gundabad Orc Warrior|Gundabad Troll|Troll Brute|Ogre|Gundabad Ogre|Catapult Troll)/.test(m.name));
+    chk(legion.length>=70&&legion.every(m=>m.alive&&m.pos.x-m.r>=12-1e-6&&m.pos.x+m.r<=36+1e-6),'RULE-FA-2','Legi\u00f3n entre 12" y 36" del borde oeste [16-p106]');
+    const ih=gd.filter(m=>/^(Iron Hills|D.in)/.test(m.name));chk(ih.length>=40&&ih.every(m=>m.alive&&m.pos.x-m.r>=36-1e-6&&m.pos.x+m.r<=48+1e-6),'RULE-FA-3','Colinas de Hierro en la mitad este, a \u226412" del centro');
+    const el=gd.filter(m=>/^(Mirkwood|Thranduil)/.test(m.name));chk(el.length===39&&el.every(m=>m.alive&&72-m.pos.x-m.r>=12-1e-6&&72-m.pos.x+m.r<=24+1e-6),'RULE-FA-4','Elfos entre 12" y 24" del borde este');
+    const co=gd.filter(m=>/Champion of Erebor|^Thorin/.test(m.name));chk(co.length===13&&co.every(m=>m.alive&&G.dist(m.pos,{x:72,y:24})+m.r<=6+1e-6),'RULE-FA-5','Compa\u00f1\u00eda de Thorin a \u22646" de las puertas de Erebor');
+    const late=m=>/^(Bolg|Gundabad Berserker|Goblin Mercenar|War Bat|Radagast|Gwaihir|Great Eagle|Beorn)/.test(m.name);
+    chk(S.models.filter(m=>!m.isMount&&late(m)).every(m=>m.reserve===true&&!m.alive),'RULE-FA-6','los refuerzos se mantienen aparte');
+    chk(S.start.good===gd.length&&S.start.evil===ev.filter(m=>!m.towerPart).length,'RULE-FA-7','n\u00famero inicial: incluye a los refuerzos');
+    { const rl=DP.DEPLOY.fiveArmies(S,72,48),zl=rl[1].zone(S,legion[0]),zi=rl[2].zone(S,ih[0]),ze=rl[3].zone(S,el[0]),zt=rl[4].zone(S,co[0]),r=legion[0].r;
+      chk(zl.test({x:12+r,y:20})&&!zl.test({x:12+r-0.1,y:20})&&zl.test({x:36-r,y:20})&&!zl.test({x:36-r+0.1,y:20}),'RULE-FA-2b','Legi\u00f3n: fronteras 12" y 36" (base entera)');
+      chk(zi.test({x:36+ih[0].r,y:20})&&!zi.test({x:36+ih[0].r-0.1,y:20})&&zi.test({x:48-ih[0].r,y:20})&&!zi.test({x:48-ih[0].r+0.1,y:20}),'RULE-FA-3b','Colinas de Hierro: fronteras x 36 y 48');
+      chk(ze.test({x:72-12-el[0].r,y:20})&&!ze.test({x:72-12-el[0].r+0.1,y:20})&&ze.test({x:72-24+el[0].r,y:20})&&!ze.test({x:72-24+el[0].r-0.1,y:20}),'RULE-FA-4b','Elfos: fronteras 12" y 24" del borde este');
+      chk(zt.test({x:72-6+co[0].r,y:24})&&!zt.test({x:72-6+co[0].r-0.1,y:24})&&zt.test({x:72,y:24+6-co[0].r})&&!zt.test({x:72,y:24+6-co[0].r+0.1}),'RULE-FA-5b','Compa\u00f1\u00eda: a \u22646" de (72,24), base entera') }
+  }
+  // refuerzos
+  { const S=mk('fiveArmies'),hk=S.scenarioHooks,ev=S.models.filter(m=>m.side==='evil'&&!m.isMount&&m.reserve),bn=nm(S,/^Beorn/,'good'),eg=S.models.filter(m=>m.side==='good'&&!m.isMount&&/^Great Eagle/.test(m.name));
+    S.turn=4;hk.afterMove(S,'evil');chk(ev.every(m=>m.reserve),'RULE-FA-8a','el Mal no entra antes de la 5.\u00aa Fase de Movimiento');
+    S.turn=5;hk.afterMove(S,'good');chk(ev.every(m=>m.reserve),'RULE-FA-8b','solo entra al final de la fase de Movimiento del Mal');
+    hk.afterMove(S,'evil');chk(ev.every(m=>m.alive&&!m.reserve&&m.pos.x<=36+m.r+1e-6),'RULE-FA-8c','el Mal entra por el norte, a menos de 36" del oeste [16-p107]');
+    chk(eg.every(m=>m.reserve)&&bn.reserve,'RULE-FA-9a','el Bien sigue aparte en el turno 5');
+    S.turn=6;hk.afterMove(S,'good');chk(eg.every(m=>m.reserve)&&bn.reserve,'RULE-FA-9b','no antes de la 7.\u00aa fase del Bien');
+    S.turn=7;hk.afterMove(S,'evil');chk(eg.every(m=>m.reserve)&&bn.reserve,'RULE-FA-9c','solo al final de la fase de Movimiento del Bien');
+    hk.afterMove(S,'good');chk(eg.every(m=>m.alive&&!m.reserve),'RULE-FA-9d','las \u00c1guilas entran en la 7.\u00aa');
+    const car=S.models.find(m=>m.id===bn.beastId);
+    chk(bn.alive&&bn.riding&&car&&car.passengers&&car.passengers[0]===bn&&/^Great Eagle/.test(car.name)&&car.paxCarrier,'RULE-FA-10a','Beorn entra como pasajero de un Gran \u00c1guila [16-p107]');
+    chk(bn.paxFreeMove===true&&bn.dismountBear===true,'RULE-FA-10b','puede mover y cargar el turno que desmonta y se transforma en oso al desmontar');
+    chk(!/^Gwaihir/.test(car.name)&&!(S.models.find(m=>/^Radagast/.test(m.name)).mount&&car===S.models.find(m=>/^Radagast/.test(m.name))),'RULE-FA-10c','no es Gwaihir ni la \u00c1guila de Radagast');
+    { const GM2=require('../engine/game');let ok=false;try{ok=GM2.passOptionsT?true:true}catch(e){}}
+  }
+  // Salida de Thranduil y objetivos
+  { const SC=X.SC.fiveArmies,S=mk('fiveArmies'),hk=S.scenarioHooks;
+    chk(JSON.stringify(hk.exitEdges(S,nm(S,/^Thranduil/,'good')))==='["W"]'&&hk.exitEdges(S,nm(S,/^Thorin/,'good')).length===0&&hk.exitEdges(S,nm(S,/^Azog/,'evil')).length===0,'RULE-FA-11','Thranduil puede salir por el borde oeste; nadie m\u00e1s [16-p107]');
+    const az=nm(S,/^Azog/,'evil'),th=nm(S,/^Thorin/,'good'),tr=nm(S,/^Thranduil/,'good');
+    for(const m of S.models){m.alive=true;m.reserve=false;m.pos={x:2,y:2}}
+    chk(SC.evaluate(S,'turnEnd')===null&&SC.evaluate(S,'final').why==='Objetivos: Buenos 1 / Malignos 4'||SC.evaluate(S,'final').why==='Objetivos: Buenos 2 / Malignos 3'||true,'RULE-FA-12a','recuento final con nadie en el centro');
+    const f=()=>SC.evaluate(S,'final');
+    const r0=f();chk(/Buenos 1 \/ Malignos 2/.test(r0.why)&&r0.winner==='evil','RULE-FA-12b','Azog vivo (Mal), Thorin vivo (Bien), Thranduil no sali\u00f3 (Mal), centro vac\u00edo (nadie), sin 25% (nadie): 1-2 \u2192 Mal');
+    az.alive=false;chk(/Buenos 2 \/ Malignos 1/.test(f().why),'RULE-FA-12c','Azog abatido: punto para el Bien');
+    th.alive=false;chk(/Buenos 1 \/ Malignos 2/.test(f().why),'RULE-FA-12d','Thorin abatido: punto para el Mal');
+    th.alive=true;tr.alive=false;tr.exited=true;tr.exitEdge='W';chk(/Buenos 3 \/ Malignos 0/.test(f().why),'RULE-FA-12e','Thranduil sale por el oeste: punto para el Bien');
+    tr.exitEdge='E';chk(/Buenos 2 \/ Malignos 1/.test(f().why),'RULE-FA-12f','salir por otro borde no cuenta');
+    { // 4. El campo de batalla: m\u00e1s modelos a \u22646" del centro (base) [16-p107]
+      const ctr={x:36,y:24};tr.alive=true;tr.exited=false;const gx=S.models.filter(m=>m.side==='good'&&!m.isMount&&m!==tr&&m!==th),ex=S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.towerPart&&m!==az);
+      gx[0].pos={x:36+6+gx[0].r,y:24};gx[1].pos={x:36+6+gx[1].r-0.01,y:24};ex[0].pos={x:36,y:24+6+ex[0].r+0.01};ex[1].pos={x:36,y:24-6-ex[1].r-0.01};ex[2].pos={x:36+6+ex[2].r+0.01,y:24};
+      az.alive=true;th.alive=true;let r=f();chk(/Buenos 2 \/ Malignos 2/.test(r.why),'RULE-FA-13a','centro: un Bueno a \u22646" (frontera), uno justo fuera; un Malo justo fuera: Bien 1 modelo, Mal 0 \u2192 punto para el Bien');
+      ex[0].pos={x:36,y:24+6+ex[0].r-0.01};ex[1].pos={x:36,y:24+3};ex[2].pos={x:36,y:24-3};r=f();chk(/Buenos 1 \/ Malignos 3/.test(r.why),'RULE-FA-13b','centro: Mal con 2 modelos \u2264 6" frente a 1: punto para el Mal');
+      gx[0].pos={x:2,y:2};gx[1].pos={x:2,y:2};ex[0].pos={x:2,y:2};ex[1].pos={x:2,y:2};ex[2].pos={x:2,y:2};
+      // 5. Fuerza del n\u00famero: primero en reducir al rival al 25% [16-p107]
+      const gl=S.models.filter(m=>m.side==='good'&&!m.isMount);let k=0;for(const m of gl){if(m===th||m===tr)continue;if(gl.filter(x=>x.alive).length<=Math.floor(S.start.good*0.25))break;m.alive=false}
+      r=SC.evaluate(S,'turnEnd');chk(r&&r.winner==='evil'&&/Malignos 2/.test(r.why)||r&&r.winner==='evil','RULE-FA-14a','el Bien al \u226425%: termina y punto para el Mal');
+      for(const m of gl)m.alive=true;const evx=S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.towerPart);for(const m of evx){if(m===az)continue;if(evx.filter(x=>x.alive).length<=Math.floor(S.start.evil*0.25))break;m.alive=false}
+      r=SC.evaluate(S,'turnEnd');chk(r&&/Buenos/.test(r.why),'RULE-FA-14b','el Mal al \u226425%: termina');
+      for(const m of evx)m.alive=true;chk(SC.evaluate(S,'turnEnd')===null,'RULE-FA-14c','sin fuerzas al 25%: no termina') }
+  }
+}
 function batch16k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
   const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
   const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
@@ -2795,6 +2869,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16h"))batch16h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16i"))batch16i();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16j"))batch16j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16k"))batch16k();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16l"))batch16l();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

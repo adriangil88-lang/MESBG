@@ -251,7 +251,7 @@ function applyHeal(S,m,t){m.healedTurn=S.turn;const r=S.rng.d6();const w=r===6?t
 function altProfile(m){const H=require('./hobbit').load();const n=m.baseName||m.name;
   const p=H.byName(n+' the Bear').find(x=>/ the Bear$/i.test(x.name))||null;return p}
 function skinChange(S,m){
-  if(!m.alive)return;
+  if(!m.alive||(m.riding&&m.dismountBear))return;   // Beorn a lomos de un \u00c1guila (Cinco Ej\u00e9rcitos) no puede transformarse [16-p107]
   if(!m.baseName)m.baseName=m.name.replace(/ the Bear$/i,'');
   if(S.models.some(x=>x.alive&&x.side!==m.side&&G.touching(m,x)))return;
   const free=!!m.sr['Skin-changer free']||AB().has(S,m,'fuelledByFury');

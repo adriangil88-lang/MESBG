@@ -4,6 +4,9 @@
 // Norte = borde y=H, sur = borde y=0, oeste = x=0, este = x=W.
 const G=require('./geom');
 const isElfHost=m=>m.side==='good'&&!m.isMount&&!m.sepMount&&/Mirkwood (Elf|Elves|Captain)|^Thranduil/i.test(m.name||'');   // «los Elfos» [16-p104]: Thranduil, su Capit\u00e1n y los 24 Elfos de Mirkwood (la hueste de Thranduil entra junta; mismo criterio que scenarios.js)
+const FA_TOWER={x:4,y:43.5};   // la Torre de Se\u00f1ales en la esquina noroeste, seg\u00fan el mapa [16-p106] (lectura del mapa: asunci\u00f3n)
+const FA_GATES={x:72,y:24};    // las puertas de Erebor: centro del borde este
+const faRe={legion:/^(Gundabad Orc Captain|Gundabad Orc Warrior|Gundabad Troll|Troll Brute|Ogre|Catapult Troll)/i,ih:/^(Iron Hills|Dain Ironfoot)/i,elf:/^(Mirkwood|Thranduil)/i,thorin:/(Champion of Erebor|^Thorin)/i};
 module.exports=function install(SC,HOOK,H){
 const{side,board}=H;
 const PART={};
@@ -13,6 +16,17 @@ const evAlive=S=>S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.sepMount&&m.
 PART.battleForDale={good:['Bard the Bowman with armour','Bain, Son of Bard','Sigrid & Tilda','Percy','Hilda Bianca','Alfrid the Councillor','Gandalf the Grey','Bilbo Baggins, Master Burglar','Thranduil, King of the Woodland Realm','Mirkwood Elf Captain','36 Lake-town Militia: 12 with shield, 12 with spear, 12 with bow','24 Mirkwood Elves: 8 with shield, 8 with Elven-made glaive, 8 with Elf bow'],
   evil:['4 Gundabad Orc Captains with shield','48 Gundabad Orcs: 24 with shield, 24 with spear','4 Ogres']};
 SC.battleForDale.turns=15;   // el libro: hasta que una fuerza quede en el 25%; tope de 15 turnos (asunci\u00f3n), con el mismo recuento de objetivos [16-p104]
+
+// ---- A3. The Battle of Five Armies [16-p105-108] (SC/HOOK ya existen en scenarios.js desde [doc10-p152-155]; aqu\u00ed el reparto, el despliegue y la Torre) ----
+PART.fiveArmies={good:['Thorin Oakenshield, King Under the Mountain','K\u00edli the Dwarf, Champion of Erebor','F\u00edli the Dwarf, Champion of Erebor','Balin the Dwarf, Champion of Erebor','Dwalin the Dwarf, Champion of Erebor','Bifur the Dwarf, Champion of Erebor','Bofur the Dwarf, Champion of Erebor','Bombur the Dwarf, Champion of Erebor','Ori the Dwarf, Champion of Erebor','Nori the Dwarf, Champion of Erebor','Dori the Dwarf, Champion of Erebor','\u00d3in the Dwarf, Champion of Erebor','Gl\u00f3in the Dwarf, Champion of Erebor',
+    'D\u00e1in Ironfoot, Lord of the Iron Hills on war boar','Iron Hills Captain','Iron Hills Captain with Mattock','36 Iron Hills Dwarves: 12 with spear, 12 with mattock, 12 with crossbow','Iron Hills Chariot',
+    'Thranduil, King of the Woodland Realm on Elk','2 Mirkwood Elf Captains','36 Mirkwood Elves: 12 with shield, 12 with Elven-made glaive, 12 with Elf bow',
+    'Beorn','Radagast the Brown on Great Eagle','Gwaihir','4 Great Eagles'],
+  evil:['Azog with heavy armour, stone flail and Signal Tower','Bolg','5 Gundabad Orc Captains with shield','2 Goblin Mercenary Captains','60 Gundabad Orcs: 30 with shield, 30 with spear','2 Gundabad Trolls with crushing club','2 Gundabad Trolls with scythe gauntlets','Troll Brute','6 Gundabad Ogres','24 Gundabad Berserkers','24 Goblin Mercenaries','6 War Bats','Catapult Troll']};
+{const su=HOOK.fiveArmies.setup;
+ HOOK.fiveArmies.setup=function(S){su.call(this,S);if(!S.tower&&S.models.some(m=>m.sr&&m.sr['Signal Tower']))require('./game').TWT().place(S,'evil',Object.assign({},FA_TOWER));S.start={good:S.models.filter(m=>m.side==='good'&&!m.isMount).length,evil:S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.towerPart).length}};   // la Torre ya est\u00e1 en su sitio al empezar (el motor no la coloca)
+ HOOK.fiveArmies.exitEdges=(S,m)=>m.side==='good'&&/^Thranduil/i.test(m.name||'')?['W']:[];   // objetivo 3: Thranduil puede salir por el borde oeste para llegar a Dale [16-p107]
+ SC.fiveArmies.turns=15}   // el libro: hasta que una fuerza quede en el 25%; tope de 15 turnos (asunci\u00f3n), con el mismo recuento
 
 // ---- A4. The High Pass [16-p108-109] ----
 PART.highPass={good:['Beorn','Grimbeorn','12 Beornings: 8 with hand-and-a-half axe, 4 with great bow'],
@@ -43,6 +57,11 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G:GG}=D;
     return[{side:'good',match:m=>!isElfHost(m),zone:(S2,m)=>({test:p=>p.y-m.r>=H-12-1e-6})},   // todo menos los Elfos, a ≤12" del borde norte
       {side:'evil',match:m=>near.has(m.id),zone:(S2,m)=>({test:p=>p.y+m.r<=12+1e-6})},
       {side:'evil',match:m=>!near.has(m.id),zone:(S2,m)=>({test:p=>p.y-m.r>=12-1e-6&&p.y+m.r<=24+1e-6})}]};
+  DEPLOY.fiveArmies=(S,W,H)=>[{side:'evil',match:m=>/^Azog$/i.test(m.name||''),zone:(S2,m)=>({test:p=>GG.dist(p,{x:FA_TOWER.x+3.3,y:FA_TOWER.y-1.5})<=0.9}),snap:(S2,m)=>{m.pos={x:FA_TOWER.x+3.3,y:FA_TOWER.y-1.5}}},   // Azog a \u22643" de la Torre (los siete Lugartenientes los pone la Torre en contacto con ella)
+    {side:'evil',match:m=>faRe.legion.test(m.name||''),zone:(S2,m)=>({test:p=>p.x-m.r>=12-1e-6&&p.x+m.r<=36+1e-6})},   // entre 12" y 36" del borde oeste
+    {side:'good',match:m=>faRe.ih.test(m.name||''),zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6&&p.x+m.r<=W/2+12+1e-6})},   // mitad este, a \u226412" del centro
+    {side:'good',match:m=>faRe.elf.test(m.name||''),zone:(S2,m)=>({test:p=>W-p.x-m.r>=12-1e-6&&W-p.x+m.r<=24+1e-6})},   // entre 12" y 24" del borde este
+    {side:'good',match:m=>faRe.thorin.test(m.name||''),zone:(S2,m)=>({test:p=>GG.dist(p,FA_GATES)+m.r<=6+1e-6})}];   // a \u22646" de las puertas de Erebor (centro del borde este)
   const WL=m=>m.siege&&m.siege.family==='windlance'&&!m.siegeOf;
   DEPLOY.destructionOfDale=(S,W,H)=>[{side:'good',match:WL,zone:(S2,m)=>({test:p=>GG.dist(p,{x:W/2,y:H/2})<=0.75}),snap:(S2,m)=>{m.pos={x:W/2,y:H/2}}},   // la Windlance en lo alto de la torre del centro
     {side:'good',match:m=>/^Girion/i.test(m.name||''),zone:(S2,m)=>({test:p=>{const w=S2.models.find(WL);return !!w&&GG.dist(p,w.pos)-m.r-w.r<=0.75}}),snap:(S2,m)=>{const w=S2.models.find(WL);m.pos={x:w.pos.x+w.r+m.r+0.001,y:w.pos.y}}},   // Girion la tripula: en contacto

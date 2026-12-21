@@ -294,9 +294,10 @@ HOOK.battleForDale={
   noDubious(S,m){return /^Alfrid/i.test(m.name)},   // You're not a Man, you're a Weasel
   castCheck(S,m){return /^Gandalf/i.test(m.name)}};   // Radagast's Staff
 // Libro Hobbit: 10. La Batalla de los Cinco Ejércitos [doc10-p152-153]
-const fiveCount=(S,side)=>S.models.filter(m=>m.side===side&&!m.isMount);
-const evilLate=m=>m.side==='evil'&&/^(Bolg|Gundabad Berserker|Goblin Mercenar|War Bat)/i.test(m.name)&&!/Captain/i.test(m.name)||m.side==='evil'&&/^Bolg/i.test(m.name);
-const goodLate=m=>m.side==='good'&&/^(Radagast|Gwaihir|Great Eagle|Beorn)/i.test(m.name);
+const fiveCount=(S,side)=>S.models.filter(m=>m.side===side&&!m.isMount&&!m.towerPart);   // las cuatro partes de la Torre no son miembros de la fuerza; los Lugartenientes s\u00ed (asunci\u00f3n)
+const evilLate=m=>m.side==='evil'&&/^(Bolg|Gundabad Berserker|Goblin Mercenar|War Bat)/i.test(m.name);   // [16-p107] llegan Bolg, los Berserkers, los Mercenarios Goblin (con sus Capitanes: asunci\u00f3n) y los Murci\u00e9lagos
+const goodLate=m=>m.side==='good'&&/^(Radagast|Gwaihir|Great Eagle)/i.test(m.name);
+const beornM=m=>m.side==='good'&&/^Beorn( the Bear)?$/i.test(m.name);   // [16-p107] Beorn llega a lomos de un \u00c1guila: no entra solo
 SC.fiveArmies={name:'La Batalla de los Cinco Ejércitos',board:{w:72,h:48},
   evaluate(S,when){const st=S.start||{good:fiveCount(S,'good').length,evil:fiveCount(S,'evil').length};
     const left=side=>fiveCount(S,side).filter(m=>m.alive||m.reserve).length;
@@ -312,12 +313,18 @@ SC.fiveArmies={name:'La Batalla de los Cinco Ejércitos',board:{w:72,h:48},
     return{winner:g>e?'good':e>g?'evil':'draw',why:'Objetivos: Buenos '+g+' / Malignos '+e}}};
 HOOK.fiveArmies={
   setup(S){S.start={good:fiveCount(S,'good').length,evil:fiveCount(S,'evil').length};
-    for(const m of S.models.filter(x=>!x.isMount&&(goodLate(x)||evilLate(x)))){m.alive=false;m.reserve=true}},
+    for(const m of S.models.filter(x=>!x.isMount&&(goodLate(x)||evilLate(x)||beornM(x)))){m.alive=false;m.reserve=true}},
   afterMove(S,side){const b=S.board||{w:72,h:48};
     if(side==='evil'&&S.turn===5)for(const m of S.models.filter(x=>x.reserve&&evilLate(x))){   // Forth from Gundabad: borde norte a menos de 36" del borde oeste
       const x=S.decide('gundabadEntry',{S,model:m},[3,9,15,21,27,33]);m.reserve=false;m.alive=true;enter(S,m,'N',x)}
     if(side==='good'&&S.turn===7)for(const m of S.models.filter(x=>x.reserve&&goodLate(x))){   // The Eagles are Coming: cualquier punto del borde norte
-      const x=S.decide('eagleEntry',{S,model:m},[6,18,30,42,54,66]);m.reserve=false;m.alive=true;enter(S,m,'N',x)}}};
+      const x=S.decide('eagleEntry',{S,model:m},[6,18,30,42,54,66]);m.reserve=false;m.alive=true;enter(S,m,'N',x)}
+    if(side==='good'&&S.turn===7)for(const bn of S.models.filter(x=>x.reserve&&beornM(x))){   // Beorn: pasajero de un Gran \u00c1guila (no Gwaihir ni el de Radagast) [16-p107]
+      const eg=S.models.filter(x=>x.alive&&x.side==='good'&&/^Great Eagle/i.test(x.name)&&!x.isMount&&!x.passengers);if(!eg.length)continue;
+      const e=eg.length>1?S.decide('beornEagle',{S,model:bn},eg):eg[0];
+      bn.reserve=false;bn.alive=true;bn.exited=false;bn.wounds=bn.wounds||bn.P0.W;bn.riding=true;bn.inHowdah=true;bn.cavRide=true;bn.beastId=e.id;bn.pos={x:e.pos.x,y:e.pos.y};
+      bn.paxFreeMove=true;bn.dismountBear=true;e.passengers=[bn];e.paxCarrier=true;if(!S.models.includes(bn))S.models.push(bn);
+      S.emit({e:'passengerMount',id:bn.id,cav:e.id,res:'start'},'16-p107')}}};
 // Libro Hobbit: 9. La caída del Nigromante [doc10-p150-151]
 const councilRe=/^(Gandalf|Saruman|Radagast|Galadriel|Elrond)/i;
 SC.necromancerFall={name:'La caída del Nigromante',board:{w:24,h:24},

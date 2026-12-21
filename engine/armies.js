@@ -151,6 +151,9 @@ function applyNamed(m,name,e){const k=norm(name);const ab=(e.abilities||[]).find
     case /^(armoured)?fellbeast/.test(k):{const arm=/^armoured/.test(k),fb=find('Fell Beast');                               // [02-p114/p149] Bestia Vil: Mv3 F5/3+ S6 D6 (acorazada D7) A2 H3 V3; el jinete gana Volar, Carga Monstruosa y Terror
       m.mount={kind:'fellbeast',name:arm?'Armoured Fell Beast':'Fell Beast',P:Object.assign({},fb.P,{D:arm?7:6}),wounds:fb.P.W,feral:true};m.cav=m.cavalry=true;
       m.sr.Fly=true;m.sr['Monstrous Charge']=true;m.sr.Terror=true;m.mountKw=['Monster','Cavalry'];return true}   // Feral: si el jinete muere o desmonta, la Bestia huye (pendiente en el motor)
+    case k==='greateagle':{const ge=find('Great Eagle');   // Radagast [doc10-p80]: «Great Eagle: esto es una montura»; si desmonta, el \u00c1guila pasa autom\u00e1ticamente su Valor para quedarse y luchar (no es Feral)
+      m.mount={kind:'eagle',name:'Great Eagle',P:Object.assign({},ge.P),wounds:ge.P.W};m.cav=m.cavalry=true;
+      m.sr.Fly=true;m.sr['Monstrous Charge']=true;m.sr.Terror=true;m.mountKw=['Monster','Cavalry','Eagle'];return true}
     case k==='shadowfax':{m.mount={kind:'horse',name:'Shadowfax',P:{Mv:12,F:0,Sh:7,S:4,D:5,A:0,W:1,C:5,M:0,Wi:2,Fa:1},wounds:1};m.cav=m.cavalry=true;m.P.Mv=12;m.P0.Mv=12;m.moveAllow=12;m.riderMv=12;m.height=1.5;return true}   // [02-p34] Mv12 S4 D5 W1 C5 (la montura tiene su propia Voluntad 2 / Destino 1: pendiente)
     case /^warcamel/.test(k):{const c=find('War Camel (mount)');m.mount={kind:'camel',name:'War Camel',P:Object.assign({},c.P),wounds:c.P.W};m.cav=m.cavalry=true;m.P.Mv=c.P.Mv;m.P0.Mv=c.P.Mv;m.moveAllow=c.P.Mv;m.riderMv=c.P.Mv;m.height=1.5;m.sr.Impaler=true;return true}   // [02-p203] Mv10 S4 D4 W1 C2; Empalar (pendiente en carga)
     case k==='gnarledhide':m.P.D=8;m.P0.D=8;on();return true;                                                  // [02-p195] Mûmak Defensa 8
