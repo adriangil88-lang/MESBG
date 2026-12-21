@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3801,6 +3801,85 @@ function batch17n(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>!(m.pos.x>36.01&&m.pos.x<41.99&&!(m.pos.y>=22.8&&m.pos.y<=25.2))),'RULE-KB-34','nadie dentro del abismo');
     chk(S.turn<=30,'RULE-KB-35','termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
 }
+function batch17o(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='lothlorien',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const good=S=>S.models.filter(m=>m.side==='good'),evil=S=>S.models.filter(m=>m.side==='evil'),nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const isEl=m=>/^(Haldir|Wood Elf)/.test(m.name),fell=S=>good(S).filter(m=>!isEl(m)),elves=S=>good(S).filter(isEl),wargs=S=>evil(S).filter(m=>/Warg/.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  // ---- 15. Lothl\u00f3rien [17-p39-40]
+  { const S=mk();
+    chk(fell(S).length===8&&elves(S).length===7&&evil(S).length===45,'PART-LO-1','Compa\u00f1\u00eda de ocho, Haldir y 6 Elfos Silvanos; 2 Capitanes, Chieftain, 24 Trasgos y 18 Wargos');
+    chk(elves(S).every(m=>m.missile==='Elf bow')&&evil(S).filter(m=>m.weapon&&m.weapon.shield).length===8&&evil(S).filter(m=>m.missile==='Orc bow').length===8,'PART-LO-2','Elfos con arco; 8 Trasgos con escudo y 8 con arco orco');
+    chk(wargs(S).length===19&&evil(S).filter(m=>/Captain/.test(m.name)).length===2,'PART-LO-3','18 Wild Wargs y Chieftain; 2 Capitanes');
+    chk(FX.board.w===48&&FX.board.h===48,'RULE-LO-0','tablero de 4\u2019x4\u2019');
+    const W=(S.terrain||[]).filter(f=>f.kind==='water');chk(W.length===3&&W.filter(f=>f.deep).length===2&&W.filter(f=>!f.deep).length===1,'RULE-LO-1','r\u00edo con dos tramos profundos y un vado poco profundo');
+    const xs=W.flatMap(f=>f.poly.map(p=>p[0]));chk(Math.min(...xs)===6&&Math.max(...xs)===12,'RULE-LO-1b','r\u00edo de 6" de ancho a 6" del borde oeste');
+    const fd=W.find(f=>!f.deep),ys=fd.poly.map(p=>p[1]);chk(Math.max(...ys)-Math.min(...ys)===4&&(Math.max(...ys)+Math.min(...ys))/2===24,'RULE-LO-1c','vado de 4" de ancho en el centro del r\u00edo');
+    chk(fell(S).every(m=>m.alive&&m.pos.x-m.r>=12-1e-6&&m.pos.x+m.r<=18+1e-6),'RULE-LO-2','la Compa\u00f1\u00eda a 6" de la orilla este');
+    chk(evil(S).filter(m=>!/Warg/.test(m.name)).every(m=>m.alive&&m.pos.x+m.r<=6+1e-6),'RULE-LO-3','los Trasgos, al oeste del r\u00edo');
+    chk(elves(S).every(m=>!m.alive&&m.reserve)&&wargs(S).every(m=>!m.alive&&m.reserve),'RULE-LO-4','los Elfos y los Wargos, aparte') }
+  // Marcadores
+  { const S=mk(),M=S.elfMarkers;chk(M.length===6,'RULE-LO-5','seis marcadores numerados del 1 al 6');
+    chk(Math.abs(M[1].x-24.5)<1e-9&&Math.abs(M[1].y-9.5)<1e-9&&Math.abs(M[0].y-0.5)<1e-9,'RULE-LO-5b','el segundo marcador, a m\u00e1s de 6" del primero (borde a borde), el m\u00e1s cercano posible');
+    chk(M.every(p=>p.x>=24),'RULE-LO-6','en la mitad este del tablero');
+    let ok=true;for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(G.dist(M[i],M[j])-0.984<6-1e-9)ok=false;chk(ok,'RULE-LO-7','a m\u00e1s de 6" unos de otros');
+    const log=[];const S2=E.createGame({seed:3,models:R.roster(X.PART[id]),turnLimit:30,decider:(k,c,o)=>{if(k==='elfMarker')log.push([c.side,c.n,o.length]);return o[0]}});S2.board=Object.assign({},FX.board);S2.scenario=id;S2.scenarioId=id;S2.scenarioHooks=X.HOOK[id];DP.deploy(id,S2);X.HOOK[id].setup(S2);
+    chk(log.length===6&&log.every(l=>l[0]==='good')&&log[5][2]>0,'RULE-LO-8','el Bien coloca cada marcador') }
+  // Elfos ocultos
+  { const S=mk(),hk=S.scenarioHooks,M=S.elfMarkers;parkF(S);const a=nm(S,/^Aragorn/);a.pos={x:35.4,y:24};hk.afterAction(S,a);chk(!S.elvesIn&&elves(S).every(m=>!m.alive),'RULE-LO-9','a m\u00e1s de 12" del borde este no salen');
+    scr(S,[4]);a.pos={x:35.6,y:24};const e=ev(S);hk.afterAction(S,a);chk(S.elvesIn&&elves(S).every(m=>m.alive),'RULE-LO-10','al acercarse un modelo a 12" del borde este salen los Elfos');
+    chk(e.some(x=>x.e==='elvesArrive'&&x.dice===4),'RULE-LO-10b','tirada visible del D6');
+    chk(elves(S).every(m=>G.dist(m.pos,M[3])-m.r<=6+1e-6),'RULE-LO-11','dentro de 6" del marcador correspondiente (el 4)');
+    chk(elves(S).every(m=>m.noChargeTurn===S.turn&&m.noCharge===false),'RULE-LO-12','no pueden cargar el turno que llegan (s\u00ed actuar con normalidad)');
+    scr(S,[2]);const n0=S.events.length;hk.afterAction(S,a);chk(!S.events.slice(n0).some(x=>x.e==='elvesArrive'),'RULE-LO-13','solo una vez') }
+  { const S=mk(),hk=S.scenarioHooks,M=S.elfMarkers;const bl=S.models.filter(m=>m.side==='good'&&!isEl(m)||m.side==='evil');let k=0;
+    for(const [rr,cap] of [[1.1,6],[2.2,12],[3.3,20],[4.4,26]])for(let q=0;q<cap&&k<bl.length;q++){const m=bl[k++];m.alive=true;m.reserve=false;m.pos={x:M[2].x+Math.cos(q*2*Math.PI/cap)*rr,y:M[2].y+Math.sin(q*2*Math.PI/cap)*rr}}
+    for(;k<bl.length;k++){bl[k].alive=true;bl[k].reserve=false;bl[k].pos={x:M[2].x+30,y:20+k*0.01}}
+    const a=nm(S,/^Aragorn/);a.pos={x:40,y:24};scr(S,[3]);hk.afterAction(S,a);const el=elves(S);chk(el.every(m=>m.alive&&G.dist(m.pos,M[2])-m.r<=6+1e-6&&S.models.every(o=>o===m||!o.alive||G.dist(o.pos,m.pos)>=o.r+m.r-1e-6))&&el.some(m=>G.dist(m.pos,M[2])>3.6),'RULE-LO-11b','con el marcador rodeado, los Elfos se colocan igualmente a 6" o menos') }
+  for(const [d,nmk] of [[1,0],[6,5]]){const S=mk(),hk=S.scenarioHooks;parkF(S);const a=nm(S,/^Aragorn/);a.pos={x:40,y:24};scr(S,[d]);hk.afterAction(S,a);chk(elves(S).every(m=>G.dist(m.pos,S.elfMarkers[nmk])-m.r<=6+1e-6),'RULE-LO-14-'+d,'un '+d+': marcador '+d) }
+  { const S=mk(),hk=S.scenarioHooks;parkF(S);const g=S.models.find(m=>/^Moria Goblin Warrior/.test(m.name));g.pos={x:38,y:10};scr(S,[2]);hk.afterAction(S,g);chk(S.elvesIn,'RULE-LO-15','cualquier modelo, tambi\u00e9n enemigo, los hace salir');
+    const S2=mk(),h2=S2.scenarioHooks;parkF(S2);hk.afterMove&&h2.afterMove(S2,'good');chk(!S2.elvesIn,'RULE-LO-16','sin nadie cerca, nada');
+    const S3=mk(),h3=S3.scenarioHooks;parkF(S3);nm(S3,/^Samwise/).pos={x:40,y:30};scr(S3,[3]);h3.afterMove(S3,'good');chk(S3.elvesIn,'RULE-LO-17','tambi\u00e9n se comprueba al final de la Fase de Movimiento del Bien') }
+  // Wargos
+  { const S=mk(),hk=S.scenarioHooks;parkF(S);S.turn=2;const log=[];S.decide=(k,c,o)=>{log.push([k,o.slice()]);return k==='wargEnter'?true:k==='wargEdge'?'N':k==='wargPoint'?24:o[0]};scr(S,[3],3);const e=ev(S);hk.afterMove(S,'good');chk(!e.some(x=>x.e==='wargRoll'),'RULE-LO-18','solo al final de la Fase de Movimiento del Mal');
+    scr(S,[3],3);hk.afterMove(S,'evil');chk(wargs(S).filter(m=>m.alive).length===3,'RULE-LO-19','D6 Wargos (aqu\u00ed 3) entran');
+    chk(log.filter(l=>l[0]==='wargEdge').length===3&&log.filter(l=>l[0]==='wargPick').length===3,'RULE-LO-20','una elecci\u00f3n de modelo y de borde por cada Warg');
+    chk(log.find(l=>l[0]==='wargPick')[1].length===2,'RULE-LO-20b','pueden elegir entre el Chieftain y un Warg normal');
+    chk(wargs(S).filter(m=>m.alive).every(m=>m.pos.y>=48-m.r-1.5),'RULE-LO-21','entran por el borde elegido (norte)') }
+  { const S=mk(),hk=S.scenarioHooks;parkF(S);S.turn=2;const edges=['N','S','E','W'];let k=0;S.decide=(q,c,o)=>q==='wargEdge'?edges[k++%4]:q==='wargEnter'?true:q==='wargPoint'?24:o[0];scr(S,[4],4);hk.afterMove(S,'evil');
+    const w=wargs(S).filter(m=>m.alive);chk(w.length===4&&w.some(m=>m.pos.y>40)&&w.some(m=>m.pos.y<8)&&w.some(m=>m.pos.x>40)&&w.some(m=>m.pos.x<8),'RULE-LO-22','un borde distinto para cada Warg') }
+  { const S=mk(),hk=S.scenarioHooks;parkF(S);S.turn=2;S.priority='good';const who=[];S.decide=(q,c,o)=>{if(q==='wargEdge'||q==='wargEnter'||q==='wargPoint')who.push(c.side);return q==='wargEnter'?true:q==='wargEdge'?'S':q==='wargPoint'?12:o[0]};scr(S,[2],2);hk.afterMove(S,'evil');chk(who.length>=4&&who.every(x=>x==='good'),'RULE-LO-23','elige el borde el jugador con Prioridad (el Bien)') }
+  { const S=mk(),hk=S.scenarioHooks;parkF(S);S.turn=2;S.decide=(q,c,o)=>q==='wargEnter'?false:q==='wargEdge'?'N':q==='wargPoint'?12:o[0];scr(S,[3],3);hk.afterMove(S,'evil');chk(!wargs(S).some(m=>m.alive),'RULE-LO-24','«pueden» entrar: si no quiere, no entran') }
+  { const S=mk(),hk=S.scenarioHooks;parkF(S);S.turn=2;for(const w of wargs(S)){w.alive=true;w.reserve=false;w.pos={x:20+w.id%20,y:44}}wargs(S).slice(0,2).forEach(w=>{w.alive=false;w.reserve=false});let pick=0;S.decide=(q,c,o)=>{if(q==='wargPick')pick=o.length;return q==='wargEnter'?true:q==='wargEdge'?'N':q==='wargPoint'?12:o[0]};scr(S,[1],1);hk.afterMove(S,'evil');chk(pick===1||pick===2,'RULE-LO-25','solo entran los que no est\u00e1n en juego (abatidos incluidos)');
+    chk(wargs(S).filter(m=>m.alive).length===wargs(S).length-1,'RULE-LO-25b','y se repone uno de los abatidos') }
+  // Sin Marcha Heroica
+  { const S=mk(),hk=S.scenarioHooks;chk(hk.noMarch(S,nm(S,/^Aragorn/))===true&&hk.noMarch(S,nm(S,/^Haldir/))===true,'RULE-LO-26','el Bien no puede usar Marcha Heroica');
+    chk(!hk.noMarch(S,nm(S,/^Moria Goblin Captain/)),'RULE-LO-26b','el Mal s\u00ed (sin h\u00e9roes que la usen)');
+    const hero=nm(S,/^Aragorn/);hero.might=3;S.phase='move';const o=GM.heroicOptionsT?GM.heroicOptionsT(S,hero,'move'):null;chk(!o||!o.some(x=>x.act==='march'),'RULE-LO-27','Marcha Heroica no aparece entre las opciones') }
+  // Escape y victoria
+  { const S=mk(),hk=S.scenarioHooks;chk(hk.exitEdges(S,nm(S,/^Frodo/)).includes('E')&&hk.exitEdges(S,nm(S,/^Gimli/)).includes('E'),'RULE-LO-28','los miembros de la Compa\u00f1\u00eda salen por el borde este');
+    chk(!hk.exitEdges(S,nm(S,/^Haldir/)).length&&!hk.exitEdges(S,nm(S,/^Wood Elf/)).length&&!hk.exitEdges(S,nm(S,/^Moria Goblin Warrior/)).length,'RULE-LO-29','Haldir, los Elfos y el Mal no') }
+  { const mkE=(n,fro)=>{const S=mk(),fs=fell(S),fr=nm(S,/^Frodo/);let k=0;if(fro){fr.alive=false;fr.exited=true;fr.exitEdge='E';k++}for(const m of fs){if(k>=n)break;if(m===fr)continue;m.alive=false;m.exited=true;m.exitEdge='E';k++}return S};
+    chk(FX.evaluate(mk(),'immediate')===null,'OBJ-LO-0','al empezar no termina');
+    chk(FX.evaluate(mkE(4,true),'immediate').winner==='good','OBJ-LO-1','cuatro, Frodo incluido: gana el Bien');
+    chk(FX.evaluate(mkE(3,true),'immediate')===null,'OBJ-LO-2','tres: a\u00fan no');
+    chk(FX.evaluate(mkE(4,false),'immediate')===null,'OBJ-LO-3','cuatro sin Frodo: no');
+    {const S=mkE(3,true);const h=nm(S,/^Haldir/);h.alive=false;h.exited=true;h.exitEdge='E';chk(FX.evaluate(S,'immediate')===null,'OBJ-LO-4','Haldir no cuenta como miembro de la Compa\u00f1\u00eda')}
+    {const S=mk();for(const m of fell(S).filter(m=>!/^Frodo/.test(m.name)).slice(0,3))m.alive=false;chk(FX.evaluate(S,'immediate')===null,'OBJ-LO-5','tres bajas: a\u00fan no');fell(S).filter(m=>!/^Frodo/.test(m.name)&&m.alive)[0].alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-LO-6','cuatro bajas de la Compa\u00f1\u00eda: gana el Mal')}
+    {const S=mk();for(const m of elves(S))m.alive=false;chk(FX.evaluate(S,'immediate')===null,'OBJ-LO-7','las bajas de Elfos no cuentan');}
+    {const S=mk();nm(S,/^Frodo/).alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-LO-8','Frodo abatido: gana el Mal')}
+    {const S=mkE(3,true);const o=fell(S).filter(m=>m.alive);o.slice(0,3).forEach(m=>m.alive=false);chk(FX.evaluate(S,'immediate')===null,'OBJ-LO-9','los que escapan no cuentan como abatidos')}
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-LO-10','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)') }
+  // Partidas completas
+  if(!process.env.NOMUTGAME)for(const seed of [1,2]){const r=SP.playScenario(id,seed),S=r.S;
+    const ar=S.events.filter(e=>e.e==='arrive');chk(ar.every(e=>S.models.find(m=>m.id===e.id&&(loIsWargT(m)||isEl(m)))),'RULE-LO-30-'+seed,'solo Wargos y Elfos llegan como refuerzo');
+    chk(S.events.filter(e=>e.e==='elvesArrive').length<=1,'RULE-LO-31-'+seed,'los Elfos salen como mucho una vez');
+    chk(S.turn<=30,'RULE-LO-32-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
+  function parkF(S){fell(S).forEach((m,i)=>{m.pos={x:14+(i%4)*1.2,y:20+Math.floor(i/4)*1.2}})}
+  function loIsWargT(m){return m.side==='evil'&&/Warg/.test(m.name)}
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -3995,6 +4074,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17k"))batch17k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

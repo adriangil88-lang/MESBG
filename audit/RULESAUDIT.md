@@ -612,3 +612,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Victoria: 5 escapan por las escaleras con Frodo + puente destruido → Bien; 5 escapan con el puente en pie, 5 bajas o Frodo abatido → Mal; sin tope en el libro: 30 turnos = empate (asunción).
 - Oráculo batch17n: 1136 comprobaciones, 0 violaciones; 17 mutaciones (supervivientes cerrados con sondas; equivalentes: tirada +0 y la zona de despliegue de 14"); batería total 3286/0.
 - Asunciones: escaleras = 6" meridionales del borde este; apertura de colisión de 2,4" para la peana del Balrog; Capitán en cada mitad; sin rocas ni pilares (el libro no da medidas).
+
+## Fase 91 — Libro 17, escenario 15 «Lothlórien» (p.39-40)
+- Tablero 4'x4'; río de 6" (x=6..12) con vado poco profundo de 4" en el centro (resto, agua profunda); Compañía a 6" de la orilla este, Trasgos al oeste; Wargos y Elfos aparte.
+- Elfos ocultos: 6 marcadores a más de 6" entre sí en la mitad este (los coloca el Bien); al acercarse cualquier modelo a 12" del borde este, D6 → Haldir y 6 Elfos Silvanos a 6" del marcador, sin cargar ese turno. Wargos: al final de cada Fase de Movimiento del Mal entran D6 Wargos (Chieftain incluido) por el borde que elija el jugador con Prioridad, distinto por Warg y opcionales. Sin Marcha Heroica para el Bien (hook `noMarch`).
+- Victoria: 4 de la Compañía con Frodo por el borde este → Bien; 4 bajas de la Compañía (no Elfos) o Frodo abatido → Mal; sin tope en el libro: 30 turnos = empate (asunción).
+- Roster: nuevo «N X with Elf bow» y «Haldir with Elf bow» en `scenroster.js`; `btEnter` sirve a ambos bandos.
+- Oráculo batch17o: 1137 comprobaciones, 0 violaciones; 21 mutaciones (todos los reales cerrados con sondas; equivalentes: radios de colocación sin aglomeración); batería total 3349/0.
+- Asunciones: posiciones de árboles/rocas no modeladas; vado = agua poco profunda; «Warg models» incluye al Chieftain; las llegadas de Wargos cuentan como movimiento para activar a los Elfos.

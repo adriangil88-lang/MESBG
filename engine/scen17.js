@@ -33,6 +33,12 @@ const kbWalls=(open)=>{const o=[],seg=(a,b)=>({type:'obstacle',kind:'chasm',scal
   for(const x of [KB_CH.x0,KB_CH.x1]){if(open){o.push(seg({x,y:0},{x,y:KB_OPEN.y0}),seg({x,y:KB_OPEN.y1},{x,y:48}))}else o.push(seg({x,y:0},{x,y:48}))}return o};
 const isBalrog=m=>m.side==='evil'&&/^The Balrog/i.test(m.name||'');
 const kbOnBridge=m=>m.pos&&m.pos.x>=KB_BR.x0&&m.pos.x<=KB_BR.x1&&m.pos.y>=KB_BR.y0-1e-9&&m.pos.y<=KB_BR.y1+1e-9;
+// Lothlórien [17-p39-40]: tablero 4'x4'; río de 6" entre x=6 y x=12 con un vado de 4" en el centro (y=22..26)
+const LO_R={x0:6,x1:12},LO_FORD={y0:22,y1:26};
+const loWater=(y0,y1,deep)=>({type:'difficult',kind:'water',deep,poly:[[LO_R.x0,y0],[LO_R.x1,y0],[LO_R.x1,y1],[LO_R.x0,y1]],c:{x:9,y:(y0+y1)/2},r:Math.hypot(3,(y1-y0)/2)});
+const loIsElf=m=>m.side==='good'&&/^(Haldir|Wood Elf)/i.test(m.name||'');
+const loIsFell=m=>m.side==='good'&&!loIsElf(m);
+const loIsWarg=m=>m.side==='evil'&&/Warg/i.test(m.name||'');
 // Balin's Tomb [17-p33-34]: tablero 2'x2'; tumba en el centro, pozo, 8 pilares octogonales y trampillas leídos del mapa
 const BT_TOMB={x0:11,x1:13,y0:10.5,y1:13.5},BT_WELL={x:12,y:15,r:0.7},BT_DOOR={x:12,y:0,half:3},BT_TRAP=[{id:'trapW',x:1,y:12,hx:0.5,hy:0.65},{id:'trapE',x:23,y:12,hx:0.5,hy:0.65}];
 const BT_PILLARS=[4,20].flatMap(x=>[18.5,14,10,5.5].map(y=>({x,y,r:1})));
@@ -469,7 +475,7 @@ function btEnter(S,m,c,ok){m.reserve=false;m.alive=true;m.exited=false;m.wounds=
   let pos=null;for(let k=0;k<60&&!pos;k++){const rr=k*0.3;for(let i=0;i<(k?12:1)&&!pos;i++){const an=i*Math.PI/6,p={x:c.x+Math.cos(an)*rr,y:c.y+Math.sin(an)*rr};
     if(p.x>=m.r&&p.y>=m.r&&p.x<=((S.board&&S.board.w)||24)-m.r&&p.y<=((S.board&&S.board.h)||24)-m.r&&(!ok||ok(p))&&S.models.every(n=>n===m||!n.alive||G.dist(n.pos,p)>=n.r+m.r+0.001))pos=p}}
   m.pos=pos||c;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;if(!S.models.includes(m))S.models.push(m);   // pueden cargar el turno que llegan
-  S.emit({e:'arrive',side:'evil',id:m.id,at:m.pos},'17-p33');require('./game').moveGroup(S,'evil',[m])}
+  S.emit({e:'arrive',side:m.side,id:m.id,at:m.pos},'17-p33');require('./game').moveGroup(S,m.side,[m])}
 HOOK.balinTomb={
   setup(S){S.terrain=(S.terrain||[]).concat(wallsOf(BT_TOMB,1,'tomb').map(o=>Object.assign(o,{scalable:true})),wallsOf({x0:BT_WELL.x-BT_WELL.r,x1:BT_WELL.x+BT_WELL.r,y0:BT_WELL.y-BT_WELL.r,y1:BT_WELL.y+BT_WELL.r},1,'well'),...BT_PILLARS.map(q=>btPoly(q,0.91*Math.SQRT2,4)));
     for(const m of S.models)if(isTroll(m)){m.isTroll=true;m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}},   // el Trol llegará más tarde
@@ -541,6 +547,34 @@ HOOK.balinTomb={
     afterMove(S,sd){if(sd!=='evil')return;const b=S.models.find(m=>isBalrog(m)&&m.reserve);if(!b||b.noReturn)return;
       const d=S.rng.d6();S.emit({e:'balrogRoll',dice:d,turn:S.turn,arrives:d<=S.turn},'17-p37');if(d>S.turn)return;
       btEnter(S,b,{x:b.r+0.01,y:24},p=>p.x<=b.r+4)}};
+    // ===== Escenario 15: Lothl\u00f3rien [17-p38-40] =====
+  PART.lothlorien={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Boromir of Gondor with shield','Haldir with Elf bow','6 Wood Elf Warriors with Elf bow'],evil:['2 Moria Goblin Captains','Wild Warg Chieftain','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Orc bow','18 Wild Wargs']};
+  SC.lothlorien={name:'Lothl\u00f3rien',board:{w:48,h:48},turns:30,
+    evaluate(S,when){const fr=S.models.find(isFrodo),fell=S.models.filter(loIsFell),esc=fell.filter(m=>m.exited&&m.exitEdge==='E'),slain=fell.filter(m=>!m.alive&&!m.exited&&!m.reserve).length;
+      if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido: el Mal gana autom\u00e1ticamente'};
+      if(slain>=4)return{winner:'evil',why:'Cuatro o m\u00e1s miembros de la Compa\u00f1\u00eda abatidos'};
+      if(esc.length>=4&&fr&&fr.exited)return{winner:'good',why:'Cuatro miembros, Frodo incluido, escapan por el borde este'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  const loElves=S=>{if(S.elvesIn)return;const near=S.models.some(m=>m.alive&&!m.reserve&&!m.exited&&m.pos&&m.pos.x+m.r>=36-1e-9);if(!near)return;   // «as soon as any model moves within 12" of the eastern board edge»
+    S.elvesIn=true;const d=S.rng.d6(),mk=S.elfMarkers[d-1];S.emit({e:'elvesArrive',dice:d,at:mk},'17-p39');
+    for(const m of S.models.filter(m=>loIsElf(m)&&m.reserve).sort((a,b)=>a.id-b.id)){btEnter(S,m,mk,p=>G.dist(p,mk)-m.r<=6+1e-9);m.noChargeTurn=S.turn}};   // no cargan el turno que llegan
+  HOOK.lothlorien={
+    setup(S){S.terrain=(S.terrain||[]).concat([loWater(0,LO_FORD.y0,true),loWater(LO_FORD.y0,LO_FORD.y1,false),loWater(LO_FORD.y1,48,true)]);
+      for(const m of S.models)if(loIsElf(m)||loIsWarg(m)){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}   // los Elfos y los Wargos esperan
+      const cand=[];for(let x=24.5;x<=47.5;x+=3)for(let y=0.5;y<=47.5;y+=3)cand.push({x,y});S.elfMarkers=[];S.elvesIn=false;
+      for(let k=1;k<=6;k++){const o=cand.filter(c=>S.elfMarkers.every(q=>G.dist(c,q)-0.984>=6-1e-9));if(!o.length)break;   // marcadores de 25 mm a m\u00e1s de 6" entre s\u00ed
+        const i=S.decide('elfMarker',{S,side:'good',n:k},o.map((_,j)=>j));S.elfMarkers.push(o[o.indexOf(o[i])>=0?i:0])}},
+    exitEdges(S,m){return loIsFell(m)?['E']:[]},
+    noMarch(S,h){return h.side==='good'},   // Weary from the Chase: el Bien no usa Marcha Heroica
+    afterAction(S,m){loElves(S)},
+    afterMove(S,sd){if(sd==='good'){loElves(S);return}if(sd!=='evil')return;
+      const n=S.rng.d6();S.emit({e:'wargRoll',dice:n},'17-p39');const side=S.priority||'evil';
+      for(let i=0;i<n;i++){const pool=S.models.filter(m=>loIsWarg(m)&&!m.alive&&!m.exited).sort((a,b)=>a.id-b.id);if(!pool.length)break;
+        const ch=pool.find(m=>/Chieftain/i.test(m.name)),reg=pool.find(m=>!/Chieftain/i.test(m.name)),o=[reg,ch].filter(Boolean).map(m=>m.id),id=S.decide('wargPick',{S,side:'evil'},o),m=pool.find(x=>x.id===id)||pool[0];
+        if(!S.decide('wargEnter',{model:m,S,side},[true,false]))continue;
+        const edge=S.decide('wargEdge',{model:m,S,side},['N','E','S','W']),pt=S.decide('wargPoint',{model:m,S,side},[6,12,18,24,30,36,42]);
+        m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt)}   // Refuerzos: cada Warg, por el borde que elija el jugador con Prioridad
+      loElves(S)}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -599,6 +633,9 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=6-1e-6&&p.x+m.r<=12+1e-6&&p.y-m.r>=18-1e-6&&p.y+m.r<=30+1e-6})},   // entre 6" y 12" del borde oeste, a 18" o m\u00e1s de los bordes norte y sur
       {side:'evil',match:m=>north.has(m.id),zone:(S2,m)=>({test:p=>48-p.y-m.r<=12+1e-6&&p.y+m.r<=48&&p.x+m.r<=KB_CH.x0+1e-6})},
       {side:'evil',match:m=>!north.has(m.id),zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6&&p.x+m.r<=KB_CH.x0+1e-6})}]};
+  DEPLOY.lothlorien=(S,W,H)=>[{side:'good',match:m=>loIsElf(m),zone:()=>({test:()=>true})},{side:'evil',match:m=>loIsWarg(m),zone:()=>({test:()=>true})},
+    {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=12-1e-6&&p.x+m.r<=18+1e-6})},   // la Compa\u00f1\u00eda a 6" de la orilla este del r\u00edo
+    {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r<=LO_R.x0+1e-6})}];   // los Trasgos al oeste del r\u00edo
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;
