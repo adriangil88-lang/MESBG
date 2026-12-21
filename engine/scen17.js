@@ -39,6 +39,11 @@ const loWater=(y0,y1,deep)=>({type:'difficult',kind:'water',deep,poly:[[LO_R.x0,
 const loIsElf=m=>m.side==='good'&&/^(Haldir|Wood Elf)/i.test(m.name||'');
 const loIsFell=m=>m.side==='good'&&!loIsElf(m);
 const loIsWarg=m=>m.side==='evil'&&/Warg/i.test(m.name||'');
+// Aragorn's Stand [17-p41-42]: tablero 2'x4' (24x48); el Trono de Amon Hen, sobre una colina a 6" del centro del borde norte
+const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
+const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
+const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
+const asPts=e=>e==='N'||e==='S'?[4,8,12,16,20]:[6,12,18,24,30,36,42];
 // Balin's Tomb [17-p33-34]: tablero 2'x2'; tumba en el centro, pozo, 8 pilares octogonales y trampillas leídos del mapa
 const BT_TOMB={x0:11,x1:13,y0:10.5,y1:13.5},BT_WELL={x:12,y:15,r:0.7},BT_DOOR={x:12,y:0,half:3},BT_TRAP=[{id:'trapW',x:1,y:12,hx:0.5,hy:0.65},{id:'trapE',x:23,y:12,hx:0.5,hy:0.65}];
 const BT_PILLARS=[4,20].flatMap(x=>[18.5,14,10,5.5].map(y=>({x,y,r:1})));
@@ -575,6 +580,28 @@ HOOK.balinTomb={
         const edge=S.decide('wargEdge',{model:m,S,side},['N','E','S','W']),pt=S.decide('wargPoint',{model:m,S,side},[6,12,18,24,30,36,42]);
         m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt)}   // Refuerzos: cada Warg, por el borde que elija el jugador con Prioridad
       loElves(S)}};
+    // ===== Escenario 16: Aragorn's Stand [17-p41-42] =====
+  PART.aragornStand={good:['Frodo Baggins with Sting and Mithril Coat','Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in'],evil:['Lurtz','Uruk-hai Scout Captain with two-handed weapon','24 Uruk-hai Scouts: 8 with shield, 8 with Uruk-hai bow, 8 with no additional wargear']};
+  SC.aragornStand={name:"Aragorn's Stand",board:{w:24,h:48},turns:30,
+    evaluate(S,when){const fr=S.models.find(isFrodo),ar=S.models.find(m=>m.side==='good'&&/^Aragorn/i.test(m.name||''));
+      if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido: todo est\u00e1 perdido'};
+      if(ar&&!ar.alive&&!ar.exited)return{winner:'evil',why:'Aragorn abatido: todo est\u00e1 perdido'};
+      if(fr&&fr.exited&&fr.exitEdge==='S'&&ar&&ar.alive)return{winner:'good',why:'Frodo escapa por el borde sur con Aragorn vivo'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  const asEnter=(S,m,side)=>{const edge=S.decide('asEdge',{model:m,S,side},['N','E','S','W']),pt=S.decide('asPoint',{model:m,S,side},asPts(edge));
+    m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt)};
+  HOOK.aragornStand={
+    setup(S){S.terrain=(S.terrain||[]).concat(wallsOf(AS_SEAT,1,'seat').map(o=>Object.assign(o,{scalable:true})));
+      for(const m of S.models){if(m.side==='good')m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});   // todos los modelos del Bien llevan Capa \u00c9lfica
+        if(m.side==='good'&&/^(Legolas|Gimli)/i.test(m.name||'')||m.side==='evil'&&m.reserveStart){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}}},
+    exitEdges(S,m){return isFrodo(m)?['S']:[]},
+    afterMove(S,sd){
+      if(sd==='good'){const pend=S.models.filter(m=>m.side==='good'&&m.reserve&&!m.alive&&/^(Legolas|Gimli)/i.test(m.name||''));if(!pend.length)return;
+        if(!S.rescueArrived){const d=S.rng.d6(),t=d+S.turn;S.emit({e:'rescueRoll',dice:d,turn:S.turn,total:t,arrives:t>=10},'17-p42');if(t<10)return;S.rescueArrived=true}   // Al rescate: D6 + turno \u2265 10
+        for(const m of pend.sort((a,b)=>a.id-b.id))if(S.decide('rescueEnter',{model:m,S,side:'good'},[true,false]))asEnter(S,m,'good');return}
+      if(sd!=='evil')return;const side=S.priority||'evil';   // Uruk-hai Exploradores: D6 por cada Uruk-hai fuera del tablero; 4+ entra
+      for(const m of S.models.filter(x=>asIsUruk(x)&&!x.alive&&!x.exited&&(x.reserve||asIsWarrior(x))).sort((a,b)=>a.id-b.id)){const d=S.rng.d6();S.emit({e:'scoutRoll',id:m.id,dice:d},'17-p42');if(d<4)continue;
+        if(S.decide('uhEnter',{model:m,S,side},[true,false]))asEnter(S,m,side)}}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -636,6 +663,12 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
   DEPLOY.lothlorien=(S,W,H)=>[{side:'good',match:m=>loIsElf(m),zone:()=>({test:()=>true})},{side:'evil',match:m=>loIsWarg(m),zone:()=>({test:()=>true})},
     {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=12-1e-6&&p.x+m.r<=18+1e-6})},   // la Compa\u00f1\u00eda a 6" de la orilla este del r\u00edo
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r<=LO_R.x0+1e-6})}];   // los Trasgos al oeste del r\u00edo
+  DEPLOY.aragornStand=(S,W,H)=>{const sc=S.models.filter(asIsWarrior).sort((a,b)=>a.id-b.id),half=new Set(sc.slice(0,12).map(m=>m.id));
+    for(const m of S.models)if(asIsUruk(m)&&!asIsWarrior(m)&&!/^Lurtz/i.test(m.name))m.reserveStart=true;for(const m of sc)if(!half.has(m.id))m.reserveStart=true;
+    const touch=(S2,m)=>{const q=AS_SEAT,cx=Math.max(q.x0,Math.min(q.x1,m.pos.x)),cy=Math.max(q.y0,Math.min(q.y1,m.pos.y)),dx=m.pos.x-cx,dy=m.pos.y-cy,L=Math.hypot(dx,dy)||1;m.pos={x:cx+dx/L*(m.r+0.01),y:cy+dy/L*(m.r+0.01)}};   // en contacto de peana con el Trono
+    return[{side:'evil',match:m=>m.reserveStart,zone:()=>({test:()=>true})},{side:'good',match:m=>/^(Legolas|Gimli)/i.test(m.name||''),zone:()=>({test:()=>true})},
+      {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>rectDist(p,AS_SEAT)>=m.r-1e-6&&rectDist(p,AS_SEAT)<=m.r+0.6}),snap:touch},
+      {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>48-p.y-m.r<=3+1e-6&&p.y+m.r<=48})}]};   // Lurtz y la mitad de los Exploradores a 3" del borde norte
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

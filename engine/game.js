@@ -165,7 +165,8 @@ function crushingBlow(S,m,pre){
 // Borde del tablero [01-p26 y Aullido de miedo p.«Si un modelo entra en contacto de peana con el borde del tablero, se detiene»]: un modelo no puede salir del tablero al moverse.
 // Partida libre: tablero 48x48 centrado en (0,0); con S.board (Partida Igualada) coordenadas 0..W/0..H y solo se limita el borde lateral (los portadores pueden salir por el borde rival).
 function boardClamp(S,m,dest){if(!dest||m.riding)return dest;const b=S.board,W=(b&&b.w)||48,H=(b&&b.h)||48;let x0,x1,y0,y1;if(b){x0=m.r;x1=W-m.r;y0=-1e9;y1=1e9;if(S.scenarioId||/^book:/.test(S.scenario||'')){y0=m.r;y1=H-m.r}}else{x0=-W/2+m.r;x1=W/2-m.r;y0=-H/2+m.r;y1=H/2-m.r}
-  const A=m.pos;if(dest.x>=x0-1e-9&&dest.x<=x1+1e-9&&dest.y>=y0-1e-9&&dest.y<=y1+1e-9)return dest;if(A.x<x0-1e-9||A.x>x1+1e-9||A.y<y0-1e-9||A.y>y1+1e-9)return dest;   // ya fuera (despliegue/reserva): no tocar
+  const A=m.pos;if(dest.x>=x0-1e-9&&dest.x<=x1+1e-9&&dest.y>=y0-1e-9&&dest.y<=y1+1e-9)return dest;if(A.x<x0-1e-9||A.x>x1+1e-9||A.y<y0-1e-9||A.y>y1+1e-9){const near=A.x>=x0-m.r-0.05&&A.x<=x1+m.r+0.05&&A.y>=y0-m.r-0.05&&A.y<=y1+m.r+0.05;if(!near)return dest;   // lejos fuera (despliegue/reserva): no tocar
+    return Object.assign({},dest,{x:Math.min(x1,Math.max(x0,dest.x)),y:Math.min(y1,Math.max(y0,dest.y))})}   // recién llegado con el centro en el borde: no puede salir del tablero
   let t=1;const dx=dest.x-A.x,dy=dest.y-A.y;if(dx>1e-12)t=Math.min(t,(x1-A.x)/dx);if(dx<-1e-12)t=Math.min(t,(x0-A.x)/dx);if(dy>1e-12)t=Math.min(t,(y1-A.y)/dy);if(dy<-1e-12)t=Math.min(t,(y0-A.y)/dy);
   t=Math.max(0,t);return Object.assign({},dest,{x:A.x+dx*t,y:A.y+dy*t})}
 // [01-p110] Agua profunda: al inicio de su Movimiento, quien está en ella (o Tumbado en agua poco profunda desde el turno anterior) hace una prueba de Nadar

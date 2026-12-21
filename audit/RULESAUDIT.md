@@ -620,3 +620,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Roster: nuevo «N X with Elf bow» y «Haldir with Elf bow» en `scenroster.js`; `btEnter` sirve a ambos bandos.
 - Oráculo batch17o: 1137 comprobaciones, 0 violaciones; 21 mutaciones (todos los reales cerrados con sondas; equivalentes: radios de colocación sin aglomeración); batería total 3349/0.
 - Asunciones: posiciones de árboles/rocas no modeladas; vado = agua poco profunda; «Warg models» incluye al Chieftain; las llegadas de Wargos cuentan como movimiento para activar a los Elfos.
+
+## Fase 92 — Libro 17, escenario 16 «Aragorn's Stand» (p.41-42)
+- Tablero 2'x4' (24x48); Trono de Amon Hen a 6" del centro del borde norte (obstáculo escalable); Frodo y Aragorn en contacto de peana con él; Lurtz y 12 Exploradores a 3" del borde norte; Capitán y otros 12 Exploradores aparte; capa élfica (Sigilo) para todo el Bien.
+- Al rescate: al final de cada Fase de Movimiento del Bien, D6 + turno ≥ 10 → Legolas y Gimli entran por el borde que elija el Bien (opcional; una vez llegados, no se vuelve a tirar). Uruk-hai Exploradores: al final de cada Fase de Movimiento del Mal, D6 por cada Uruk-hai fuera del tablero (Capitán incluido; Guerreros abatidos vuelven; Lurtz y el Capitán abatidos no); 4+ → puede entrar por el borde que elija el jugador con Prioridad.
+- Victoria: Frodo sale por el sur con Aragorn vivo → Bien; Frodo o Aragorn abatidos → Mal; sin tope en el libro: 30 turnos = empate (asunción).
+- MOTOR (error real hallado por el oráculo): los refuerzos que entran con el centro en el borde podían moverse FUERA del tablero (`boardClamp` los trataba como «ya fuera»); corregido: recién llegados quedan sujetos al tablero. Afecta a todos los escenarios con refuerzos; batería total sin regresiones.
+- Oráculo: la comparación de participantes ignora ahora la frase «All Good models have…»; batch17p: 1125 comprobaciones, 0 violaciones; 17 mutaciones (cerrados con sondas; equivalente: Frodo sale con Aragorn muerto, ya decidido antes por «Aragorn abatido»); batería total 3399/0.
+- Asunciones: colina, árboles y arbustos no modelados; Trono 2"x3"; los Exploradores iniciales son los 12 primeros por id.

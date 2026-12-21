@@ -4,12 +4,12 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
   for(const l of seg){if(/^[‘'’]?Good[‘'’]?:/i.test(l)){cur='good';out.good+=l.replace(/^[‘'’]?Good[‘'’]?:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
-  const sp=s=>s.split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
+  const sp=s=>s.replace(/\.\s*All Good models have .*$/i,'').split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
     if(t&&id==='maggotCrop'){const L=TXT(d,p),i0=L.findIndex(l=>l.includes('PARTICIPANTS')),col=L[i0].indexOf('PARTICIPANTS');let tx='';for(const l of L.slice(i0+1)){const c=l.slice(col).trim();if(/^Whilst/.test(c))break;tx+=c+' '}   // la lista Evil de este escenario va seguida de una nota en la misma columna
       const mm=/Evil[\u2018\u2019']*:\s*([^.]*?)\./.exec(tx);if(mm)t.evil=mm[1].split(/;\s*/).map(x=>x.trim()).filter(Boolean)}
@@ -3880,6 +3880,65 @@ function batch17o(){const DP=require('../engine/deploy'),G=require('../engine/ge
   function parkF(S){fell(S).forEach((m,i)=>{m.pos={x:14+(i%4)*1.2,y:20+Math.floor(i/4)*1.2}})}
   function loIsWargT(m){return m.side==='evil'&&/Warg/.test(m.name)}
 }
+function batch17p(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='aragornStand',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const good=S=>S.models.filter(m=>m.side==='good'),evil=S=>S.models.filter(m=>m.side==='evil'),nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const sc=S=>evil(S).filter(m=>/^Uruk-hai Scouts?$/.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const SEAT={x0:11,x1:13,y0:40.5,y1:43.5},rd=(p)=>Math.hypot(Math.max(SEAT.x0-p.x,0,p.x-SEAT.x1),Math.max(SEAT.y0-p.y,0,p.y-SEAT.y1));
+  // ---- 16. Aragorn's Stand [17-p41-42]
+  { const S=mk();
+    chk(good(S).length===4&&evil(S).length===26&&sc(S).length===24&&!!nm(S,/^Lurtz/)&&!!nm(S,/Scout Captain/),'PART-AS-1','Frodo, Aragorn, Legolas y Gimli; Lurtz, Capit\u00e1n y 24 Exploradores [17-p42]');
+    chk(sc(S).filter(m=>m.weapon&&m.weapon.shield).length===8&&sc(S).filter(m=>m.missile).length===8,'PART-AS-2','8 con escudo, 8 con arco Uruk-hai y 8 sin equipo adicional');
+    chk(good(S).every(m=>m.sr&&m.sr['Stalk Unseen']),'RULE-AS-0','todos los modelos del Bien llevan Capa \u00c9lfica');
+    chk(FX.board.w===24&&FX.board.h===48,'RULE-AS-1','tablero de 2\u2019x4\u2019');
+    const fr=nm(S,/^Frodo/),ar=nm(S,/^Aragorn/);chk(fr.alive&&ar.alive&&Math.abs(rd(fr.pos)-fr.r)<0.05&&Math.abs(rd(ar.pos)-ar.r)<0.05,'RULE-AS-2','Frodo y Aragorn, en contacto de peana con el Trono');
+    chk(rd({x:12,y:42})===0&&Math.abs(fr.pos.y-42)<5,'RULE-AS-3','el Trono, a 6" del centro del borde norte (y=42)');
+    const lu=nm(S,/^Lurtz/),dep=sc(S).filter(m=>m.alive);chk(lu.alive&&48-lu.pos.y-lu.r<=3+1e-6,'RULE-AS-4','Lurtz a 3" del borde norte');
+    chk(dep.length===12&&dep.every(m=>48-m.pos.y-m.r<=3+1e-6),'RULE-AS-5','la mitad de los Exploradores (12) a 3" del borde norte');
+    chk(!nm(S,/Scout Captain/).alive&&nm(S,/Scout Captain/).reserve&&sc(S).filter(m=>!m.alive&&m.reserve).length===12,'RULE-AS-6','el Capit\u00e1n y los otros 12 Exploradores, aparte');
+    chk(!nm(S,/^Legolas/).alive&&!nm(S,/^Gimli/).alive&&nm(S,/^Legolas/).reserve&&nm(S,/^Gimli/).reserve,'RULE-AS-7','Legolas y Gimli llegan m\u00e1s tarde (Al rescate)');
+    chk((S.terrain||[]).some(f=>f.kind==='seat'),'RULE-AS-8','el Trono es un obst\u00e1culo en el terreno') }
+  // Al rescate
+  { const S=mk(),hk=S.scenarioHooks,lg=nm(S,/^Legolas/),gm=nm(S,/^Gimli/);S.turn=4;scr(S,[5]);const e=ev(S);hk.afterMove(S,'evil');chk(!e.some(x=>x.e==='rescueRoll'),'RULE-AS-9','solo al final de la Fase de Movimiento del Bien');
+    scr(S,[5]);hk.afterMove(S,'good');chk(!lg.alive&&!gm.alive&&e.some(x=>x.e==='rescueRoll'&&x.total===9&&!x.arrives),'RULE-AS-10','turno 4 + 5 = 9: a\u00fan no llegan');
+    scr(S,[6]);hk.afterMove(S,'good');chk(lg.alive&&gm.alive,'RULE-AS-11','turno 4 + 6 = 10: llegan Legolas y Gimli');
+    chk(e.some(x=>x.e==='rescueRoll'&&x.total===10&&x.arrives),'RULE-AS-11b','tirada visible y suma con el turno') }
+  { const S=mk(),hk=S.scenarioHooks,lg=nm(S,/^Legolas/);S.turn=1;scr(S,[6]);hk.afterMove(S,'good');chk(!lg.alive,'RULE-AS-12','turno 1: ni con un 6 (7 < 10)');
+    S.turn=9;scr(S,[1]);hk.afterMove(S,'good');chk(lg.alive,'RULE-AS-13','turno 9: basta un 1 (9+1)') }
+  { const S=mk(),hk=S.scenarioHooks,lg=nm(S,/^Legolas/),gm=nm(S,/^Gimli/);S.turn=9;S.decide=(k,c,o)=>k==='rescueEnter'?(c.model===lg):k==='asEdge'?'W':k==='asPoint'?24:o[0];scr(S,[3]);hk.afterMove(S,'good');chk(lg.alive&&!gm.alive&&lg.pos.x<=lg.r+4,'RULE-AS-14','«pueden» entrar por el borde que elijan (oeste)');
+    S.turn=10;S.decide=(k,c,o)=>k==='rescueEnter'?true:k==='asEdge'?'E':k==='asPoint'?24:o[0];const e=ev(S);hk.afterMove(S,'good');chk(gm.alive&&!e.some(x=>x.e==='rescueRoll'),'RULE-AS-15','una vez que han llegado ya no hace falta volver a tirar; el que se qued\u00f3 fuera puede entrar') }
+  // Uruk-hai Exploradores
+  { const S=mk(),hk=S.scenarioHooks,rs=sc(S).filter(m=>m.reserve&&!m.alive),cap=nm(S,/Scout Captain/);S.turn=2;const log=[];S.decide=(k,c,o)=>{log.push([k,c.side]);return k==='uhEnter'?true:k==='asEdge'?'S':k==='asPoint'?12:o[0]};
+    scr(S,[1],1);const e=ev(S);hk.afterMove(S,'good');chk(!e.some(x=>x.e==='scoutRoll'),'RULE-AS-16','solo al final de la Fase de Movimiento del Mal');
+    scr(S,[3],3);hk.afterMove(S,'evil');chk(!cap.alive&&!rs.some(m=>m.alive),'RULE-AS-17','un 3 no basta');
+    const n1=e.filter(x=>x.e==='scoutRoll').length;chk(n1===13,'RULE-AS-18','una tirada por cada Uruk-hai fuera del tablero (12 Exploradores + Capit\u00e1n = 13; Lurtz est\u00e1 en juego)');
+    scr(S,[4],4);hk.afterMove(S,'evil');chk(cap.alive&&rs.every(m=>m.alive),'RULE-AS-19','con un 4+ cada uno entra');
+    chk(rs.concat([cap]).every(m=>m.pos.y<=m.r+1.5),'RULE-AS-19b','por el borde elegido (sur)') }
+  { const S=mk(),hk=S.scenarioHooks;S.turn=2;const out=sc(S).filter(m=>m.alive);out.slice(0,3).forEach(m=>{m.alive=false;m.reserve=false;m.wounds=0;m.prone=true});const lu=nm(S,/^Lurtz/);lu.alive=false;lu.reserve=false;const cap=nm(S,/Scout Captain/);cap.alive=true;cap.reserve=false;cap.pos={x:5,y:5};
+    S.decide=(k,c,o)=>k==='uhEnter'?true:k==='asEdge'?'W':k==='asPoint'?24:o[0];scr(S,[4],4);const e=ev(S);hk.afterMove(S,'evil');
+    chk(out.slice(0,3).every(m=>m.alive&&m.wounds===m.P0.W&&!m.prone),'RULE-AS-20','los Exploradores abatidos pueden volver a entrar (con todas sus Heridas)');
+    chk(!lu.alive,'RULE-AS-21','Lurtz abatido no vuelve');
+    const cap2=nm(S,/Scout Captain/);cap2.alive=false;cap2.reserve=false;scr(S,[4],4);hk.afterMove(S,'evil');chk(!cap2.alive,'RULE-AS-22','el Capit\u00e1n (H\u00e9roe) abatido tampoco vuelve') }
+  { const S=mk(),hk=S.scenarioHooks;S.turn=2;S.priority='good';const sides=[];S.decide=(k,c,o)=>{if(k==='asEdge'||k==='uhEnter')sides.push(c.side);return k==='uhEnter'?true:k==='asEdge'?'S':k==='asPoint'?12:o[0]};scr(S,[4],4);hk.afterMove(S,'evil');chk(sides.length>=2&&sides.every(x=>x==='good'),'RULE-AS-23','elige el borde el jugador con Prioridad');
+    const S2=mk(),h2=S2.scenarioHooks;S2.turn=2;S2.decide=(k,c,o)=>k==='uhEnter'?false:o[0];scr(S2,[6],6);h2.afterMove(S2,'evil');chk(sc(S2).filter(m=>m.alive).length===12,'RULE-AS-24','«pueden»: pueden no entrar') }
+  // Escape y victoria
+  { const S=mk(),hk=S.scenarioHooks,fr=nm(S,/^Frodo/);chk(hk.exitEdges(S,fr).join()==='S'&&!hk.exitEdges(S,nm(S,/^Aragorn/)).length&&!hk.exitEdges(S,nm(S,/^Gimli/)).length,'RULE-AS-25','solo Frodo escapa, por el borde sur') }
+  { const S=mk(),fr=nm(S,/^Frodo/),ar=nm(S,/^Aragorn/);chk(FX.evaluate(S,'immediate')===null,'OBJ-AS-0','al empezar no termina');
+    fr.alive=false;fr.exited=true;fr.exitEdge='S';chk(FX.evaluate(S,'immediate').winner==='good','OBJ-AS-1','Frodo escapa por el sur con Aragorn vivo: gana el Bien');
+    ar.alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-AS-2','si Aragorn ya cay\u00f3, gana el Mal');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-AS-3','Frodo abatido: gana el Mal');
+    const S3=mk();nm(S3,/^Aragorn/).alive=false;chk(FX.evaluate(S3,'immediate').winner==='evil','OBJ-AS-4','Aragorn abatido: gana el Mal');
+    const S4=mk();const f4=nm(S4,/^Frodo/);f4.alive=false;f4.exited=true;f4.exitEdge='N';chk(FX.evaluate(S4,'immediate')===null,'OBJ-AS-5','solo vale el borde sur');
+    const S5=mk();nm(S5,/^Legolas/).alive=false;nm(S5,/^Gimli/).alive=false;chk(FX.evaluate(S5,'immediate')===null,'OBJ-AS-6','la muerte de Legolas o Gimli no cuenta');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-AS-7','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    const ar=S.events.filter(e=>e.e==='arrive');chk(ar.every(e=>S.models.find(m=>m.id===e.id)),'RULE-AS-26-'+seed,'las llegadas son modelos de la partida');
+    chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<25&&m.pos.y>-1&&m.pos.y<49),'RULE-AS-27-'+seed,'todos dentro del tablero 24x48');
+    chk(S.turn<=30,'RULE-AS-28-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4075,6 +4134,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
