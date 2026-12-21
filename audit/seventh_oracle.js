@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3353,6 +3353,72 @@ function batch17g(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const arr=S.events.filter(e=>e.e==='arrive'&&e.side==='good');chk(arr.length<=1&&arr.every(e=>S.models.find(m=>m.id===e.id)&&/^Aragorn/.test(S.models.find(m=>m.id===e.id).name)),'RULE-WT-11-'+seed,'solo llega Aragorn, una vez');
     const rolls=S.events.filter(e=>e.e==='aragornRoll');chk(rolls.every(e=>e.turn>=2&&e.phase!=null),'RULE-WT-12-'+seed,'tiradas de Aragorn solo desde el turno 2') }
 }
+function batch17j(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='wargsNight',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd)),wws=S=>S.models.filter(m=>m.side==='evil'&&/^Wild Wargs?$/.test(m.name)),goods=S=>S.models.filter(m=>m.side==='good');
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  // ---- 10. Wargs in the Night [17-p29-30]
+  { const S=mk(),ws=wws(S),ch=nm(S,/^Wild Warg Chieftain/);
+    chk(goods(S).length===10&&S.models.filter(m=>m.side==='evil').length===19&&ws.length===18&&!!ch,'PART-WN-1','10 miembros del Bien (con Bill el Poni); Jefe Warg salvaje y 18 Wargs salvajes [17-p30]');
+    chk(FX.board.w===48&&FX.board.h===48,'RULE-WN-0','tablero de 4\u2019x4\u2019');
+    chk(goods(S).every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=3+1e-6),'RULE-WN-1','el Bien se despliega a 3" del centro del tablero');
+    const touch=(m,e)=>e==='N'?m.pos.y+m.r>=48-0.02:e==='E'?m.pos.x+m.r>=48-0.02:e==='W'?m.pos.x-m.r<=0.02:m.pos.y-m.r<=0.02;
+    const cc=[[24,48-ch.r],[24,ch.r],[ch.r,24],[48-ch.r,24]].some(q=>G.dist(ch.pos,{x:q[0],y:q[1]})<=0.6+1e-6);chk(cc,'RULE-WN-2','el Jefe Warg toca el centro de un borde');
+    chk(['N','E','W'].every(e=>ws.filter(m=>touch(m,e)).length===6)&&ws.every(m=>['N','E','W'].some(e=>touch(m,e))),'RULE-WN-3','seis Wargs salvajes tocando cada borde norte, este y oeste');
+    chk(!ws.some(m=>touch(m,'S')&&!touch(m,'E')&&!touch(m,'W')),'RULE-WN-3b','ninguno en el borde sur');
+    chk(S.models.filter(m=>m.side==='evil').every(m=>m.sr&&m.sr.Fearless)&&goods(S).every(m=>!(m.sr&&m.sr.Fearless)||/^Frodo/.test(m.name)),'RULE-WN-4','todos los modelos del Mal tienen Fearless (el Bien no)');
+    chk(FX.turns>=11,'RULE-WN-5','el libro no fija tope de turnos (asunci\u00f3n: tope 30)') }
+  // Manada interminable
+  { const S=mk(),hk=S.scenarioHooks,ws=wws(S),ch=nm(S,/^Wild Warg Chieftain/),log=[];
+    ws[0].alive=false;ws[1].alive=false;ch.alive=false;ws[2].alive=false;ws[2].reserve=true;
+    S.turn=2;hk.turnStart(S);chk(JSON.stringify(S.wgQueue.map(m=>m.id))===JSON.stringify([ws[0].id,ws[1].id]),'RULE-WN-6','solo los Guerreros Warg abatidos antes del turno (ni el Jefe, ni los de reserva) vuelven');
+    ws[3].alive=false;   // abatido durante este turno: no vuelve hasta el siguiente
+    S.priority='good';S.decide=(k,c,o)=>{log.push([k,c.side,c.model&&c.model.id]);return k==='wargEdge'?(c.model===ws[0]?'N':'S'):o[0]};
+    const mv=[];const GMm=require('../engine/game');hk.afterMove(S,'good');chk(!log.length&&!ws[0].alive,'RULE-WN-7','no entran al final de la Fase de Movimiento del Bien');
+    hk.afterMove(S,'evil');chk(ws[0].alive&&ws[1].alive&&!ws[3].alive&&!ch.alive&&!ws[2].alive,'RULE-WN-8','entran al final de la Fase de Movimiento del Mal solo los abatidos antes de este turno');
+    chk(log.filter(l=>l[0]==='wargEdge').every(l=>l[1]==='good'),'RULE-WN-9','el borde lo elige el jugador con Prioridad (Bien en este caso)');
+    chk(log.filter(l=>l[0]==='wargEdge').length===2,'RULE-WN-10','una elecci\u00f3n de borde por cada Warg (pueden ser distintos)');
+    const e0=S.events.filter(e=>e.e==='arrive'&&e.id===ws[0].id)[0],e1=S.events.filter(e=>e.e==='arrive'&&e.id===ws[1].id)[0];
+    chk(e0&&e1&&e0.edge==='N'&&e1.edge==='S','RULE-WN-11','cada Warg entra por el borde elegido ('+(e0&&e0.edge)+','+(e1&&e1.edge)+')');
+    chk(ws[0].wounds===ws[0].P0.W&&ws[0].noCharge!==undefined,'RULE-WN-12','entra con todas sus Heridas');
+    hk.afterMove(S,'evil');chk(S.events.filter(e=>e.e==='arrive').length===2,'RULE-WN-13','la cola se vac\u00eda: no vuelven a entrar el mismo turno');
+    S.turn=3;hk.turnStart(S);chk(S.wgQueue.length===1&&S.wgQueue[0]===ws[3],'RULE-WN-14','el abatido durante el turno 2 queda en cola para el 3');
+    S.priority='evil';const log2=[];S.decide=(k,c,o)=>{log2.push([k,c.side]);return k==='wargEnter'?false:o[0]};hk.afterMove(S,'evil');chk(!ws[3].alive&&log2.length===1,'RULE-WN-15','\u00abmay enter\u00bb: puede declinar y no entra');
+    S.turn=4;hk.turnStart(S);chk(S.wgQueue.length===1,'RULE-WN-15b','el que no entr\u00f3 sigue pudiendo hacerlo m\u00e1s tarde');
+    S.priority='evil';const l3=[];S.decide=(k,c,o)=>{l3.push([k,c.side]);return o[0]};hk.afterMove(S,'evil');chk(ws[3].alive&&l3.filter(l=>/^warg/.test(l[0])).length===3&&l3.filter(l=>/^warg/.test(l[0])).every(l=>l[1]==='evil'),'RULE-WN-16','con Prioridad del Mal elige el Mal') }
+  { const S=mk(),hk=S.scenarioHooks,w=wws(S)[0];w.alive=false;w.wounds=0;S.turn=2;hk.turnStart(S);S.priority='good';S.decide=(q,c,o)=>o[0];hk.afterMove(S,'evil');chk(w.alive&&w.wounds===w.P0.W&&w.wounds>0,'RULE-WN-12b','el Warg que vuelve recupera sus Heridas (0\u2192'+w.wounds+')');
+    const rl=DP.DEPLOY[id](S,48,48).find(r=>r.side==='good'),gm=nm(S,/^Gimli/);chk(rl.zone(S,gm).test({x:24+3+gm.r-0.01,y:24})&&!rl.zone(S,gm).test({x:24+3+gm.r+0.3,y:24}),'RULE-WN-1b','l\u00edmite exacto de 3" desde el centro hasta el borde de la peana');
+    const ev=DP.DEPLOY[id](S,48,48).filter(r=>r.side==='evil'&&r.snap&&!/Chieftain/.test(r.match.toString())),ww=wws(S);
+    chk(ww.slice(12).every(m=>ev[0].zone(S,m).test({x:0.5,y:20})&&!ev[0].zone(S,m).test({x:20,y:47.5})&&!ev[0].zone(S,m).test({x:20,y:0.5})),'RULE-WN-3c','los \u00faltimos seis Wargs solo en el borde oeste (no norte ni sur)');
+    chk(ww.slice(0,6).every(m=>ev[0].zone(S,m).test({x:20,y:47.5})&&!ev[0].zone(S,m).test({x:47.5,y:20})),'RULE-WN-3d','los seis primeros solo en el borde norte') }
+  // Fin por Prioridad empatada
+  { const S=mk(),hk=S.scenarioHooks;S.turn=9;scr(S,[4,4]);GM.priorityPhase(S);chk(!S.priorityEnd,'RULE-WN-17','empate de Prioridad en el turno 10: la partida sigue');
+    const S2=mk();S2.turn=10;scr(S2,[4,4]);GM.priorityPhase(S2);chk(S2.priorityEnd===true&&S2.turn===11,'RULE-WN-18','empate de Prioridad en el turno 11: termina');
+    const S3=mk();S3.turn=10;scr(S3,[5,4]);GM.priorityPhase(S3);chk(!S3.priorityEnd,'RULE-WN-19','sin empate no termina (turno 11)');
+    const S4=mk();S4.turn=24;scr(S4,[2,2]);GM.priorityPhase(S4);chk(S4.priorityEnd===true,'RULE-WN-20','tambi\u00e9n en turnos posteriores');
+    const S5=mk();S5.turn=2;scr(S5,[3,3,6,2]);GM.priorityPhase(S5);chk(!S5.priorityEnd,'RULE-WN-21','antes del turno 11 el empate se resuelve como siempre');
+    const S6=mk();S6.turn=10;scr(S6,[4,4],3);const ph0=S6.phase;GM.playTurn(S6);chk(S6.priorityEnd&&S6.phase==='priority','RULE-WN-22','la partida termina inmediatamente: no hay Fase de Movimiento tras la Prioridad');
+    chk(FX.evaluate(S6,'immediate').winner==='good','RULE-WN-23','termina con victoria del Bien (sin cinco bajas)') }
+  // Victoria
+  { const S=mk(),gs=goods(S);chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'turnEnd')===null,'OBJ-WN-0','al empezar no termina');
+    for(const m of gs.slice(0,4))m.alive=false;chk(FX.evaluate(S,'immediate')===null,'OBJ-WN-1','cuatro bajas: no gana el Mal');
+    gs[4].alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-WN-2','cinco miembros abatidos: gana el Mal');
+    const S2=mk(),g2=goods(S2),bill=nm(S2,/^Bill/);for(const m of [bill,...g2.filter(m=>m!==bill).slice(0,3)])m.alive=false;chk(FX.evaluate(S2,'immediate')===null,'OBJ-WN-3','cuatro bajas incluido Bill: no basta');
+    nm(S2,/^Gandalf/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-WN-4','Bill cuenta como miembro (asunci\u00f3n): cinco bajas, gana el Mal');
+    const S3=mk();S3.priorityEnd=true;chk(FX.evaluate(S3,'immediate').winner==='good','OBJ-WN-5','la partida termina sin cinco bajas: gana el Bien');
+    nm(S3,/^Frodo/).alive=false;chk(FX.evaluate(S3,'immediate').winner==='draw','OBJ-WN-6','si Frodo muere, lo mejor es el empate');
+    const S4=mk();nm(S4,/^Frodo/).alive=false;chk(FX.evaluate(S4,'immediate')===null,'OBJ-WN-7','Frodo muerto sin fin de partida: sigue');
+    for(const m of goods(S4).slice(0,5))m.alive=false;chk(FX.evaluate(S4,'immediate').winner==='evil','OBJ-WN-8','Frodo y cuatro m\u00e1s: gana el Mal (cinco bajas)');
+    const S5=mk();chk(FX.evaluate(S5,'final').winner==='good','OBJ-WN-9','l\u00edmite de turnos: gana el Bien (asunci\u00f3n)') }
+  // Partidas completas
+  for(const seed of [1,2,3,4]){const r=SP.playScenario(id,seed),S=r.S;
+    const arr=S.events.filter(e=>e.e==='arrive');chk(arr.every(e=>{const m=S.models.find(x=>x.id===e.id);return m&&/^Wild Wargs?$/.test(m.name)}),'RULE-WN-24-'+seed,'solo reentran Wargs salvajes ('+arr.length+' entradas)');
+    chk(S.models.filter(m=>m.side==='evil').length===19,'RULE-WN-25-'+seed,'ning\u00fan modelo del Mal se a\u00f1ade ni se pierde del registro');
+    const dead=goods(S).filter(m=>!m.alive).length,w=S.winner||(S.result&&S.result.side);
+    chk(w==='evil'?dead>=5:(S.priorityEnd?S.turn>=11:true),'RULE-WN-26-'+seed,'la partida acaba por cinco bajas o por empate de Prioridad desde el turno 11 (turno '+S.turn+')');
+    chk(!S.events.some(e=>e.e==='priorityEnd'&&e.turn<11),'RULE-WN-27-'+seed,'ning\u00fan fin por Prioridad antes del turno 11') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -3542,6 +3608,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17e"))batch17e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17f"))batch17f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17h"))batch17h();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17j"))batch17j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

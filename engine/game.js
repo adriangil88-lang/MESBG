@@ -134,6 +134,7 @@ function priorityPhaseX(S){
       if(ring)q.ringUsed=true;else{q.will--;S.emit({e:'willSpent',id:q.id,why:'El Joven Sabio',left:q.will},'doc10-p22')}
       const nd=S.rng.d6();if(q.side==='good')g=nd;else e=nd;S.emit({e:'priorityRoll',good:g,evil:e,reroll:ring?'Ring of Durin':'Young Sage'},'doc10-p19')}
     if(g===e&&S.turn===1)continue;break}while(true);
+  if(g===e&&S.scenarioHooks&&S.scenarioHooks.priorityDrawn)S.scenarioHooks.priorityDrawn(S);   // Prioridad empatada (Wargs in the Night: desde el turno 11 termina la partida)
   let w;if(g>e)w='good';else if(e>g)w='evil';else w=other(S.lastPriority); // empate: pasa al que no la tuvo [01-p22]
   S.priority=w;S.lastPriority=w;S.emit({e:'priority',side:w},'01-p22');return w;
 }
@@ -1788,7 +1789,7 @@ for(const m of S.models)if(m.dstore)m._S=S;if(!S.scoutsDone){S.scoutsDone=true;s
   for(const m of S.models.filter(x=>x.alive&&x.morgul)){const r=S.rng.d6();S.emit({e:'morgulPoison',id:m.id,dice:r},'doc10-p96');if(r===1)inflictWound(S,m,'Flechas de Morgul')}   // al inicio de cada turno posterior: un 1 = una Herida
   if(S.scenarioHooks&&S.scenarioHooks.turnStart)S.scenarioHooks.turnStart(S);
   OB.turnStart(S);SG.turnStart(S);for(const o of [S.artefact&&S.artefact.obj,S.relicObj,...Object.values(S.relics||{})])if(o){o.mv=0;o.ps=0}
-  priorityPhase(S);movePhase(S);scribeEnd(S);toArmsDecl(S);dragonSickness(S);if(checkEnd(S))return;shootPhase(S);fightPhase(S);FT.fightGates(S,FTD);if(S.scenarioHooks&&S.scenarioHooks.afterFight)S.scenarioHooks.afterFight(S);endPhase(S);return checkEnd(S)}
+  priorityPhase(S);if(S.priorityEnd)return;movePhase(S);scribeEnd(S);toArmsDecl(S);dragonSickness(S);if(checkEnd(S))return;shootPhase(S);fightPhase(S);FT.fightGates(S,FTD);if(S.scenarioHooks&&S.scenarioHooks.afterFight)S.scenarioHooks.afterFight(S);endPhase(S);return checkEnd(S)}
 function playGame(S){while(!S.winner){playTurn(S);checkEnd(S)}return S.winner}
 const SG=require('./siege').install({mkModel:(...a)=>mkModel(...a),removeModel:(...a)=>removeModel(...a),isEngaged:(S,m)=>isEngaged(S,m),engagedWith:(S,m)=>engagedWith(S,m),hasLOS:(S,a,b)=>hasLOS(S,a,b),modelsInWay:(...a)=>modelsInWay(...a),knockProne:(...a)=>knockProne(...a),rollToWound:(...a)=>rollToWound(...a),hurt:(...a)=>hurt(...a),inflictWound:(...a)=>inflictWound(...a),fateSave:(...a)=>fateSave(...a),mightBoost:(...a)=>mightBoost(...a),courageTest:(...a)=>courageTest(...a),thrownRider:(...a)=>thrownRider(...a),hit3:(...a)=>hit3(...a),segSegHit:(p,q,A,B)=>TR.segIntersect(p,q,A,B)});
 const TW=require('./tower').install({mkModel:(...a)=>mkModel(...a)});   // Torre de Señales de Azog [doc10-p94]

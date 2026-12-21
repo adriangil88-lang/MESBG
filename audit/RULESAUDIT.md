@@ -579,3 +579,8 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - `engine/minigame27.js`: 26 cartas (filas 6/7/7/6), Mal coloca carta, Bien mueve (Legolas 2), reveal con heridas (Hobbits 2, resto 3), enterrar por columna, 5 fuera = Bien, 5 enterrados = Mal, tope 40 turnos = empate (supuesto documentado).
 - Oráculo batch17i: 1229 comprobaciones, 0 violaciones; mutación 8/8 detectados (1 superviviente cerrado: tope de turnos). Batería completa 2937/0.
 - Supuestos: diagonales incluidas; salida solo desde la columna oriental (Legolas desde x=5); miembros pueden compartir carta.
+
+## Fase 86 — Libro 17, escenario 10 «Wargs in the Night» [17-p29-30]
+- `scen17.js`: despliegue (Bien a 3" del centro; Jefe Warg tocando el centro de un borde; 6 Wargs en cada borde N/E/O), Fearless para todo el Mal, «Never-ending Pack» (los Guerreros Warg abatidos antes del turno reentran al final de la Fase de Movimiento del Mal por el borde que elige el jugador con Prioridad, opcional, una elección por Warg), fin inmediato si la Prioridad se empata desde el turno 11 (`priorityDrawn` en `game.js`; `playTurn` corta tras la Prioridad), victoria del Mal con 5 bajas, Frodo muerto = empate como mucho.
+- Oráculo batch17j: 1126 comprobaciones, 0 violaciones; mutación 19 (17 detectados, 1 equivalente [borde S cae en la rama O], 2 supervivientes cerrados con sondas). Batería completa 2997/0.
+- Supuestos: Bill el Poni cuenta como miembro de la Compañía; sin tope de turnos en el libro (tope 30 = victoria del Bien); terreno libre («varied terrain») sin colocar; el Jefe Warg (Héroe) no reentra («Warrior models»).

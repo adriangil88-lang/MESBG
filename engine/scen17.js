@@ -382,6 +382,23 @@ HOOK.flightFord={
     const L=Math.hypot(dest.x-from.x,dest.y-from.y),n=Math.max(1,Math.ceil(L/0.25));
     for(let k=1;k<=n;k++){const p={x:from.x+(dest.x-from.x)*k/n,y:from.y+(dest.y-from.y)*k/n};if(p.x+m.r>FF.x0&&p.x-m.r<FF.x1&&!inFordOnly(p,m.r))return false}return true},
   swimBank(S,m){return m.pos.x<(FF.x0+FF.x1)/2?{x:FF.x0-m.r-0.01,y:m.pos.y}:{x:FF.x1+m.r+0.01,y:m.pos.y}}};
+// ===== Escenario 10: Wargs in the Night [17-p29-30] =====
+const isWW=m=>m.side==='evil'&&/^Wild Wargs?$/i.test(m.name||'');
+const wgDead=S=>S.models.filter(m=>m.side==='good'&&!m.alive&&!m.reserve).length;   // miembros de la Compañía abatidos (asunción: Bill el Poni cuenta como miembro)
+PART.wargsNight={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Gandalf the Grey','Aragorn – Strider with bow','Legolas Greenleaf','Gimli, son of Glóin','Boromir of Gondor with shield','Bill the Pony'],evil:['Wild Warg Chieftain','18 Wild Wargs']};
+SC.wargsNight={name:'Wargs in the Night',board:{w:48,h:48},turns:30,
+  evaluate(S,when){const n=wgDead(S),fr=S.models.find(isFrodo),fd=fr&&!fr.alive;
+    if(n>=5)return{winner:'evil',why:'Cinco miembros de la Compañía abatidos'};
+    if(S.priorityEnd||when==='final')return fd?{winner:'draw',why:'Frodo ha muerto: lo mejor para el Bien es el empate'}:{winner:'good',why:S.priorityEnd?'Prioridad empatada desde el turno 11: la partida termina':'Fin de la partida sin cinco bajas (asunción: tope de turnos)'};
+    return null}};
+HOOK.wargsNight={
+  setup(S){S.wgQueue=[];for(const m of S.models)if(m.side==='evil'){m.sr=Object.assign(m.sr||{},{Fearless:true});if(m.P0)m.P0.sr=m.sr}},   // Fearless para todo el Mal
+  turnStart(S){S.wgQueue=S.models.filter(m=>isWW(m)&&!m.alive&&!m.reserve).sort((a,b)=>a.id-b.id)},   // «previously slain»: los abatidos antes de este turno
+  priorityDrawn(S){if(S.turn>=11){S.priorityEnd=true;S.emit({e:'priorityEnd',turn:S.turn},'17-p29')}},   // desde el turno 11, si la Prioridad se empata la partida termina de inmediato
+  afterMove(S,sd){if(sd!=='evil')return;const q=S.wgQueue||[];S.wgQueue=[];
+    for(const m of q){const side=S.priority||'evil';if(!S.decide('wargEnter',{model:m,S,side},[true,false]))continue;   // «may enter»
+      const edge=S.decide('wargEdge',{model:m,S,side},['N','E','S','W']),pt=S.decide('wargPoint',{model:m,S,side},[6,12,18,24,30,36,42]);   // el jugador con Prioridad elige el borde de cada Warg
+      m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt)}}};
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -417,6 +434,11 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return[{side:'good',match:m=>/^Arwen/i.test(m.name||''),zone:()=>({test:p=>p.x<=6+1e-9})},   // Arwen a 6" del borde oeste
       {side:'good',match:()=>true,zone:()=>({test:()=>true})},
       {side:'evil',match:m=>nz.includes(m.id),zone:(S2,m)=>({test:p=>p.x<=6+1e-9&&(!ar()||GG.dist(p,ar().pos)-m.r-ar().r>=1)})},   // Rey Brujo y cuatro Espectros a 6" del borde oeste y a más de 1" de Arwen
+      {side:'evil',match:()=>true,zone:()=>({test:()=>true})}]};
+  DEPLOY.wargsNight=(S,W,H)=>{const isWW=m=>m.side==='evil'&&/^Wild Wargs?$/i.test(m.name||''),ws=S.models.filter(isWW).sort((a,b)=>a.id-b.id).map(m=>m.id),ix=m=>ws.indexOf(m.id),c={x:24,y:24};
+    return[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,c)-m.r<=3+1e-6})},   // dentro de 3" del centro del tablero
+      {side:'evil',match:m=>/^Wild Warg Chieftain/i.test(m.name||''),zone:(S2,m)=>({test:p=>[[24,48-m.r],[24,m.r],[m.r,24],[48-m.r,24]].some(q=>GG.dist(p,{x:q[0],y:q[1]})<=0.6)}),snap:(S2,m)=>{const qs=[[24,48-m.r-0.001],[24,m.r+0.001],[m.r+0.001,24],[48-m.r-0.001,24]].sort((a,b)=>GG.dist(m.pos,{x:a[0],y:a[1]})-GG.dist(m.pos,{x:b[0],y:b[1]}));m.pos={x:qs[0][0],y:qs[0][1]}}},   // tocando el centro de cualquier borde
+      {side:'evil',match:m=>isWW(m),zone:(S2,m)=>({test:p=>{const e=['N','E','W'][Math.floor(ix(m)/6)];return e==='N'?p.y+m.r>=48-0.6:e==='E'?p.x+m.r>=48-0.6:p.x-m.r<=0.6}}),snap:(S2,m)=>{const e=['N','E','W'][Math.floor(ix(m)/6)];if(e==='N')m.pos={x:m.pos.x,y:48-m.r-0.001};else if(e==='E')m.pos={x:48-m.r-0.001,y:m.pos.y};else m.pos={x:m.r+0.001,y:m.pos.y}}},   // seis Wargs salvajes tocando cada borde norte, este y oeste
       {side:'evil',match:()=>true,zone:()=>({test:()=>true})}]};
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
