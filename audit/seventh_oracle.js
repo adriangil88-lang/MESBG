@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -2610,6 +2610,56 @@ function batch16h(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const all={};C16.ORDER.forEach(o=>all[o.n]=o.n%2?'good':'evil');for(const id of ['battleTrees','trappedBoth','fallDolGuldur']){const r=playScenario(id,5,null,results(all));chk(!!r.res&&r.S.turn>=1,'RUN-16h-'+id,'partida IA con campaña sin errores: '+(r.res&&r.res.why))}}
 }
 
+function batch16i(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  // ---- The High Pass [16-p108-109]
+  { const S=mk('highPass'),gd=unit(S,'good'),ev=unit(S,'evil');
+    chk(gd.length===14&&ev.length===39&&S.__miss.length===0,'PART-HP-1','Bien 14 (Beorn, Grimbeorn, 12 Beornings) y Mal 39 (3 Capitanes y 36 Orcos) [16-p109]');
+    chk(ev.every(m=>G.dist(m.pos,{x:0,y:24})-m.r<=12+1e-6),'RULE-HP-1','el Mal a ≤12" del centro del borde oeste [16-p109]');
+    const bn=nm(S,/^Beorn$/,'good'),gb=nm(S,/^Grimbeorn/,'good'),rest=gd.filter(m=>m!==bn&&m!==gb);
+    chk(rest.length===12&&rest.every(m=>G.dist(m.pos,{x:48,y:24})-m.r<=12+1e-6),'RULE-HP-2','los 12 Beornings a ≤12" del centro del borde este [16-p109]');
+    chk(Math.abs(bn.pos.y+bn.r-48)<=0.8&&Math.abs(bn.pos.x-24)<=0.8,'RULE-HP-3a','Beorn tocando el centro del borde norte [16-p109]');chk(Math.abs(gb.pos.y-gb.r)<=0.8&&Math.abs(gb.pos.x-24)<=0.8,'RULE-HP-3b','Grimbeorn tocando el centro del borde sur [16-p109]');
+    const SC=X.SC.highPass,exit=(n,sd)=>{ev.slice(0,n).forEach(m=>{m.exited=true;m.alive=false;m.exitEdge='E'})};
+    chk(S.fog===true&&SC.evaluate(S,'turnEnd')===null,'RULE-HP-4a','niebla activa; sin ganador al inicio');
+    exit(11);chk(SC.evaluate(S,'turnEnd')===null,'RULE-HP-4b','11 escapados: aún no [16-p109]');ev[11].exited=true;ev[11].alive=false;ev[11].exitEdge='E';chk(SC.evaluate(S,'turnEnd').winner==='evil','RULE-HP-4c','12 escapados por el este: gana el Mal al instante [16-p109]');
+    ev[11].exitEdge='W';chk(SC.evaluate(S,'turnEnd')===null,'RULE-HP-4d','solo cuenta el borde este');ev[11].exitEdge='E';
+    const S2=mk('highPass'),e2=unit(S2,'evil');e2.slice(0,27).forEach(m=>{m.alive=false});chk(SC.evaluate(S2,'turnEnd')===null,'RULE-HP-4e','con 27 muertos de 39 quedan 12: aún pueden escapar 12 [16-p109]');e2[27].alive=false;
+    chk(SC.evaluate(S2,'turnEnd')&&SC.evaluate(S2,'turnEnd').winner==='good','RULE-HP-4f','si ya no pueden escapar 12, gana el Bien [16-p109]');
+    const hk=S.scenarioHooks;chk(hk.exitEdges(S,ev[0]).join()==='E'&&hk.exitEdges(S,gd[0]).length===0,'RULE-HP-5','solo el Mal puede salir, y solo por el este') }
+  { const S=mk('highPass'),a=unit(S,'good').find(m=>m.hero),b=unit(S,'evil')[0];const set=(d)=>{a.pos={x:10,y:10};b.pos={x:10+a.r+b.r+d,y:10}};
+    const calls=[];const orig=S.rng.d6;stub(S,[3,4,5]);let n0=0;const cnt=()=>n0;
+    set(5.9);chk(GM.fogSeesT(S,a,b,'shoot')===true,'RULE-HP-6a','a ≤6" se ve sin tirar [16-p109]');
+    set(12.1);chk(GM.fogSeesT(S,a,b,'shoot')===false&&!S.fogRolls,'RULE-HP-6b','a más de 12" no se ve y no se tira dado [16-p109]');
+    set(8);stub(S,[3]);chk(GM.fogSeesT(S,a,b,'shoot')===false,'RULE-HP-6c','a >6": un 3 no ve al objetivo');stub(S,[6]);chk(GM.fogSeesT(S,a,b,'shoot')===false,'RULE-HP-6d','la tirada se hace una vez por tirador/objetivo/turno/acción (no se repite)');
+    chk(GM.fogSeesT(S,a,b,'charge')===true,'RULE-HP-6e','disparar y cargar son tiradas distintas (6 ve)');
+    S.turn=2;stub(S,[4]);chk(GM.fogSeesT(S,a,b,'shoot')===true,'RULE-HP-6f','en otro turno se vuelve a tirar: un 4 ve [16-p109]');
+    set(6.0);chk(GM.fogSeesT(S,a,b,'charge')===true,'RULE-HP-6g','exactamente 6" se ve sin tirar');
+    const S3=mk('highPass');chk(!!S3.fog&&GM.fogSeesT(S3,unit(S3,'good')[2],unit(S3,'evil')[2],'x')===false,'RULE-HP-6h','ejemplo: a más de 12" nunca');
+    const S4=mk('plainsErebor');S4.models[0].pos={x:1,y:1};S4.models[1].pos={x:30,y:1};chk(GM.fogSeesT(S4,S4.models[0],S4.models[1],'shoot')===true,'RULE-HP-6i','sin niebla no hay límites') }
+  { const S=mk('highPass'),bg=unit(S,'good').find(m=>/Beorning/i.test(m.name)&&m.missile),orc=unit(S,'evil')[0];
+    for(const m of S.models)if(m!==bg&&m!==orc)m.pos={x:1+m.id*0.01,y:1};bg.pos={x:20,y:30};bg.alive=true;orc.alive=true;
+    const tgts=(d,r)=>{orc.pos={x:20+bg.r+orc.r+d,y:30};stub(S,[r]);S.fogRolls={};return GM.shootTargetsT(S,bg).includes(orc)};
+    chk(tgts(5,1)===true&&tgts(9,1)===false&&tgts(9,4)===true&&tgts(13,6)===false,'RULE-HP-7a','integrado en disparos: ≤6" ve; >6" necesita 4+; >12" nunca [16-p109]');
+    const ch=m=>GM.legalCharges(S,m).some(c=>c.target===orc);const ax=unit(S,'good').find(m=>/Beorning/i.test(m.name)&&!m.missile);ax.alive=true;ax.pos={x:20,y:20};
+    const cc=(d,r)=>{orc.pos={x:20+ax.r+orc.r+d,y:20};ax.moveAllow=12;ax.moved=0;stub(S,[r]);S.fogRolls={};return ch(ax)};
+    chk(cc(5,1)===true&&cc(8,1)===false&&cc(8,4)===true&&cc(13,6)===false,'RULE-HP-7b','integrado en cargas: >6" necesita 4+; >12" no se puede cargar [16-p109]')
+    { const SA=mk('highPass'),a1=unit(SA,'good')[2],b1=unit(SA,'evil')[0],c1=unit(SA,'evil')[1],pl=(m,n,d)=>{m.pos={x:10,y:10};n.pos={x:10+m.r+n.r+d,y:10}};
+      pl(a1,b1,12.0);stub(SA,[6]);chk(GM.fogSeesT(SA,a1,b1,'shoot')===true,'RULE-HP-8a','a exactamente 12" aún se puede ver con un 4+ [16-p109]');
+      pl(a1,b1,6.4);SA.fogRolls={};stub(SA,[3]);chk(GM.fogSeesT(SA,a1,b1,'shoot')===false,'RULE-HP-8b','a 6,4" hace falta tirada (un 3 no ve) [16-p109]');
+      pl(a1,b1,6.0);SA.fogRolls={};stub(SA,[1]);chk(GM.fogSeesT(SA,a1,b1,'shoot')===true,'RULE-HP-8c','a exactamente 6" se ve sin tirar aunque salga 1');
+      pl(a1,b1,8);c1.pos={x:a1.pos.x,y:a1.pos.y+a1.r+c1.r+8};SA.fogRolls={};stub(SA,[1,6]);const r1=GM.fogSeesT(SA,a1,b1,'shoot'),r2=GM.fogSeesT(SA,a1,c1,'shoot');chk(r1===false&&r2===true,'RULE-HP-8d','cada objetivo tiene su propia tirada [16-p109]');
+      const a2=unit(SA,'good')[3];a1.pos={x:10,y:10};b1.pos={x:10+a1.r+b1.r+8,y:10};a2.pos={x:b1.pos.x+b1.r+a2.r+8,y:10};SA.fogRolls={};stub(SA,[6,2]);const q1=GM.fogSeesT(SA,a1,b1,'shoot'),q2=GM.fogSeesT(SA,a2,b1,'shoot');chk(q1===true&&q2===false,'RULE-HP-8e','cada tirador tiene su propia tirada contra el mismo objetivo [16-p109]') }
+    { const SM=mk('highPass'),w=unit(SM,'good')[2];w.hero=true;w.powers=[{name:'Renew',cast:4,range:24}];w.will=3;w.might=0;w.fate=0;w.sr=w.sr||{};
+      const al=unit(SM,'good')[3];al.alive=true;w.alive=true;for(const m of SM.models)if(m!==w&&m!==al)m.pos={x:1+m.id*0.01,y:1};
+      const near=d=>{w.pos={x:20,y:30};al.pos={x:20+w.r+al.r+d,y:30};return GM.MG.castOptions(SM,w).some(o=>o&&o.pw&&o.pw.name==="Renew"&&o.target===al)};
+      chk(near(11.9)===true&&near(12.0)===true&&near(12.6)===false,'RULE-HP-9','la magia no llega más allá de 12" con niebla [16-p109]') }
+    }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('highPass',5);chk(!!r.res&&r.S.turn>=1,'RUN-16i-highPass','partida IA completa sin errores: '+(r.res&&r.res.why))}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
@@ -2619,6 +2669,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16e"))batch16e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16f"))batch16f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16g"))batch16g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16h"))batch16h();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16i"))batch16i();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

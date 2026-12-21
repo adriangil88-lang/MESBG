@@ -100,7 +100,7 @@ function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k
   if(k==='heavyarmour')return{kind:'armour',armour:'heavy'};
   if(k==='mithrilcoat')return{kind:'armour',armour:'mithril'};
   const mt=MOUNTS[k.replace(/s$/,'')]||MOUNTS[k];if(mt)return{kind:'mount',mount:k.replace(/s$/,'')};
-  if(/^(bow|orcbow|elfbow|uruk-?haibow|dwarfbow|dwarflongbow|longbow|crossbow|esgarothbow|dwarflongbows|elfbows|bowwithpoisonedarrows|blowpipewithpoisoneddarts)$/.test(k))return k==='bowwithpoisonedarrows'?{kind:'missile',weapon:'Bow',poisoned:true}:{kind:'missile',weapon:n};   // Poisoned Arrows [02-p202]: arco normal; repite las heridas de 1 al disparar
+  if(/^(bow|greatbow|orcbow|elfbow|uruk-?haibow|dwarfbow|dwarflongbow|longbow|crossbow|esgarothbow|dwarflongbows|elfbows|bowwithpoisonedarrows|blowpipewithpoisoneddarts)$/.test(k))return k==='bowwithpoisonedarrows'?{kind:'missile',weapon:'Bow',poisoned:true}:{kind:'missile',weapon:n};   // Poisoned Arrows [02-p202]: arco normal; repite las heridas de 1 al disparar
   if(/^throwing(spears|axes|daggers)$/.test(k))return{kind:'thrown',weapon:n};
   if(k==='banner'||/^(thebannerof|bannerof|royalstandard)/.test(k))return{kind:'banner',name:n};
   if(k==='warhorn')return{kind:'horn'};
@@ -114,7 +114,7 @@ function applySwap(m,text,pending){const mt=/^(?:may\s+)?(?:swap|replace|cambiar
   const split=x=>x.split(/\s*(?:\+|,|&)\s*|\s+and\s+/i).map(t=>t.trim()).filter(Boolean);
   for(const src of split(mt[1])){if(norm(src)==='shield'&&m.weapon&&m.weapon.shield){m.weapon.shield=false;m.P.D-=1}}
   let ok=true;for(const dst of split(mt[2])){const k=classifyOption(dst.replace(/\s*\(.*$/,''));
-    switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=normMissile(k.weapon);if(k.poisoned)m.poisonedMissile=true;break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
+    switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=normMissile(k.weapon);if(k.poisoned)m.poisonedMissile=true;if(k.kind==='missile'&&/\b(axe|sword|glaive|mattock|hammer|club)\b/i.test(mt[1])&&!m.weapon.unarmed){m.weaponName='dagger';Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false})}break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
       case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
       m.weaponName=k.weapon;Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false},weaponFromText(k.weapon));break;case'shield':m.weapon.shield=true;m.P.D+=1;if(k.named)m.sr[k.named]=true;break;
       case'mount':{const mo=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount={kind:mo.kind,pony:mo.pony,P:mo.P,wounds:mo.P.W,name:mo.name};m.cav=m.cavalry=true;m.P.Mv=mo.P.Mv;m.P0.Mv=mo.P.Mv;m.moveAllow=mo.P.Mv;m.riderMv=mo.P.Mv;m.height=1.5;Object.assign(m.sr,mo.sr||{});break}
@@ -578,6 +578,7 @@ fix('Smaug',['Ancient Evil','Fearless','Fly','Resistant to Magic','Terror','Immo
   if(CAT['Tauriel']){CAT['Tauriel'].wargear=['Armour, Elven-made daggers and Elven cloak.'];CAT['Tauriel'].heroic=['Heroic Accuracy','Heroic Strike'];fix('Tauriel',['Woodland Creature','Stalk Unseen','Blade Mistress','Vengeful Fury'])}   // [doc10-p74]
   if(CAT['Murin']){CAT['Murin'].wargear=['Dwarf armour','shield','sword (Kalazâl)'];CAT['Murin'].heroic=['Heroic Strike'];CAT['Murin'].pts=140;if(CAT['Drar'])CAT['Drar'].pts=0}   // [02-p111] 140 puntos por los dos   // OCR corrupto: Múrin [doc10-p28]: armadura, escudo y Kalazâl (espada)
   if(CAT['Iron Hills Dwarf']){const d=CAT['Iron Hills Dwarf'];d.sr=['Shieldwall'];d.options=[{name:'May swap shield for mattock',pts:0},{name:'May swap shield for crossbow',pts:1},{name:'Spear',pts:1},{name:'Banner',pts:25}]}   // [doc10-p29]
+  if(CAT['Beorning']){CAT['Beorning'].options=[{name:'Swap hand-and-a-half axe for great bow',pts:0}]}   // [16-p91]: Beorning puede cambiar el hacha de mano y media por un arco grande (gratis)
   if(CAT['Iron Hills Captain']){const d=CAT['Iron Hills Captain'];d.options=[{name:'May swap war spear for mattock',pts:0},{name:'War goat',pts:10}]}
   if(CAT['Iron Hills Goat Rider']){const d=CAT['Iron Hills Goat Rider'];d.wargear=['Heavy armour','sword','war spear','war goat'];d.sr=['Devastating Charge'];d.baseGear=['War goat'];d.options=[{name:'War goat',pts:0},{name:'May swap war spear for mattock',pts:0},{name:'Banner',pts:25}]}   // [doc10-p30]
   if(CAT['Dain Ironfoot Lord of the Iron Hills'])CAT['Dain Ironfoot Lord of the Iron Hills'].options=[{name:'War boar',pts:20}];

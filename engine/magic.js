@@ -48,7 +48,7 @@ function install(H){
   // [01-p97] Collapse Rocks: solo sobre un modelo dentro de ruina, edificio de piedra/ladrillo, cueva, montón de rocas o terreno similar
   const inRockTerrain=(S,x)=>(S.terrain||[]).some(f=>f.c&&/^(rocks|ruin|ruins|building|cave|rockpile|stone)$/.test(f.kind||'')&&Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<f.r+x.r);
   function targetsFor(S,m,pw){const T=targetsFor0(S,m,pw);return T.filter(x=>!(x&&x.target&&x.target.sr&&(x.target.sr['River-daughter']||(x.target.sr['Tom is Master']&&x.target.side!==m.side)))).filter(t=>!(m.sr&&m.sr['Spider-kin']&&pw.name==='Shroud of Shadows'&&!((t.target&&t.target.kw)||[]).includes('Spider')))}
-  function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(!!(m.hActs&&m.hActs.move==='channelling'||m.channelling),pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
+  function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(!!(m.hActs&&m.hActs.move==='channelling'||m.channelling),pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.fog?Math.min(R,12):S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
     const en=enemies(S,m).filter(x=>!(x.shattered&&x.origSide==='good'&&m.side==='good'&&d.tgt==='enemy'&&d.dmg!==false)&&inR(x)&&!x.noMagic&&!x.invisible&&hasLOS(S,m,x));   // [01-p94] necesita Línea de Visión
     const fr=S_alive(S,m.side).filter(x=>inR(x)&&x!==m&&(!d.filter||d.filter(x)));
     if(d.tgt==='ruin')return(S.dgRuins||[]).filter(t=>t.alive&&dist(m.pos,t.pos)-m.r-t.r<=(pw.range||3)+1e-9).map(t=>({pw,target:t}));   // [16-p43] Break Stone: solo las ruinas de Dol Guldur, alcance 3"
