@@ -556,3 +556,9 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Victoria: Bien con 3 Hobbits (Frodo incluido) fuera por el este; Mal con 2 sacrificados o Frodo sacrificado. Sin tope de turnos en el libro: empate a 15 (asunción).
 - Oráculo `batch17e` (1139/0): 36 mutaciones detectadas (tras sondas de «solo los Barrow-wights» y de la carga sin visión).
 - ASUNCIONES: huella de Túmulo; la llamada no cuesta movimiento; un intento de sacrificio por Barrow-wight y movimiento (al inicio de la Fase de Movimiento del Mal); el decorado del borde oeste (árboles, rocas) no tiene efecto de juego.
+
+## Fase 82 — Libro 17, escenario 6 «Nazgûl in Bree» [17-p21-22]
+- Reglas cubiertas (batch17f, 1119 comprobaciones / 0): reparto (Harry a 3" del centro del borde oeste; el resto dentro del Pony), salida del Pony por la puerta de 2" solo en la 1ª Fase de Movimiento del Bien, entrada de los 4 Espectros a caballo por la puerta en la 1ª del Mal (pueden cargar), sin Marcha Heroica para el Bien (`noMarch`), tirada de caza D6 por Espectro desde el turno 2 (1-3 Mal, 4+ Bien) hasta ser avistados, avistamiento (LOS a 12" tras mover ambos bandos; obstruida: 5+; Harry excluido), Lure of the Ring (−1 por Espectro a 12" tras el primero, +1 por amigo en contacto; si falla, Anillo puesto, avistados y cada Espectro puede perseguir), victoria (Frodo, Aragorn y 2 Hobbits más por el este / Frodo abatido), salidas.
+- Correcciones del motor: los modelos salían del Pony al lado equivocado del umbral (`freeSpot` con predicado); Frodo dentro del Pony contaba como abatido.
+- Mutación: 27 mutantes, 2 supervivientes cerrados con sondas (entrada de Espectros solo en el turno 1; Aragorn solo por el este).
+- Asunciones: muro a x=12 según el texto (el mapa lo dibuja a ~18,6); huellas de casas leídas del mapa; tirada de caza/avistamiento por pareja; persecución opcional; límite de 15 turnos con empate. Limitación: la IA genérica no escolta objetivos.

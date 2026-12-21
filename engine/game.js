@@ -350,6 +350,7 @@ function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];if(S.scenarioHoo
   const has=a=>PH[a]===ph&&(BASIC.includes(a)||hn.includes(a));
   const eng=isEngaged(S,h);
   for(const a of Object.keys(PH)){if(!has(a))continue;
+    if(a==='march'&&S.scenarioHooks&&S.scenarioHooks.noMarch&&S.scenarioHooks.noMarch(S,h))continue;   // escenario: sin Marcha Heroica [17-p22]
     if(a==='move'){o.push({hero:h,act:a,call:false});if(!inv)o.push({hero:h,act:a,call:true})}
     else if(a==='march'){o.push({hero:h,act:a,call:false});if(!inv)o.push({hero:h,act:a,call:true})}
     else if(a==='resolve'){o.push({hero:h,act:a})}

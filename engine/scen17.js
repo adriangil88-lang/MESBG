@@ -34,6 +34,9 @@ const BF_TREES=[[145,95],[150,110],[165,75],[195,90],[215,130],[265,128],[250,80
 const BF={river:{x0:36,x1:42},ferry:{x:36,y:24,r:2}};   // el Brandywine a 6" del borde este y de 6" de ancho; el transbordador en el centro de la orilla oeste [17-p16]
 // Túmulos de «Fog on the Barrow-downs» a 12" de una esquina (mapa); huella circular asumida de 2,5" de radio, sólida
 const BW={r:2.5,pts:[{x:12,y:12},{x:36,y:12},{x:12,y:36},{x:36,y:36}]};
+// «Nazgûl in Bree» [17-p21-22]: posiciones leídas del mapa (7,4 px/pulgada). El muro está a 12" de las puertas (texto; el mapa lo dibuja más lejos).
+const BREE={pony:{x0:25.3,y0:18.1,x1:32.2,y1:29.9},door:{x:25.3,y:24},wall:{x:12,y0:20.5,y1:27.5},gate:{x:0,y:24},harry:{x:3,y:24},
+  houses:[{x0:5.7,y0:2.7,x1:11.9,y1:7.3},{x0:13.9,y0:7.4,x1:22,y1:14.1},{x0:38.2,y0:2,x1:44.6,y1:8.6},{x0:35.8,y0:15.7,x1:39.6,y1:18.9},{x0:38.8,y0:30.9,x1:45.3,y1:35.4},{x0:7.2,y0:30.3,x1:14.2,y1:36.8},{x0:26.8,y0:39.2,x1:35.1,y1:45.8}]};
 const bfRiver=()=>({type:'difficult',kind:'water',deep:true,poly:[[BF.river.x0,0],[BF.river.x1,0],[BF.river.x1,48],[BF.river.x0,48]],c:{x:39,y:24},r:Math.hypot(3,24)});
 const onFerry=(S,m)=>!!S.ferry&&m.alive&&G.dist(m.pos,S.ferry.pos)<=S.ferry.r+1e-9;
 function syncBoat(S){if(!S.ferry)return;for(const m of S.models)m.onBoat=onFerry(S,m)}
@@ -245,6 +248,51 @@ HOOK.fogBarrow={
   endPhase(S){updateSeen(S);if(S.tomIn&&!S.goldIn&&S.goldPending==null){const r=D6(S);S.emit({e:'goldberryRoll',dice:r},'17-p20');if(r===6)S.goldPending=S.turn}},   // al final de cada turno tras llegar Tom: un 6 natural
   finalWound(S,m){if(!isHobbitG(m))return false;m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;S.emit({e:'knockedOut',id:m.id},'17-p20');return true}};   // en lugar de morir queda paralizado
 
+// 6. Nazgûl in Bree [17-p21-22]: tablero 4'x4'
+const isWr=m=>m.side==='evil'&&/^Ringwraith/i.test(m.name||'');
+const isInn=m=>m.side==='good'&&/^(Frodo|Samwise|Meriadoc|Peregrin|Aragorn|Barliman)/i.test(m.name||'');
+const isHarry=m=>m.side==='good'&&/^Harry Goatleaf/i.test(m.name||'');
+const isHobB=m=>m.side==='good'&&/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(m.name||'');
+const isArag=m=>m.side==='good'&&/^Aragorn/i.test(m.name||'');
+PART.nazgulBree={good:['Frodo Baggins','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Aragorn – Strider','Barliman Butterbur','Harry Goatleaf'],evil:['4 Ringwraiths on horse with no additional Might, Will or Fate']};
+SC.nazgulBree={name:'Nazgûl en Bree',board:{w:48,h:48},turns:15,
+  evaluate(S,when){const fr=S.models.find(m=>isFrodo(m)),ar=S.models.find(isArag),out=S.models.filter(m=>isHobB(m)&&!isFrodo(m)&&m.exited&&m.exitEdge==='E');
+    if(fr&&fr.exited&&fr.exitEdge==='E'&&ar&&ar.exited&&ar.exitEdge==='E'&&out.length>=2)return{winner:'good',why:'Frodo, Aragorn y al menos dos Hobbits más salen por el este'};
+    if(fr&&!fr.alive&&!fr.exited&&!fr.inInn&&!fr.reserve)return{winner:'evil',why:'Frodo abatido'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+function freeSpot(S,m,c,ok){for(let k=0;k<40;k++){const rr=k*0.3;for(let i=0;i<(k?12:1);i++){const an=i*Math.PI/6,p={x:c.x+Math.cos(an)*rr,y:c.y+Math.sin(an)*rr};
+    if((!ok||ok(p))&&p.x>=m.r&&p.y>=m.r&&p.x<=48-m.r&&p.y<=48-m.r&&S.models.every(n=>n===m||!n.alive||G.dist(n.pos,p)>=n.r+m.r+0.001))return p}}return c}
+function enterAt(S,m,c,side,charge,ok){m.reserve=false;m.alive=true;m.exited=false;m.inInn=false;m.pos=freeSpot(S,m,c,ok);m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=!charge;if(!S.models.includes(m))S.models.push(m);
+  S.emit({e:'arrive',side:m.side,id:m.id,at:m.pos},'17-p22');require('./game').moveGroup(S,side,[m])}
+function forceRingOn(S,m){m.ringWorn=true;m.ringJustOn=true;m.invisible=true;S.emit({e:'ringOn',id:m.id,why:'Lure of the Ring'},'17-p22');if(S.scenarioHooks.onRingOn)S.scenarioHooks.onRingOn(S,m)}
+function spotCheck(S){if(S.spotted)return;const LOS=require('./los');
+  const ws=S.models.filter(m=>isWr(m)&&m.alive).sort((a,b)=>a.id-b.id),gs=S.models.filter(m=>m.side==='good'&&m.alive&&!isHarry(m)).sort((a,b)=>a.id-b.id);
+  for(const w of ws)for(const g of gs){if(G.gap(w,g)>12+1e-9)continue;   // «a Good model within 12"»
+    if(LOS.los(S,w,g)){S.spotted=true;S.emit({e:'spotted',by:w.id,target:g.id,how:'LOS'},'17-p22');return}
+    const r=D6(S);S.emit({e:'spotRoll',id:w.id,target:g.id,dice:r,need:5},'17-p22');if(r>=5){S.spotted=true;S.emit({e:'spotted',by:w.id,target:g.id,how:'dado'},'17-p22');return}}}   // línea obstruida: 5+
+HOOK.nazgulBree={
+  setup(S){const T=[];for(const h of BREE.houses)T.push(...wallsOf(h,4,'building'));T.push(...wallsOf(BREE.pony,4,'building',{w:2}));   // casas macizas; el Pony con la puerta (2") al oeste
+    T.push({type:'obstacle',kind:'wall',scalable:true,h:1,a:{x:BREE.wall.x,y:BREE.wall.y0},b:{x:BREE.wall.x,y:BREE.wall.y1},elevated:false});S.terrain=(S.terrain||[]).concat(T);
+    S.spotted=false;S.innOut=false;S.wraithsIn=false;S.mvDone={};
+    for(const m of S.models){if(isInn(m)){m.alive=false;m.reserve=true;m.inInn=true;m.pos={x:-10,y:-10};if(isFrodo(m)){m.ring=true;m.sr=m.sr||{};m.sr['The One Ring']=true}}   // dentro del Pony: aún no están en el tablero
+      else if(isWr(m)){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10};m.sentry=false}}},
+  exitEdges(S,m){return(isHobB(m)||isArag(m))?['E']:[]},
+  noMarch(S,h){return h.side==='good'},                                     // «Good models may not declare a Heroic March»
+  courageMod(S,m,why){if(why!=='Lure of the Ring')return 0;
+    const n=S.models.filter(w=>isWr(w)&&w.alive&&G.gap(m,w)<=12+1e-9).length,friends=S.models.filter(f=>f!==m&&f.alive&&f.side==='good'&&G.touching(f,m)).length;
+    return -Math.max(0,n-1)+friends},                                        // -1 por Espectro a 12" tras el primero; +1 por amigo en contacto
+  moveStart(S,sd){
+    if(sd==='good'&&S.turn===1&&!S.innOut){S.innOut=true;const rem=S.models.filter(m=>m.inInn&&m.reserve);   // los del Pony salen por la puerta en la primera Fase de Movimiento del Bien
+      while(rem.length){const m=rem.length===1?rem[0]:S.decide('innOrder',{S},rem);rem.splice(rem.indexOf(m),1);enterAt(S,m,{x:BREE.door.x-m.r-0.02,y:BREE.door.y},'good',true,p=>p.x<=BREE.door.x-m.r)}}
+    if(sd==='evil'&&S.turn===1&&!S.wraithsIn){S.wraithsIn=true;const rem=S.models.filter(m=>isWr(m)&&m.reserve);   // los Espectros entran por las puertas y pueden cargar
+      while(rem.length){const m=rem.length===1?rem[0]:S.decide('wraithOrder',{S},rem);rem.splice(rem.indexOf(m),1);enterAt(S,m,{x:m.r+0.01,y:BREE.gate.y},'evil',true,p=>p.x>=m.r)}}},
+  beforeMove(S,m){
+    if(isWr(m)&&S.turn>=2&&!S.spotted){const r=D6(S);S.emit({e:'huntRoll',id:m.id,dice:r},'17-p22');if(r>=4){m.ringOpp=true;S.emit({e:'huntGood',id:m.id},'17-p22')}}   // 1-3 mueve el Mal; 4+ lo mueve el Bien
+    if(isFrodo(m)&&m.alive&&!m.ringWorn&&S.innOut){const GM=require('./game');if(!GM.courageTestT(S,m,'Lure of the Ring',0))forceRingOn(S,m)}},   // «Lure of the Ring»: si falla, se pone el Anillo
+  onRingOn(S,m){if(!isFrodo(m))return;if(!S.spotted){S.spotted=true;S.emit({e:'spotted',by:m.id,how:'Anillo'},'17-p22')}   // los Héroes quedan avistados al instante
+    for(const w of S.models.filter(x=>isWr(x)&&x.alive).sort((a,b)=>a.id-b.id)){if(S.decide('wraithChase',{model:w,S},[true,false]))moveToward(S,w,m,w.P.Mv)}},   // cada Espectro puede moverse hacia Frodo
+  afterMove(S,sd){const t=(S.mvDone[S.turn]=S.mvDone[S.turn]||{});t[sd]=true;if(t.good&&t.evil)spotCheck(S)}};   // «after both sides have moved»
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -269,6 +317,8 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return[{side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>{const c=pts[ix(m)],d=GG.dist(p,c);return d>=BWr+m.r-1e-6&&d<=BWr+m.r+0.6}}),
         snap:(S2,m)=>{const c=pts[ix(m)],a=Math.atan2(m.pos.y-c.y,m.pos.x-c.x),an=Math.round(a/(Math.PI/8))*Math.PI/8;m.pos={x:c.x+Math.cos(an)*(BWr+m.r+0.01),y:c.y+Math.sin(an)*(BWr+m.r+0.01)}}},   // cada Barrow-wight tocando un Túmulo distinto
       {side:'good',match:m=>/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>p.x-m.r>=12-1e-6&&p.x+m.r<=24+1e-6&&pts.every(c=>GG.dist(p,c)>=BWr+m.r+0.06)})}]};   // Hobbits entre 12" y 24" del borde oeste (fuera de los Túmulos)
+  DEPLOY.nazgulBree=(S,W,H)=>[{side:'good',match:m=>/^Harry Goatleaf/i.test(m.name||''),zone:(S2,m)=>({test:p=>Math.abs(p.x-3)<=0.6&&Math.abs(p.y-24)<=0.6}),snap:(S2,m)=>{m.pos={x:3,y:24}}},   // Harry Goatleaf a 3" del centro del borde oeste
+    {side:'good',match:()=>true,zone:()=>({test:()=>true})},{side:'evil',match:()=>true,zone:()=>({test:()=>true})}];   // el resto entra después (Pony / puertas)
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
-module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.rowFerry=null;
+module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;
