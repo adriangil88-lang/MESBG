@@ -817,7 +817,9 @@ function strikeAttack0(S,wm,tgt,n,itw){
 // [01-p33] Arrastrarse 1": en cualquier dirección, pero sin solaparse con otros modelos ni entrar en contacto de peana con enemigos (eso sería una carga) ni salir del tablero
 function crawlDests(S,m){const out=[],B=S.board,cd=m.crawlDist||1;for(let k=0;k<8;k++){const a=k*Math.PI/4,p={x:m.pos.x+Math.cos(a)*cd,y:m.pos.y+Math.sin(a)*cd};let ok=true;
   for(const o of S.models){if(o===m||!o.alive||o.riding||o.passenger)continue;const g=Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-m.r;if(g<-0.001||(o.side!==m.side&&g<=0.03)){ok=false;break}}
-  if(ok&&!B&&(Math.abs(p.x)>24-m.r||Math.abs(p.y)>24-m.r))ok=false;if(ok)out.push(p)}
+  if(ok&&!B&&(Math.abs(p.x)>24-m.r||Math.abs(p.y)>24-m.r))ok=false;
+  if(ok&&B&&(p.x<m.r-1e-9||p.x>B.w-m.r+1e-9||((S.scenarioId||/^book:/.test(S.scenario||''))&&(p.y<m.r-1e-9||p.y>B.h-m.r+1e-9))))ok=false;   // gatear no saca del tablero
+  if(ok)out.push(p)}
   return out}
 // [01-p61 y p62] El jinete desmontado/arrojado se coloca en contacto de peana con la montura (no encima); si no hay hueco, se separan los modelos lo justo
 function placeApart(S,rider,mount){if(!rider||!mount||!rider.alive||!mount.alive)return;const need=rider.r+mount.r+0.001,B=S.board||{w:48,h:48};
@@ -1238,6 +1240,7 @@ function shoot1(S,m,t){
   if(!hit&&S.scenarioHooks&&S.scenarioHooks.rerollOne&&S.scenarioHooks.rerollOne(S,m)){r=S.rng.d6();hit=r===6||(r!==1&&r>=need)}   // Girion [doc10-p135]
   let mb=0;if(!hit&&m.hero){const sp=mightBoost(S,m,'impactar',need-r);if(sp){hit=true;mb=sp}} // [01-p68]
   m.fired=true;m.shotTurn=S.turn;S.emit({e:'shootRoll',id:m.id,target:t.id,need,dice:r,hit,mightBonus:mb},'01-p37');
+  if(w.shieldThrow){m.shieldThrown=true;m.weapon=Object.assign({},m.weapon,{shield:false});S.emit({e:'shieldThrow',id:m.id,target:t.id},'17-p46')}   // ya no lleva escudo; su Defensa no baja
   if(!hit)return{ok:true,hit:false};
   // Deadeye (Ori) [doc10-p14]: con un 6 al impactar no hay In The Way ni Herir: el objetivo sufre automáticamente 1 Herida
   if(m.sr&&m.sr['Deadeye']&&r===6&&!w.web){let dp='rider';if(t.cav&&t.mount){const q=S.rng.d6();dp=q<=3?'mount':'rider';S.emit({e:'cavHit',id:t.id,dice:q,part:dp},'01-p61')}
@@ -1274,6 +1277,7 @@ function shoot1(S,m,t){
   if(w.smoke){const v=victim;S.emit({e:'smokeBomb',id:m.id,target:v.id},'02-p209');if(rollToWound(S,1,defOf(v,'rider',S),{by:m,victim:v})){hurt(S,v,'rider','disparo',m,1)}   // Smoke Bombs [02-p209]: F1; si no muere, gasta Voluntad o sufre Inmovilizar canalizado
     if(v.alive){if(v.will>0&&S.decide('smokeWill',{model:v,S},[true,false])){v.will--;S.emit({e:'willSpent',id:v.id,why:'Smoke Bombs',left:v.will},'02-p209')}else{v.transfixed=true;v.transfixHalf=true;S.emit({e:'smokeTransfix',id:v.id},'02-p209')}}
     return{ok:true,hit:true,victim:v}}
+  if(w.knockMan&&victim.r<=0.5+1e-9&&!victim.cav&&!victim.warBeast){knockProne(S,victim);S.emit({e:'shieldKnock',id:victim.id},'17-p46')}   // Shield Throw: todo modelo de tamaño Hombre o menor impactado queda Derribado
   if(w.proj)knockProne(S,victim);   // Goblin Projectile: derriba automáticamente a cualquier modelo al que impacte
   let part='rider';if(victim.cav&&victim.mount){if(m.sureShot){part=S.decide('deadlyShotPart',{model:m,target:victim,S},['rider','mount'])}else{const q=S.rng.d6();part=q<=3?'mount':'rider';S.emit({e:'cavHit',id:victim.id,dice:q,part},'01-p61')}} // [01-p61] 1-3 montura, 4-6 jinete
   {const cp=(part==='rider'&&victim.passengers)?victim.passengers.find(q=>q.alive&&q.riding&&q.cavRide):null;   // [01-p112] un disparo que alcanzaría al jinete puede alcanzar al pasajero: 1-3 pasajero, 4-6 jinete
@@ -1297,8 +1301,11 @@ function shootPhase(S){S.phase='shoot';syncPass(S);ABL.combatSynergy(S);
   const shootOne=m=>{const rk=rocksOf(m);let svMs=null;
     if(rk&&m.alive&&!m.shotDone&&!m.inert){T.MISSILE['Rocks']=T.MISSILE['Rocks']||{range:8,str:6,type:'thrown'};
       if(!m.missile||S.decide('howdahRocks',{model:m,S},[false,true])){svMs=m.missile||null;m.missile='Rocks';m._rocks=true}}
+    let svSh=null,sh=false;if(m.sr&&m.sr['Shield Throw']&&!m.shieldThrown&&m.alive&&!m.shotDone&&!m.inert&&m.weapon&&m.weapon.shield){   // Shield Throw [17-p46]: una vez por partida usa el escudo como arma arrojadiza
+      const sv0=m.missile;m.missile='Shield Throw';const any=canShoot(S,m)&&shootTargets(S,m).length>0;m.missile=sv0;
+      if(any&&S.decide('shieldThrow',{model:m,S},[false,true])){svSh=sv0||null;m.missile='Shield Throw';sh=true}}
     let svSm=null,sm=false;if(m.sr&&m.sr['Smoke Bombs']&&!m.smokeOut&&m.alive&&!m.shotDone&&!m.inert&&S.decide('smokeBombs',{model:m,S},[false,true])){svSm=m.missile||null;m.missile='Smoke Bombs';sm=true}
-    try{return shootOne0(m)}finally{if(m._rocks){m.missile=svMs;m._rocks=false}if(sm)m.missile=svSm}};
+    try{return shootOne0(m)}finally{if(m._rocks){m.missile=svMs;m._rocks=false}if(sm)m.missile=svSm;if(sh)m.missile=svSh}};
   const shootOne0=m=>{if(!m.alive||m.shotDone||!canShoot(S,m))return;
     m.sureShot=false;let ds=0;const ndf=!!(S.scenarioHooks&&S.scenarioHooks.noDeadlyOnFight&&S.scenarioHooks.noDeadlyOnFight(S,m));   // campaña [14-p73]: Deadly Shot no puede apuntar a un modelo trabado en Combate
     if(m.sr&&m.sr['Deadly Shot']){ds=S.decide('deadlyShot',{model:m,S},ndf?[3,1,0]:[3,1]);if(ds===1)m.sureShot=true}   // Deadly Shot [02-p17][doc10-p73]: 3 disparos (objetivos distintos) o 1 que siempre impacta con 2+
@@ -1374,6 +1381,8 @@ function duelRoll(S,fight){
   const best=side=>per.filter(d=>d.m.side===side).reduce((x,d)=>Math.max(x,Math.max(1,Math.min(6,d.v+duelMod(d.m)+((S.scenarioHooks&&S.scenarioHooks.duelPlus)?S.scenarioHooks.duelPlus(S,d.m,fight):0)+((d.v===6&&d.m.sr&&(d.m.sr.Broadsword||d.m.sr["The Bladelord's Skill"])&&d.m.weapon&&(d.m.weapon.grip==='two'||(d.m.weapon.grip==='hh'&&!d.m.useOneHand))&&!d.m.weapon.master&&!(d.m.sr.Burly||d.m.sr['Weapon Master']||d.m.sr['Deadly Strength']))?1:0)+ABL.lookToSunMod(S,d.m,fight)))),0);
   const F=side=>Math.max(0,...fight.filter(m=>m.side===side&&!m.paralysed).map(m=>fx(m).F+AB.legionFightBonus(S,m)+ABL.serpentFight(S,m)+((S.scenarioHooks&&S.scenarioHooks.fightBonus)?S.scenarioHooks.fightBonus(S,m):0)+AB.moriaFight(S,m,fight.filter(x=>x.side!==m.side))));   // [06-p42] Paralizado no aporta Pelea
   const lead=()=>{const g=best('good'),e=best('evil');if(g!==e)return g>e?'good':'evil';const gF=F('good'),eF=F('evil');if(gF!==eF)return gF>eF?'good':'evil';return'tie'};
+  if(S.scenarioHooks&&S.scenarioHooks.duelRrAny)for(const d of per){if(d.rr||!S.scenarioHooks.duelRrAny(S,d.m))continue;   // escenario [17-p45] (Last Stand): puede repetir cualquier dado de la tirada de Duelo, una vez cada uno
+    if(S.decide('duelRrAny',{model:d.m,S,v:d.v},[false,true])){const o=d.v;d.v=S.rng.d6();d.rr=true;S.emit({e:'duelReroll',id:d.m.id,from:o,to:d.v},'17-p45')}}
   // [01-p90] Estandarte: una repetición por Duelo si el portaestandarte (en pie) está a 3" de un combatiente; después de ver los dados, antes del Poder
   for(const side of [other(S.priority),S.priority]){
     const bearer=S.models.some(x=>x.alive&&x.banner&&!x.prone&&x.side===side&&fight.some(f=>f.side===side&&G.dist(f.pos,x.pos)-f.r-x.r<=AB.bannerRange(S,x)+1e-9))||fight.some(f=>f.side===side&&AB.fiefBanner(S,f))||fight.some(f=>f.side===side&&TW.dolGuldur(S,f))||fight.some(f=>f.side===side&&AB.legionBanner(S,f))||fight.some(f=>f.side===side&&f.purseBanner)||fight.some(f=>f.side===side&&AB.srBanner(S,f))||fight.some(f=>f.side===side&&AB.trollCampfireBanner(S,f))||(S.scenarioHooks&&S.scenarioHooks.banner&&fight.some(f=>S.scenarioHooks.banner(S,f,side)));   // [02] Imrahil: en rango de estandarte

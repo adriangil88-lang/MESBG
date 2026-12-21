@@ -42,6 +42,10 @@ const loIsWarg=m=>m.side==='evil'&&/Warg/i.test(m.name||'');
 // Aragorn's Stand [17-p41-42]: tablero 2'x4' (24x48); el Trono de Amon Hen, sobre una colina a 6" del centro del borde norte
 const brIsHob=m=>m.side==='good'&&/^(Meriadoc|Peregrin)/i.test(m.name||'');
 const brIsBoro=m=>m.side==='good'&&/^Boromir/i.test(m.name||'');
+const bfIsBoro=m=>m.side==='good'&&/^Boromir/i.test(m.name||'');
+const bfIsLurtz=m=>m.side==='evil'&&/^Lurtz/i.test(m.name||'');
+const bfKind=m=>m.missile?'bow':(m.weapon&&m.weapon.shield?'shield':'none');
+const bfTrio=m=>m.side==='good'&&/^(Aragorn|Legolas|Gimli)/i.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -632,6 +636,19 @@ HOOK.balinTomb={
         if(w){const o=w.carrying;w.carrying=null;if(o)o.holder=null;h.objectModel=false;
           const c=[],old=h.pos;for(const d of [0.5,1])for(let i=0;i<8;i++){const an=i*Math.PI/4,p={x:old.x+Math.cos(an)*d,y:old.y+Math.sin(an)*d};if(p.x>=h.r&&p.y>=h.r&&p.x<=48-h.r&&p.y<=48-h.r&&S.models.every(n=>n===h||!n.alive||G.dist(n.pos,p)>=n.r+h.r+0.001))c.push(p)}
           if(c.length){const q=c.length===1?c[0]:S.decide('placeRecovered',{model:h,S},c);h.pos={x:q.x,y:q.y};S.emit({e:'recoverPlaced',id:h.id},'17-p43')}}}}};
+  // ===== Escenario 18: Breaking of the Fellowship [17-p45-46]: tablero 4'x4' =====
+  PART.breakingFellowship={good:['Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Boromir of Gondor'],evil:['Lurtz with shield','Uruk-hai Scout Captain with two-handed weapon','24 Uruk-hai Scouts: 8 with shield, 8 with Uruk-hai bow, 8 with no additional wargear']};
+  SC.breakingFellowship={name:'Breaking of the Fellowship',board:{w:48,h:48},turns:30,
+    evaluate(S,when){const gh=S.models.filter(m=>m.side==='good'&&m.hero&&m.alive).length,evilGone=!S.models.some(m=>m.side==='evil'&&m.alive);
+      if(evilGone)return gh>=2?{winner:'good',why:'Uruk-hai aniquilados con al menos dos H\u00e9roes Buenos vivos'}:{winner:'evil',why:'Uruk-hai aniquilados pero sobrevive menos de dos H\u00e9roes Buenos'};
+      if(gh<2)return{winner:'evil',why:'Menos de dos H\u00e9roes Buenos vivos: el Bien ya no puede cumplir su objetivo'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  HOOK.breakingFellowship={
+    setup(S){for(const m of S.models){if(m.side==='good')m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});   // Capa \u00e9lfica para todo el Bien
+        if(bfIsBoro(m)){m.P0.W=1;m.P.W=1;m.wounds=1;m.P0.M=3;m.P.M=3;m.might=3}   // Last Stand: 3 puntos de Poder y una sola Herida
+        if(bfIsLurtz(m)){m.sr=Object.assign({},m.sr,{'Shield Throw':true})}}},
+    duelRrAny(S,m){return bfIsBoro(m)},            // Last Stand: repite cualquier dado de la tirada de Duelo
+    woundReroll(S,m,t){return bfIsBoro(m)}};       // ...y cualquier dado al Herir
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -703,6 +720,14 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return[{side:'good',match:brIsBoro,zone:(S2,m)=>({test:p=>Math.hypot(p.x-24,p.y-24)<=m.r+0.5}),snap:(S2,m)=>{m.pos={x:24,y:24}}},
       {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>{const d=Math.hypot(p.x-24,p.y-24)-m.r-br;return d>=0.01&&d<=3-1e-6}})},
       {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>(48-p.y-m.r<=3+1e-6&&p.y+m.r<=48)||(p.x-m.r<=3+1e-6&&p.x-m.r>=0)})}]};   // a 3" del borde norte u oeste
+  DEPLOY.breakingFellowship=(S,W,H)=>{const scs=S.models.filter(asIsWarrior).sort((a,b)=>a.id-b.id),near=new Set(),cnt={};
+    for(const m of scs){const k=bfKind(m);cnt[k]=(cnt[k]||0)+1;if(cnt[k]<=3)near.add(m.id)}   // 9 Exploradores (3 de cada tipo) junto a Boromir; el resto junto al resto del Bien
+    const bor=()=>S.models.find(bfIsBoro),trio=()=>S.models.filter(m=>bfTrio(m)&&m.deployed);
+    return[{side:'good',match:bfIsBoro,zone:(S2,m)=>({test:p=>Math.hypot(p.x,p.y-24)-m.r<=6+1e-6&&p.x-m.r>=0})},
+      {side:'good',match:bfTrio,zone:(S2,m)=>({test:p=>W-p.x-m.r<=6+1e-6&&p.x+m.r<=W})},
+      {side:'evil',match:bfIsLurtz,zone:(S2,m)=>({test:p=>Math.hypot(p.x-24,p.y-24)<=m.r+0.5}),snap:(S2,m)=>{m.pos={x:24,y:24}}},
+      {side:'evil',match:m=>!bfIsLurtz(m)&&(near.has(m.id)||/Scout Captain/i.test(m.name)),zone:(S2,m)=>({test:p=>{const b=bor();return !!b&&G.dist(p,b.pos)-m.r-b.r<=12+1e-6}})},
+      {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>trio().some(t=>G.dist(p,t.pos)-m.r-t.r<=12+1e-6)})}]};
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;
