@@ -673,3 +673,8 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Birdcalls (nuevo, `armybonus.birdNear`, `los.js`, `shootTargets` con `{shoot:true}`): Mablung y los Rangers de Gondor (incl. héroes) a 6" ganan Acechar; sus objetivos no se benefician de Acechar al ser disparados por ellos (FAQ: pueden elegirlos a más de 6"). Siempre activa (asunción: sin coste de activación).
 - Victoria: ambos Mûmakil abatidos → Bien; ambos salen por el este → Mal; uno y uno → empate.
 - batch17v (1390 comprobaciones), mutaciones cerradas (equivalentes: exitEdges sin comprobar bando; `c===m` en birdNear). Completo 3751/0.
+
+## Fase 99 — Libro 17, escenario 23 «Osgiliath» (`osgiliath17`)
+- Tres edificios medidos del mapa; control = más modelos vivos con la peana entera dentro. Frodo (Anillo prohibido: baja si se lo pone), Nazgûl en reserva que llega al final del 3.er Movimiento Malvado por el borde O, chillido opcional una vez (−3 Valor al Bien hasta fin de turno), refuerzos de Guerreros (D6: 1-3 fuera, 4+ reentra tras su siguiente Movimiento; Héroes excluidos), Sméagol sin Acciones Heroicas.
+- Oráculo batch17w: 1456 comprobaciones sin partidas; mutaciones cerradas (3 equivalentes: guardas redundantes). Full 3831/0.
+- Asunciones: centro (12,12) con tolerancia 2,5"; fin de turnos sin escape = empate o Mal si controla más edificios.

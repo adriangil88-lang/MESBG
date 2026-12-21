@@ -60,6 +60,13 @@ const DM_MARSH=DM_PX.map(a=>({sx:dmX(a[0]),sy:dmY(a[1]),cx:dmX(a[2]),cy:dmY(a[3]
 const dmIn=p=>DM_MARSH.some(z=>((p.x-z.cx)/z.rx)**2+((p.y-z.cy)/z.ry)**2<=1);
 const dmIsWr=m=>m.side==='evil'&&/^Ringwraith/i.test(m.name||'');const dmIsFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');
 const dmIsSpec=m=>m.side==='evil'&&/Spectre/i.test(m.name||'');
+// Osgiliath [17-p55-56]: tablero 4'x2'; tres edificios medidos del mapa (px -> pulgadas)
+const OS_B=[{x0:3.9,x1:10.8,y0:13.9,y1:23.3},{x0:22.6,x1:29.3,y0:13.3,y1:20.8},{x0:32.7,x1:42.5,y0:2.5,y1:9}];
+const osWhole=(m,b)=>m.pos.x-m.r>=b.x0-1e-9&&m.pos.x+m.r<=b.x1+1e-9&&m.pos.y-m.r>=b.y0-1e-9&&m.pos.y+m.r<=b.y1+1e-9;
+const osCtl=S=>{let g=0,e=0;for(const b of OS_B){const n=sd=>S.models.filter(m=>m.alive&&!m.reserve&&!m.exited&&m.side===sd&&m.pos&&osWhole(m,b)).length;const a=n('good'),c=n('evil');if(a>c)g++;else if(c>a)e++}return{good:g,evil:e}};
+const osIsFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');
+const osIsWr=m=>m.side==='evil'&&/^Ringwraith/i.test(m.name||'');
+const osIsSm=m=>m.side==='good'&&/^(Sm\u00e9agol|Smeagol)/i.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -725,6 +732,36 @@ HOOK.balinTomb={
     stalk(S,m){return m.side==='good'&&S.turn<=3},                       // Unseen Hunters: Acechar sin ser visto los tres primeros turnos
     shootRr1(S,m){return m.side==='good'&&S.turn<=3},                    // y repiten los 1 para herir al disparar
     gameStart(S,api){for(const m of S.models.filter(x=>x.side==='good'&&x.alive)){S.emit({e:'unseenHunters',id:m.id},'17-p53');api.shootOne(m)}}};   // antes de la primera Prioridad: disparo \u00ablibre\u00bb de cada Bueno
+  PART.osgiliath17={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','Anborn, Ranger of Ithilien','Mablung, Ranger of Ithilien','Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Sm\u00e9agol','13 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow, 1 with banner','12 Rangers of Gondor: 4 with spear, 8 with no additional wargear','6 Osgiliath Veterans: 2 with shield, 2 with spear, 2 with bow'],evil:['3 Orc Captains with shield','1 Ringwraith on Fell Beast with 2 Might, 10 Will and 2 Fate','37 Orc Warriors: 12 with shield, 12 with spear, 6 with Orc bow, 6 with two-handed weapon, 1 with banner']};
+  SC.osgiliath17={name:'Osgiliath',board:{w:48,h:24},turns:30,
+    evaluate(S,when){const fr=S.models.find(osIsFrodo);if(!fr)return null;
+      if(!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido: gana el Mal autom\u00e1ticamente'};
+      const c=osCtl(S);
+      if(fr.exited&&fr.exitEdge==='E')return c.evil>c.good?{winner:'draw',why:'Frodo escapa pero el Mal controla m\u00e1s edificios'}:{winner:'good',why:'Frodo escapa por el este'};
+      if(when==='final')return c.evil>c.good?{winner:'evil',why:'Fin de la partida: el Mal controla m\u00e1s edificios'}:{winner:'draw',why:'Fin de la partida sin que Frodo escape (asunci\u00f3n)'};return null}};
+  const osScan=S=>{for(const m of S.models){if(m.alive||m.exited||m.reserve||m.hero||m.osOut||m.osQ||m.osCas)continue;
+      m.osCas=true;const r=S.rng.d6();S.emit({e:'reinforceRoll',why:'Refuerzos de Osgiliath',id:m.id,dice:r,need:4},'17-p55');   // cada Guerrero retirado como baja: D6
+      if(r<=3){m.osOut=true;S.emit({e:'osOut',id:m.id},'17-p55')}else m.osQ={turn:S.turn,phase:S.phase}}};   // 1-3: fuera de la partida; 4+: reentra al final de su pr\u00f3ximo Movimiento
+  HOOK.osgiliath17={
+    exitEdges(S,m){return osIsFrodo(m)?['E']:[]},
+    noHeroic(S,h,ph){return osIsSm(h)},                                       // Poor S\u00e9meagol: los Buenos no se benefician de sus Acciones Heroicas
+    courageMod(S,m){return m.side==='good'&&S.shriekTurn===S.turn?-3:0},      // el chillido: -3 al Valor de los Buenos hasta el final del turno
+    setup(S){S.osB=OS_B;for(const m of S.models){
+        if(osIsFrodo(m)){m.ring=true;m.sr=Object.assign({},m.sr,{'The One Ring':true,'Stalk Unseen':true})}
+        else if(m.side==='good'&&/^Samwise/i.test(m.name||''))m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});
+        if(osIsWr(m)){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10};m.osWr=true}}},   // llegar\u00e1 m\u00e1s tarde
+    onRingOn(S,m){if(!osIsFrodo(m))return;S.emit({e:'ringForbidden',id:m.id},'17-p55');require('./game').removeModelT(S,m,'Anillo en Osgiliath')},   // si se pone el Anillo, es retirado como baja
+    turnStart(S){const w=S.models.find(osIsWr);if(!w||!w.alive||S.shrieked)return;
+      if(S.decide('nazgulShriek',{model:w,S},[false,true])){S.shrieked=true;S.shriekTurn=S.turn;S.emit({e:'nazgulShriek',id:w.id},'17-p55')}},   // una vez por partida, en la fase de Prioridad
+    endPhase(S){osScan(S)},
+    afterMove(S,sd){osScan(S);
+      if(sd==='evil'&&S.turn===3){const w=S.models.find(m=>m.osWr&&m.reserve);if(w){const pt=S.decide('osPoint',{model:w,S,side:'evil'},[3,6,9,12,15,18,21]);   // llega solo, por el oeste (Refuerzos)
+          w.reserve=false;w.alive=true;w.exited=false;w.wounds=w.P0.W;w.prone=false;H.enter(S,w,'W',pt);S.emit({e:'nazgulArrives'},'17-p55')}}
+      for(const m of S.models.filter(x=>x.side===sd&&x.osQ&&!x.osOut)){const q=m.osQ;if(!(q.turn<S.turn||q.phase==='move'))continue;
+        const edges=sd==='good'?['S']:['N','E','W'];const edge=S.decide('osEdge',{model:m,S,side:sd},edges);
+        const pt=S.decide('osPoint',{model:m,S,side:sd},edge==='W'||edge==='E'?[3,6,9,12,15,18,21]:[6,12,18,24,30,36,42]);
+        m.osQ=null;m.osCas=false;
+        m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt);S.emit({e:'arrive',side:sd,id:m.id,edge},'17-p55')}}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -830,6 +867,11 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>bs.some(b=>G.dist(p,b.pos)-b.r-m.r<=6+1e-9)})},
       {side:'good',match:m=>A.has(m.id),zone:(S2,m)=>({test:p=>p.y+m.r<=6+1e-9})},
       {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.y-m.r>=H-6-1e-9})}]};
+  DEPLOY.osgiliath17=(S,W,H)=>[
+    {side:'good',match:m=>/^(Faramir|Frodo|Samwise|Sm\u00e9agol)/i.test(m.name||''),zone:(S2,m)=>({test:p=>Math.hypot(p.x-12,p.y-H/2)<=2.5})},
+    {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=9-1e-9&&p.x+m.r<=W-9+1e-9&&p.y+m.r<=H-9+1e-9})},
+    {side:'evil',match:m=>/^Ringwraith/i.test(m.name||''),zone:{test:()=>true}},
+    {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r<=3+1e-9||p.x-m.r>=W-3-1e-9||p.y-m.r>=H-3-1e-9})}];
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };

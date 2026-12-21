@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -4393,6 +4393,95 @@ function batch17v(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.models.filter(m=>m.alive&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<49),'RULE-AI17-40-'+seed,'todos dentro del tablero 48x48');
     chk(S.turn<=30,'RULE-AI17-41-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
 }
+function batch17w(){const DP=require('../engine/deploy'),G=require('../engine/geom'),SP=require('./scen_play');
+  const id='osgiliath17',FX=X.SC[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const BB=[{x0:3.9,x1:10.8,y0:13.9,y1:23.3},{x0:22.6,x1:29.3,y0:13.3,y1:20.8},{x0:32.7,x1:42.5,y0:2.5,y1:9}];
+  const orc=S=>S.models.filter(m=>m.side==='evil'&&/Orc Warrior/.test(m.name)),gw=S=>S.models.filter(m=>m.side==='good'&&/Warrior of Minas/.test(m.name));
+  // ---- 23. Osgiliath [17-p55-56]
+  { const S=mk(),fr=nm(S,/^Frodo/),rw=nm(S,/^Ringwraith/),h=S.scenarioHooks;
+    chk(S.models.length===8+13+12+6+3+1+37,'PART-OS-1','unidades de ambos bandos [17-p56]');
+    chk(FX.board.w===48&&FX.board.h===24,'RULE-OS-1','tablero de 4\u2019x2\u2019');
+    chk(S.osB&&S.osB.length===3&&S.osB.every((b,i)=>['x0','x1','y0','y1'].every(k=>Math.abs(b[k]-BB[i][k])<0.01)),'RULE-OS-2','tres edificios medidos del mapa');
+    const four=S.models.filter(m=>/^(Faramir|Frodo|Samwise|Sm)/.test(m.name)&&m.side==='good');
+    chk(four.length===4&&four.every(m=>Math.hypot(m.pos.x-12,m.pos.y-12)<=2.5+1e-6),'RULE-OS-3','Faramir, Frodo, Sam y Sm\u00e9agol a 12" del centro del borde oeste (junto al punto del mapa)');
+    const rest=S.models.filter(m=>m.side==='good'&&!four.includes(m));
+    chk(rest.every(m=>m.pos.x-m.r>=9-1e-9&&m.pos.x+m.r<=39+1e-9&&m.pos.y+m.r<=15+1e-9),'RULE-OS-4','el resto de Buenos a 9" o m\u00e1s de los bordes N, E y O');
+    const ors=S.models.filter(m=>m.side==='evil'&&!m.reserve);
+    chk(ors.length===40&&ors.every(m=>m.pos.x+m.r<=3+1e-9||m.pos.x-m.r>=45-1e-9||m.pos.y-m.r>=21-1e-9),'RULE-OS-5','los Orcos a 3" de los bordes N, E u O');
+    chk(rw.reserve===true&&rw.alive===false&&rw.might===2&&rw.will===10&&rw.fate===2,'RULE-OS-6','el Nazg\u00fbl llegar\u00e1 m\u00e1s tarde (2 Poder, 10 Voluntad, 2 Destino)');
+    chk(fr.ring===true&&fr.sr['The One Ring']&&fr.sr['Stalk Unseen']&&nm(S,/^Samwise/).sr['Stalk Unseen']&&!nm(S,/^Sm/).sr['Stalk Unseen'],'RULE-OS-7','Frodo porta el Anillo; Capa \u00e9lfica de Frodo y Sam');
+    chk(h.exitEdges(S,fr).join()==='E'&&h.exitEdges(S,nm(S,/^Samwise/)).length===0,'RULE-OS-8','solo Frodo sale, por el este');
+    chk(h.noHeroic(S,nm(S,/^Sm/),'move')===true&&!h.noHeroic(S,nm(S,/^Faramir/),'move'),'RULE-OS-9','Sm\u00e9agol: los Buenos no se benefician de sus Acciones Heroicas') }
+  { const S=mk(),Z=DP.DEPLOY[id](S,48,24),fa=nm(S,/^Faramir/),w=orc(S)[0],g=gw(S)[0];
+    chk(Z[0].zone(S,fa).test({x:12+2.4,y:12})&&!Z[0].zone(S,fa).test({x:12+2.7,y:12})&&Z[0].match(fa)&&Z[0].match(nm(S,/^Frodo/))&&!Z[0].match(nm(S,/^Madril/)),'RULE-OS-3b','zona de los cuatro: junto al punto del mapa');
+    const zg=Z[1].zone(S,g);chk(zg.test({x:9+g.r,y:3})&&!zg.test({x:9+g.r-0.2,y:3})&&zg.test({x:39-g.r,y:3})&&!zg.test({x:39-g.r+0.2,y:3})&&zg.test({x:20,y:15-g.r})&&!zg.test({x:20,y:15-g.r+0.2})&&zg.test({x:20,y:g.r}),'RULE-OS-4b','resto de Buenos: >=9" de N, E y O (S permitido)');
+    const ze=Z[3].zone(S,w);chk(ze.test({x:3-w.r,y:10})&&!ze.test({x:3-w.r+0.2,y:10})&&ze.test({x:45+w.r,y:10})&&!ze.test({x:45+w.r-0.2,y:10})&&ze.test({x:20,y:21+w.r})&&!ze.test({x:20,y:21+w.r-0.2})&&!ze.test({x:20,y:2}),'RULE-OS-5b','Orcos: a 3" de N, E u O; no del S') }
+  // Anillo
+  { const S=mk(),fr=nm(S,/^Frodo/),sm=nm(S,/^Samwise/);S.scenarioHooks.onRingOn(S,sm);chk(sm.alive,'RULE-OS-10','solo Frodo');
+    S.scenarioHooks.onRingOn(S,fr);chk(!fr.alive,'RULE-OS-11','si Frodo se pone el Anillo, es retirado como baja');chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-OS-0','y el Mal gana (Frodo abatido)') }
+  // Nazg\u00fbl: llegada y chillido
+  { const S=mk(),rw=nm(S,/^Ringwraith/),h=S.scenarioHooks;S.turn=2;h.afterMove(S,'evil');chk(rw.reserve&&!rw.alive,'RULE-OS-12','no llega en el turno 2');
+    S.turn=3;h.afterMove(S,'good');chk(rw.reserve,'RULE-OS-13','ni al final del Movimiento del Bien');
+    h.afterMove(S,'evil');chk(!rw.reserve&&rw.alive&&rw.pos.x<=rw.r+0.01&&rw.wounds===rw.P0.W,'RULE-OS-14','llega al final del tercer Movimiento Malvado por el borde oeste');
+    chk(!!rw.pos&&rw.pos.x-rw.r<=0.5,'RULE-OS-14b','entra desde el borde oeste') }
+  { const S=mk(),rw=nm(S,/^Ringwraith/),h=S.scenarioHooks,fa=nm(S,/^Faramir/);let n=0;S.decide=(k,c,o)=>{if(k==='nazgulShriek'){n++;return true}return o[0]};
+    S.turn=1;h.turnStart(S);chk(n===0&&S.shriekTurn===undefined,'RULE-OS-15','sin Nazg\u00fbl en el tablero no hay chillido');
+    rw.reserve=false;rw.alive=true;rw.pos={x:20,y:10};S.turn=4;h.turnStart(S);chk(S.shriekTurn===4&&h.courageMod(S,fa)===-3&&h.courageMod(S,orc(S)[0])===0,'RULE-OS-16','el chillido resta 3 al Valor de todos los Buenos (y solo de ellos)');
+    S.turn=5;chk(h.courageMod(S,fa)===0,'RULE-OS-17','hasta el final del turno');h.turnStart(S);chk(S.shriekTurn===4&&n===1,'RULE-OS-18','una vez por partida') }
+  { const S=mk(),rw=nm(S,/^Ringwraith/),h=S.scenarioHooks;S.decide=(k,c,o)=>k==='nazgulShriek'?false:o[0];rw.reserve=false;rw.alive=true;S.turn=4;h.turnStart(S);chk(S.shriekTurn===undefined,'RULE-OS-18b','el chillido es opcional') }
+  // Refuerzos de los Guerreros
+  { const run=(who,roll,phase,turn)=>{const S=mk();const m=who(S)[0];S.turn=turn||2;S.phase=phase||'fight';m.alive=false;scr(S,[roll]);const e=ev(S);S.scenarioHooks.endPhase(S);return{S,m,e}};
+    for(const d of [1,2,3]){const r=run(orc,d);chk(r.m.osOut===true&&!r.m.osQ,'RULE-OS-20-'+d,'Orco abatido, tirada '+d+': fuera de la partida')}
+    for(const d of [4,5,6]){const r=run(orc,d);chk(!r.m.osOut&&r.m.osQ,'RULE-OS-21-'+d,'Orco abatido, tirada '+d+': podr\u00e1 reentrar')}
+    let r=run(orc,1);let rolls=r.e.filter(x=>x.e==='reinforceRoll').length;r.S.scenarioHooks.endPhase(r.S);chk(rolls===1&&r.e.filter(x=>x.e==='reinforceRoll').length===1,'RULE-OS-22','una sola tirada por baja');
+    const S=mk(),cap=S.models.find(m=>m.side==='evil'&&/Orc Captain/.test(m.name)),fa=nm(S,/^Faramir/);cap.alive=false;fa.alive=false;let n=0;S.rng.d6=()=>{n++;return 1};S.scenarioHooks.endPhase(S);chk(n===0,'RULE-OS-23','solo los Guerreros (no los H\u00e9roes) tiran');
+    const S2=mk();S2.models.find(m=>m.side==='evil'&&/Ringwraith/.test(m.name)).reserve=true;let n2=0;S2.rng.d6=()=>{n2++;return 1};S2.scenarioHooks.endPhase(S2);chk(n2===0,'RULE-OS-23b','los modelos en reserva no son bajas') }
+  { // reentrada: momento y borde
+    const go=(side,whoF,turn,phase,nextTurn,sdWhich)=>{const S=mk();const m=whoF(S)[0];S.turn=turn;S.phase=phase;m.alive=false;scr(S,[5]);S.scenarioHooks.endPhase(S);let seen=null;const dec=S.decide;S.decide=(k,c,o)=>{if(k==='osEdge')seen=o.slice();return dec.call(S,k,c,o)};S.turn=nextTurn;S.scenarioHooks.afterMove(S,sdWhich);return{S,m,seen}};
+    let r=go('evil',orc,2,'fight',2,'evil');chk(!r.m.alive&&r.m.osQ,'RULE-OS-24','abatido en el Combate: no reentra en el mismo turno');
+    r=go('evil',orc,2,'fight',3,'good');chk(!r.m.alive,'RULE-OS-25','ni al final del Movimiento del otro bando');
+    r=go('evil',orc,2,'fight',3,'evil');chk(r.m.alive&&r.m.pos&&!r.m.reserve&&r.m.wounds===r.m.P0.W&&!r.m.osQ,'RULE-OS-26','reentra al final de su siguiente Movimiento');
+    chk(r.seen&&r.seen.join()==='N,E,W','RULE-OS-27','el Mal elige entre los bordes N, E u O');
+    { const S=mk(),fa=nm(S,/^Faramir/);S.turn=2;S.phase='fight';fa.alive=false;const e=ev(S);S.scenarioHooks.endPhase(S);chk(!e.some(x=>x.e==='reinforceRoll'&&x.id===fa.id)&&!fa.osQ&&!fa.osOut,'RULE-OS-28h','un H\u00e9roe abatido no tira refuerzo (solo Guerreros)') }
+    { const S=mk(),o=orc(S)[0];S.turn=2;S.phase='fight';o.alive=false;o.wounds=0;scr(S,[5]);S.scenarioHooks.endPhase(S);S.turn=3;S.scenarioHooks.afterMove(S,'evil');chk(o.alive&&o.wounds===o.P0.W,'RULE-OS-28w','reentra con todas sus Heridas') }
+    r=go('good',gw,2,'fight',3,'good');chk(r.m.alive&&r.seen&&r.seen.join()==='S','RULE-OS-28','el Bien entra por el borde sur');
+    chk(!!r.m.pos&&r.m.pos.y-r.m.r<=0.6,'RULE-OS-28b','y aparece en el borde sur');
+    r=go('evil',orc,2,'move',2,'evil');chk(r.m.alive,'RULE-OS-29','abatido durante una Fase de Movimiento: su siguiente Movimiento es el de este turno');
+    r=go('evil',orc,2,'fight',5,'evil');chk(r.m.alive,'RULE-OS-30','y si pasan m\u00e1s turnos, reentra igual');
+    const S=mk(),m=orc(S)[0];S.turn=2;S.phase='fight';m.alive=false;scr(S,[5]);S.scenarioHooks.endPhase(S);S.turn=3;m.osOut=true;S.scenarioHooks.afterMove(S,'evil');chk(!m.alive,'RULE-OS-31','si qued\u00f3 fuera de la partida, no reentra');
+    const S3=mk(),m3=orc(S3)[0];S3.turn=2;S3.phase='fight';m3.alive=false;scr(S3,[5]);S3.scenarioHooks.endPhase(S3);S3.turn=3;S3.scenarioHooks.afterMove(S3,'evil');m3.alive=false;scr(S3,[1]);S3.turn=3;S3.phase='fight';S3.scenarioHooks.endPhase(S3);chk(m3.osOut===true,'RULE-OS-32','si vuelve a caer, tira otra vez') }
+  // Edificios y victoria
+  { const mkB=(f)=>{const S=mk();for(const m of S.models){m.pos={x:20,y:1};m.alive=true;m.reserve=false}return{S,f}};
+    const put=(S,m,b,dx,dy)=>{m.pos={x:(b.x0+b.x1)/2+(dx||0),y:(b.y0+b.y1)/2+(dy||0)}};
+    const fr=S=>nm(S,/^Frodo/);
+    const ctl=(setup)=>{const S=mk();for(const m of S.models){m.alive=true;m.reserve=false;m.pos={x:20,y:1}}setup(S);fr(S).exited=true;fr(S).exitEdge='E';return FX.evaluate(S,'immediate')};
+    chk(ctl(S=>{})&&ctl(S=>{}).winner==='good','OBJ-OS-1','Frodo escapa y nadie controla edificios: Bien');
+    chk(ctl(S=>{put(S,orc(S)[0],BB[0])}).winner==='draw','OBJ-OS-2','Frodo escapa pero el Mal controla m\u00e1s edificios: empate');
+    chk(ctl(S=>{put(S,orc(S)[0],BB[0]);put(S,gw(S)[0],BB[1])}).winner==='good','OBJ-OS-3','1 edificio cada uno: no \u201cm\u00e1s\u201d: gana el Bien');
+    chk(ctl(S=>{put(S,orc(S)[0],BB[0]);put(S,orc(S)[1],BB[1]);put(S,gw(S)[0],BB[2])}).winner==='draw','OBJ-OS-4','2 edificios contra 1: empate');
+    chk(ctl(S=>{put(S,orc(S)[0],BB[0]);put(S,gw(S)[0],BB[0])}).winner==='good','OBJ-OS-5','empate de modelos en un edificio: nadie lo controla');
+    chk(ctl(S=>{put(S,orc(S)[0],BB[0]);put(S,orc(S)[1],BB[0]);put(S,gw(S)[0],BB[0])}).winner==='draw','OBJ-OS-6','dos contra uno: lo controla el Mal');
+    chk(ctl(S=>{put(S,orc(S)[0],BB[0],(BB[0].x1-BB[0].x0)/2-0.1,0)}).winner==='good','OBJ-OS-7','un modelo solo parcialmente dentro no cuenta (\u201cwholly within\u201d)');
+    chk(ctl(S=>{const o=orc(S)[0];put(S,o,BB[0],(BB[0].x1-BB[0].x0)/2-o.r-0.01,0)}).winner==='draw','OBJ-OS-8','y totalmente dentro, s\u00ed');
+    chk(ctl(S=>{const o=orc(S)[0];put(S,o,BB[2],0,-(BB[2].y1-BB[2].y0)/2+o.r+0.01)}).winner==='draw','OBJ-OS-8b','tercer edificio y borde inferior');
+    chk(ctl(S=>{const o=orc(S)[0];put(S,o,BB[1],0,(BB[1].y1-BB[1].y0)/2-o.r+0.05)}).winner==='good','OBJ-OS-8c','y cuando sobresale por arriba, no');
+    chk(ctl(S=>{const o=orc(S)[0];o.alive=false;put(S,o,BB[0])}).winner==='good','OBJ-OS-9','los muertos no cuentan');
+    chk(ctl(S=>{const o=orc(S)[0];put(S,o,BB[0]);o.reserve=true}).winner==='good','OBJ-OS-9b','ni los de reserva');
+    const S=mk();for(const m of S.models){m.alive=true;m.reserve=false;m.pos={x:20,y:1}}chk(FX.evaluate(S,'immediate')===null,'OBJ-OS-10','con Frodo en el tablero y sin llegar al final, sigue');
+    put(S,orc(S)[0],BB[0]);chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'final').winner==='evil','OBJ-OS-11','fin de partida sin que Frodo escape: el Mal gana si controla m\u00e1s edificios');
+    const S2=mk();for(const m of S2.models){m.alive=true;m.reserve=false;m.pos={x:20,y:1}}chk(FX.evaluate(S2,'final').winner==='draw','OBJ-OS-12','y si no, empate (asunci\u00f3n)');
+    const S3=mk();for(const m of S3.models){m.alive=true;m.reserve=false;m.pos={x:20,y:1}}fr(S3).alive=false;put(S3,gw(S3)[0],BB[0]);put(S3,gw(S3)[1],BB[1]);put(S3,gw(S3)[2],BB[2]);chk(FX.evaluate(S3,'immediate').winner==='evil','OBJ-OS-13','Frodo abatido: gana el Mal autom\u00e1ticamente, aunque el Bien controle los edificios');
+    const S4=mk();for(const m of S4.models){m.alive=true;m.reserve=false;m.pos={x:20,y:1}}fr(S4).exited=true;fr(S4).exitEdge='N';chk(FX.evaluate(S4,'immediate')===null,'OBJ-OS-14','salir por otro borde no es escapar') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.models.filter(m=>m.alive&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<25),'RULE-OS-40-'+seed,'todos dentro del tablero 48x24');
+    chk(S.turn<=30,'RULE-OS-41-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
+    const evs=S.events||[];chk(evs.filter(e=>e.e==='nazgulShriek').length<=1,'RULE-OS-42-'+seed,'chillido como mucho una vez');
+    chk(S.turn<3||evs.some(e=>e.e==='nazgulArrives'),'RULE-OS-43-'+seed,'el Nazg\u00fbl llega en el turno 3') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4588,7 +4677,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
