@@ -27,6 +27,12 @@ const dwStrips=(S)=>{const o=[];DW_SEC.forEach((q,i)=>{const hor=(q.x1-q.x0)>(q.
     o.push({id:i+':'+t,sec:i,t,hor,R})}});return o};
 const dwStripDist=(A,B)=>{const dx=Math.max(A.x0-B.x1,B.x0-A.x1,0),dy=Math.max(A.y0-B.y1,B.y0-A.y1,0);return Math.hypot(dx,dy)};
 const dwWeight=m=>/Captain/i.test(m.name||'')?3:/Cave Troll/i.test(m.name||'')?5:1;
+// The Bridge of Khazad-dûm [17-p37]: tablero 4'x4'; abismo de 6" de ancho entre x=36 y x=42; el puente (2" de ancho) lo cruza en el centro (y=24)
+const KB_CH={x0:36,x1:42},KB_BR={x0:36,x1:42,y0:23,y1:25},KB_OPEN={y0:22.8,y1:25.2};   // la abertura de colisión es 2,4" para que quepa la peana del Balrog (asunción)
+const kbWalls=(open)=>{const o=[],seg=(a,b)=>({type:'obstacle',kind:'chasm',scalable:false,h:99,a,b,elevated:false});
+  for(const x of [KB_CH.x0,KB_CH.x1]){if(open){o.push(seg({x,y:0},{x,y:KB_OPEN.y0}),seg({x,y:KB_OPEN.y1},{x,y:48}))}else o.push(seg({x,y:0},{x,y:48}))}return o};
+const isBalrog=m=>m.side==='evil'&&/^The Balrog/i.test(m.name||'');
+const kbOnBridge=m=>m.pos&&m.pos.x>=KB_BR.x0&&m.pos.x<=KB_BR.x1&&m.pos.y>=KB_BR.y0-1e-9&&m.pos.y<=KB_BR.y1+1e-9;
 // Balin's Tomb [17-p33-34]: tablero 2'x2'; tumba en el centro, pozo, 8 pilares octogonales y trampillas leídos del mapa
 const BT_TOMB={x0:11,x1:13,y0:10.5,y1:13.5},BT_WELL={x:12,y:15,r:0.7},BT_DOOR={x:12,y:0,half:3},BT_TRAP=[{id:'trapW',x:1,y:12,hx:0.5,hy:0.65},{id:'trapE',x:23,y:12,hx:0.5,hy:0.65}];
 const BT_PILLARS=[4,20].flatMap(x=>[18.5,14,10,5.5].map(y=>({x,y,r:1})));
@@ -513,6 +519,28 @@ HOOK.balinTomb={
         const w=S.decide('pursuitWalk',{S,side:'evil'},free);const q=DW_SEC[free.includes(w)?w:free[0]];c={x:(q.x0+q.x1)/2,y:(q.y0+q.y1)/2};ok=p=>dwIn(p,q)}
       S.emit({e:'pursuit',edge:e===1?'W':e<=5?'E':'walkway',dice:e,n:chosen.length},'17-p35');
       for(const m of chosen)btEnter(S,m,c,p=>ok(p))}};
+    // ===== Escenario 14: The Bridge of Khazad-dûm [17-p37-38] =====
+  PART.bridgeKhazad={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Gandalf the Grey','Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Boromir of Gondor with shield'],evil:['The Balrog','2 Moria Goblin Captains','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Orc bow']};
+  SC.bridgeKhazad={name:'The Bridge of Khazad-d\u00fbm',board:{w:48,h:48},turns:30,
+    evaluate(S,when){const fr=S.models.find(isFrodo),esc=S.models.filter(m=>m.side==='good'&&m.exited&&m.exitEdge==='E'),br=S.bridge&&S.bridge.destroyed;
+      if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido: el Mal gana autom\u00e1ticamente'};
+      if(gmSlain(S)>=5)return{winner:'evil',why:'Cinco o m\u00e1s modelos del Bien abatidos'};
+      if(esc.length>=5&&fr&&fr.exited)return br?{winner:'good',why:'Cinco miembros, Frodo incluido, escapan por las escaleras y el puente est\u00e1 destruido'}:{winner:'evil',why:'Escapan cinco, pero el puente no ha sido destruido'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  const kbBreak=S=>{S.bridge.destroyed=true;S.terrain=(S.terrain||[]).concat([{type:'obstacle',kind:'chasm',scalable:false,h:99,a:{x:KB_CH.x0,y:KB_OPEN.y0},b:{x:KB_CH.x0,y:KB_OPEN.y1},elevated:false},{type:'obstacle',kind:'chasm',scalable:false,h:99,a:{x:KB_CH.x1,y:KB_OPEN.y0},b:{x:KB_CH.x1,y:KB_OPEN.y1},elevated:false}]);
+    for(const m of S.models.filter(x=>x.alive&&!x.reserve&&!x.exited&&kbOnBridge(x)))require('./game').removeModelT(S,m,'Puente destruido')};   // «Any models on the bridge are removed as a casualty»
+  HOOK.bridgeKhazad={
+    setup(S){S.bridge={destroyed:false,mod:0};S.terrain=(S.terrain||[]).concat(kbWalls(true));
+      for(const m of S.models)if(isBalrog(m)){m.r=G.baseRadius(60);m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}},   // el Balrog llegar\u00e1 m\u00e1s tarde (peana de 60 mm)
+    exitEdges(S,m){return m.side==='good'?['E']:[]},
+    exitOk(S,m,e){return e==='E'&&m.pos.y-m.r<=6+1e-9},   // las escaleras est\u00e1n en el borde sureste (asunci\u00f3n: los 6" meridionales del borde este)
+    magicTargets(S,m,pw){if(pw.name!=='Sorcerous Blast'||!/^Gandalf/i.test(m.name||'')||m.side!=='good'||S.bridge.destroyed||!kbOnBridge(m))return[];return[{scenTarget:true,id:'bridge',pos:{x:39,y:24},r:0}]},
+    castAtTarget(S,m,pw,t){const d=S.rng.d6(),tot=d+S.bridge.mod,res=tot<=1?'none':tot>=6?'destroyed':'damaged';   // no se puede usar Poder (Might)
+      S.emit({e:'bridgeRoll',id:m.id,dice:d,mod:S.bridge.mod,total:tot,res},'17-p37');
+      if(res==='damaged')S.bridge.mod++;else if(res==='destroyed')kbBreak(S);return true},
+    afterMove(S,sd){if(sd!=='evil')return;const b=S.models.find(m=>isBalrog(m)&&m.reserve);if(!b||b.noReturn)return;
+      const d=S.rng.d6();S.emit({e:'balrogRoll',dice:d,turn:S.turn,arrives:d<=S.turn},'17-p37');if(d>S.turn)return;
+      btEnter(S,b,{x:b.r+0.01,y:24},p=>p.x<=b.r+4)}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -566,6 +594,11 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,{x:BT_DOOR.x,y:0})-m.r<=6+1e-6&&clear(p,m)})}]};   // los Trasgos a 6" de la puerta
   DEPLOY.dwarrowdelf=(S,W,H)=>[{side:'evil',match:()=>true,zone:()=>({test:()=>true})},
     {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=-1e-9&&p.x+m.r<=6+1e-6&&p.y>=16&&p.y<=18})}];   // la posición exacta (dos filas) se fija en setup
+  DEPLOY.bridgeKhazad=(S,W,H)=>{const evs=S.models.filter(m=>m.side==='evil'&&!isBalrog(m)).sort((a,b)=>a.id-b.id),north=new Set(evs.filter((m,i)=>i%2===0).map(m=>m.id));   // el Mal reparte los Trasgos en dos mitades iguales (Capit\u00e1n y 12 Trasgos cada una)
+    return[{side:'evil',match:m=>isBalrog(m),zone:()=>({test:()=>true})},
+      {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=6-1e-6&&p.x+m.r<=12+1e-6&&p.y-m.r>=18-1e-6&&p.y+m.r<=30+1e-6})},   // entre 6" y 12" del borde oeste, a 18" o m\u00e1s de los bordes norte y sur
+      {side:'evil',match:m=>north.has(m.id),zone:(S2,m)=>({test:p=>48-p.y-m.r<=12+1e-6&&p.y+m.r<=48&&p.x+m.r<=KB_CH.x0+1e-6})},
+      {side:'evil',match:m=>!north.has(m.id),zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6&&p.x+m.r<=KB_CH.x0+1e-6})}]};
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

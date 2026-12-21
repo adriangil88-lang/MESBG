@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3722,6 +3722,85 @@ function batch17m(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>onW(m.pos,m.r)),'RULE-DW-31-'+seed,'todos los modelos en juego est\u00e1n sobre una pasarela');
     chk(S.turn<=30,'RULE-DW-32-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
 }
+function batch17n(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='bridgeKhazad',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const goods=S=>S.models.filter(m=>m.side==='good'),evil=S=>S.models.filter(m=>m.side==='evil'),nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const onBr=p=>p.x>=36&&p.x<=42&&p.y>=23&&p.y<=25;
+  const ev=(S)=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  // ---- 14. The Bridge of Khazad-d\u00fbm [17-p37-38]
+  { const S=mk(),ev0=evil(S),bal=nm(S,/^The Balrog/);
+    chk(goods(S).length===9&&ev0.length===27&&ev0.filter(m=>/Captain/.test(m.name)).length===2&&ev0.filter(m=>/^Moria Goblin Warrior/.test(m.name)).length===24&&!!bal,'PART-KB-1','Compa\u00f1\u00eda de nueve; Balrog, 2 Capitanes y 24 Trasgos [17-p38]');
+    chk(ev0.filter(m=>m.weapon&&m.weapon.shield).length===8&&ev0.filter(m=>m.missile==='Orc bow').length===8,'PART-KB-2','8 con escudo y 8 con arco orco');
+    chk(FX.board.w===48&&FX.board.h===48,'RULE-KB-0','tablero de 4\u2019x4\u2019');
+    chk(!bal.alive&&bal.reserve&&Math.abs(bal.r-G.baseRadius(60))<1e-9,'RULE-KB-1','el Balrog llegar\u00e1 m\u00e1s tarde (peana de 60 mm)');
+    chk(goods(S).every(m=>m.pos.x-m.r>=6-1e-6&&m.pos.x+m.r<=12+1e-6&&m.pos.y-m.r>=18-1e-6&&m.pos.y+m.r<=30+1e-6),'RULE-KB-2','el Bien entre 6" y 12" del borde oeste y a 18" o m\u00e1s de los bordes norte y sur');
+    const gs=ev0.filter(m=>m!==bal),n=gs.filter(m=>48-m.pos.y-m.r<=12+1e-6),so=gs.filter(m=>m.pos.y-m.r<=12+1e-6);
+    chk(n.length===13&&so.length===13&&n.every(m=>!so.includes(m)),'RULE-KB-3','los Trasgos, en dos mitades iguales: 13 a 12" del borde norte y 13 a 12" del sur');
+    chk(gs.every(m=>m.pos.x+m.r<=36+1e-6),'RULE-KB-4','ning\u00fan Trasgo al este del abismo');
+    chk(n.filter(m=>/Captain/.test(m.name)).length===1,'RULE-KB-4b','un Capit\u00e1n en cada mitad (asunci\u00f3n)');
+    const W=(S.terrain||[]).filter(f=>f.kind==='chasm');chk(W.length===4&&W.every(f=>f.type==='obstacle'&&f.scalable===false),'RULE-KB-5','abismo infranqueable salvo por el puente (muros en x=36 y x=42)');
+    chk(W.every(f=>f.a.x===36||f.a.x===42)&&W.filter(f=>f.a.x===36).length===2,'RULE-KB-5b','abismo de 6" de ancho a 6" del borde este');
+    chk(S.bridge&&S.bridge.destroyed===false,'RULE-KB-6','el puente empieza en pie') }
+  // El Balrog
+  { const S=mk(),hk=S.scenarioHooks,bal=nm(S,/^The Balrog/);S.turn=2;scr(S,[3],3);hk.afterMove(S,'good');chk(!bal.alive,'RULE-KB-7','solo al final de la Fase de Movimiento del Mal');
+    scr(S,[3]);hk.afterMove(S,'evil');chk(!bal.alive,'RULE-KB-8','turno 2, un 3: no llega (debe ser igual o menor que el turno)');
+    S.turn=2;scr(S,[2]);hk.afterMove(S,'evil');chk(bal.alive&&bal.pos.x<=bal.r+4&&Math.abs(bal.pos.y-24)<=2.5,'RULE-KB-9','turno 2, un 2: llega por el centro del borde oeste ('+bal.pos.x.toFixed(1)+','+bal.pos.y.toFixed(1)+')');
+    const S2=mk(),b2=nm(S2,/^The Balrog/);S2.turn=1;scr(S2,[1]);S2.scenarioHooks.afterMove(S2,'evil');chk(b2.alive,'RULE-KB-10','turno 1: solo con un 1');
+    const S3=mk(),b3=nm(S3,/^The Balrog/);S3.turn=6;scr(S3,[6]);S3.scenarioHooks.afterMove(S3,'evil');chk(b3.alive,'RULE-KB-11','turno 6: llega con cualquier tirada hasta 6');
+    const S4=mk(),b4=nm(S4,/^The Balrog/);S4.turn=5;scr(S4,[6]);S4.scenarioHooks.afterMove(S4,'evil');chk(!b4.alive,'RULE-KB-12','turno 5: un 6 no basta');
+    const e=ev(S3);S3.turn=7;const n0=S3.events.length;scr(S3,[1]);S3.scenarioHooks.afterMove(S3,'evil');chk(!S3.events.slice(n0).some(x=>x.e==='balrogRoll'),'RULE-KB-13','una vez en juego no se vuelve a tirar') }
+  // El puente
+  { const S=mk(),hk=S.scenarioHooks,gan=nm(S,/^Gandalf/),sam=nm(S,/^Samwise/);
+    gan.pos={x:20,y:24};chk(hk.magicTargets(S,gan,{name:'Sorcerous Blast'}).length===0,'RULE-KB-14','Gandalf lejos del puente no puede apuntarlo');
+    gan.pos={x:39,y:24};chk(hk.magicTargets(S,gan,{name:'Sorcerous Blast'}).length===1,'RULE-KB-15','sobre el puente, s\u00ed');
+    chk(hk.magicTargets(S,gan,{name:'Sorcerous Blast'})[0].scenTarget===true&&hk.magicTargets(S,gan,{name:'Collapse Rocks'}).length===0,'RULE-KB-16','solo con el Poder M\u00e1gico Explosi\u00f3n Hechicera');
+    sam.pos={x:39,y:24};chk(hk.magicTargets(S,sam,{name:'Sorcerous Blast'}).length===0,'RULE-KB-17','solo Gandalf');
+    gan.pos={x:36.5,y:24.9};chk(hk.magicTargets(S,gan,{name:'Sorcerous Blast'}).length===1,'RULE-KB-17b','cualquier parte del puente');
+    gan.pos={x:39,y:26.5};chk(hk.magicTargets(S,gan,{name:'Sorcerous Blast'}).length===0,'RULE-KB-17c','junto al puente, pero no sobre \u00e9l: no');
+    const t={scenTarget:true,id:'bridge',pos:{x:39,y:24},r:0};
+    scr(S,[1]);hk.castAtTarget(S,gan,{name:'Sorcerous Blast'},t);chk(S.bridge.mod===0&&!S.bridge.destroyed,'RULE-KB-18','un 1: sin efecto');
+    scr(S,[3]);hk.castAtTarget(S,gan,{name:'Sorcerous Blast'},t);chk(S.bridge.mod===1&&!S.bridge.destroyed,'RULE-KB-19','un 2-5: da\u00f1ado, +1 a las siguientes tiradas');
+    scr(S,[1]);hk.castAtTarget(S,gan,{name:'Sorcerous Blast'},t);chk(S.bridge.mod===2&&!S.bridge.destroyed,'RULE-KB-20','con +1, un 1 cuenta como 2: da\u00f1ado (+2 acumulado)');
+    scr(S,[4]);const ee=ev(S);hk.castAtTarget(S,gan,{name:'Sorcerous Blast'},t);chk(S.bridge.destroyed,'RULE-KB-21','con +2, un 4 da 6: destruido');
+    chk(ee.some(x=>x.e==='bridgeRoll'&&x.dice===4&&x.mod===2&&x.total===6&&x.res==='destroyed'),'RULE-KB-21b','tirada visible con su modificador');
+    chk(!S.events.some(x=>x.e==='might'),'RULE-KB-22','no se usa Might en la tirada') }
+  { const S=mk(),hk=S.scenarioHooks,gan=nm(S,/^Gandalf/),sam=nm(S,/^Samwise/),gim=nm(S,/^Gimli/),orc=S.models.filter(m=>/^Moria Goblin Warrior/.test(m.name))[0],orc2=S.models.filter(m=>/^Moria Goblin Warrior/.test(m.name))[1];
+    gan.pos={x:39,y:24};sam.pos={x:37,y:23.5};gim.pos={x:35,y:24};orc.pos={x:41.5,y:24.2};orc2.pos={x:44,y:24};
+    scr(S,[6]);hk.castAtTarget(S,gan,{name:'Sorcerous Blast'},{scenTarget:true});
+    chk(!gan.alive&&!sam.alive&&!orc.alive,'RULE-KB-23','destruido: los modelos sobre el puente son baja');
+    chk(gim.alive&&orc2.alive,'RULE-KB-24','los que est\u00e1n fuera del puente no');
+    chk(S.models.filter(m=>m.side==='good'&&!m.alive).length===2,'RULE-KB-24b','las bajas cuentan como abatidos');
+    chk(hk.magicTargets(S,gim,{name:'Sorcerous Blast'}).length===0,'RULE-KB-25','ya no se puede volver a apuntar');
+    {const S9=mk(),g9=nm(S9,/^Gandalf/);g9.pos={x:39,y:24};S9.bridge.destroyed=true;chk(S9.scenarioHooks.magicTargets(S9,g9,{name:'Sorcerous Blast'}).length===0,'RULE-KB-25b','con el puente destruido ya no es objetivo')}
+    {const S8=mk(),a8=nm(S8,/^Gimli/),b8=nm(S8,/^Legolas/),c8=nm(S8,/^Frodo/);a8.pos={x:39,y:22.4};b8.pos={x:39,y:25.6};c8.pos={x:39,y:24.9};scr(S8,[6]);S8.scenarioHooks.castAtTarget(S8,nm(S8,/^Gandalf/),{name:'Sorcerous Blast'},{scenTarget:true});chk(a8.alive&&b8.alive&&!c8.alive,'RULE-KB-24c','el puente mide 2" de ancho (y=23 a y=25)')}
+    const W=(S.terrain||[]).filter(f=>f.kind==='chasm');chk(W.length===6,'RULE-KB-26','el abismo queda cerrado (6 muros)') }
+  // Integraci\u00f3n con el sistema de Poderes
+  { const S=mk(),gan=nm(S,/^Gandalf/);gan.pos={x:39,y:24};gan.will=3;gan.castThisTurn=false;const dec=(k,c,o)=>{if(k==='castPower'||k==='cast'||/cast/.test(k)){const t=o.find(x=>x&&x.target&&x.target.scenTarget);return t||o[0]}return o[0]};
+    S.decide=dec;scr(S,[6,6],3);const e=ev(S);GM.castPhaseT(S,gan);chk(e.some(x=>x.e==='bridgeRoll')&&S.bridge.destroyed,'RULE-KB-27','Explosi\u00f3n Hechicera lanzada contra el puente: se aplica la tabla del puente (no la normal)');
+    chk(!e.some(x=>x.e==='resist'),'RULE-KB-28','el puente no resiste') }
+  { const S=mk(),gan=nm(S,/^Gandalf/);gan.pos={x:39,y:24};gan.will=3;S.decide=(k,c,o)=>o.find(x=>x&&x.target&&x.target.scenTarget)||o[0];scr(S,[1,1,1],1);const e=ev(S);GM.castPhaseT(S,gan);chk(!e.some(x=>x.e==='bridgeRoll'),'RULE-KB-29','si el Poder no se lanza (tirada fallida), no hay tirada del puente') }
+  // Escape y victoria
+  { const S=mk(),hk=S.scenarioHooks,fr=nm(S,/^Frodo/);fr.pos={x:46,y:3};chk(hk.exitOk(S,fr,'E')&&hk.exitEdges(S,fr).includes('E'),'RULE-KB-30','el Bien escapa por las escaleras del sureste');
+    fr.pos={x:46,y:20};chk(!hk.exitOk(S,fr,'E'),'RULE-KB-31','no por el resto del borde este');fr.pos={x:46,y:9};chk(!hk.exitOk(S,fr,'E'),'RULE-KB-31c','a 8" del extremo sur ya no hay escaleras');fr.pos={x:46,y:6.4};chk(hk.exitOk(S,fr,'E'),'RULE-KB-31d','la peana tocando los 6" meridionales s\u00ed sale');chk(!hk.exitOk(S,fr,'W')&&!hk.exitOk(S,fr,'N')&&!hk.exitOk(S,fr,'S'),'RULE-KB-31b','ni por otros bordes');
+    chk(hk.exitEdges(S,nm(S,/^Moria Goblin Warrior/)).length===0,'RULE-KB-32','el Mal no escapa') }
+  { const mkE=(n,fro,br)=>{const S=mk(),gs=goods(S),fr=nm(S,/^Frodo/);S.bridge.destroyed=br;let k=0;if(fro){fr.alive=false;fr.exited=true;fr.exitEdge='E';k++}for(const m of gs){if(k>=n)break;if(m===fr)continue;m.alive=false;m.exited=true;m.exitEdge='E';k++}return S};
+    chk(FX.evaluate(mk(),'immediate')===null,'OBJ-KB-0','al empezar no termina');
+    chk(FX.evaluate(mkE(5,true,true),'immediate').winner==='good','OBJ-KB-1','cinco con Frodo y puente destruido: gana el Bien');
+    chk(FX.evaluate(mkE(5,true,false),'immediate').winner==='evil','OBJ-KB-2','cinco con Frodo pero puente en pie: gana el Mal');
+    chk(FX.evaluate(mkE(4,true,true),'immediate')===null,'OBJ-KB-3','cuatro: a\u00fan no');
+    chk(FX.evaluate(mkE(5,false,true),'immediate')===null,'OBJ-KB-4','cinco sin Frodo: no gana el Bien');
+    const S=mk();for(const m of goods(S).filter(m=>!/^Frodo/.test(m.name)).slice(0,4))m.alive=false;chk(FX.evaluate(S,'immediate')===null,'OBJ-KB-5','cuatro bajas: a\u00fan no');
+    goods(S).filter(m=>!/^Frodo/.test(m.name))[4].alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-KB-6','cinco bajas: gana el Mal');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-KB-7','Frodo abatido: gana el Mal');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-KB-8','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)') }
+  // Partida completa
+  if(!process.env.NOMUTGAME){const r=SP.playScenario(id,1),S=r.S;
+    const ar=S.events.filter(e=>e.e==='arrive');chk(ar.length<=1&&ar.every(e=>S.models.find(m=>m.id===e.id&&/^The Balrog/.test(m.name))),'RULE-KB-33','solo el Balrog llega como refuerzo, una vez');
+    chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>!(m.pos.x>36.01&&m.pos.x<41.99&&!(m.pos.y>=22.8&&m.pos.y<=25.2))),'RULE-KB-34','nadie dentro del abismo');
+    chk(S.turn<=30,'RULE-KB-35','termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -3915,6 +3994,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17j"))batch17j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17k"))batch17k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

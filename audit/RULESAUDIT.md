@@ -605,3 +605,10 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - IA: nuevo rasgo `hazard` en `fMove` (destino mortal) para que el autoaprendizaje evite caer.
 - Oráculo batch17m: 1152 comprobaciones, 0 violaciones; 18 mutaciones (3 supervivientes cerrados con sondas, 1 equivalente: rango Y de exitOk); batería total 0 violaciones.
 - Asunciones: geometría de las pasarelas tomada del mapa (no a escala exacta); «no en juego» incluye abatidos y sin llegar; la Persecución no es opcional y llena el presupuesto; Marca en el centro de la franja.
+
+## Fase 90 — Libro 17, escenario 14 «The Bridge of Khazad-dûm» (p.37-38)
+- Tablero 4'x4'; abismo de 6" (x=36..42) infranqueable salvo por el puente de 2" (muros de colisión); Bien entre 6" y 12" del borde oeste y a 18" de N/S; Trasgos en dos mitades iguales a 12" de N y S sin pasar el abismo.
+- El Balrog (peana de 60 mm) llega al final de la Fase de Movimiento del Mal con D6 ≤ turno por el centro del borde oeste. Explosión Hechicera de Gandalf sobre el puente (nuevo hook `magicTargets`/`castAtTarget` en `magic.js`): tabla D6 con modificador acumulativo, sin Might; destruido = baja de todos los modelos sobre el puente y cierre del abismo.
+- Victoria: 5 escapan por las escaleras con Frodo + puente destruido → Bien; 5 escapan con el puente en pie, 5 bajas o Frodo abatido → Mal; sin tope en el libro: 30 turnos = empate (asunción).
+- Oráculo batch17n: 1136 comprobaciones, 0 violaciones; 17 mutaciones (supervivientes cerrados con sondas; equivalentes: tirada +0 y la zona de despliegue de 14"); batería total 3286/0.
+- Asunciones: escaleras = 6" meridionales del borde este; apertura de colisión de 2,4" para la peana del Balrog; Capitán en cada mitad; sin rocas ni pilares (el libro no da medidas).
