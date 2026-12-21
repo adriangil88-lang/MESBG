@@ -272,6 +272,57 @@ HOOK.crossingAnduin={
   canEnter(S,m,dest){if(m.side!=='good')return true;return dest.x-m.r<=12+1e-9||(caOut(S,m)&&dest.x<m.pos.x-1e-9)},   // Defended nuestras fronteras: sin alejarse voluntariamente a m\u00e1s de 12" del borde oeste
   mustMoveBack(S,m){return m.side==='good'&&!m.moved&&caOut(S,m)}};   // si empieza su Movimiento a m\u00e1s de 12", debe intentar volver
 
+// 15. Attack on Lórien [16-p36-37]
+PART.attackLorien={good:['Orophin','Wood Elf Captain with Elf bow','12 Galadhrim Warriors: 4 with shield, 4 with spear and shield, 4 with Elf bow','12 Wood Elf Warriors: 4 with throwing daggers, 4 with Wood Elf spear, 4 with Elf bow'],
+  evil:['Muzg\u00far, Orc Shaman','Orc Captain with shield','Orc Shaman','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers']};
+const MALLORN_R=1.5;   // tronco de 3" de di\u00e1metro [16-p37]
+const isShamanL=m=>m.side==='evil'&&!m.isMount&&/^(Muzg|Orc Shaman)/i.test(m.name||'');
+function mallornFights(S){const g=require('./game'),t=S.mallornM;if(!t||!t.alive)return;
+  const touch=m=>G.dist(m.pos,t.pos)-t.r-m.r<=0.05+1e-9;
+  const fighters=S.models.filter(m=>m.alive&&m.pos&&m.side==='evil'&&!m.isMount&&!m.sepMount&&!m.prone&&!m.fired&&!m.fought&&!m.supportedTurn&&touch(m)&&g.engagedWithT(S,m).length===0).sort((a,b)=>a.id-b.id);   // sin haber estado ni estar en una Lucha, sin disparar
+  const go=fighters.filter(m=>S.decide('fightMallorn',{model:m,S},[true,false]));if(!go.length)return;
+  const SP=g.findSupportT(S,go);for(const u of SP.sup){u.supporter=true;u.supportedTurn=true}   // se puede apoyar a quienes luchan contra el \u00e1rbol
+  for(const m of go){if(!t.alive)break;const sup=(SP.supported.get(m)||[]).length,n=(m.P.A||1)+sup;m.fought=true;
+    S.emit({e:'mallornFight',id:m.id,attacks:n},'16-p37');g.strikeAttackT(S,m,t,n,0)}}   // el \u00e1rbol siempre pierde y cuenta como Atrapado: golpea el atacante
+SC.attackLorien={name:'Ataque a L\u00f3rien',board:{w:48,h:48},turns:10,
+  evaluate(S,when){const t=S.mallornM;if(t&&!t.alive)return{winner:'evil',why:'el \u00e1rbol Mallorn ha sido destruido [16-p37]'};
+    return when==='final'?{winner:'good',why:'el Mallorn sigue en pie tras el turno 10 [16-p37]'}:null}};
+HOOK.attackLorien={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};const b=board(S),g=require('./game');
+    const t=g.mkModel(9001,'good','Mallorn Tree',{Mv:0,F:0,Sh:0,S:0,D:10,A:0,W:10,C:0,M:0,Wi:0,Fa:0},b.w/2,b.h/2,{kw:['Tree'],sr:{}});t.r=MALLORN_R;t.trappedNow=true;t.alive=true;t.pos={x:b.w/2,y:b.h/2};t.hero=false;S.mallornM=t;   // D10, 10 Heridas, siempre Atrapado
+    for(const m of S.models.filter(isShamanL)){m.powers=(m.powers||[]).concat([{name:'Decay',cast:4,range:6}]);m.decayWill=1}},   // Decay: Poder adicional de Muzg\u00far y del Cham\u00e1n Orco
+  turnStart(S){for(const m of S.models.filter(x=>x.alive&&isShamanL(x)))m.decayWill=1},   // un punto de Voluntad gratuito por turno, solo para Decay
+  onDeath(S,m){},
+  fightPhaseEnd(S){mallornFights(S)}};
+
+// 16. Trapped on both Sides [16-p38-39]
+PART.trappedBoth={good:['R\u00famil','Orophin','Wood Elf Captain with Elf bow','24 Galadhrim Warriors: 8 with shield, 8 with spear and shield, 8 with Elf bow','12 Wood Elf Warriors: 4 with throwing daggers, 4 with Wood Elf spear, 4 with Elf bow','4 Guard of the Galadhrim Court','1 Wood Elf Sentinel'],
+  evil:['Muzg\u00far, Orc Shaman','Dr\u00fbzhag the Beastcaller','Ashr\u00e2k','Orc Shaman','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Goblin bow','4 Venom-back Spiders','2 Warg Marauders']};
+const nightSetup=S=>{S.darkNight=true;S.isLit=()=>false};   // Cover of Darkness: visibilidad 12", +1 para herir a los disparos (Moradores de las Cuevas ven normal) [16-p39]
+const wholly6=(m,b)=>G.dist(m.pos,{x:b.w/2,y:b.h/2})+m.r<=6+1e-9;
+SC.trappedBoth={name:'Atrapados por ambos lados',board:{w:48,h:48},turns:12,
+  evaluate(S,when){if(when!=='final')return null;const b=board(S),n=sd=>S.models.filter(m=>m.side===sd&&m.alive&&!m.exited&&!m.isMount&&!m.sepMount&&m.pos&&wholly6(m,b)).length,g=n('good'),e=n('evil');
+    return{winner:g>e?'good':e>g?'evil':'draw',why:g+' Buenos contra '+e+' Malvados totalmente a \u22646" del centro [16-p39]'}}};
+HOOK.trappedBoth={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};nightSetup(S)},
+  darkMagicsEvil:true,   // Dark Magics: los Malvados repiten cualquier n\u00famero de D6 de la tirada de Lanzamiento
+  autoCourage(S,m){return m.side==='good'}};   // Defender el Bosque Dorado: los Buenos superan todas las pruebas de Valor
+
+// 17. Final Assault on Lothl\u00f3rien [16-p40-41]
+PART.finalLorien={good:['Galadriel with mirror of Galadriel','Celeborn with heavy armour, shield and Elven-made hand-and-a-half sword','R\u00famil','Orophin','24 Galadhrim Warriors: 8 with shield, 8 with spear and shield, 8 with Elf bow','12 Wood Elf Warriors: 4 with throwing daggers, 4 with Wood Elf spear, 4 with Elf bow','4 Guard of the Galadhrim Court','3 Wood Elf Sentinels'],
+  evil:['Muzg\u00far, Orc Shaman','Dr\u00fbzhag the Beastcaller','Ashr\u00e2k','Orc Shaman','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Goblin bow','8 Venom-back Spiders','3 Warg Marauders']};
+const isGaladriel=m=>/^Galadriel/i.test(m.name||'');
+SC.finalLorien={name:'El asalto final a Lothl\u00f3rien',board:{w:48,h:48},turns:15,   // el libro no pone l\u00edmite de turnos: 15 (asunci\u00f3n)
+  evaluate(S,when){const ga=S.models.find(isGaladriel);if(ga&&!ga.alive&&!ga.exited)return{winner:'evil',why:'Galadriel ha ca\u00eddo: victoria inmediata del Mal [16-p41]'};
+    if(when==='immediate')return null;const g=reduced(S,'good'),e=reduced(S,'evil');
+    if(g&&e)return{winner:'draw',why:'ambas fuerzas reducidas al 25% en el mismo turno [16-p41]'};
+    if(e)return{winner:'good',why:'la fuerza Malvada reducida al 25% [16-p41]'};
+    if(g)return{winner:'evil',why:'la fuerza Buena reducida al 25% [16-p41]'};
+    return when==='final'?{winner:'draw',why:'l\u00edmite de turnos sin que ninguna fuerza llegue al 25% (asunci\u00f3n)'}:null}};
+HOOK.finalLorien={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};nightSetup(S);const b=board(S);S.mirrorPos={x:b.w/2,y:b.h-12}},   // el espejo de Galadriel a 12" del centro del borde norte (marcador)
+  darkMagicsEvil:true,autoCourage(S,m){return m.side==='good'}};
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
@@ -320,4 +371,11 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];
   DEPLOY.crossingAnduin=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})},   // el Bien a ≤12" del borde oeste
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})}];   // el Mal a ≤12" del borde este
+  DEPLOY.attackLorien=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})},   // el Bien a ≤12" del borde oeste
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})}];   // el Mal a ≤12" del borde este
+  DEPLOY.trappedBoth=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})},   // el Bien a ≤6" del centro
+      {side:'evil',match:m=>(m.kw||[]).includes('Mordor'),zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})},   // los Mordor a ≤12" del borde este
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})}];   // los Moria y las Arañas a ≤12" del borde oeste
+  DEPLOY.finalLorien=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H})-m.r<=12+1e-6})},   // el Bien a ≤12" del centro del borde norte
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // el Mal a ≤12" del borde sur
 };

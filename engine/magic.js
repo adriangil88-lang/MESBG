@@ -11,7 +11,7 @@ function install(H){
     'Sap Will':{tgt:'enemy',dur:'instant'},'Curse':{tgt:'enemy',dur:'instant'},'Drain Courage':{tgt:'enemy',dur:'instant'},'Wither':{tgt:'enemy',dur:'instant'},
     'Call Winds':{tgt:'enemy',dur:'instant'},'Sorcerous Blast':{tgt:'enemy',dur:'instant'},'Paralyse':{tgt:'enemy',dur:'instant'},'Panic Steed':{tgt:'enemy',dur:'instant'},
     'Immobilise/Transfix':{tgt:'enemy',dur:'temporary'},'Command/Compel':{tgt:'enemy',dur:'temporary'},
-    'Instill Fear':{tgt:'allEnemies',dur:'instant'},'Nature\'s Wrath':{tgt:'allEnemies',dur:'instant',range:6},
+    'Instill Fear':{tgt:'allEnemies',dur:'instant'},'Decay':{tgt:'tree',dur:'instant'},'Nature\'s Wrath':{tgt:'allEnemies',dur:'instant',range:6},
     'Strengthen Will':{tgt:'friend',dur:'instant'},'Renew':{tgt:'friend',dur:'instant'},'Refreshing Song':{tgt:'friend',dur:'instant'},'Blessing of the Valar':{tgt:'friend',dur:'instant'},
     'Bladewrath':{tgt:'friend',dur:'temporary'},'Enchanted Blades':{tgt:'friend',dur:'temporary'},'Shroud of Shadows':{tgt:'friend',dur:'temporary',filter:x=>!x.warBeast},
     'Fortify Spirit':{tgt:'friend',dur:'exhaustion'},'Aura of Command':{tgt:'self',dur:'exhaustion'},'Aura of Dismay':{tgt:'self',dur:'exhaustion'},
@@ -51,14 +51,15 @@ function install(H){
   function targetsFor0(S,m,pw){const d=POW[pw.name];if(!d)return[];const R=rangeOf(!!(m.hActs&&m.hActs.move==='channelling'||m.channelling),pw,m);const inR=x=>dist(m.pos,x.pos)-m.r-x.r<=(S.darkNight&&!(S.isLit?S.isLit(x):x.blinding)&&!(m.sr&&m.sr['Cave Dweller'])?Math.min(R,12):R)+1e-9;
     const en=enemies(S,m).filter(x=>!(x.shattered&&x.origSide==='good'&&m.side==='good'&&d.tgt==='enemy'&&d.dmg!==false)&&inR(x)&&!x.noMagic&&!x.invisible&&hasLOS(S,m,x));   // [01-p94] necesita Línea de Visión
     const fr=S_alive(S,m.side).filter(x=>inR(x)&&x!==m&&(!d.filter||d.filter(x)));
+    if(d.tgt==='tree'){const t=S.mallornM;return t&&t.alive&&t.pos&&dist(m.pos,t.pos)-m.r-t.r<=(pw.range||6)+1e-9?[{pw,target:t}]:[]}   // [16-p37] Decay: solo el árbol Mallorn, alcance 6"
     if(d.rocky)return en.filter(x=>inRockTerrain(S,x)).map(t=>({pw,target:t}));
     if(d.tgt==='enemy')return en.filter(x=>!d.filter||d.filter(x)).map(t=>({pw,target:t}));
     if(d.tgt==='friend')return fr.concat(d.filter&&!d.filter(m)?[]:[m]).map(t=>({pw,target:t}));
     if(d.tgt==='allEnemies')return en.length?[{pw,targets:en}]:[];
     if(d.tgt==='selfOrFriend3')return [m,...fr.filter(x=>dist(m.pos,x.pos)-m.r-x.r<=3)].map(t=>({pw,target:t}));
     return [{pw,target:m}]}
-  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!m.powers.some(p=>p.free&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
-    for(const pw of m.powers){if(pw.used||(m.will<=0&&!pw.free))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
+  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!(m.decayWill>0)&&!m.powers.some(p=>p.free&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
+    for(const pw of m.powers){if(pw.used||(m.will<=0&&!pw.free&&!(pw.name==='Decay'&&m.decayWill>0)))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
   const hit=(S,t,str,why)=>hit3(S,t,str);
   const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&(c.warBeast.crew||[]).includes(x)):null;
   const WBd=c=>require('./warbeast').driver(c);
@@ -149,8 +150,8 @@ function install(H){
   function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}
   function cast0(S,m,ch,channelled){ // ch = opción elegida {pw,target|targets}
     const pw=ch.pw;m.castThisTurn=true;let tg=ch.targets||[ch.target];
-    const opts=[];for(let i=1;i<=m.will;i++)opts.push(i);
-    const free=!!pw.free;if(free)pw.used=true;const spend=free?0:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1);m.will-=spend;   // [01-p95] cuántos puntos antes de tirar
+    const dw=(pw.name==='Decay'?(m.decayWill||0):0);const opts=[];for(let i=1;i<=m.will+dw;i++)opts.push(i);   // [16-p37] Decay: el punto de Voluntad gratuito por turno solo vale para este Poder
+    const free=!!pw.free;if(free)pw.used=true;const spend=free?0:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1);{const fromD=Math.min(dw,spend);m.decayWill=dw-fromD;m.will-=spend-fromD}   // [01-p95] cuántos puntos antes de tirar
     if(spend>=1&&m.sr&&freeWillSrc(S,m)){m.ladyTurn=S.turn;m.will++;S.emit({e:'ladyOfLothlorien',id:m.id},'doc10-p86')}   // La Dama de Lothlórien: un punto de Voluntad por turno gratis
     if(S.scenarioHooks&&S.scenarioHooks.castCheck&&S.scenarioHooks.castCheck(S,m)){const r=S.rng.d6();S.emit({e:'staffRoll',id:m.id,dice:r},'doc10-p156');if(r<=2)return true}   // Radagast's Staff: con 1-2 el Poder no se lanza y la Voluntad se pierde
     const necroFree=spend>=1&&/^The Necromancer of Dol Guldur/i.test(m.name||'')&&require('./armybonus').has(S,m,'necroFreeWill')?1:0;   // «His Spirit has lost none of its potency» [doc10-p108]: +1 punto de Voluntad gratis en la tirada
@@ -173,6 +174,7 @@ function install(H){
     if(m.sr&&m.sr['Powers of Nature']&&dice.includes(6)&&spend>0){m.will=Math.min(m.P0.Wi,m.will+spend);S.emit({e:'powersOfNature',id:m.id,back:spend},'02-p84')}   // la Voluntad gastada vuelve con un 6 natural
     if(!ok)return false;
     const d=POW[pw.name];
+    if(d.tgt==='tree'){const t=tg[0];S.emit({e:'decay',id:m.id,target:t.id},'16-p37');inflictWound(S,t,'Decay',m);t.P.D=Math.max(1,t.P.D-1);if(t.P0)t.P0.D=Math.max(1,t.P0.D-1);return true}   // [16-p37] el árbol sufre una Herida y su Defensa baja 1 el resto de la partida
     if(channelled&&pw.name==='Protection of the Valar')tg=[m].concat(S_alive(S,m.side).filter(x=>x!==m&&dist(m.pos,x.pos)-m.r-x.r<=3+1e-9));   // [01-p100] Canalizado: afecta a todos los amigos a 3"
     if(channelled&&pw.name==='Panic Steed'){const t0=tg[0];tg=[t0].concat(enemies(S,m).filter(x=>x!==t0&&x.alive&&x.cav&&!x.noMagic&&!x.invisible&&dist(t0.pos,x.pos)-t0.r-x.r<=3+1e-9))}   // [01-p100] Canalizado: también a todos los enemigos a 3" del objetivo (varios objetivos: resiste uno solo [01-p96])
     if(pw.name==='Tremor'){   // [01-p101] línea de D6" (2D6" canalizado) desde el objetivo, alejándose del lanzador; cualquier modelo afectado puede resistir [06-p2]

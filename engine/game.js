@@ -1685,6 +1685,7 @@ function fightPhaseX(S){SG.startFight(S);
     const pick=S.decide('fightOrder',{side:S.priority,S},open);done.add(pick);resolveFight(S,pick);mark(pick);
     if(S.refight&&S.refight.size){for(const mon of S.refight){if(mon.alive){const nf=buildFights(S).filter(f=>f.includes(mon));for(const f of nf)fights.push(f)}}S.refight.clear()} // [01-p80] Empujar + carga: lucha otra vez
   }
+  if(S.scenarioHooks&&S.scenarioHooks.fightPhaseEnd)S.scenarioHooks.fightPhaseEnd(S);   // escenario [16-p37]: p.ej. combatir contra el árbol Mallorn
   // [01-p108] Voluntad del Mal: pierde 1 Voluntad al final de la Fase de Combate si luchó; a 0 es desterrado
   for(const m of S.models){if(m.alive&&m.fought&&m.sr&&m.sr['Will of Evil']&&!(m.sr['Armour of the Sundered Land']&&m.lostTurn!==S.turn)){const ring=false;if(!ring){m.will=Math.max(0,m.will-1);S.emit({e:'willOfEvil',id:m.id,will:m.will},'01-p108');if(m.will<=0)removeModel(S,m,'desterrado (Voluntad del Mal)')}}}
 }

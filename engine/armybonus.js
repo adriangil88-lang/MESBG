@@ -33,7 +33,7 @@ function legionRr1(S,wm,tgt){
 function legionAutoCourage(S,m){return has(S,m,'thisDayWeFight')&&alive(S,m.side).some(k=>/^Aragorn/i.test(k.name)&&!k.exited)}
 // Defenders of Helm's Deep — Fall Back to the Keep!: con la fuerza Rota, los Guerreros repiten pruebas de Valor falladas a 6" de Theoden [15]
 function legionCourageReroll(S,m){return has(S,m,'fallBackKeep')&&kwHas(m,'Warrior')&&X.broken&&X.broken(S,m.side)&&alive(S,m.side).some(k=>norm(k.name).startsWith('theoden')&&X.gap(m,k)<=6+1e-9)}
-function legionCastReroll(S,m){return has(S,m,'darkMagics')}
+function legionCastReroll(S,m){return has(S,m,'darkMagics')||!!(S.scenarioHooks&&S.scenarioHooks.darkMagicsEvil&&m.side==='evil')}   // Dark Magics [16-p35]: también como regla de escenario del Mal
 // Riders of Eomer — To The King!: Caballería de Rohan a 12" de Eomer +1 Fuerza al cargar [15]
 function eomerCharge(S,m){return m.charged&&m.cav&&has(S,m,'toTheKing')&&kwHas(m,'Rohan')&&alive(S,m.side).some(k=>k!==m&&norm(k.name).startsWith('eomer')&&X.gap(m,k)<=12+1e-9)}
 // Army of Dunland — Dunlending Pride: el alcance de los estandartes pasa a 6" [15]

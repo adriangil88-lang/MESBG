@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -2395,12 +2395,87 @@ function batch16e(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['crossingAnduin']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16e-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
 }
 
+function batch16f(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),ABX=require('../engine/armybonus');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss||[];return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  const cap=S=>{const ev=[];const e0=S.emit;S.emit=function(e,...r){ev.push(e);return e0.call(this,e,...r)};return ev};
+  // ---- Attack on Lórien [16-p36-37]
+  { const S=mk('attackLorien'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,t=S.mallornM;
+    chk(gd.length===26&&ev.length===39&&S.__miss.length===0,'PART-AL-1','Bien 26 y Mal 39 (conteo impreso)');
+    chk(gd.every(m=>m.pos.x-m.r<=12+1e-6)&&ev.every(m=>m.pos.x+m.r>=36-1e-6),'RULE-AL-1','Bien a ≤12" del borde oeste; Mal a ≤12" del este [16-p37]');
+    chk(t&&t.P.D===10&&t.wounds===10&&t.r===1.5&&t.pos.x===24&&t.pos.y===24&&t.trappedNow===true,'RULE-AL-2','árbol Mallorn en el centro: tronco de 3", Defensa 10, 10 Heridas, siempre Atrapado [16-p37]');
+    const mz=nm(S,/^Muzg/,'evil'),sh=nm(S,/^Orc Shaman/,'evil'),oc=nm(S,/^Orc Captain/,'evil');
+    chk(mz.powers.some(p=>p.name==='Decay'&&p.cast===4&&p.range===6)&&sh.powers.some(p=>p.name==='Decay')&&!(oc.powers||[]).some(p=>p.name==='Decay')&&mz.decayWill===1&&sh.decayWill===1,'RULE-AL-3a','Muzgúr y el Chamán Orco ganan Decay (4+, 6") y 1 punto de Voluntad gratuito por turno; nadie más [16-p37]');
+    sh.will=0;sh.might=0;sh.castThisTurn=false;sh.pos={x:24+1.5+sh.r+4.5,y:24};
+    const offered=()=>GM.MG.castOptions(S,sh).some(o=>o&&o.pw&&o.pw.name==='Decay'&&o.target===t);
+    chk(offered(),'RULE-AL-3b','con 0 de Voluntad pero el punto gratuito se ofrece Decay a ≤6" del árbol [16-p37]');
+    sh.pos={x:24+1.5+sh.r+6.5,y:24};chk(!offered(),'RULE-AL-3c','a más de 6" no se puede [16-p37]');
+    sh.pos={x:24+1.5+sh.r+4.5,y:24};sh.decayWill=0;chk(!offered(),'RULE-AL-3d','sin el punto gratuito ni Voluntad no se lanza');sh.decayWill=1;
+    stub(S,[3]);const ch=GM.MG.castOptions(S,sh).find(o=>o&&o.pw&&o.pw.name==='Decay');GM.MG.cast(S,sh,ch,false);
+    chk(t.wounds===10&&sh.decayWill===0&&sh.will===0,'RULE-AL-3e','Decay se lanza con 4+: un 3 falla; el punto gratuito se gasta igualmente [16-p37]');
+    sh.castThisTurn=false;sh.decayWill=1;stub(S,[4]);GM.MG.cast(S,sh,ch,false);
+    chk(t.wounds===9&&t.P.D===9&&sh.decayWill===0,'RULE-AL-3f','con 4: el árbol sufre una Herida y su Defensa baja 1 [16-p37]');
+    sh.decayWill=0;mz.decayWill=0;h.turnStart(S);chk(sh.decayWill===1&&mz.decayWill===1,'RULE-AL-3h','al inicio de cada turno se recupera exactamente 1 punto de Voluntad gratuito (no se acumula) [16-p37]');h.turnStart(S);chk(sh.decayWill===1,'RULE-AL-3i','no se acumula');
+    sh.castThisTurn=false;sh.will=2;sh.decayWill=0;stub(S,[6]);GM.MG.cast(S,sh,ch,false);chk(t.wounds===8&&t.P.D===8&&sh.will===1,'RULE-AL-3g','con Voluntad normal también se puede lanzar Decay (gasta 1) y la Defensa baja otro punto [16-p37]');
+    // lucha contra el árbol
+    const ow=ev.filter(m=>/^Orc Warriors/.test(m.name)),a=ow[0],b=ow[1],c=ow[2];
+    for(const m of S.models)if(m!==a&&m!==b&&m!==c&&m.alive&&m.pos)m.pos={x:2+(m.id%40),y:2};
+    const place=(m,ang)=>{m.pos={x:24+(1.5+m.r)*Math.cos(ang),y:24+(1.5+m.r)*Math.sin(ang)};m.fought=false;m.fired=false;m.prone=false;m.supportedTurn=false;m.alive=true};
+    place(a,Math.PI);const evs=cap(S);stub(S,[1,1,1,1,1,1]);S.decide=(k,cx,o)=>o[0];h.fightPhaseEnd(S);
+    chk(evs.some(e=>e&&e.e==='mallornFight'&&e.id===a.id&&e.attacks===(a.P.A||1))&&a.fought===true,'RULE-AL-4a','un Orco en contacto con el árbol, sin combatir ni disparar, lucha contra él con sus Ataques [16-p37]');
+    for(const k of['fought','fired','prone','supportedTurn']){place(a,Math.PI);a[k]=true;evs.length=0;h.fightPhaseEnd(S);chk(!evs.some(e=>e&&e.e==='mallornFight'),'RULE-AL-4-'+k,'no lucha contra el árbol si '+k+' [16-p37]');a[k]=false}
+    place(a,Math.PI);const gE=nm(S,/^Galadhrim Warriors/,'good');gE.pos={x:24-1.5-a.r*2-gE.r-0.0,y:24-0};gE.pos={x:a.pos.x-(a.r+gE.r),y:a.pos.y};evs.length=0;h.fightPhaseEnd(S);chk(!evs.some(e=>e&&e.e==='mallornFight'),'RULE-AL-4e','un Orco trabado con un Elfo está en una Lucha: no ataca al árbol [16-p37]');gE.pos={x:2,y:46};
+    const sp=ow.find(m=>m.weapon&&/spear/i.test(m.weapon.kind||'')&&m!==a);if(sp){place(a,Math.PI);sp.pos={x:a.pos.x-(a.r+sp.r),y:a.pos.y};sp.fought=false;sp.fired=false;sp.supportedTurn=false;evs.length=0;h.fightPhaseEnd(S);const ev1=evs.find(e=>e&&e.e==='mallornFight'&&e.id===a.id);chk(ev1&&ev1.attacks===(a.P.A||1)+1&&sp.supportedTurn===true,'RULE-AL-4f','una lanza que apoya al combatiente le da +1 Ataque contra el árbol [16-p37]')}else chk(false,'RULE-AL-4f-nospear','no hay Orco con lanza para probar el apoyo')
+    place(a,Math.PI);t.alive=true;a.pos={x:a.pos.x,y:a.pos.y};const gf=nm(S,/^Galadhrim Warriors/,'good');gf.pos={x:24+1.5+gf.r,y:24};evs.length=0;h.fightPhaseEnd(S);chk(!evs.some(e=>e&&e.e==='mallornFight'&&e.id===gf.id),'RULE-AL-4g','solo los Malvados pueden luchar contra el árbol [16-p37]');
+    t.alive=true;chk(X.SC.attackLorien.evaluate(S,'turnEnd')===null&&X.SC.attackLorien.evaluate(S,'final').winner==='good'&&X.SC.attackLorien.turns===10,'RULE-AL-5a','10 turnos: el Bien gana si el Mallorn sigue en pie [16-p37]');
+    t.alive=false;chk(X.SC.attackLorien.evaluate(S,'immediate').winner==='evil','RULE-AL-5b','el Mal gana al instante si el Mallorn cae [16-p37]') }
+  // ---- Trapped on both Sides [16-p38-39]
+  { const S=mk('trappedBoth'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===44&&ev.length===70&&S.__miss.length===0,'PART-TB-1','Bien 44 y Mal 70 (conteo impreso)');
+    chk(gd.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6),'RULE-TB-1a','el Bien a ≤6" del centro [16-p39]');
+    const mo=ev.filter(m=>(m.kw||[]).includes('Mordor')),ot=ev.filter(m=>!(m.kw||[]).includes('Mordor'));
+    chk(mo.length===1+1+24+6+6&&ot.length===70-38&&mo.every(m=>m.pos.x+m.r>=36-1e-6)&&ot.every(m=>m.pos.x-m.r<=12+1e-6),'RULE-TB-1b','los Mordor a ≤12" del este; los Moria y las Arañas a ≤12" del oeste [16-p39]');
+    chk(S.darkNight===true&&S.isLit(gd[0])===false,'RULE-TB-2a','combate nocturno: visibilidad 12" [16-p39]');
+    const elf=nm(S,/^Galadhrim Warriors/,'good'),gob=nm(S,/^Moria Goblin/,'evil'),tr=nm(S,/^Orc Tracker/,'evil');
+    const bow=gd.find(m=>m.missile&&/Elf bow/.test(m.missile)),sht=m=>GM.shootTargetsT(S,m);
+    for(const m of S.models)if(m.pos&&m!==bow&&m!==tr)m.pos={x:2,y:2+m.id%40*0.0};
+    for(const m of S.models)if(m.pos&&m!==bow&&m!==tr&&m!==gob)m.pos={x:100,y:100};
+    bow.pos={x:10,y:24};tr.pos={x:25,y:24};chk(!sht(bow).includes(tr),'RULE-TB-2b','de noche no se puede disparar a más de 12" [16-p39]');tr.pos={x:21,y:24};chk(sht(bow).includes(tr),'RULE-TB-2c','a 12" o menos sí');
+    const gb=ev.find(m=>m.missile&&/Orc bow/.test(m.missile)&&(m.kw||[]).includes('Moria'));gb.pos={x:40,y:24};bow.pos={x:24,y:24};tr.pos={x:100,y:100};chk(gb.sr&&gb.sr['Cave Dweller']&&sht(gb).includes(bow),'RULE-TB-2d','los Moradores de las Cuevas ven como siempre (24" de arco) [16-p39]');
+    const sha=nm(S,/^Orc Shaman/,'evil');chk(ABX.legionCastReroll(S,sha)===true&&ABX.legionCastReroll(S,nm(S,/^Orophin/,'good'))===false,'RULE-TB-3a','Dark Magics: los Malvados repiten cualquier número de D6 al lanzar; el Bien no [16-p39]');
+    stub(S,[1]);chk(GM.courageTestT(S,elf,'prueba')===true,'RULE-TB-4a','los Buenos superan automáticamente las pruebas de Valor [16-p39]');
+    stub(S,[1,1]);chk(GM.courageTestT(S,tr,'prueba')===false,'RULE-TB-4b','el Mal no [16-p39]');
+    // victoria por modelos en el centro
+    const b2={w:48,h:48},unitsG=gd.slice(0,3),unitsE=ev.slice(0,3);
+    S.models.forEach(m=>{if(m.pos)m.pos={x:2,y:2}});S.models.forEach(m=>{m.alive=m.alive});
+    const C=(m,d)=>{m.pos={x:24+d,y:24};m.alive=true};const keepG=gd.slice(0,2),keepE=ev.slice(0,2);for(const m of S.models)if(m.pos&&m.alive&&!keepG.includes(m)&&!keepE.includes(m))m.pos={x:2,y:2};
+    C(keepG[0],0);C(keepG[1],6-keepG[1].r);C(keepE[0],-(6-keepE[0].r));keepE[1].pos={x:24,y:24+6-keepE[1].r+0.2};
+    chk(X.SC.trappedBoth.evaluate(S,'turnEnd')===null,'RULE-TB-5a','solo se cuenta al final del turno 12 [16-p39]');
+    let r=X.SC.trappedBoth.evaluate(S,'final');chk(r.winner==='good'&&/2 Buenos contra 1 Malvados/.test(r.why),'RULE-TB-5b','cuenta solo los modelos totalmente a ≤6" del centro (la peana entera) [16-p39]');
+    keepE[1].pos={x:24,y:24+6-keepE[1].r};chk(X.SC.trappedBoth.evaluate(S,'final').winner==='draw','RULE-TB-5c','empate si hay los mismos [16-p39]');
+    C(keepE[1],3);keepE[1].pos={x:27,y:24};ev[2].pos={x:24,y:25};ev[2].alive=true;r=X.SC.trappedBoth.evaluate(S,'final');chk(r.winner==='evil','RULE-TB-5d','más Malvados dentro: gana el Mal [16-p39]');chk(X.SC.trappedBoth.turns===12,'RULE-TB-5e','12 turnos [16-p39]') }
+  // ---- Final Assault on Lothlórien [16-p40-41]
+  { const S=mk('finalLorien'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===47&&ev.length===75&&S.__miss.length===0,'PART-FL-1','Bien 47 y Mal 75 (conteo impreso)');
+    chk(gd.every(m=>G.dist(m.pos,{x:24,y:48})-m.r<=12+1e-6)&&ev.every(m=>m.pos.y-m.r<=12+1e-6),'RULE-FL-1','Bien a ≤12" del centro del borde norte; Mal a ≤12" del sur [16-p41]');
+    chk(Math.abs(S.mirrorPos.x-24)<1e-9&&Math.abs(S.mirrorPos.y-36)<1e-9,'RULE-FL-2','el espejo de Galadriel a 12" del centro del borde norte [16-p41]');
+    chk(S.darkNight===true&&h.darkMagicsEvil===true&&h.autoCourage(S,gd[0])===true&&h.autoCourage(S,ev[0])===false,'RULE-FL-3','noche, Dark Magics del Mal y Valor automático del Bien [16-p41]');
+    const ga=nm(S,/^Galadriel/,'good');ga.alive=false;chk(X.SC.finalLorien.evaluate(S,'immediate').winner==='evil','RULE-FL-4a','si Galadriel muere el Mal gana al instante [16-p41]');ga.alive=true;
+    S.start.evil=75;S.start.good=47;ev.slice(0,56).forEach(m=>m.alive=false);chk(X.SC.finalLorien.evaluate(S,'turnEnd')===null,'RULE-FL-5a','56 bajas de 75: quedan 19 (>25%) [16-p41]');
+    ev[56].alive=false;chk(X.SC.finalLorien.evaluate(S,'turnEnd').winner==='good'&&X.SC.finalLorien.evaluate(S,'immediate')===null,'RULE-FL-5b','57 bajas (18 ≤ 25%): gana el Bien al final del turno [16-p41]');
+    gd.slice(1,37).forEach(m=>m.alive=false);chk(X.SC.finalLorien.evaluate(S,'turnEnd').winner==='draw','RULE-FL-5c','ambas al 25% en el mismo turno: empate [16-p41]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['attackLorien','trappedBoth','finalLorien']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16f-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16c"))batch16c();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16d"))batch16d();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16e"))batch16e();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16f"))batch16f();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
