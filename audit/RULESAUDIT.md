@@ -628,3 +628,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - MOTOR (error real hallado por el oráculo): los refuerzos que entran con el centro en el borde podían moverse FUERA del tablero (`boardClamp` los trataba como «ya fuera»); corregido: recién llegados quedan sujetos al tablero. Afecta a todos los escenarios con refuerzos; batería total sin regresiones.
 - Oráculo: la comparación de participantes ignora ahora la frase «All Good models have…»; batch17p: 1125 comprobaciones, 0 violaciones; 17 mutaciones (cerrados con sondas; equivalente: Frodo sale con Aragorn muerto, ya decidido antes por «Aragorn abatido»); batería total 3399/0.
 - Asunciones: colina, árboles y arbustos no modelados; Trono 2"x3"; los Exploradores iniciales son los 12 primeros por id.
+
+## Fase 93 — Libro 17, escenario 17 «Boromir's Redemption» (p.43-44)
+- Tablero 4'x4'; Boromir en el centro, Merry y Pippin a ≤3" de él; todo el Mal (Capitán Uruk-hai con arma a dos manos + 18 Exploradores: 6 escudo, 6 arco, 6 sin equipo) a ≤3" del borde norte u oeste; Capa élfica para todo el Bien.
+- Longitud aleatoria: desde el turno 11, empate de Prioridad = fin inmediato (en campaña se usaría la duración de Aragorn's Stand; la campaña no se juega por escenarios sueltos → no aplicada, documentado). Tope de 30 turnos (asunción).
+- ¡Encontrad a los Medianos!: el Mal no puede disparar a un Hobbit (`noTarget`); un Hobbit que pierde su última Herida queda inconsciente (1 Herida, Paralizado, tumbado), no abatido; los Uruk-hai los tratan como Objetos Ligeros (opcional, solo inconscientes, en contacto de peana; los sueltan al ser cargados o abatidos; si el Hobbit se recupera se recoloca a ≤1").
+- Victoria: los dos Hobbits sacados del tablero por cualquier borde (el portador sale con ellos) → Mal; solo uno → empate; en cualquier otro caso → Bien. Si no queda Mal en pie, se resuelve de inmediato.
+- Oráculo: batch17q 1132 comprobaciones, 0 violaciones; 29 mutaciones (equivalentes: `noTarget` sin comprobar bando, ya que el Bien no apunta a sus Hobbits; `exitEdges` sin comprobar bando, ya que solo los Uruk-hai los llevan). Batería total 3452/0.
+- Asunciones: bosque/arbustos/rocas no modelados; un Hobbit consciente no se puede recoger.

@@ -40,6 +40,8 @@ const loIsElf=m=>m.side==='good'&&/^(Haldir|Wood Elf)/i.test(m.name||'');
 const loIsFell=m=>m.side==='good'&&!loIsElf(m);
 const loIsWarg=m=>m.side==='evil'&&/Warg/i.test(m.name||'');
 // Aragorn's Stand [17-p41-42]: tablero 2'x4' (24x48); el Trono de Amon Hen, sobre una colina a 6" del centro del borde norte
+const brIsHob=m=>m.side==='good'&&/^(Meriadoc|Peregrin)/i.test(m.name||'');
+const brIsBoro=m=>m.side==='good'&&/^Boromir/i.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -602,6 +604,34 @@ HOOK.balinTomb={
       if(sd!=='evil')return;const side=S.priority||'evil';   // Uruk-hai Exploradores: D6 por cada Uruk-hai fuera del tablero; 4+ entra
       for(const m of S.models.filter(x=>asIsUruk(x)&&!x.alive&&!x.exited&&(x.reserve||asIsWarrior(x))).sort((a,b)=>a.id-b.id)){const d=S.rng.d6();S.emit({e:'scoutRoll',id:m.id,dice:d},'17-p42');if(d<4)continue;
         if(S.decide('uhEnter',{model:m,S,side},[true,false]))asEnter(S,m,side)}}};
+  // ===== Escenario 17: Boromir's Redemption [17-p43-44]: tablero 4'x4' =====
+  PART.boromirRedemption={good:['Boromir of Gondor','Meriadoc Brandybuck','Peregrin Took'],evil:['Uruk-hai Scout Captain with two-handed weapon','18 Uruk-hai Scouts: 6 with shield, 6 with Uruk-hai bow, 6 with no additional wargear']};
+  SC.boromirRedemption={name:"Boromir's Redemption",board:{w:48,h:48},turns:30,
+    evaluate(S,when){const hb=S.models.filter(brIsHob),off=hb.filter(h=>h.carriedOff).length;
+      if(off>=2)return{winner:'evil',why:'Merry y Pippin sacados del tablero'};
+      const evilGone=!S.models.some(m=>m.side==='evil'&&m.alive);
+      if(S.priorityEnd||when==='final'||evilGone)return off===1?{winner:'draw',why:'Solo un Hobbit sacado del tablero'}:{winner:'good',why:S.priorityEnd?'Prioridad empatada desde el turno 11: la partida termina':evilGone?'El Mal no puede llevarse a los Hobbits':'Fin de la partida (asunci\u00f3n: tope de turnos)'};
+      return null}};
+  HOOK.boromirRedemption={
+    setup(S){for(const m of S.models){if(m.side==='good')m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});   // todos los modelos del Bien llevan Capa \u00c9lfica
+        if(brIsBoro(m))m.pos={x:24,y:24}}},
+    noTarget(S,m,n){return m.side==='evil'&&brIsHob(n)},   // el Mal no puede disparar a un Hobbit
+    priorityDrawn(S){if(S.turn>=11){S.priorityEnd=true;S.emit({e:'priorityEnd',turn:S.turn},'17-p43')}},   // desde el turno 11, empate de Prioridad = fin inmediato
+    finalWound(S,m){if(!brIsHob(m))return false;m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;S.emit({e:'knockedOut',id:m.id},'17-p43');return true},   // inconsciente = Paralizar
+    exitEdges(S,m){return m.side==='evil'&&m.carrying&&m.carrying.ko?['N','E','S','W']:[]},
+    exit(S,m,a){const o=m.carrying;if(!(o&&o.ko))return false;const h=o.model;m.carrying=null;o.holder=null;h.objectModel=false;h.carriedOff=true;h.alive=false;h.exited=true;h.exitEdge=a.edge;
+      S.emit({e:'captured',id:h.id,edge:a.edge},'17-p43');exitModel(S,m,a.edge);return true},   // el Uruk-hai se lleva al Hobbit fuera del tablero
+    afterAction(S,m){const OB=require('./game').OB;
+      if(m.alive&&m.side==='evil'&&!m.carrying&&!m.paralysed){const hs=S.models.filter(h=>brIsHob(h)&&h.alive&&h.paralysed&&!h.objectModel&&G.dist(m.pos,h.pos)<=m.r+h.r+0.02);
+        if(hs.length&&S.decide('pickUp',{model:m,S},[true,false])){const h=hs[0],o=koOf(h);if(OB.canPick(S,m,o)){OB.pickUp(S,m,o);o.heavy=false;h.objectModel=true;S.emit({e:'carryHobbit',id:m.id,target:h.id},'17-p43')}}}   // los Hobbits son Objetos Ligeros para los Uruk-hai
+      for(const c of S.models)if(c.carrying&&c.carrying.ko&&c.alive){c.carrying.model.pos={x:c.pos.x,y:c.pos.y};c.carrying.pos={x:c.pos.x,y:c.pos.y}}},
+    onCharge(S,m,t){if(t&&t.carrying&&t.carrying.ko)dropKO(S,t)},
+    onDeath(S,m){if(m.carrying&&m.carrying.ko)dropKO(S,m)},
+    turnStart(S){for(const h of S.models.filter(x=>brIsHob(x)&&x.alive&&x.knockedOut&&!x.paralysed)){   // se recupera de la par\u00e1lisis
+        const w=h.koObj&&h.koObj.holder;h.knockedOut=false;h.koObj=null;
+        if(w){const o=w.carrying;w.carrying=null;if(o)o.holder=null;h.objectModel=false;
+          const c=[],old=h.pos;for(const d of [0.5,1])for(let i=0;i<8;i++){const an=i*Math.PI/4,p={x:old.x+Math.cos(an)*d,y:old.y+Math.sin(an)*d};if(p.x>=h.r&&p.y>=h.r&&p.x<=48-h.r&&p.y<=48-h.r&&S.models.every(n=>n===h||!n.alive||G.dist(n.pos,p)>=n.r+h.r+0.001))c.push(p)}
+          if(c.length){const q=c.length===1?c[0]:S.decide('placeRecovered',{model:h,S},c);h.pos={x:q.x,y:q.y};S.emit({e:'recoverPlaced',id:h.id},'17-p43')}}}}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -669,6 +699,10 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return[{side:'evil',match:m=>m.reserveStart,zone:()=>({test:()=>true})},{side:'good',match:m=>/^(Legolas|Gimli)/i.test(m.name||''),zone:()=>({test:()=>true})},
       {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>rectDist(p,AS_SEAT)>=m.r-1e-6&&rectDist(p,AS_SEAT)<=m.r+0.6}),snap:touch},
       {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>48-p.y-m.r<=3+1e-6&&p.y+m.r<=48})}]};   // Lurtz y la mitad de los Exploradores a 3" del borde norte
+  DEPLOY.boromirRedemption=(S,W,H)=>{const bor=S.models.find(brIsBoro),br=bor?bor.r:0.5;
+    return[{side:'good',match:brIsBoro,zone:(S2,m)=>({test:p=>Math.hypot(p.x-24,p.y-24)<=m.r+0.5}),snap:(S2,m)=>{m.pos={x:24,y:24}}},
+      {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>{const d=Math.hypot(p.x-24,p.y-24)-m.r-br;return d>=0.01&&d<=3-1e-6}})},
+      {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>(48-p.y-m.r<=3+1e-6&&p.y+m.r<=48)||(p.x-m.r<=3+1e-6&&p.x-m.r>=0)})}]};   // a 3" del borde norte u oeste
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;
