@@ -545,3 +545,14 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Motor: nueva bandera `noZoC` (sin Zona de Control de movimiento, pero sí traba en combate por contacto de peana).
 - ASUNCIONES: 37 Árboles leídos del mapa (los solapados se descartan); peana de 50 mm; el retroceso por Herida es inmediato (no al final del combate); un Hobbit que sale antes que los demás hace imposible la victoria del Bien (lectura literal de «in the same turn»).
 - Oráculo `batch17d` (1091/0): 24 mutaciones del escenario detectadas (tras sondas de escala del mapa y de `exitTurn`).
+
+### Fase 81 — libro 17, escenario 5: «Fog on the Barrow-downs» [17-p19-20]
+- Tablero 4'x4'. Participantes: Bien = 4 Hobbits, Tom Bombadil y Goldberry (estos dos fuera del tablero al inicio); Mal = 4 Barrow-wights.
+- Túmulos: cuatro, a 12" de una esquina cada uno (mapa: (12,12), (36,12), (12,36), (36,36)); huella circular sólida asumida de 2,5" (16 lados que la circunscriben). Cada Barrow-wight se despliega tocando un Túmulo distinto; los Hobbits entre 12" y 24" del borde oeste (base entera, fuera de los Túmulos).
+- Niebla: los Hobbits solo ven a 6" (carga: nuevo gancho `cannotSee`; disparo: `noTarget`). Antes de mover cada Hobbit: D6; con 1 lo mueve el Mal y sin poder hacerle cargar (nuevo gancho `beforeMove`; el Poder no influye).
+- «Ho! Tom Bombadil!»: un Hobbit que ha visto a un Barrow-wight (≤6" con línea de visión) puede llamar (también trabado; una vez por Hobbit y turno; decisión `callTom`); 5+ y Tom entra por el oeste al comienzo de la PRÓXIMA Fase de Movimiento del Bien (punto elegido por el jugador); al entrar se levanta la niebla. Al final de cada turno desde que llega Tom, un 6 natural trae a Goldberry igual.
+- Sacrificio: la última Herida de un Hobbit lo deja paralizado; un Barrow-wight que empieza su movimiento en contacto con un Túmulo y un Hobbit paralizado (también arrastrado) puede intentar sacrificarlo: 4+ y es baja. Puede arrastrarlo a velocidad normal (objeto ligero, el Hobbit pasa a «objeto» sin ser objetivo), lo suelta si lo cargan o muere, y si el Hobbit se recupera arrastrado, el Bien lo coloca a ≤1" (decisión `placeRecovered`).
+- «The Barrow»: a ≤3" de un Túmulo el Barrow-wight tiene 1 punto de Voluntad por turno gratis (gancho `willFree` en `freeWillSrc`, comparte el límite 1/turno con la Dama de Lothlórien).
+- Victoria: Bien con 3 Hobbits (Frodo incluido) fuera por el este; Mal con 2 sacrificados o Frodo sacrificado. Sin tope de turnos en el libro: empate a 15 (asunción).
+- Oráculo `batch17e` (1139/0): 36 mutaciones detectadas (tras sondas de «solo los Barrow-wights» y de la carga sin visión).
+- ASUNCIONES: huella de Túmulo; la llamada no cuesta movimiento; un intento de sacrificio por Barrow-wight y movimiento (al inicio de la Fase de Movimiento del Mal); el decorado del borde oeste (árboles, rocas) no tiene efecto de juego.

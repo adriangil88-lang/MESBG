@@ -32,6 +32,8 @@ const cryMod=(S,m)=>m.side==='good'&&S.cryTurn===S.turn?-3:0;
 const BF_TREES=[[145,95],[150,110],[165,75],[195,90],[215,130],[265,128],[250,80],[115,95],[100,170],[115,200],[130,260],[180,225],[215,270],[180,260],[150,375],[180,380],[220,390],[255,370],[255,260],[225,310],[265,300],[160,190],[130,310],[95,370],[240,215],[130,130],[190,130],[205,170],[262,205]]
   .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));
 const BF={river:{x0:36,x1:42},ferry:{x:36,y:24,r:2}};   // el Brandywine a 6" del borde este y de 6" de ancho; el transbordador en el centro de la orilla oeste [17-p16]
+// Túmulos de «Fog on the Barrow-downs» a 12" de una esquina (mapa); huella circular asumida de 2,5" de radio, sólida
+const BW={r:2.5,pts:[{x:12,y:12},{x:36,y:12},{x:12,y:36},{x:36,y:36}]};
 const bfRiver=()=>({type:'difficult',kind:'water',deep:true,poly:[[BF.river.x0,0],[BF.river.x1,0],[BF.river.x1,48],[BF.river.x0,48]],c:{x:39,y:24},r:Math.hypot(3,24)});
 const onFerry=(S,m)=>!!S.ferry&&m.alive&&G.dist(m.pos,S.ferry.pos)<=S.ferry.r+1e-9;
 function syncBoat(S){if(!S.ferry)return;for(const m of S.models)m.onBoat=onFerry(S,m)}
@@ -177,6 +179,72 @@ HOOK.oldForest={
     if(isHobOF(m)){m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;S.emit({e:'knockedOut',id:m.id},'17-p18');return true}   // inconsciente = Paralizar
     return false}};
 
+// 5. Fog on the Barrow-downs [17-p19-20]: tablero 4'x4'
+// Túmulos a 12" de una esquina (mapa: (12,12), (36,12), (12,36), (36,36)); huella circular asumida de 2,5" de radio, sólida (se rodea; las peanas la tocan)
+const isWight=m=>m.side==='evil'&&/^Barrow-wight/i.test(m.name||'');
+const isTom=m=>m.side==='good'&&/^Tom Bombadil/i.test(m.name||'');
+const isGold=m=>m.side==='good'&&/^Goldberry/i.test(m.name||'');
+const barrowWalls=()=>{const o=[],R=BW.r/Math.cos(Math.PI/16);for(const c of BW.pts)for(let i=0;i<16;i++){const a0=(i-0.5)*Math.PI/8,a1=(i+0.5)*Math.PI/8;   // 16 lados que circunscriben el círculo
+  o.push({type:'obstacle',kind:'barrow',scalable:false,h:2,a:{x:c.x+Math.cos(a0)*R,y:c.y+Math.sin(a0)*R},b:{x:c.x+Math.cos(a1)*R,y:c.y+Math.sin(a1)*R},elevated:false})}return o};
+const barrowGap=(m)=>Math.min(...BW.pts.map(c=>G.dist(m.pos,c)-BW.r-m.r));
+const touchBarrow=m=>barrowGap(m)<=0.06;
+PART.fogBarrow={good:['Frodo Baggins','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Tom Bombadil','Goldberry'],evil:['4 Barrow-wights']};
+SC.fogBarrow={name:'Niebla en los Túmulos',board:{w:48,h:48},turns:15,
+  evaluate(S,when){const hb=S.models.filter(isHobbitG),fr=hb.find(isFrodo);
+    const out=hb.filter(m=>m.exited&&m.exitEdge==='E');
+    if(out.length>=3&&fr&&fr.exited&&fr.exitEdge==='E')return{winner:'good',why:'Tres Hobbits, Frodo incluido, salen por el este'};
+    if((S.sacrificed||0)>=2)return{winner:'evil',why:'Dos Hobbits sacrificados'};
+    if(fr&&fr.sacrificed)return{winner:'evil',why:'Frodo ha sido sacrificado'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+function koOf(h){return h.koObj||(h.koObj={id:'ko'+h.id,pos:{x:h.pos.x,y:h.pos.y},heavy:false,holder:null,model:h,ko:true})}
+function dropKO(S,w){const o=w.carrying;if(!o||!o.ko)return;const h=o.model,OB=require('./game').OB;h.objectModel=false;
+  let best=null;for(let i=0;i<16&&!best;i++){const an=i*Math.PI/8,p={x:w.pos.x+Math.cos(an)*(w.r+h.r+0.01),y:w.pos.y+Math.sin(an)*(w.r+h.r+0.01)};   // en contacto con quien lo arrastraba, sin solapar
+    if(S.models.every(n=>n===h||!n.alive||G.dist(n.pos,p)>=n.r+h.r+0.001))best=p}
+  o.holder=null;w.carrying=null;h.pos=best||{x:w.pos.x+w.r+h.r+0.01,y:w.pos.y};o.pos={x:h.pos.x,y:h.pos.y};S.emit({e:'dropKO',id:w.id,target:h.id},'17-p20')}
+function updateSeen(S){if(!S.fogOn&&S.fogOn!==undefined&&S.tomIn)return;const GM=require('./game');
+  for(const h of S.models.filter(x=>isHobbitG(x)&&x.alive&&!x.seenWight))for(const w of S.models.filter(x=>isWight(x)&&x.alive&&!x.objectModel)){
+    if(G.gap(h,w)<=6+1e-9&&require('./los').los(S,h,w)){h.seenWight=true;S.emit({e:'seenWight',id:h.id,target:w.id},'17-p20');break}}}   // «has seen a Barrow-wight» (a ≤6" con línea de visión)
+function callOffer(S,h){if(!isHobbitG(h)||!h.alive||h.paralysed||h.transfixed||!S.fogOn||S.tomCalled!=null||!h.seenWight||h.callTurn===S.turn)return;
+  h.callTurn=S.turn;if(!S.decide('callTom',{model:h,S},[false,true]))return;
+  const r=D6(S);S.emit({e:'callTom',id:h.id,dice:r,need:5},'17-p20');if(r>=5){S.tomCalled=S.turn}}   // 5+: Tom entra al comienzo de la próxima Fase de Movimiento del Bien
+function enterHero(S,m){const ys=[4,8,12,16,20,24,28,32,36,40,44];const y=S.decide(isTom(m)?'tomEntry':'goldEntry',{model:m,S},ys);   // el jugador elige el punto del borde oeste
+  m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;H.enter(S,m,'W',y)}
+HOOK.fogBarrow={
+  setup(S){S.terrain=(S.terrain||[]).concat(barrowWalls());S.fogOn=true;S.sacrificed=0;S.tomCalled=null;S.tomIn=false;S.goldIn=false;S.goldPending=null;
+    for(const m of S.models){if(isTom(m)||isGold(m)){m.alive=false;m.reserve=true;m.exited=false}}},   // Tom y Goldberry llegan más tarde
+  cannotSee(S,m,n){return !!S.fogOn&&isHobbitG(m)&&G.gap(m,n)>6+1e-9},   // «Hobbit models can only see up to 6"» (cargas)
+  noTarget(S,m,n){return !!S.fogOn&&isHobbitG(m)&&G.gap(m,n)>6+1e-9},    // ...y disparos
+  exitEdges(S,m){return isHobbitG(m)?['E']:[]},
+  willFree(S,m){return isWight(m)&&m.alive&&barrowGap(m)<=3+1e-9},       // «The Barrow»: a ≤3" de un Túmulo, 1 punto de Voluntad por turno sin gastar
+  moveStart(S,sd){updateSeen(S);
+    if(sd==='good'){
+      if(S.tomCalled!=null&&S.tomCalled<S.turn&&!S.tomIn){const t=S.models.find(isTom);if(t){S.tomIn=true;S.fogOn=false;S.emit({e:'fogLifts'},'17-p20');enterHero(S,t)}}   // al entrar Tom se levanta la niebla
+      if(S.goldPending!=null&&S.goldPending<S.turn&&!S.goldIn){const g=S.models.find(isGold);if(g){S.goldIn=true;enterHero(S,g)}}
+      for(const h of S.models.filter(isHobbitG))callOffer(S,h)}                                    // también los trabados pueden llamar
+    else for(const w of S.models.filter(x=>isWight(x)&&x.alive).sort((a,b)=>a.id-b.id)){          // Sacrifice: empieza su movimiento en contacto con un Túmulo y un Hobbit paralizado
+      if(!touchBarrow(w))continue;const hs=S.models.filter(h=>isHobbitG(h)&&h.alive&&h.paralysed&&(G.gap(w,h)<=0.02||(w.carrying&&w.carrying.model===h)));if(!hs.length)continue;
+      const tg=hs.length===1?hs[0]:S.decide('sacrificeTarget',{model:w,S},hs);if(!S.decide('sacrifice',{model:w,S,target:tg},[false,true]))continue;
+      const r=D6(S);S.emit({e:'sacrificeRoll',id:w.id,target:tg.id,dice:r,need:4},'17-p20');
+      if(r>=4){if(w.carrying&&w.carrying.model===tg){w.carrying.holder=null;w.carrying=null}tg.objectModel=false;tg.sacrificed=true;S.sacrificed=(S.sacrificed||0)+1;require('./game').removeModel(S,tg,'sacrificado')}}},
+  beforeMove(S,m){updateSeen(S);
+    if(isHobbitG(m)){if(S.fogOn){const r=D6(S);S.emit({e:'fogRoll',id:m.id,dice:r},'17-p20');if(r===1){m.ringOpp=true;m.noCharge=true;S.emit({e:'fogLost',id:m.id},'17-p20')}}   // 1: lo mueve el Mal, sin hacerle cargar
+      callOffer(S,m)}},
+  afterAction(S,m){updateSeen(S);
+    for(const c of S.models)if(c.carrying&&c.carrying.ko&&c.alive){c.carrying.model.pos={x:c.pos.x,y:c.pos.y};c.carrying.pos={x:c.pos.x,y:c.pos.y}}   // el paralizado viaja con quien lo arrastra
+    if(isHobbitG(m))callOffer(S,m);
+    if(isWight(m)&&m.alive&&!m.carrying){const OB=require('./game').OB;
+      const hs=S.models.filter(h=>isHobbitG(h)&&h.alive&&h.paralysed&&!h.objectModel&&G.dist(m.pos,h.pos)<=m.r+h.r+0.02);
+      if(hs.length&&S.decide('pickUp',{model:m,S},[true,false])){const h=hs[0],o=koOf(h);if(OB.canPick(S,m,o)){OB.pickUp(S,m,o);o.heavy=false;h.objectModel=true;S.emit({e:'dragHobbit',id:m.id,target:h.id},'17-p20')}}}},   // «may drag a paralysed Hobbit at full speed»
+  onCharge(S,m,t){if(t&&t.carrying&&t.carrying.ko)dropKO(S,t)},                                   // lo suelta de inmediato si lo cargan
+  onDeath(S,m){if(m.carrying&&m.carrying.ko)dropKO(S,m)},
+  turnStart(S){for(const h of S.models.filter(x=>isHobbitG(x)&&x.alive&&x.knockedOut&&!x.paralysed)){   // se recupera de la parálisis
+      const w=h.koObj&&h.koObj.holder;h.knockedOut=false;h.koObj=null;
+      if(w){const o=w.carrying;w.carrying=null;if(o)o.holder=null;h.objectModel=false;
+        const c=[],old=h.pos;for(const d of [0.5,1])for(let i=0;i<8;i++){const an=i*Math.PI/4,p={x:old.x+Math.cos(an)*d,y:old.y+Math.sin(an)*d};if(p.x>=h.r&&p.y>=h.r&&p.x<=48-h.r&&p.y<=48-h.r&&S.models.every(n=>n===h||!n.alive||G.dist(n.pos,p)>=n.r+h.r+0.001))c.push(p)}
+        if(c.length){const q=c.length===1?c[0]:S.decide('placeRecovered',{model:h,S},c);h.pos={x:q.x,y:q.y};S.emit({e:'recoverPlaced',id:h.id},'17-p20')}}}},   // «the Good player may place them within 1"»
+  endPhase(S){updateSeen(S);if(S.tomIn&&!S.goldIn&&S.goldPending==null){const r=D6(S);S.emit({e:'goldberryRoll',dice:r},'17-p20');if(r===6)S.goldPending=S.turn}},   // al final de cada turno tras llegar Tom: un 6 natural
+  finalWound(S,m){if(!isHobbitG(m))return false;m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;S.emit({e:'knockedOut',id:m.id},'17-p20');return true}};   // en lugar de morir queda paralizado
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -196,6 +264,11 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,FM.stash)+m.r<=3+1e-6})}];                                                    // los cuatro Hobbits a ≤3" del Marcador de Alijo
   DEPLOY.oldForest=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.abs(p.x-m.r)<=0.6&&Math.abs(p.y-12)<=4*m.r+0.6}),
     snap:(S2,m)=>{const hs=S2.models.filter(x=>x.side==='good'&&/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(x.name||'')).sort((x,y)=>x.id-y.id),i=hs.indexOf(m),r=m.r;m.pos={x:r,y:12+(2*i-3)*r}}}];   // tocando el borde oeste lo más cerca posible del centro
+  DEPLOY.fogBarrow=(S,W,H)=>{const BWr=2.5,pts=[{x:12,y:12},{x:36,y:12},{x:12,y:36},{x:36,y:36}];
+    const wl=S.models.filter(m=>m.side==='evil').sort((a,b)=>a.id-b.id),ix=m=>wl.indexOf(m);
+    return[{side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>{const c=pts[ix(m)],d=GG.dist(p,c);return d>=BWr+m.r-1e-6&&d<=BWr+m.r+0.6}}),
+        snap:(S2,m)=>{const c=pts[ix(m)],a=Math.atan2(m.pos.y-c.y,m.pos.x-c.x),an=Math.round(a/(Math.PI/8))*Math.PI/8;m.pos={x:c.x+Math.cos(an)*(BWr+m.r+0.01),y:c.y+Math.sin(an)*(BWr+m.r+0.01)}}},   // cada Barrow-wight tocando un Túmulo distinto
+      {side:'good',match:m=>/^(Frodo|Samwise|Meriadoc|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>p.x-m.r>=12-1e-6&&p.x+m.r<=24+1e-6&&pts.every(c=>GG.dist(p,c)>=BWr+m.r+0.06)})}]};   // Hobbits entre 12" y 24" del borde oeste (fuera de los Túmulos)
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
-module.exports.FM=FM;module.exports.BF=BF;module.exports.rowFerry=null;
+module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.rowFerry=null;

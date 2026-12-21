@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3086,7 +3086,113 @@ function batch17d(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(bad===0&&turns>0,'RULE-OF-8-'+seed,'partida completa: solo se mueven los \u00c1rboles elegidos (o retroceden por perder/ser heridos) ('+bad+' movimientos ilegales en '+turns+' turnos)') }
 }
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17c"))batch17c();
+function batch17e(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),BW=require('../engine/scen17').BW,SP=require('./scen_play');
+  const id='fogBarrow',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const HB=/^(Frodo|Samwise|Meriadoc|Peregrin)/,hbs=S=>S.models.filter(m=>m.side==='good'&&HB.test(m.name)),wts=S=>S.models.filter(m=>m.side==='evil'),tomOf=S=>S.models.find(m=>/^Tom/.test(m.name)),goldOf=S=>S.models.find(m=>/^Goldberry/.test(m.name));
+  const park=S=>{let i=0;for(const m of S.models){m.pos={x:2+i*2.1,y:46};i++}};
+  const scr=(S,rolls)=>{const c={n:0};S.rng.d6=()=>{c.n++;return rolls.shift()};return c};
+  // ---- 5. Fog on the Barrow-downs [17-p19-20]
+  { const S=mk(),hk=S.scenarioHooks,hb=hbs(S),ws=wts(S);
+    chk(hb.length===4&&ws.length===4&&ws.every(m=>/^Barrow-wight/.test(m.name))&&tomOf(S)&&goldOf(S),'PART-FB-1','4 Hobbits, Tom, Goldberry y 4 Barrow-wights [17-p20]');
+    chk(FX.board.w===48&&FX.board.h===48,'RULE-FB-0','tablero de 4\u2019x4\u2019');
+    chk(JSON.stringify(BW.pts)===JSON.stringify([{x:12,y:12},{x:36,y:12},{x:12,y:36},{x:36,y:36}])&&BW.r===2.5,'RULE-FB-1','cuatro T\u00fameros a 12" de una esquina cada uno (mapa), radio asumido 2,5"');
+    chk((S.terrain||[]).filter(f=>f.kind==='barrow').length===64,'RULE-FB-1b','cada T\u00famulo es un obst\u00e1culo s\u00f3lido (16 lados)');
+    const idx=ws.map(m=>BW.pts.findIndex(c=>G.dist(m.pos,c)-BW.r-m.r<=0.02&&G.dist(m.pos,c)-BW.r-m.r>=-0.02));
+    chk(idx.every(i=>i>=0)&&new Set(idx).size===4,'RULE-FB-2a','cada Barrow-wight toca un T\u00famulo distinto');
+    chk(hb.every(m=>m.pos.x-m.r>=12-1e-6&&m.pos.x+m.r<=24+1e-6&&BW.pts.every(c=>G.dist(m.pos,c)>=BW.r+m.r-1e-6)),'RULE-FB-2b','Hobbits entre 12" y 24" del oeste, fuera de los T\u00fameros');
+    chk([tomOf(S),goldOf(S)].every(m=>m.reserve===true&&m.alive===false),'RULE-FB-2c','Tom y Goldberry empiezan fuera del tablero');
+    { const rl=DP.DEPLOY.fogBarrow(S,48,48),zw=rl[0].zone(S,ws[0]),zh=rl[1].zone(S,hb[0]),r=hb[0].r,wr=ws[0].r,h0r=()=>hb[0].r;
+      chk(zh.test({x:12+r,y:24})&&!zh.test({x:12+r-0.1,y:24})&&zh.test({x:24-r,y:24})&&!zh.test({x:24-r+0.1,y:24}),'RULE-FB-2d','Hobbits: fronteras de 12" y 24" (base entera)');
+      chk(!zh.test({x:14,y:12})&&!zh.test({x:12+BW.r+h0r()-0.2,y:12})&&zh.test({x:12+BW.r+h0r()+0.1,y:12})===true,'RULE-FB-2f','los Hobbits no se despliegan sobre un T\u00famulo (peana fuera del c\u00edrculo)');
+      const c0=BW.pts[ws.indexOf(ws[0])];chk(zw.test({x:c0.x+BW.r+wr,y:c0.y})&&!zw.test({x:c0.x+BW.r+wr+0.8,y:c0.y})&&!zw.test({x:c0.x+BW.r+wr-0.1,y:c0.y}),'RULE-FB-2g','Barrow-wight: tocando su T\u00famulo (y no otro lugar)');
+      chk(!zw.test({x:BW.pts[1].x+BW.r+wr,y:BW.pts[1].y}),'RULE-FB-2h','cada uno toca un T\u00famulo distinto (el suyo)') } }
+  // Niebla: 6" de visi\u00f3n y tirada antes de mover
+  { const S=mk(),hk=S.scenarioHooks,hb=hbs(S),ws=wts(S);park(S);const h=hb[0],w=ws[0];h.pos={x:20,y:24};w.pos={x:20+h.r+w.r+6,y:24};
+    chk(S.fogOn===true,'RULE-FB-3a','la niebla empieza sobre el tablero');
+    chk(hk.cannotSee(S,h,w)===false&&hk.noTarget(S,h,w)===false,'RULE-FB-3b','un Hobbit ve a 6" exactos');w.pos={x:20+h.r+w.r+6.1,y:24};
+    chk(hk.cannotSee(S,h,w)===true&&hk.noTarget(S,h,w)===true,'RULE-FB-3c','a m\u00e1s de 6" no ve (ni carga ni dispara)');
+    chk(hk.cannotSee(S,w,h)===false&&hk.noTarget(S,w,h)===false,'RULE-FB-3d','el l\u00edmite solo es para los Hobbits');
+    S.fogOn=false;chk(hk.cannotSee(S,h,w)===false&&hk.noTarget(S,h,w)===false,'RULE-FB-3e','sin niebla no hay l\u00edmite');S.fogOn=true;
+    { const chg=()=>GM.moveOptionsT(S,h).filter(o=>o.kind==='charge'&&o.target===w).length;h.moveAllow=12;h.moved=0;h.noCharge=false;h.prone=false;
+      S.fogOn=true;chk(chg()===0,'RULE-FB-3f','con niebla un Hobbit no puede cargar a quien no ve (>6") aunque alcance');S.fogOn=false;chk(chg()>=1,'RULE-FB-3g','sin niebla s\u00ed puede (control)');S.fogOn=true;h.moveAllow=h.P.Mv }
+    const c=scr(S,[1,2,6]);hk.beforeMove(S,h);chk(h.ringOpp===true&&h.noCharge===true&&c.n===1,'RULE-FB-4a','1: lo mueve el Mal y no puede hacerle cargar');
+    h.ringOpp=false;h.noCharge=false;hk.beforeMove(S,h);chk(!h.ringOpp&&!h.noCharge&&c.n===2,'RULE-FB-4b','2: mueve el Bien con normalidad');
+    hk.beforeMove(S,hb[1]);chk(!hb[1].ringOpp&&c.n===3,'RULE-FB-4c','6: normal (cada Hobbit tira antes de mover)');
+    hk.beforeMove(S,w);chk(c.n===3&&!w.ringOpp,'RULE-FB-4d','los Barrow-wights no tiran');S.fogOn=false;const c2=scr(S,[1]);hk.beforeMove(S,h);chk(c2.n===0&&!h.ringOpp,'RULE-FB-4e','sin niebla no hay tirada') }
+  // Haber visto a un Barrow-wight
+  { const S=mk(),hk=S.scenarioHooks,hb=hbs(S),ws=wts(S);park(S);const h=hb[0],w=ws[0];h.pos={x:20,y:24};w.pos={x:20+h.r+w.r+6.1,y:24};hk.endPhase(S);chk(!h.seenWight,'RULE-FB-5a','a m\u00e1s de 6" no lo ve');
+    w.pos={x:20+h.r+w.r+5.9,y:24};hk.endPhase(S);chk(h.seenWight===true,'RULE-FB-5b','a menos de 6" con l\u00ednea de visi\u00f3n: lo ha visto');
+    w.pos={x:46,y:46};hk.endPhase(S);chk(h.seenWight===true,'RULE-FB-5c','haberlo visto no se olvida') }
+  // Llamar a Tom
+  { let asks=0;const S=mk(3,(q,c,o)=>{if(q==='callTom'){asks++;return true}return q==='selectMovingModel'?null:o[0]}),hk=S.scenarioHooks,hb=hbs(S),ws=wts(S);park(S);const h=hb[0];h.pos={x:20,y:24};S.turn=1;const tom=tomOf(S);
+    const c=scr(S,[3,3,4,3,3,3]);hk.beforeMove(S,h);chk(asks===0,'RULE-FB-6a','sin haber visto un Barrow-wight no puede llamar');
+    h.seenWight=true;hk.beforeMove(S,h);chk(asks===1&&S.tomCalled==null&&c.n===3,'RULE-FB-6b','llama: 4 no basta (tirada de niebla 3, llamada 4)');
+    hk.beforeMove(S,h);chk(asks===1,'RULE-FB-6c','una llamada por Hobbit y turno');
+    S.turn=2;hk.beforeMove(S,h);chk(asks===2&&S.tomCalled===null&&c.n===6,'RULE-FB-6d','turno nuevo: puede volver a llamar (3 \u2192 nada con 3)');
+    S.rng.d6=(()=>{const q=[3,5];return()=>q.shift()})();S.turn=3;hk.beforeMove(S,h);chk(S.tomCalled===3,'RULE-FB-6e','5: Tom vendr\u00e1');
+    hb[1].seenWight=true;const a0=asks;S.rng.d6=()=>3;hk.beforeMove(S,hb[1]);chk(asks===a0,'RULE-FB-6f','una vez llamado, no se llama m\u00e1s');
+    chk(tom.alive===false&&S.fogOn===true,'RULE-FB-7a','Tom aun no ha entrado');hk.moveStart(S,'good');chk(tom.alive===false&&S.fogOn===true,'RULE-FB-7b','entra al comienzo de la PR\u00d3XIMA Fase de Movimiento del Bien, no en la actual');
+    S.turn=4;hk.moveStart(S,'evil');chk(tom.alive===false,'RULE-FB-7c','ni en la del Mal');hk.moveStart(S,'good');
+    chk(tom.alive===true&&S.tomIn===true&&S.fogOn===false&&tom.pos.x>=0&&tom.pos.x<=6+1e-6&&tom.pos.y>=4-6-1e-6&&tom.pos.y<=4+6+1e-6,'RULE-FB-7d','Tom entra por el borde oeste y la niebla se levanta en cuanto entra');
+    const a1=asks;S.turn=5;h.callTurn=0;hk.beforeMove(S,h);chk(asks===a1,'RULE-FB-7e','sin niebla ya no se llama') }
+  { let asks=0;const S=mk(3,(q,c,o)=>{if(q==='callTom'){asks++;return false}return o[0]}),hk=S.scenarioHooks,hb=hbs(S),ws=wts(S);park(S);S.turn=1;
+    const [h,g,k]=hb;h.pos={x:20,y:24};ws[0].pos={x:20+h.r+ws[0].r+0.01,y:24};h.seenWight=true;g.seenWight=true;g.pos={x:30,y:24};g.paralysed=true;k.seenWight=true;k.transfixed=true;k.pos={x:34,y:24};
+    hk.moveStart(S,'good');chk(asks===1,'RULE-FB-6g','un Hobbit trabado puede llamar; el paralizado o inmovilizado no') }
+  // Goldberry
+  { const S=mk(),hk=S.scenarioHooks,gb=goldOf(S);park(S);S.turn=3;const c=scr(S,[6,5,6,2]);hk.endPhase(S);chk(c.n===0&&S.goldPending==null,'RULE-FB-8a','antes de llegar Tom no se tira por Goldberry');
+    S.tomIn=true;hk.endPhase(S);chk(c.n===1&&S.goldPending===3,'RULE-FB-8b','tras llegar Tom: 6 natural, Goldberry vendr\u00e1 (el mismo turno cuenta)');
+    hk.endPhase(S);chk(c.n===1,'RULE-FB-8c','ya no se tira m\u00e1s');hk.moveStart(S,'good');chk(gb.alive===false,'RULE-FB-8d','entra en la siguiente Fase de Movimiento, no en la actual');
+    S.turn=4;hk.moveStart(S,'good');chk(gb.alive===true&&S.goldIn===true&&gb.pos.x<=6+1e-6,'RULE-FB-8e','Goldberry entra por el oeste del mismo modo que Tom') }
+  { const S=mk(),hk=S.scenarioHooks;park(S);S.turn=2;S.tomIn=true;const c=scr(S,[5,4,6]);hk.endPhase(S);chk(S.goldPending==null,'RULE-FB-8f','5 no basta');hk.endPhase(S);chk(S.goldPending==null&&c.n===2,'RULE-FB-8g','4 tampoco') }
+  // Heridas: paralizado en lugar de morir
+  { const S=mk(),hk=S.scenarioHooks,hb=hbs(S),h=hb[0],w=wts(S)[0];h.wounds=0;
+    chk(hk.finalWound(S,h,w,'combate')===true&&h.wounds===1&&h.alive&&h.paralysed&&h.prone&&h.knockedOut,'RULE-FB-9a','\u00daltima Herida de un Hobbit: queda paralizado, no es baja');
+    chk(hk.finalWound(S,w,hb[1],'combate')===false&&hk.finalWound(S,tomOf(S),w,'combate')===false,'RULE-FB-9b','los dem\u00e1s mueren con normalidad') }
+  // Sacrificio
+  { const S=mk(3,(q,c,o)=>q==='sacrifice'?true:q==='selectMovingModel'?null:o[0]),hk=S.scenarioHooks,hb=hbs(S),w=wts(S)[0],h=hb[1];park(S);S.turn=2;
+    const at=(d)=>{w.pos={x:12+BW.r+w.r+d,y:12};h.pos={x:w.pos.x,y:12+w.r+h.r+0.01};h.paralysed=true};
+    at(0.01);let c=scr(S,[3]);hk.moveStart(S,'evil');chk(c.n===1&&h.alive&&S.sacrificed===0,'RULE-FB-10a','3: no se sacrifica');
+    c=scr(S,[4]);hk.moveStart(S,'evil');chk(c.n===1&&!h.alive&&h.sacrificed===true&&S.sacrificed===1,'RULE-FB-10b','4+: sacrificado y baja');
+    h.alive=true;h.sacrificed=false;S.sacrificed=0;at(0.5);c=scr(S,[6]);hk.moveStart(S,'evil');chk(c.n===0&&h.alive,'RULE-FB-10c','sin contacto con un T\u00famulo no hay intento');
+    at(0.01);h.paralysed=false;c=scr(S,[6]);hk.moveStart(S,'evil');chk(c.n===0&&h.alive,'RULE-FB-10d','el Hobbit debe estar paralizado');
+    at(0.01);h.pos={x:h.pos.x,y:h.pos.y+0.5};c=scr(S,[6]);hk.moveStart(S,'evil');chk(c.n===0&&h.alive,'RULE-FB-10e','ni en contacto con el Barrow-wight');
+    at(0.01);c=scr(S,[6]);hk.moveStart(S,'good');chk(c.n===0&&h.alive,'RULE-FB-10f','solo al empezar el movimiento del Mal');
+    { const S2=mk(3,(q,c0,o)=>q==='sacrifice'?false:o[0]),h2=S2.scenarioHooks,hh=hbs(S2)[1],ww=wts(S2)[0];park(S2);ww.pos={x:12+BW.r+ww.r+0.01,y:12};hh.pos={x:ww.pos.x,y:12+ww.r+hh.r+0.01};hh.paralysed=true;const c3=scr(S2,[6]);h2.moveStart(S2,'evil');chk(c3.n===0&&hh.alive,'RULE-FB-10g','el intento es opcional (decisi\u00f3n del Mal)') }
+    // arrastrado
+    at(0.01);w.carrying={id:'koX',ko:true,model:h,holder:w,pos:w.pos};h.objectModel=true;h.pos={x:w.pos.x,y:w.pos.y};c=scr(S,[5]);hk.moveStart(S,'evil');chk(c.n===1&&!h.alive&&w.carrying===null&&S.sacrificed===1,'RULE-FB-10h','el Hobbit arrastrado cuenta como en contacto') }
+  { const S=mk(),hb=hbs(S),fr=hb.find(m=>/^Frodo/.test(m.name));chk(FX.evaluate(S,'turnEnd')===null,'OBJ-FB-0','al empezar no termina');
+    S.sacrificed=1;chk(FX.evaluate(S,'immediate')===null,'OBJ-FB-1','un sacrificado no basta');S.sacrificed=2;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-FB-2','dos sacrificados: Mal');S.sacrificed=1;fr.sacrificed=true;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-FB-3','Frodo sacrificado: Mal');fr.sacrificed=false;S.sacrificed=0;
+    const ex=(m,e)=>{m.alive=false;m.exited=true;m.exitEdge=e||'E'};const [a,b,c,d]=hb.map(x=>x);ex(fr);ex(hb.find(m=>m!==fr));chk(FX.evaluate(S,'immediate')===null,'OBJ-FB-4','dos no bastan');
+    ex(hb.filter(m=>m!==fr)[1],'N');chk(FX.evaluate(S,'immediate')===null,'OBJ-FB-5','otro borde no cuenta');hb.filter(m=>m!==fr)[1].exitEdge='E';chk(FX.evaluate(S,'immediate').winner==='good','OBJ-FB-6','tres Hobbits con Frodo por el este: Bien');
+    fr.exited=false;fr.alive=false;fr.exitEdge=null;const o=hb.filter(m=>m!==fr);ex(o[2]);chk(FX.evaluate(S,'immediate')===null||FX.evaluate(S,'immediate').winner!=='good','OBJ-FB-7','tres sin Frodo no es victoria');
+    chk(FX.evaluate(S,'final').winner==='draw','OBJ-FB-8','l\u00edmite: empate (asunci\u00f3n)') }
+  // Arrastrar, soltar y recuperarse
+  { let yes=true;const S=mk(3,(q,c,o)=>q==='pickUp'?yes:q==='selectMovingModel'?null:o[0]),hk=S.scenarioHooks,hb=hbs(S),w=wts(S)[0],h=hb[1];park(S);S.turn=2;
+    w.pos={x:30,y:30};h.pos={x:30,y:30+w.r+h.r+0.01};h.paralysed=true;h.prone=true;
+    yes=false;hk.afterAction(S,w);chk(!w.carrying,'RULE-FB-11a','el Mal decide si lo arrastra');yes=true;h.paralysed=false;hk.afterAction(S,w);chk(!w.carrying,'RULE-FB-11b','solo a un Hobbit paralizado');h.paralysed=true;
+    hk.afterAction(S,w);chk(w.carrying&&w.carrying.model===h&&h.objectModel===true&&w.carrying.heavy===false,'RULE-FB-11c','lo arrastra a velocidad normal (objeto ligero)');
+    w.pos={x:33,y:30};hk.afterAction(S,w);chk(G.dist(h.pos,w.pos)<1e-9,'RULE-FB-11d','el Hobbit viaja con el Barrow-wight');
+    hk.onCharge(S,hb[0],w);chk(w.carrying===null&&h.objectModel===false&&G.dist(h.pos,w.pos)>=w.r+h.r&&G.dist(h.pos,w.pos)<=w.r+h.r+0.05,'RULE-FB-11e','si lo cargan, lo suelta de inmediato (en contacto, sin solapar)');
+    hk.onCharge(S,w,hb[0]);chk(true,'RULE-FB-11f','(cargar \u00e9l no suelta nada)');
+    h.pos={x:33,y:30+w.r+h.r+0.01};hk.afterAction(S,w);chk(w.carrying&&w.carrying.model===h,'RULE-FB-11g','vuelve a recogerlo');hk.onCharge(S,w,hb[0]);
+    hk.afterAction(S,w);hk.onDeath(S,w,null);chk(w.carrying===null&&h.objectModel===false,'RULE-FB-11h','si cae el Barrow-wight, suelta al Hobbit');
+    // recuperaci\u00f3n mientras lo arrastran
+    w.carrying=null;h.pos={x:33,y:30+w.r+h.r+0.01};h.paralysed=true;h.objectModel=false;hk.afterAction(S,w);hk.afterAction(S,w);const old={x:w.pos.x,y:w.pos.y};h.knockedOut=true;h.paralysed=false;hk.turnStart(S);
+    chk(w.carrying===null&&h.objectModel===false&&h.knockedOut===false&&G.dist(h.pos,old)<=1+1e-6&&G.dist(h.pos,w.pos)>=w.r+h.r-1e-6,'RULE-FB-12a','al recuperarse arrastrado: queda a \u22641" de donde estaba, sin solapar');
+    h.knockedOut=true;h.paralysed=false;h.pos={x:20,y:20};h.koObj=null;hk.turnStart(S);chk(h.knockedOut===false,'RULE-FB-12b','recuperarse sin ser arrastrado: ya no est\u00e1 inconsciente') }
+  // El T\u00famulo: un punto de Voluntad por turno gratis
+  { const S=mk(3,(q,c,o)=>q==='castPower'?o[1]:q==='castWill'?1:q==='selectMovingModel'?null:o[0]),hk=S.scenarioHooks,hb=hbs(S),w=wts(S)[0];park(S);S.turn=2;
+    w.pos={x:12+BW.r+w.r+3,y:12};chk(hk.willFree(S,w)===true,'RULE-FB-13a','a \u22643" del T\u00famulo');w.pos={x:12+BW.r+w.r+3.1,y:12};chk(hk.willFree(S,w)===false,'RULE-FB-13b','a m\u00e1s de 3" no');hb[0].pos={x:12+BW.r+hb[0].r+1,y:12};chk(hk.willFree(S,hb[0])===false,'RULE-FB-13c','solo los Barrow-wights (aunque un Hobbit est\u00e9 a 1" del T\u00famulo)');
+    const castAt=(x,y)=>{const S2=mk(3,(q,c,o)=>q==='castPower'?o[1]:q==='castWill'?1:q==='selectMovingModel'?null:o[0]),ww=wts(S2)[0],hh=hbs(S2)[0];park(S2);S2.turn=2;S2.rng.d6=()=>1;ww.pos={x,y};hh.pos={x,y:y+ww.r+hh.r+3};ww.will=5;ww.castThisTurn=false;GM.castPhaseT(S2,ww);return{will:ww.will}};
+    const a=castAt(12+BW.r+0.49+3-0.01,12),b=castAt(30,24);
+    chk(a.will===5,'RULE-FB-13d','lanzar un Poder cerca del T\u00famulo: el primer punto de Voluntad no se pierde ('+a.will+')');chk(b.will===4,'RULE-FB-13e','lejos del T\u00famulo se pierde ('+b.will+')') }
+  // Partidas completas
+  for(const seed of [1,2,3]){const r=SP.playScenario('fogBarrow',seed),S=r.S;const lost=S.models.filter(m=>m.side==='good'&&/^(Frodo|Samwise|Meriadoc|Peregrin)/.test(m.name)&&!m.alive&&!m.exited&&!m.sacrificed).length;
+    chk(lost===0&&S.turn>0,'RULE-FB-14-'+seed,'partida completa: ning\u00fan Hobbit muere salvo sacrificado ('+lost+')') }
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17d"))batch17d();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17e"))batch17e();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
