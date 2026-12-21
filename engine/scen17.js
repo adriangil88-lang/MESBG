@@ -17,6 +17,8 @@ const wallsOf=(R,h,kind,gaps)=>{const seg=(a,b)=>({type:'obstacle',kind,scalable
 const SC_TREES=[[97,117],[108,113],[95,157],[185,115],[205,170],[250,118],[290,80],[293,147],[350,145],[365,70],[375,100],[235,215],[262,195],[272,185],[177,236],[250,175],[335,190],[365,195],[330,215],[375,258],[270,255],[300,265],[310,285],[85,280],[95,312],[120,300],[195,290],[200,345],[335,338],[375,360],[265,370],[255,385],[300,385]]
   .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));
 const treesOf=pts=>pts.map(t=>({type:'difficult',kind:'tree',c:{x:t.x,y:t.y},r:1.5}));
+const GM_POOL=[[0,0],[10.6,0],[10.6,2],[10,5],[8.5,8],[6,10.5],[3,11.7],[0,12]];   // el estanque: esquina SO, leído del mapa (borde NE redondeado) [17-p32]
+const GM_GATE={y:12,half:4};   // las puertas: centro del borde este; ancho 8" (asunción: el libro no da la medida)
 // Un modelo se mueve hasta d" hacia otro (movimiento libre del escenario: «each Ringwraith will move up to 6" towards Frodo if able»)
 function moveToward(S,w,t,d){const g=require('./game');const dx=t.pos.x-w.pos.x,dy=t.pos.y-w.pos.y,L=Math.hypot(dx,dy);if(L<=w.r+t.r+0.02)return 0;
   const go=Math.min(d,L-w.r-t.r-0.01),dest={x:w.pos.x+dx/L*go,y:w.pos.y+dy/L*go},sv={moveAllow:w.moveAllow,moved:w.moved,mr:w.mr},p0={x:w.pos.x,y:w.pos.y};
@@ -399,6 +401,38 @@ HOOK.wargsNight={
     for(const m of q){const side=S.priority||'evil';if(!S.decide('wargEnter',{model:m,S,side},[true,false]))continue;   // «may enter»
       const edge=S.decide('wargEdge',{model:m,S,side},['N','E','S','W']),pt=S.decide('wargPoint',{model:m,S,side},[6,12,18,24,30,36,42]);   // el jugador con Prioridad elige el borde de cada Warg
       m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;H.enter(S,m,edge,pt)}}};
+// ===== Escenario 11: The Gates of Moria [17-p31-32] =====
+const GM_TREES=[[100,65],[140,75],[135,100],[265,70],[270,92],[213,130],[190,160],[215,195],[232,227],[250,215],[207,183]].map(([x,y])=>({x:+((x-40)/10.83).toFixed(1),y:+(24-(y-40)/10.83).toFixed(1)}));   // posiciones aproximadas del mapa (el libro pide «algún árbol y rocas»)
+const gmPool=()=>({type:'difficult',kind:'water',deep:false,needFlag:'poolDiff',poly:GM_POOL,c:{x:5.3,y:6},r:9});   // difícil para el Bien solo tras un 2-5 (poolDiff=turno)
+const inPool=(S,m)=>{const f=(S.terrain||[]).find(x=>x.isPool);return !!f&&G.featHit(f,m.pos.x,m.pos.y,m.r-1e-9)};
+const isWatcher=m=>m.side==='evil'&&/Watcher/i.test(m.name||'');
+const gmSlain=S=>S.models.filter(m=>m.side==='good'&&!m.alive&&!m.exited&&!m.reserve).length;
+PART.gatesMoria={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Gandalf the Grey','Aragorn – Strider with bow','Legolas Greenleaf','Gimli, son of Glóin','Boromir of Gondor with shield'],evil:['The Watcher in the Water']};
+SC.gatesMoria={name:'The Gates of Moria',board:{w:24,h:24},turns:30,
+  evaluate(S,when){const fr=S.models.find(isFrodo),esc=S.models.filter(m=>m.side==='good'&&m.exited&&m.exitEdge==='E');
+    if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido: el Mal gana automáticamente'};
+    if(gmSlain(S)>=5)return{winner:'evil',why:'Cinco o más modelos del Bien abatidos'};
+    if(esc.length>=5&&fr&&fr.exited)return{winner:'good',why:'Cinco miembros, Frodo incluido, escapan por las puertas'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+HOOK.gatesMoria={
+  setup(S){const pool=gmPool();pool.isPool=true;S.terrain=(S.terrain||[]).concat([pool],treesOf(GM_TREES));
+    for(const m of S.models)if(isWatcher(m)){m.sr=Object.assign({},m.sr);delete m.sr['Dragged to the Depths'];delete m.sr['From the Deep'];m._wInit=true}},   // aguas poco profundas: sin Arrastrado a las Profundidades; el Watcher se despliega (no llega por Prioridad)
+  priority(S){return S.turn===1?'evil':null},   // el Mal tiene la Prioridad en el primer turno
+  noMagic(S,m){return S.turn===1&&m.side==='good'},   // el Bien no usa Poderes Mágicos el primer turno
+  noHeroic(S,h,ph){return S.turn===1&&h.side==='good'&&(ph==='move'||ph==='shoot')},   // ni declara Movimiento o Disparo Heroico
+  exitEdges(S,m){return m.side==='good'?['E']:[]},
+  exitOk(S,m,e){return e==='E'&&Math.abs(m.pos.y-GM_GATE.y)+m.r<=GM_GATE.half+1e-9},   // solo por las puertas
+  cannotMove(S,m){return m.poolStuck===S.turn},
+  moveStart(S,sd){if(sd!=='good')return;   // «each time a Good model starts its Move within the Pool»
+    for(const m of S.models.filter(x=>x.alive&&x.side==='good'&&inPool(S,x)).sort((a,b)=>a.id-b.id)){const d=D6(S),mod=/^Legolas/i.test(m.name||'')?1:0,t=Math.min(6,d+mod);
+      S.emit({e:'poolRoll',id:m.id,dice:d,mod,res:t<=1?'prone':t>=6?'free':'difficult'},'17-p32');
+      if(t<=1){m.prone=true;m.poolStuck=S.turn;m.noCharge=true}else if(t<=5)m.poolDiff=S.turn}},
+  afterWound(S,m,by,why,n){if(!isWatcher(m)||!by||!by.alive)return;   // «retreat D3" away from the model that wounded it» (dirección: la elige su controlador, backAwayDir)
+    const G2=require('./game'),eng=G2.engagedWithT(S,m).length>0,d=D6(S),D=Math.ceil(d/2);S.emit({e:'watcherRetreat',id:m.id,by:by.id,dice:d,dist:D,final:false},'17-p32');G2.backAwayT(S,m,by,D);
+    if(S.phase==='shoot'&&eng)for(let k=0;k<3&&G2.engagedWithT(S,m).length;k++)G2.backAwayT(S,m,G2.engagedWithT(S,m)[0],1)},   // los Disparos en combate lo obligan a salir del combate
+  finalWound(S,m,by,why){if(!isWatcher(m))return false;   // no puede morir: retrocede D6"
+    m.wounds=1;const G2=require('./game'),d=D6(S);S.emit({e:'watcherRetreat',id:m.id,by:by&&by.id,dice:d,dist:d,final:true},'17-p32');const eng=G2.engagedWithT(S,m).length>0;if(by&&by.alive)G2.backAwayT(S,m,by,d);
+    if(S.phase==='shoot'&&eng)for(let k=0;k<3&&G2.engagedWithT(S,m).length;k++)G2.backAwayT(S,m,G2.engagedWithT(S,m)[0],1);return true}};
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -439,6 +473,12 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,c)-m.r<=3+1e-6})},   // dentro de 3" del centro del tablero
       {side:'evil',match:m=>/^Wild Warg Chieftain/i.test(m.name||''),zone:(S2,m)=>({test:p=>[[24,48-m.r],[24,m.r],[m.r,24],[48-m.r,24]].some(q=>GG.dist(p,{x:q[0],y:q[1]})<=0.6)}),snap:(S2,m)=>{const qs=[[24,48-m.r-0.001],[24,m.r+0.001],[m.r+0.001,24],[48-m.r-0.001,24]].sort((a,b)=>GG.dist(m.pos,{x:a[0],y:a[1]})-GG.dist(m.pos,{x:b[0],y:b[1]}));m.pos={x:qs[0][0],y:qs[0][1]}}},   // tocando el centro de cualquier borde
       {side:'evil',match:m=>isWW(m),zone:(S2,m)=>({test:p=>{const e=['N','E','W'][Math.floor(ix(m)/6)];return e==='N'?p.y+m.r>=48-0.6:e==='E'?p.x+m.r>=48-0.6:p.x-m.r<=0.6}}),snap:(S2,m)=>{const e=['N','E','W'][Math.floor(ix(m)/6)];if(e==='N')m.pos={x:m.pos.x,y:48-m.r-0.001};else if(e==='E')m.pos={x:48-m.r-0.001,y:m.pos.y};else m.pos={x:m.r+0.001,y:m.pos.y}}},   // seis Wargs salvajes tocando cada borde norte, este y oeste
+      {side:'evil',match:()=>true,zone:()=>({test:()=>true})}]};
+  DEPLOY.gatesMoria=(S,W,H)=>{const isW=m=>m.side==='evil'&&/Watcher/i.test(m.name||''),fr=()=>S.models.find(m=>m.side==='good'&&/^Frodo/i.test(m.name||'')),pf=()=>({poly:GM_POOL,c:{x:5.3,y:6},r:9});
+    return[{side:'evil',match:isW,zone:(S2,m)=>({test:p=>GG.dist(p,{x:0,y:0})-m.r<=6+1e-6})},   // a 6" de la esquina suroeste
+      {side:'good',match:m=>/^Frodo/i.test(m.name||''),zone:(S2,m)=>({test:p=>GG.featHit(pf(),p.x,p.y,m.r+0.02)})},   // Frodo tocando el estanque
+      {side:'good',match:m=>/^(Samwise|Meriadoc|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>!GG.featHit(pf(),p.x,p.y,m.r-1e-6)&&(!fr()||GG.dist(p,fr().pos)-m.r-fr().r<=6+1e-6)})},   // los demás Hobbits a 6" de Frodo (asunción: «a 6» = como máximo), fuera del estanque
+      {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r>=24-0.6&&Math.abs(p.y-GM_GATE.y)+m.r<=GM_GATE.half+0.6}),snap:(S2,m)=>{m.pos={x:24-m.r-0.001,y:m.pos.y}}},   // el resto tocando las puertas
       {side:'evil',match:()=>true,zone:()=>({test:()=>true})}]};
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;

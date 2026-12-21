@@ -20,7 +20,7 @@ function swimTest(S,m,extra){let mod=(extra||0)+((S.scenarioHooks&&S.scenarioHoo
 function difficultExtra(S,m,path){
   const sr=m.sr||{};const swift=!!sr['Swift Movement'];   // [01-p108] Movimiento Veloz: ignora el terreno difícil salvo agua y huecos
   if(S.waypoints&&require('./armybonus').onWaypoint(S,m))return 0;   // Waypoints [doc15]                          // [01-p108] ignora terreno difícil salvo agua/huecos
-  const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&(!f.only||f.only===m.side)&&(!f.cavOnly||m.cav)&&!f.deep&&!(swift&&f.kind!=='water')&&!(f.kind==='water'&&ignoresWater(m,f))&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&!m.cav)&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
+  const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&(!f.only||f.only===m.side)&&(!f.cavOnly||m.cav)&&(!f.needFlag||m[f.needFlag]===S.turn)&&!f.deep&&!(swift&&f.kind!=='water')&&!(f.kind==='water'&&ignoresWater(m,f))&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&!m.cav)&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
   if(!feats.length)return 0;
   // Longitud exacta recorrida dentro de algún rasgo (alguna parte de la peana dentro [01-p27]): se cortan los trozos del camino en todos los puntos donde cambia el estado (bordes, círculos, bordes desplazados) y se mide cada trozo por su punto medio
   let extra=0;

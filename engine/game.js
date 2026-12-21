@@ -344,7 +344,7 @@ function sbProt(S,h){S.sbProt=S.sbProt||{};let p=S.sbProt[h.id];if(p)return p;  
 function sbFree(S,h){if(!h.alive||!h.sr||!h.sr['In Defence of the King']||h.hero||!isEngaged(S,h))return false;const p=sbProt(S,h);
   return !!(p&&p.alive&&isEngaged(S,p)&&G.gap(h,p)<=3+1e-9)}
 function scFree(S,h){if(sbFree(S,h)){h.joinAlly=sbProt(S,h);return true}return !!(S.scenarioHooks&&S.scenarioHooks.freeHeroicCombat&&S.scenarioHooks.freeHeroicCombat(S,h))}
-function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];if(S.scenarioHooks&&S.scenarioHooks.noHeroic&&S.scenarioHooks.noHeroic(S,h))return[];   // escenario: sin Acciones Heroicas (p. ej. Ataque de Wargos, turno 1) [15-p22]
+function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];if(S.scenarioHooks&&S.scenarioHooks.noHeroic&&S.scenarioHooks.noHeroic(S,h,ph))return[];   // escenario: sin Acciones Heroicas (p. ej. Ataque de Wargos, turno 1) [15-p22]
   const o=[];if(!h.hero){if(ph==='fight'&&isEngaged(S,h))o.push({hero:h,act:'combat'});return o}   // Guerrero con Combate Heroico gratis (Pelennor)
   const inv=!!h.invisible;   // [06-p41] un Héroe invisible no puede llamar acciones que arrastren a aliados
   const hn=(h.actions||[]).map(x=>String(x).replace(/^\s*Heroic\s+/i,'').trim().toLowerCase());   // el catálogo guarda 'Heroic Strike'; el motor usa 'strike' [01-p71]
@@ -1136,6 +1136,7 @@ function inflictWound(S,m,why,by,n){n=n||1;if(by&&by!==m)m.lastBy=by;
   if(m.wounds>0&&m.warBeast&&!m.warBeast.chariot)wbStampedeTest(S,m);   // [01-p82] Estampida: cada Herida obliga a una prueba de Valor del conductor
   if(m.leader){S.leaderHit=S.leaderHit||{};S.leaderHit[m.side]=true;if(by&&by.leader){S.leaderHitByLeader=S.leaderHitByLeader||{};S.leaderHitByLeader[m.side]=true;if(m.wounds<=0){S.leaderKilledBy=S.leaderKilledBy||{};S.leaderKilledBy[m.side]=by.side}}}   // Heridas al líder (las evitadas por Destino no cuentan)
   if(m.wounds<=0&&S.scenarioHooks&&S.scenarioHooks.finalWound&&S.scenarioHooks.finalWound(S,m,by,why))return;   // [02] reglas de escenario que impiden la muerte (Amon Hen)
+  if(m.wounds>0&&S.scenarioHooks&&S.scenarioHooks.afterWound)S.scenarioHooks.afterWound(S,m,by,why,n);   // escenario: efecto tras sufrir una Herida (Gates of Moria: el Watcher retrocede)
   if(m.wounds<=0&&by&&by.alive&&by.sr&&by.sr['Master Archer']&&(m.hero||isMonster(m))&&by.might<by.P0.M){by.might=by.P0.M;S.emit({e:'masterArcher',id:by.id},'02-habilidad')}   // Montero del Rey
   if(m.wounds<=0&&by&&by.alive&&by.sr&&by.sr['Immortal Hunger']&&(why==='combate'||!why))by.wounds=Math.min(4,by.wounds+1);   if(m.wounds<=0&&by&&by.alive&&by.sr&&by.sr['Murderous Power']&&(why==='combate'||!why))by.wounds=Math.min(by.P0.W,by.wounds+1);   // Dweller in the Dark: recupera una Herida por baja en combate   // Gûlavhar recupera una Herida por baja en combate
   if(m.wounds<=0){m._lastBy=by;if(by&&by.sr&&by.sr['Fiery Temper'])by.fieryOn=true;if(by)by._fk=true;DR.onDeath(S,m);OB.onDeath(S,m,by,why);const mc=m.cav&&m.mount;removeModel(S,m,why||'herida');if(mc&&!/^huye/.test(why||''))separatedMount(S,Object.assign({},m,{mount:mc,pos:m.pos}));if(by&&by.alive&&by.challenge&&by.challenge===m){{const g=Math.ceil(S.rng.d6()/2);by.might+=g;by.mightCap=(by.mightCap||by.P0.M||0)+g}S.emit({e:'challengeWon',id:by.id},'01-p69')}

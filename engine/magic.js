@@ -60,7 +60,7 @@ function install(H){
     if(d.tgt==='allEnemies')return en.length?[{pw,targets:en}]:[];
     if(d.tgt==='selfOrFriend3')return [m,...fr.filter(x=>dist(m.pos,x.pos)-m.r-x.r<=3)].map(t=>({pw,target:t}));
     return [{pw,target:m}]}
-  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!(m.decayWill>0)&&!m.powers.some(p=>p.free&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
+  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(S.scenarioHooks&&S.scenarioHooks.noMagic&&S.scenarioHooks.noMagic(S,m))return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!(m.decayWill>0)&&!m.powers.some(p=>p.free&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
     for(const pw of m.powers){if(pw.used||(m.will<=0&&!pw.free&&!(pw.name==='Decay'&&m.decayWill>0)))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
   const hit=(S,t,str,why)=>hit3(S,t,str);
   const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&(c.warBeast.crew||[]).includes(x)):null;

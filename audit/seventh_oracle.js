@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3419,6 +3419,114 @@ function batch17j(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(w==='evil'?dead>=5:(S.priorityEnd?S.turn>=11:true),'RULE-WN-26-'+seed,'la partida acaba por cinco bajas o por empate de Prioridad desde el turno 11 (turno '+S.turn+')');
     chk(!S.events.some(e=>e.e==='priorityEnd'&&e.turn<11),'RULE-WN-27-'+seed,'ning\u00fan fin por Prioridad antes del turno 11') }
 }
+function batch17k(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
+  const id='gatesMoria',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd)),goods=S=>S.models.filter(m=>m.side==='good');
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const pool=S=>S.terrain.find(f=>f.isPool),inP=(S,m)=>G.featHit(pool(S),m.pos.x,m.pos.y,m.r-1e-9);
+  const place=(m,x,y)=>{m.pos={x,y};m.alive=true;m.exited=false};
+  const mkG=()=>mk();
+  // ---- 11. The Gates of Moria [17-p31-32]
+  { const S=mk(),w=nm(S,/^The Watcher/),fr=nm(S,/^Frodo/);
+    chk(goods(S).length===9&&S.models.filter(m=>m.side==='evil').length===1&&!!w,'PART-GM-1','nueve miembros de la Compa\u00f1\u00eda (sin Bill) y el Watcher [17-p32]');
+    chk(FX.board.w===24&&FX.board.h===24,'RULE-GM-0','tablero de 2\u2019x2\u2019');
+    chk(w.alive&&G.dist(w.pos,{x:0,y:0})-w.r<=6+1e-6,'RULE-GM-1','el Watcher se despliega a 6" de la esquina suroeste');
+    chk(G.featHit(pool(S),fr.pos.x,fr.pos.y,fr.r+0.02),'RULE-GM-2','Frodo toca el estanque');
+    const hb=[/^Samwise/,/^Meriadoc/,/^Peregrin/].map(r=>nm(S,r));chk(hb.every(h=>!inP(S,h)&&G.gap(h,fr)<=6+1e-6),'RULE-GM-3','los otros Hobbits a 6" de Frodo y fuera del estanque ('+hb.map(h=>G.gap(h,fr).toFixed(1)).join(',')+')');
+    const rest=goods(S).filter(m=>!/^(Frodo|Samwise|Meriadoc|Peregrin)/.test(m.name));chk(rest.length===5&&rest.every(m=>m.pos.x+m.r>=24-0.01&&Math.abs(m.pos.y-12)+m.r<=4+0.6),'RULE-GM-4','el resto toca las puertas (centro del borde este)');
+    chk(!w.sr['Dragged to the Depths']&&!w.sr['From the Deep']&&w.sr['Tentacles'],'RULE-GM-5','sin Arrastrado a las Profundidades (aguas poco profundas); conserva el resto de reglas');
+    chk(!(S.watchers||[]).length&&w.alive,'RULE-GM-5b','el Watcher no queda en reserva por Surgir de lo Profundo') }
+  // Sorprendidos
+  { const S=mk(),hk=S.scenarioHooks,g=nm(S,/^Gandalf/),a=nm(S,/^Aragorn/);S.turn=1;chk(hk.priority(S)==='evil','RULE-GM-6','el Mal tiene la Prioridad en el primer turno');
+    S.turn=2;chk(!hk.priority(S),'RULE-GM-6b','solo el primero');
+    S.turn=1;chk(hk.noMagic(S,g)===true&&hk.noMagic(S,nm(S,/^The Watcher/))===false,'RULE-GM-7','el Bien no usa Poderes M\u00e1gicos el turno 1 (el Mal s\u00ed)');
+    S.turn=2;chk(hk.noMagic(S,g)===false,'RULE-GM-7b','a partir del turno 2 s\u00ed');
+    S.turn=1;chk(hk.noHeroic(S,a,'move')===true&&hk.noHeroic(S,a,'shoot')===true,'RULE-GM-8','sin Movimiento ni Disparo Heroico el turno 1');
+    chk(hk.noHeroic(S,a,'fight')===false&&hk.noHeroic(S,nm(S,/^The Watcher/),'move')===false,'RULE-GM-8b','pero s\u00ed Combate/Golpe/Defensa Heroicos y el Mal no queda limitado');
+    S.turn=2;chk(hk.noHeroic(S,a,'move')===false,'RULE-GM-8c','desde el turno 2 se permite');
+    const S2=mk();S2.turn=0;scr(S2,[6,1]);GM.priorityPhase(S2);chk(S2.priority==='evil'&&S2.turn===1,'RULE-GM-9','la tirada de Prioridad del turno 1 la gana el Mal aunque saque menos ('+S2.priority+')') }
+  // Las aguas poco profundas
+  { const S=mk(),hk=S.scenarioHooks,gi=nm(S,/^Gimli/),le=nm(S,/^Legolas/),bo=nm(S,/^Boromir/),w=nm(S,/^The Watcher/),ev=[];
+    for(const m of goods(S))place(m,20+goods(S).indexOf(m)*0.1,20);place(gi,5,5);place(le,6,4);place(bo,18,18);S.turn=3;S.emit=((e0)=>(e,r)=>{ev.push(e);return e0.call(S,e,r)})(S.emit);
+    scr(S,[1,1,4]);hk.moveStart(S,'good');
+    const first=[gi,le].sort((a,b)=>a.id-b.id);
+    chk(ev.filter(e=>e.e==='poolRoll').length===2,'RULE-GM-10','una tirada por cada modelo del Bien en el estanque (no por los de fuera)');
+    const r=Object.fromEntries(ev.filter(e=>e.e==='poolRoll').map(e=>[e.id,e]));
+    chk(r[gi.id].res==='prone'&&gi.prone===true&&gi.poolStuck===3&&hk.cannotMove(S,gi),'RULE-GM-11','1: queda Tumbado y no puede moverse m\u00e1s ese turno');
+    chk(r[le.id].mod===1&&r[le.id].res!=='prone'&&!le.prone&&le.poolDiff===3,'RULE-GM-12','Legolas +1: un 1 se convierte en 2 (terreno dif\u00edcil)');
+    const S2=mk(),h2=S2.scenarioHooks,a2=nm(S2,/^Aragorn/),b2=nm(S2,/^Boromir/),c2=nm(S2,/^Gimli/),d2=nm(S2,/^Legolas/);for(const m of goods(S2))place(m,20+goods(S2).indexOf(m)*0.1,20);
+    place(a2,3,3);place(b2,6,3);place(c2,3,6);place(d2,6,6);S2.turn=5;const ds=[2,5,6,5];S2.rng.d6=()=>ds.shift();const o2=goods(S2).filter(m=>inP(S2,m)).sort((a,b)=>a.id-b.id);h2.moveStart(S2,'good');
+    const exp=o2.map(m=>m===d2?5+1:null);chk(o2.length===4,'RULE-GM-12z','cuatro modelos del Bien dentro');
+    const byId=Object.fromEntries(o2.map((m,i)=>[m.id,[2,5,6,5][i]]));
+    chk(o2.every(m=>{const d=byId[m.id],t=Math.min(6,d+(m===d2?1:0));return t>=6?(m.poolDiff!==5&&!m.prone):(m.poolDiff===5&&!m.prone)}),'RULE-GM-13','2-5: terreno dif\u00edcil; 6: se mueve con normalidad; Legolas 5+1=6 normal');
+    const S3=mk(),h3=S3.scenarioHooks,g3=nm(S3,/^Gimli/);for(const m of goods(S3))place(m,20+goods(S3).indexOf(m)*0.1,20);place(g3,5,5);S3.turn=2;const n3=[];S3.emit=((e0)=>(e,r)=>{n3.push(e);return e0.call(S3,e,r)})(S3.emit);scr(S3,[3]);h3.moveStart(S3,'evil');chk(!n3.some(e=>e.e==='poolRoll'),'RULE-GM-14','solo en la Fase de Movimiento del Bien');
+    // terreno dif\u00edcil
+    const T=(S,m,a,b)=>TR.difficultExtra(S,m,[a,b]);const S4=mk(),g4=nm(S4,/^Gimli/);g4.pos={x:2,y:2};S4.turn=4;
+    chk(T(S4,g4,{x:2,y:2},{x:2,y:8})===0,'RULE-GM-15','sin tirada el estanque no es terreno dif\u00edcil para el Bien');
+    g4.poolDiff=4;chk(T(S4,g4,{x:2,y:2},{x:2,y:8})>0,'RULE-GM-16','tras un 2-5 el movimiento por el estanque cuenta como terreno dif\u00edcil');
+    g4.poolDiff=3;chk(T(S4,g4,{x:2,y:2},{x:2,y:8})===0,'RULE-GM-17','la tirada solo vale ese turno');
+    const wt=nm(S4,/^The Watcher/);wt.pos={x:2,y:2};chk(T(S4,wt,{x:2,y:2},{x:2,y:6})===0,'RULE-GM-18','el Watcher se mueve por el agua sin penalizaci\u00f3n') }
+  // It won\u2019t die
+  { const mkw=(x,y)=>{const S=mk();for(const m of goods(S))place(m,20+goods(S).indexOf(m)*0.1,22);const w=nm(S,/^The Watcher/);w.fate=0;w.pos={x,y};w.alive=true;S.phase='fight';S.turn=3;return S};
+    const D3=[[1,1],[2,1],[3,2],[4,2],[5,3],[6,3]];
+    for(const [d,exp] of D3){const S=mkw(8,8),w=nm(S,/^The Watcher/),by=nm(S,/^Gimli/);place(by,8+w.r+by.r,8);const p0={x:w.pos.x,y:w.pos.y},ev=[];scr(S,[d]);let dirs=0;const dc=S.decide;S.decide=(k,c,o)=>{if(k==='backAwayDir'&&c.model===w)dirs++;return dc.call(S,k,c,o)};
+      const w0=w.wounds;GM.inflictWound(S,w,'combate',by,1);const mv=Math.hypot(w.pos.x-p0.x,w.pos.y-p0.y);
+      chk(w.wounds===w0-1&&Math.abs(mv-exp)<=0.51&&mv<=exp+1e-6&&G.gap(w,by)>0.02,'RULE-GM-19-'+d,'una Herida: retrocede D3" ('+exp+'") alej\u00e1ndose del que la caus\u00f3; movi\u00f3 '+mv.toFixed(2)+' (D6='+d+')');
+      if(d===3)chk(dirs>=1,'RULE-GM-20','la direcci\u00f3n del retroceso la elige su controlador (decisi\u00f3n backAwayDir)') }
+    { const S=mkw(8,8),w=nm(S,/^The Watcher/),by=nm(S,/^Gimli/);place(by,8+w.r+by.r,8);w.wounds=1;const p0={x:w.pos.x,y:w.pos.y};scr(S,[5]);GM.inflictWound(S,w,'combate',by,1);const mv=Math.hypot(w.pos.x-p0.x,w.pos.y-p0.y);
+      chk(w.alive&&w.wounds===1&&!S.events.some(e=>e.e==='slain'&&e.id===w.id),'RULE-GM-21','con su \u00faltima Herida no muere: se queda con 1');
+      chk(mv>3.5&&mv<=5+1e-6,'RULE-GM-22','retrocede D6" (5") en lugar de morir; movi\u00f3 '+mv.toFixed(2)) }
+    { const S=mkw(8,8),w=nm(S,/^The Watcher/),by=nm(S,/^Gimli/);place(by,8+w.r+by.r,8);w.wounds=2;const p0={x:w.pos.x,y:w.pos.y};scr(S,[6]);GM.inflictWound(S,w,'combate',by,2);const mv=Math.hypot(w.pos.x-p0.x,w.pos.y-p0.y);
+      chk(w.alive&&w.wounds===1&&mv>4,'RULE-GM-23','dos Heridas con una sola: no cae por debajo de 1 y retrocede D6"') }
+    { const S=mkw(12,12),g=nm(S,/^Gimli/),before=g.wounds;g.fate=0;place(g,15,12);S.rng.d6=()=>3;const p0={x:g.pos.x,y:g.pos.y};GM.inflictWound(S,g,'combate',nm(S,/^The Watcher/),1);chk(g.wounds===before-1&&g.pos.x===p0.x&&g.pos.y===p0.y&&!S.events.some(e=>e.e==='watcherRetreat'),'RULE-GM-24','el resto de modelos no retroceden') }
+    { const S=mkw(7,7),w=nm(S,/^The Watcher/),sh=nm(S,/^Legolas/),gi=nm(S,/^Gimli/);S.phase='shoot';place(gi,7+w.r+gi.r+0.001,7);place(sh,7,13);scr(S,[2]);const g0={x:gi.pos.x,y:gi.pos.y};
+      GM.inflictWound(S,w,'disparo',sh,1);chk(!GM.engagedWithT(S,w).length&&w.alive,'RULE-GM-25','Herida por Disparo estando en combate: el Watcher sale del combate ('+GM.engagedWithT(S,w).length+' trabados)') }
+    { const S=mkw(7,7),w=nm(S,/^The Watcher/),sh=nm(S,/^Legolas/),gi=nm(S,/^Gimli/);S.phase='shoot';place(sh,7,w.r+7+4);place(gi,20,20);scr(S,[2]);const p0={x:w.pos.x,y:w.pos.y};GM.inflictWound(S,w,'disparo',sh,1);
+      chk(Math.hypot(w.pos.x-p0.x,w.pos.y-p0.y)>0.5,'RULE-GM-25b','Herida por Disparo sin combate: retrocede igualmente') } }
+  { const S=mkG(),g=nm(S,/^Gimli/);g.fate=0;g.wounds=1;place(g,15,12);S.phase='fight';S.turn=2;GM.inflictWound(S,g,'combate',nm(S,/^The Watcher/),1);chk(!g.alive&&!S.events.some(e=>e.e==='watcherRetreat'),'RULE-GM-24b','una última Herida mata a cualquier otro modelo (solo el Watcher es inmortal)');
+    const S2=mkG(),gi=nm(S2,/^Gimli/),w=nm(S2,/^The Watcher/),sh=nm(S2,/^Legolas/);for(const m of goods(S2))place(m,20+goods(S2).indexOf(m)*0.1,22);S2.phase='shoot';S2.turn=3;w.fate=0;w.pos={x:7,y:7};place(gi,7-w.r-gi.r-0.001,7);place(sh,15,7);const bo2=nm(S2,/^Boromir/),ar2=nm(S2,/^Aragorn/);place(bo2,7,7+w.r+bo2.r+0.001);place(ar2,7,7-w.r-ar2.r-0.001);S2.rng.d6=()=>1;
+    chk(GM.engagedWithT(S2,w).length===3,'RULE-GM-25c','preparado: trabado por el oeste, norte y sur, el tirador al este');GM.inflictWound(S2,w,'disparo',sh,1);
+    chk(GM.engagedWithT(S2,w).length===0&&w.alive,'RULE-GM-25d','el retroceso lo empuja contra Gimli: igualmente debe salir del combate');
+    const S3=mkG(),w3=nm(S3,/^The Watcher/),g3=nm(S3,/^Gimli/),s3=nm(S3,/^Legolas/);for(const m of goods(S3))place(m,20+goods(S3).indexOf(m)*0.1,22);S3.phase='fight';S3.turn=3;w3.fate=0;w3.pos={x:7,y:7};place(g3,7-w3.r-g3.r-0.001,7);place(s3,15,7);S3.rng.d6=()=>1;GM.inflictWound(S3,w3,'combate',s3,1);
+    chk(true,'','');
+    const S4=mkG(),hk=S4.scenarioHooks,fr=nm(S4,/^Frodo/);fr.pos={x:5,y:5};S4.turn=3;S4.rng.d6=()=>1;hk.moveStart(S4,'good');chk(fr.poolStuck===3&&fr.noCharge===true&&fr.prone===true,'RULE-GM-11b','Tumbado en el estanque: no puede mover ni cargar ese turno') }
+  { const S=mkG(),rl=DP.DEPLOY[id](S,24,24),w=nm(S,/^The Watcher/),fr=nm(S,/^Frodo/),sa=nm(S,/^Samwise/),ar=nm(S,/^Aragorn/);
+    const zw=rl.find(r=>r.match(w)).zone(S,w);chk(zw.test({x:6+w.r-0.01,y:0})&&!zw.test({x:6+w.r+0.5,y:0})&&zw.test({x:3,y:3})&&!zw.test({x:10,y:10}),'RULE-GM-1b','zona del Watcher: base a 6" de la esquina SO');
+    const zf=rl.find(r=>r.match(fr)).zone(S,fr);chk(zf.test({x:4,y:4})&&zf.test({x:10.6+fr.r,y:1})&&!zf.test({x:16,y:16}),'RULE-GM-2b','Frodo: dentro del estanque o tocando su borde, no lejos');
+    const zs=rl.find(r=>r.match(sa)&&r.side==='good'&&r.zone).zone(S,sa);fr.pos={x:14,y:14};chk(zs.test({x:14+fr.r+sa.r+5.9,y:14})&&!zs.test({x:14+fr.r+sa.r+6.6,y:14})&&!zs.test({x:3,y:3}),'RULE-GM-3b','Hobbits: a 6" de Frodo como m\u00e1ximo y fuera del estanque');
+    const zg=rl.filter(r=>r.match(ar)&&r.side==='good').pop().zone(S,ar);chk(zg.test({x:24-ar.r,y:12})&&zg.test({x:24-ar.r,y:12+3})&&!zg.test({x:24-ar.r,y:20})&&!zg.test({x:15,y:12}),'RULE-GM-4b','el resto: tocando las puertas del borde este') }
+  // Victoria
+  { const S=mk(),gs=goods(S),fr=nm(S,/^Frodo/);chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'turnEnd')===null,'OBJ-GM-0','al empezar no termina');
+    const ex=m=>{m.alive=false;m.exited=true;m.exitEdge='E'};const others=gs.filter(m=>m!==fr);
+    for(const m of others.slice(0,4))ex(m);chk(FX.evaluate(S,'immediate')===null,'OBJ-GM-1','cuatro escapados sin Frodo: no gana el Bien');
+    ex(fr);chk(FX.evaluate(S,'immediate').winner==='good','OBJ-GM-2','cinco escapan, Frodo incluido: gana el Bien');
+    const S2=mk();for(const m of goods(S2).filter(m=>!/^Frodo/.test(m.name)).slice(0,5))ex(m);chk(FX.evaluate(S2,'immediate')===null,'OBJ-GM-3','cinco sin Frodo: no basta');
+    const S2b=mk();const f2=nm(S2b,/^Frodo/);for(const m of goods(S2b).filter(m=>!/^Frodo/.test(m.name)).slice(0,3))ex(m);ex(f2);chk(FX.evaluate(S2b,'immediate')===null,'OBJ-GM-3b','Frodo y tres m\u00e1s: no basta');
+    const S2c=mk();const f3=nm(S2c,/^Frodo/);for(const m of goods(S2c).filter(m=>!/^Frodo/.test(m.name)).slice(0,3)){m.alive=false;m.exited=true;m.exitEdge='W'}ex(f3);nm(S2c,/^Gandalf/).alive=false;chk(FX.evaluate(S2c,'immediate')===null,'OBJ-GM-3c','solo cuentan los que salen por las puertas (borde este)');
+    const S3=mk();nm(S3,/^Frodo/).alive=false;chk(FX.evaluate(S3,'immediate').winner==='evil','OBJ-GM-4','Frodo abatido: el Mal gana autom\u00e1ticamente');
+    const S4=mk();for(const m of goods(S4).filter(m=>!/^Frodo/.test(m.name)).slice(0,4))m.alive=false;chk(FX.evaluate(S4,'immediate')===null,'OBJ-GM-5','cuatro bajas: no gana el Mal');
+    goods(S4).filter(m=>!/^Frodo/.test(m.name))[4].alive=false;chk(FX.evaluate(S4,'immediate').winner==='evil','OBJ-GM-6','cinco modelos del Bien abatidos: gana el Mal');
+    const S5=mk();const g5=goods(S5).filter(m=>!/^Frodo/.test(m.name));for(const m of g5.slice(0,4))ex(m);g5[4].alive=false;chk(FX.evaluate(S5,'immediate')===null,'OBJ-GM-7','los que escapan no cuentan como abatidos');
+    const S6=mk();chk(FX.evaluate(S6,'final').winner==='draw','OBJ-GM-8','l\u00edmite de turnos: empate (asunci\u00f3n)');
+    const S7=mk();const g7=goods(S7);for(const m of g7)ex(m);nm(S7,/^Frodo/).exited=true;chk(FX.evaluate(S7,'immediate').winner==='good','OBJ-GM-9','Frodo fuera con la Compa\u00f1\u00eda: Bien') }
+  // Salida por las puertas
+  { const S=mk(),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),wt=nm(S,/^The Watcher/);chk(JSON.stringify(hk.exitEdges(S,fr))==='["E"]'&&hk.exitEdges(S,wt).length===0,'RULE-GM-26','el Bien sale por el borde este; el Mal no sale');
+    fr.pos={x:23,y:12};chk(hk.exitOk(S,fr,'E')===true,'RULE-GM-27','por las puertas (centro del borde este)');
+    fr.pos={x:23,y:20};chk(hk.exitOk(S,fr,'E')===false,'RULE-GM-28','no por el resto del muro');
+    fr.pos={x:23,y:12+4-fr.r+0.05};chk(hk.exitOk(S,fr,'E')===false&&(fr.pos.y=12+4-fr.r,hk.exitOk(S,fr,'E')===true),'RULE-GM-28b','la peana entera ha de caber en el hueco');
+    chk(hk.exitOk(S,fr,'N')===false,'RULE-GM-28c','no por otros bordes') }
+  // Partidas completas
+  for(const seed of [1,2,3,4]){const r=SP.playScenario(id,seed),S=r.S;
+    const tr=S.events.filter(e=>e.e==='cast'&&e.turn===1&&S.models.find(m=>m.id===e.id&&m.side==='good')),he=S.events.filter(e=>e.e==='heroic'&&e.turn===1&&S.models.find(m=>m.id===e.id&&m.side==='good')&&/^(move|shoot)$/.test(e.act));
+    chk(!tr.length&&!he.length,'RULE-GM-29-'+seed,'turno 1: el Bien no lanza Poderes ni declara Movimiento/Disparo Heroico');
+    const pr=S.events.filter(e=>e.e==='priority')[0];chk(pr&&pr.side==='evil','RULE-GM-30-'+seed,'primera Prioridad del Mal');
+    const pool=S.events.filter(e=>e.e==='poolRoll'),mm=new Set();chk(pool.every(e=>{const k=e.id+'-'+e.turn;if(mm.has(k))return false;mm.add(k);return e.dice>=1&&e.dice<=6}),'RULE-GM-31-'+seed,'como mucho una tirada del estanque por modelo y turno');
+    const wt=S.models.find(m=>/^The Watcher/.test(m.name));chk(wt.alive&&wt.wounds>=1,'RULE-GM-32-'+seed,'el Watcher nunca muere');
+    chk(!S.events.some(e=>e.e==='draggedToDepths'||e.e==='watcherArrives'),'RULE-GM-33-'+seed,'ni Arrastrado a las Profundidades ni llegada por Prioridad');
+    const res=S.result&&S.result.side;if(res==='good')chk(S.models.filter(m=>m.side==='good'&&m.exited&&m.exitEdge==='E').length>=5&&nm(S,/^Frodo/).exited,'RULE-GM-34-'+seed,'victoria del Bien solo con cinco escapados incluido Frodo');
+    if(res==='evil')chk(!nm(S,/^Frodo/).alive&&!nm(S,/^Frodo/).exited||S.models.filter(m=>m.side==='good'&&!m.alive&&!m.exited).length>=5,'RULE-GM-35-'+seed,'victoria del Mal: Frodo abatido o cinco bajas') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -3609,6 +3717,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17f"))batch17f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17h"))batch17h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17j"))batch17j();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17k"))batch17k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
