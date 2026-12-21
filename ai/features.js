@@ -34,6 +34,7 @@ function fMove(S,m,o){const dest=o.dest||m.pos,en=near(S,m),f=[];
    const screen=ownH.filter(x=>dist(dest,x.pos)<=6).length,lane=ownH.filter(x=>dist(dest,x.pos)<dist(m.pos,x.pos)&&dist(x.pos,ce)>dist(dest,ce)).length;
    const draw=(cnt(S,dest,foe,12)-cnt(S,m.pos,foe,12))/10;
    if(process.env.NOSAC)f.push(0,0,0,0,0,0,0,0,0);else f.push(exp,exp*(d1<6?1:0),exp*hNear/3,exp*(hNear-hNow)/3,exp*screen/3,exp*lane/3,exp*draw,exp*(cnt(S,dest,own,3)>=2?1:0),exp*(m.wounds<=1&&d1<3?1:0))}
+  {const hz=S.scenarioHooks&&S.scenarioHooks.hazard;f.push(hz&&o.dest&&o.kind!=='stay'&&hz(S,m,o.dest)?1:0)}   // terreno mortal en el destino (p. ej. caer de una pasarela): el autoaprendizaje lo evita
   return f}
 function fShoot(S,m,t){if(!t)return[1,0,0,0,0,0,0,0,0];const own=m.side;
   return[0,1,pW(E.TR?(require('../engine/tables').MISSILE[m.missile]||{str:2}).str:2,t.P.D),dist(m.pos,t.pos)/24,t.hero?1:0,t.wounds/4,E.isEngaged(S,t)?1:0,

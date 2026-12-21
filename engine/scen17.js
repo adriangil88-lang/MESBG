@@ -17,6 +17,16 @@ const wallsOf=(R,h,kind,gaps)=>{const seg=(a,b)=>({type:'obstacle',kind,scalable
 const SC_TREES=[[97,117],[108,113],[95,157],[185,115],[205,170],[250,118],[290,80],[293,147],[350,145],[365,70],[375,100],[235,215],[262,195],[272,185],[177,236],[250,175],[335,190],[365,195],[330,215],[375,258],[270,255],[300,265],[310,285],[85,280],[95,312],[120,300],[195,290],[200,345],[335,338],[375,360],[265,370],[255,385],[300,385]]
   .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));
 const treesOf=pts=>pts.map(t=>({type:'difficult',kind:'tree',c:{x:t.x,y:t.y},r:1.5}));
+// Escape from Dwarrowdelf [17-p35]: tablero 3'x2' (36x24); pasarelas leídas del mapa (2" de ancho)
+const DW_SEC=[{x0:0,x1:12,y0:16,y1:18},{x0:10,x1:12,y0:6,y1:18},{x0:10,x1:24,y0:6,y1:8},{x0:22,x1:24,y0:6,y1:18},{x0:24,x1:36,y0:16,y1:18},{x0:34,x1:36,y0:11,y1:18}];
+const dwOn=(p,r)=>DW_SEC.some(q=>rectDist(p,q)<r-1e-9);   // alguna parte de la peana sobre una pasarela
+const dwIn=(p,q)=>p.x>=q.x0-1e-9&&p.x<=q.x1+1e-9&&p.y>=q.y0-1e-9&&p.y<=q.y1+1e-9;
+const dwStrips=(S)=>{const o=[];DW_SEC.forEach((q,i)=>{const hor=(q.x1-q.x0)>(q.y1-q.y0);const a0=hor?q.x0:q.y0,a1=hor?q.x1:q.y1;
+  for(let t=a0+1;t<=a1-1+1e-9;t+=1){const R=hor?{x0:t-0.5,x1:t+0.5,y0:q.y0,y1:q.y1}:{x0:q.x0,x1:q.x1,y0:t-0.5,y1:t+0.5};
+    if(DW_SEC.some((w,j)=>j!==i&&R.x0<w.x1-1e-9&&R.x1>w.x0+1e-9&&R.y0<w.y1-1e-9&&R.y1>w.y0+1e-9))continue;   // no en un cruce
+    o.push({id:i+':'+t,sec:i,t,hor,R})}});return o};
+const dwStripDist=(A,B)=>{const dx=Math.max(A.x0-B.x1,B.x0-A.x1,0),dy=Math.max(A.y0-B.y1,B.y0-A.y1,0);return Math.hypot(dx,dy)};
+const dwWeight=m=>/Captain/i.test(m.name||'')?3:/Cave Troll/i.test(m.name||'')?5:1;
 // Balin's Tomb [17-p33-34]: tablero 2'x2'; tumba en el centro, pozo, 8 pilares octogonales y trampillas leídos del mapa
 const BT_TOMB={x0:11,x1:13,y0:10.5,y1:13.5},BT_WELL={x:12,y:15,r:0.7},BT_DOOR={x:12,y:0,half:3},BT_TRAP=[{id:'trapW',x:1,y:12,hx:0.5,hy:0.65},{id:'trapE',x:23,y:12,hx:0.5,hy:0.65}];
 const BT_PILLARS=[4,20].flatMap(x=>[18.5,14,10,5.5].map(y=>({x,y,r:1})));
@@ -451,7 +461,7 @@ SC.balinTomb={name:"Balin's Tomb",board:{w:24,h:24},turns:10,
     return null}};
 function btEnter(S,m,c,ok){m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;
   let pos=null;for(let k=0;k<60&&!pos;k++){const rr=k*0.3;for(let i=0;i<(k?12:1)&&!pos;i++){const an=i*Math.PI/6,p={x:c.x+Math.cos(an)*rr,y:c.y+Math.sin(an)*rr};
-    if(p.x>=m.r&&p.y>=m.r&&p.x<=24-m.r&&p.y<=24-m.r&&(!ok||ok(p))&&S.models.every(n=>n===m||!n.alive||G.dist(n.pos,p)>=n.r+m.r+0.001))pos=p}}
+    if(p.x>=m.r&&p.y>=m.r&&p.x<=((S.board&&S.board.w)||24)-m.r&&p.y<=((S.board&&S.board.h)||24)-m.r&&(!ok||ok(p))&&S.models.every(n=>n===m||!n.alive||G.dist(n.pos,p)>=n.r+m.r+0.001))pos=p}}
   m.pos=pos||c;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;if(!S.models.includes(m))S.models.push(m);   // pueden cargar el turno que llegan
   S.emit({e:'arrive',side:'evil',id:m.id,at:m.pos},'17-p33');require('./game').moveGroup(S,'evil',[m])}
 HOOK.balinTomb={
@@ -470,7 +480,40 @@ HOOK.balinTomb={
       const c=ch==='door'?{x:BT_DOOR.x,y:m.r+0.01}:ch==='well'?{x:BT_WELL.x,y:BT_WELL.y}:BT_TRAP.find(t=>t.id===ch);
       const ok=ch==='door'?(p=>Math.abs(p.x-BT_DOOR.x)<=BT_DOOR.half):ch==='well'?(p=>G.dist(p,BT_WELL)>=BT_WELL.r+m.r+0.01):(p=>true);
       S.emit({e:'goblinTide',id:m.id,via:ch},'17-p33');btEnter(S,m,c,ok)}}};
-return PART};
+  // ===== Escenario 13: Escape from Dwarrowdelf [17-p35] =====
+  PART.dwarrowdelf={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Gandalf the Grey','Aragorn \u2013 Strider with bow','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Boromir of Gondor with shield'],evil:['2 Moria Goblin Captains','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Orc bow','1 Cave Troll with two-handed hammer and Troll chain']};
+  SC.dwarrowdelf={name:'Escape from Dwarrowdelf',board:{w:36,h:24},turns:30,
+    evaluate(S,when){const fr=S.models.find(isFrodo),esc=S.models.filter(m=>m.side==='good'&&m.exited&&m.exitEdge==='E');
+      if(fr&&!fr.alive&&!fr.exited)return{winner:'evil',why:'Frodo abatido: el Mal gana autom\u00e1ticamente'};
+      if(gmSlain(S)>=5)return{winner:'evil',why:'Cinco o m\u00e1s modelos del Bien abatidos'};
+      if(esc.length>=5&&fr&&fr.exited)return{winner:'good',why:'Cinco miembros, Frodo incluido, escapan por el borde este'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  const dwFall=S=>{for(const m of S.models.filter(x=>x.alive&&!x.reserve&&!x.exited&&x.pos&&!x.riding&&!x.passenger)){if(!dwOn(m.pos,m.r)){S.emit({e:'dwFall',id:m.id},'17-p35');require('./game').removeModelT(S,m,'Cae a las profundidades de Moria')}}};
+  HOOK.dwarrowdelf={
+    setup(S){for(const m of S.models)if(m.side==='evil'){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}
+      S.models.filter(m=>m.side==='good').sort((a,b)=>a.id-b.id).forEach((m,i)=>{m.pos={x:0.5+(i%6),y:16.5+Math.floor(i/6)}})},   // dos filas de peanas sobre la pasarela de 2" de ancho (el Mal no despliega: llega con la Persecuci\u00f3n de Trasgos
+    exitEdges(S,m){return m.side==='good'?['E']:[]},
+    exitOk(S,m,e){return e==='E'&&dwOn(m.pos,m.r)&&m.pos.y>=11-m.r&&m.pos.y<=18+m.r},   // solo por la pasarela este
+    afterAction(S,m){dwFall(S)},
+    hazard(S,m,dest){return m.side==='good'||m.side==='evil'?!dwOn(dest,m.r):false},   // destino fuera de las pasarelas = caída mortal (para el autoaprendizaje)
+    priorityDrawn(S){   // empate de Prioridad: el Mal puede colocar una Marca de Abismo
+      const ms=(S.terrain||[]).filter(f=>f.chasm),cand=dwStripDist&&dwStrips(S).filter(c=>!S.models.some(n=>n.alive&&!n.reserve&&n.pos&&rectDist(n.pos,c.R)<n.r-1e-9)&&ms.every(f=>dwStripDist(f.R,c.R)>=3-1e-9));
+      if(!cand.length)return;const ch=S.decide('chasmPlace',{S,side:'evil'},cand.map(c=>c.id).concat(['no']));if(!ch||ch==='no')return;
+      const c=cand.find(x=>x.id===ch);if(!c)return;const R=c.R,cx=(R.x0+R.x1)/2,cy=(R.y0+R.y1)/2;
+      const a=c.hor?{x:cx,y:R.y0-1}:{x:R.x0-1,y:cy},b=c.hor?{x:cx,y:R.y1+1}:{x:R.x1+1,y:cy};
+      S.terrain=(S.terrain||[]).concat([{type:'gap',kind:'chasm',chasm:true,a,b,width:1,depth:0,R}]);S.emit({e:'chasmMarker',sec:c.sec,at:{x:cx,y:cy}},'17-p35')},
+    afterMove(S,sd){dwFall(S);if(sd!=='evil')return;   // Persecuci\u00f3n de Trasgos: al final de cada Fase de Movimiento del Mal
+      const pool=S.models.filter(m=>m.side==='evil'&&!m.alive&&!m.exited);let budget=S.rng.d6();S.emit({e:'pursuitRoll',dice:budget},'17-p35');const chosen=[];
+      for(;;){const o=pool.filter(m=>!chosen.includes(m)&&dwWeight(m)<=budget);if(!o.length)break;
+        const id=S.decide('pursuitPick',{S,side:'evil',budget},o.map(m=>m.id));const m=o.find(x=>x.id===id)||o[0];chosen.push(m);budget-=dwWeight(m)}
+      if(!chosen.length)return;const e=S.rng.d6();let c,ok;
+      if(e===1){c={x:0.6,y:17};ok=p=>dwIn(p,DW_SEC[0])}else if(e<=5){c={x:35.4,y:14.5};ok=p=>dwIn(p,DW_SEC[5])}
+      else{const free=DW_SEC.map((q,i)=>i).filter(i=>!S.models.some(n=>n.alive&&!n.reserve&&n.side==='good'&&n.pos&&rectDist(n.pos,DW_SEC[i])<n.r-1e-9));
+        if(!free.length){S.emit({e:'pursuit',edge:'none',n:0},'17-p35');return}
+        const w=S.decide('pursuitWalk',{S,side:'evil'},free);const q=DW_SEC[free.includes(w)?w:free[0]];c={x:(q.x0+q.x1)/2,y:(q.y0+q.y1)/2};ok=p=>dwIn(p,q)}
+      S.emit({e:'pursuit',edge:e===1?'W':e<=5?'E':'walkway',dice:e,n:chosen.length},'17-p35');
+      for(const m of chosen)btEnter(S,m,c,p=>ok(p))}};
+  return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
   const near=(R,m,p)=>rectDist(p,R)>=m.r-1e-6&&rectDist(p,R)<=m.r+0.02;   // en contacto de peana con el rectángulo (sin solaparlo)
@@ -521,6 +564,8 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     return[{side:'evil',match:m=>/^Cave Troll/i.test(m.name||''),zone:()=>({test:()=>true})},   // el Trol llegará más tarde
       {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,c)-m.r<=6+1e-6&&clear(p,m)})},   // la Compañía a 6" del centro del tablero
       {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,{x:BT_DOOR.x,y:0})-m.r<=6+1e-6&&clear(p,m)})}]};   // los Trasgos a 6" de la puerta
+  DEPLOY.dwarrowdelf=(S,W,H)=>[{side:'evil',match:()=>true,zone:()=>({test:()=>true})},
+    {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=-1e-9&&p.x+m.r<=6+1e-6&&p.y>=16&&p.y<=18})}];   // la posición exacta (dos filas) se fija en setup
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

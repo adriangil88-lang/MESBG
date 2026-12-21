@@ -597,3 +597,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Victoria: Frodo abatido o 5 bajas del Bien → Mal; a los 10 turnos con ≥5 vivos y Frodo → Bien.
 - Oráculo batch17l: 1128 comprobaciones, 0 violaciones; mutaciones cerradas; batería total 3148/0.
 - Asunciones: pozo en (12,15) según el texto; tumba escalable; pilares como cuadrados de igual área; martillo del Trol = hand-and-a-half; Capitanes y Trol no reentran.
+
+## Fase 89 — Libro 17, escenario 13 «Escape from Dwarrowdelf» (p.35)
+- Tablero 3'x2' (36x24), 6 pasarelas de 2" leídas del mapa; el Bien en dos filas dentro de 6" del borde oeste; el Mal no despliega.
+- Persecución de Trasgos (D6 de presupuesto; Capitán = 3, Trol = 5; D6 de borde: 1 oeste, 2-5 este, 6 pasarela sin Bien elegida por el Mal), Reino Inestable (caída = baja automática salvo quien escapa) y Marcas de Abismo en empates de Prioridad (1" de ancho, no sobre modelos ni a menos de 3"; un 1 al saltarlas = baja; nuevo flag `chasm` en `tryMove`).
+- Victoria: 5 escapan por el este con Frodo → Bien; 5 bajas o Frodo abatido → Mal; tope de 30 turnos = empate (asunción, el libro no da tope).
+- IA: nuevo rasgo `hazard` en `fMove` (destino mortal) para que el autoaprendizaje evite caer.
+- Oráculo batch17m: 1152 comprobaciones, 0 violaciones; 18 mutaciones (3 supervivientes cerrados con sondas, 1 equivalente: rango Y de exitOk); batería total 0 violaciones.
+- Asunciones: geometría de las pasarelas tomada del mapa (no a escala exacta); «no en juego» incluye abatidos y sin llegar; la Persecución no es opcional y llena el presupuesto; Marca en el centro de la franja.

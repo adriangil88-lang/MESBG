@@ -274,6 +274,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
     if(kind==='leap')S.emit({e:'leapAttempt',id:m.id,width:cross.f.width,H:m.height||1,before:toContact,allow},'01-p30');
     const cs=m.climbState&&m.climbState.f===cross.f?m.climbState:null,prog=cs?cs.prog:0,Hc=cross.f.h||0;   // [01-p31] progreso de una trepada que dura más de un turno
     const r=TR.moveTest(S,m,kind);m.jumped=true;
+    if(cross.f.chasm&&r.roll===1){S.emit({e:'chasmFall',id:m.id},'17-p35');removeModel(S,m,'Marca de Abismo');return{ok:true,used:toContact,failed:true}}   // Escape from Dwarrowdelf: un 1 al saltar una Marca de Abismo = cae y muere
     if((r.res==='fail'||r.res==='fall')&&m.cav){const q=S.rng.d6();S.emit({e:'cavThrowCheck',dice:q},'01-p59');if(q===1)thrownRider(S,m,1)} // [01-p59] 1: Jinete Arrojado (Derribado)
     if(r.res==='fail'||r.res==='fall'){ // se queda antes del obstáculo y termina su movimiento
       const back=m.r+0.01;m.pos={x:cross.x-dx/L*back,y:cross.y-dy/L*back};m.moved=m.moveAllow;

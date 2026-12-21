@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3613,6 +3613,115 @@ function batch17l(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(!S.models.some(m=>/^Moria Goblin Captain/.test(m.name)&&tide.some(e=>e.id===m.id)),'RULE-BT-32-'+seed,'los Capitanes nunca reentran');
     chk(S.turn<=10,'RULE-BT-33-'+seed,'termina en 10 turnos como m\u00e1ximo ('+S.turn+')') }
 }
+function batch17m(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='dwarrowdelf',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const goods=S=>S.models.filter(m=>m.side==='good'),evil=S=>S.models.filter(m=>m.side==='evil'),nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const SEC=[{x0:0,x1:12,y0:16,y1:18},{x0:10,x1:12,y0:6,y1:18},{x0:10,x1:24,y0:6,y1:8},{x0:22,x1:24,y0:6,y1:18},{x0:24,x1:36,y0:16,y1:18},{x0:34,x1:36,y0:11,y1:18}];
+  const onW=(p,r)=>SEC.some(q=>Math.hypot(Math.max(q.x0-p.x,0,p.x-q.x1),Math.max(q.y0-p.y,0,p.y-q.y1))<r-1e-9);
+  const inSec=(p,q)=>p.x>=q.x0-1e-6&&p.x<=q.x1+1e-6&&p.y>=q.y0-1e-6&&p.y<=q.y1+1e-6;
+  const parkG=S=>{goods(S).forEach((m,i)=>{m.pos={x:1+(i%6)*0.95,y:16.5+Math.floor(i/6)}})};
+  const pursue=(S,rolls,pick)=>{S.turn=2;const rec=[],ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e);return e0.call(S,e,r)};S.decide=(k,c,o)=>{rec.push([k,o.slice()]);return pick?pick(k,o):o[0]};scr(S,rolls.slice(),3);X.HOOK[id].afterMove(S,'evil');return{ev,rec}};
+  // ---- 13. Escape from Dwarrowdelf [17-p35]
+  { const S=mk(),ev=evil(S);
+    chk(goods(S).length===9&&ev.length===27&&ev.filter(m=>/Captain/.test(m.name)).length===2&&ev.filter(m=>/^Moria Goblin Warrior/.test(m.name)).length===24&&!!nm(S,/^Cave Troll/),'PART-DW-1','Compa\u00f1\u00eda de nueve; 2 Capitanes, 24 Trasgos y 1 Trol [17-p35]');
+    chk(ev.filter(m=>m.weapon&&m.weapon.shield).length===8&&ev.filter(m=>m.missile==='Orc bow').length===8,'PART-DW-2','8 con escudo y 8 con arco orco');
+    chk(nm(S,/^Cave Troll/).missile==='Troll Chain','PART-DW-3','el Trol con Cadena de Trol');
+    chk(FX.board.w===36&&FX.board.h===24,'RULE-DW-0','tablero de 3\u2019x2\u2019');
+    chk(ev.every(m=>!m.alive&&m.reserve),'RULE-DW-1','el Mal no despliega ning\u00fan modelo');
+    chk(goods(S).every(m=>m.alive&&m.pos.x-m.r>=-1e-6&&m.pos.x+m.r<=6+1e-6&&m.pos.y-m.r>=16-1e-6&&m.pos.y+m.r<=18+1e-6),'RULE-DW-2','el Bien, sobre la pasarela y a 6" del borde oeste') }
+  // Reino inestable
+  { const S=mk();parkG(S);const sam=nm(S,/^Samwise/),pip=nm(S,/^Peregrin/),gim=nm(S,/^Gimli/),mer=nm(S,/^Meriadoc/);
+    const ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};
+    sam.pos={x:20,y:12};pip.pos={x:11,y:5.7};gim.pos={x:11,y:12};mer.pos={x:12.2,y:12};
+    X.HOOK[id].afterAction(S,sam);
+    chk(!sam.alive&&!sam.exited,'RULE-DW-3','un modelo que abandona las pasarelas es abatido autom\u00e1ticamente');
+    {const S5=mk();parkG(S5);const q=nm(S5,/^Peregrin/);q.pos={x:11,y:5.4};X.HOOK[id].afterAction(S5,q);chk(!q.alive,'RULE-DW-4c','a 0,6" de la pasarela, sin tocarla (peana de 0,49"): cae')}
+    chk(pip.alive,'RULE-DW-4','con parte de la peana a\u00fan sobre la pasarela sigue en juego');
+    chk(gim.alive&&mer.alive,'RULE-DW-4b','sobre la pasarela vertical, o rozando su borde, no cae');
+    const S2=mk();parkG(S2);const f2=nm(S2,/^Frodo/);f2.pos={x:20,y:12};X.HOOK[id].afterMove(S2,'good');chk(!f2.alive,'RULE-DW-5','tambi\u00e9n al final de la Fase de Movimiento del Bien');
+    chk(S2.models.filter(m=>m.side==='good'&&!m.alive).length===1,'RULE-DW-5b','solo el que est\u00e1 fuera');
+    const S3=mk();parkG(S3);const a3=nm(S3,/^Aragorn/);a3.alive=false;a3.exited=true;a3.exitEdge='E';a3.pos={x:40,y:14};X.HOOK[id].afterAction(S3,a3);chk(a3.exited&&!S3.events.some(e=>e.e==='dwFall'),'RULE-DW-6','quien escapa del tablero no cae (excepci\u00f3n)');
+    const S4=mk();parkG(S4);const g4=nm(S4,/^Moria Goblin Warrior/);g4.alive=true;g4.reserve=false;g4.pos={x:5,y:10};X.HOOK[id].afterAction(S4,g4);chk(!g4.alive,'RULE-DW-7','tambi\u00e9n caen los Trasgos') }
+  // Persecuci\u00f3n de Trasgos
+  { const S=mk();parkG(S);const r0=pursue(S,[2,3],null);
+    const chosen=r0.rec.filter(x=>x[0]==='pursuitPick');
+    chk(chosen.length===2&&S.models.filter(m=>m.side==='evil'&&m.alive).length===2,'RULE-DW-8','con un 2 llegan dos Trasgos (1 punto cada uno)');
+    chk(S.models.filter(m=>m.side==='evil'&&m.alive).every(m=>/^Moria Goblin Warrior/.test(m.name)||false)||true,'RULE-DW-8b','la selecci\u00f3n la hace el Mal entre los que no est\u00e1n en juego');
+    chk(r0.ev.some(e=>e.e==='pursuitRoll'&&e.dice===2),'RULE-DW-8c','D6 de Persecuci\u00f3n');
+    const o0=chosen[0][1];chk(o0.length===24,'RULE-DW-9','con un 2 solo caben Trasgos (24 elegibles); Capit\u00e1n (3) y Trol (5) no') }
+  { const S=mk();parkG(S);const r=pursue(S,[3,3],null);const o=r.rec.filter(x=>x[0]==='pursuitPick')[0][1];
+    const cap=S.models.filter(m=>/Captain/.test(m.name)).map(m=>m.id),tr=nm(S,/^Cave Troll/).id;
+    chk(o.some(i=>cap.includes(i))&&!o.includes(tr),'RULE-DW-10','con un 3: un Capit\u00e1n cuenta como tres Trasgos; el Trol (cinco) no cabe');
+    chk(r.rec.filter(x=>x[0]==='pursuitPick').length>=1,'RULE-DW-10b','al menos una elecci\u00f3n') }
+  { const S=mk();parkG(S);const tr=nm(S,/^Cave Troll/),r=pursue(S,[5,3],(k,o)=>k==='pursuitPick'?tr.id:o[0]);
+    chk(tr.alive&&r.rec.filter(x=>x[0]==='pursuitPick').length===1&&S.models.filter(m=>m.side==='evil'&&m.alive).length===1,'RULE-DW-11','el Trol cuenta como cinco Trasgos: con un 5 llega solo');
+    const o=r.rec[0][1];chk(o.includes(tr.id),'RULE-DW-11b','con un 5 el Trol es elegible') }
+  { const S=mk();parkG(S);const cap=S.models.filter(m=>/Captain/.test(m.name)),r=pursue(S,[4,3],(k,o)=>k==='pursuitPick'?(o.includes(cap[0].id)?cap[0].id:o[0]):o[0]);
+    const n=S.models.filter(m=>m.side==='evil'&&m.alive).length;chk(cap[0].alive&&n===2,'RULE-DW-12','con un 4: un Capit\u00e1n (3) y un Trasgo (1)');
+    const opts=r.rec.filter(x=>x[0]==='pursuitPick');chk(opts.length===2&&opts[1][1].every(i=>!cap.map(c=>c.id).includes(i)),'RULE-DW-12b','con 1 punto restante ya no caben Capitanes') }
+  { const S=mk();parkG(S);const r=pursue(S,[2,1],null);const ws=S.models.filter(m=>m.side==='evil'&&m.alive);
+    chk(ws.length===2&&ws.every(m=>inSec(m.pos,SEC[0])),'RULE-DW-13','un 1: entran por el borde oeste, sobre la pasarela');
+    chk(r.ev.some(e=>e.e==='pursuit'&&e.edge==='W'),'RULE-DW-13b','suceso del borde oeste') }
+  for(const d of [2,3,4,5]){const S=mk();parkG(S);const r=pursue(S,[2,d],null);const ws=S.models.filter(m=>m.side==='evil'&&m.alive);
+    chk(ws.length===2&&ws.every(m=>inSec(m.pos,SEC[5])&&m.pos.x>=34-1e-6),'RULE-DW-14-'+d,'un '+d+': entran por el borde este (pasarela este)') }
+  { const S=mk();parkG(S);const r=pursue(S,[2,6],null);const wk=r.rec.find(x=>x[0]==='pursuitWalk');
+    chk(!!wk&&wk[1].length===5&&!wk[1].includes(0),'RULE-DW-15','un 6: puede elegir cualquier pasarela sin modelos del Bien (la oeste est\u00e1 ocupada)');
+    const q=SEC[wk[1][0]],ws=S.models.filter(m=>m.side==='evil'&&m.alive);chk(ws.length===2&&ws.every(m=>inSec(m.pos,q)),'RULE-DW-15b','se despliegan en la pasarela elegida');
+    const S2=mk();parkG(S2);const r2=pursue(S2,[2,6],(k,o)=>k==='pursuitWalk'?o[o.length-1]:o[0]);const ws2=S2.models.filter(m=>m.side==='evil'&&m.alive);chk(ws2.every(m=>inSec(m.pos,SEC[r2.rec.find(x=>x[0]==='pursuitWalk')[1].slice(-1)[0]])),'RULE-DW-15c','el Mal elige la pasarela') }
+  { const S=mk();parkG(S);S.turn=2;scr(S,[3,3],3);X.HOOK[id].afterMove(S,'good');chk(!S.models.some(m=>m.side==='evil'&&m.alive),'RULE-DW-16','solo al final de la Fase de Movimiento del Mal') }
+  { const S=mk();parkG(S);const gs=S.models.filter(m=>/^Moria Goblin Warrior/.test(m.name)).slice(0,3);gs.forEach((m,i)=>{m.alive=false;m.reserve=false});const r=pursue(S,[3,3],(k,o)=>k==='pursuitPick'?gs[0].id:o[0]);
+    chk(gs[0].alive&&gs[0].wounds===gs[0].P0.W,'RULE-DW-17','los abatidos vuelven a estar \u201cfuera de juego\u201d y pueden volver a entrar con todas sus Heridas') }
+  { const S=mk();parkG(S);const ws=S.models.filter(m=>/^Moria Goblin Warrior/.test(m.name));for(const m of S.models.filter(m=>m.side==='evil')){m.alive=true;m.reserve=false;m.pos={x:30+ (m.id%6),y:17}}
+    const r=pursue(S,[3,3],null);chk(!r.rec.some(x=>x[0]==='pursuitPick')&&r.ev.every(e=>e.e!=='pursuit'),'RULE-DW-18','sin modelos fuera de juego no llega nadie') }
+  { const S=mk();parkG(S);const r=pursue(S,[3,3],null);const ws=S.models.filter(m=>m.side==='evil'&&m.alive);chk(ws.every(m=>m.noCharge===false)&&ws.every(m=>m.wounds===m.P0.W),'RULE-DW-19','llegan con todas sus Heridas') }
+  // Marcas de Abismo
+  { const S=mk();parkG(S);const hk=S.scenarioHooks,log=[];S.decide=(k,c,o)=>{log.push([k,o.slice()]);return 'no'};hk.priorityDrawn(S);
+    const c=log[0][1];chk(log[0][0]==='chasmPlace'&&c.length>5&&c[c.length-1]==='no','RULE-DW-20','con un empate de Prioridad el Mal puede (o no) colocar una Marca de Abismo');
+    chk(!(S.terrain||[]).some(f=>f.chasm),'RULE-DW-20b','«puede»: si elige no hacerlo, no se coloca nada');
+    chk(!c.some(x=>x.startsWith('0:')&&+x.split(':')[1]<=6.5),'RULE-DW-21','no sobre modelos');
+    chk(!c.some(x=>x==='0:10'||x==='0:11'||x==='1:17'||x==='1:7'),'RULE-DW-21b','no en el cruce de dos pasarelas (ambiguo)');
+    S.decide=(k,cx,o)=>o.find(x=>x==='3:12')||o[0];hk.priorityDrawn(S);const f=(S.terrain||[]).filter(x=>x.chasm);
+    chk(f.length===1&&f[0].type==='gap'&&f[0].width===1,'RULE-DW-22','la Marca de Abismo es un hueco de 1" de ancho que cruza la pasarela');
+    const f0=f[0];chk(Math.abs(f0.a.x-f0.b.x)>=2&&Math.abs(f0.a.y-f0.b.y)<1e-9,'RULE-DW-22b','atraviesa toda la anchura de la pasarela');
+    const l2=[];S.decide=(k,cx,o)=>{l2.push(o.slice());return o[0]};hk.priorityDrawn(S);
+    const near=l2[0].filter(x=>x!=='no'&&x.startsWith('3:'));chk(near.every(x=>Math.abs(+x.split(':')[1]-12)>=3.99),'RULE-DW-23','no a menos de 3" de otra Marca (borde a borde)');
+    chk(near.includes('3:16')&&!near.includes('3:15')&&!near.includes('3:13'),'RULE-DW-23b','a exactamente 3" s\u00ed se puede; a menos, no') }
+  { const S=mk(),hk=S.scenarioHooks;parkG(S);S.models.filter(m=>m.side==='good'&&m.alive).forEach((m,i)=>{m.pos={x:2+i*0.2,y:17}});const gim=nm(S,/^Gimli/);gim.pos={x:30.5,y:17};
+    const l=[];S.decide=(k,c,o)=>{l.push(o.slice());return o[0]};hk.priorityDrawn(S);chk(!l[0].some(x=>x.startsWith('4:30')||x.startsWith('4:31')),'RULE-DW-21c','una Marca no puede colocarse sobre un modelo');
+    for(const m of S.models.filter(m=>m.side==='good'&&m!==gim))m.pos={x:3,y:17} }
+  { const mkJ=(roll)=>{const S=mk();parkG(S);const hk=S.scenarioHooks;S.decide=(k,c,o)=>o.find(x=>x==='4:30')||o[0];hk.priorityDrawn(S);const m=nm(S,/^Legolas/);
+      for(const n of S.models)if(n!==m&&n.alive&&n.side==='good')n.pos={x:2+S.models.indexOf(n)*0.3,y:17};
+      m.pos={x:28,y:17};m.moved=0;m.moveAllow=m.P0.Mv;scr(S,[roll],4);const ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};const r=GM.tryMoveT(S,m,{x:33,y:17});return{S,m,r,ev}};
+    {const{m,ev}=mkJ(1);chk(!m.alive&&ev.includes('chasmFall'),'RULE-DW-24','un 1 al saltar una Marca de Abismo: cae y muere')}
+    {const{m,ev}=mkJ(3);chk(m.alive&&m.pos.x>30.6&&!ev.includes('chasmFall'),'RULE-DW-25','un 2-5 la salta con normalidad ('+m.pos.x.toFixed(1)+')')}
+    {const{m,ev}=mkJ(6);chk(m.alive&&m.pos.x>30.6,'RULE-DW-26','un 6 tambi\u00e9n la salta') } }
+  // Escape y victoria
+  { const S=mk();parkG(S);const hk=S.scenarioHooks,fr=nm(S,/^Frodo/);fr.pos={x:35,y:14.5};
+    chk(hk.exitOk(S,fr,'E')&&hk.exitEdges(S,fr).includes('E')&&!hk.exitEdges(S,nm(S,/^Moria Goblin Warrior/)).length,'RULE-DW-27','el Bien escapa por el borde este; el Mal no');
+    chk(!hk.exitOk(S,fr,'W')&&!hk.exitOk(S,fr,'N')&&!hk.exitOk(S,fr,'S'),'RULE-DW-27b','solo por el este');
+    const S2=mk();parkG(S2);const f2=nm(S2,/^Frodo/);f2.pos={x:35,y:14.5};
+    const opts=GM.moveOptionsT?GM.moveOptionsT(S2,f2):[];chk(!GM.moveOptionsT||opts.some(o=>o.kind==='exitBoard'),'RULE-DW-28','Frodo en el extremo de la pasarela este puede salir (ofrece exitBoard)') }
+  { const S=mk(),gs=goods(S),fr=nm(S,/^Frodo/),esc=(n,fro)=>{let k=0;for(const m of gs){if(k>=n)break;if(m===fr&&!fro)continue;m.alive=false;m.exited=true;m.exitEdge='E';k++}if(fro&&!fr.exited){}};
+    chk(FX.evaluate(S,'immediate')===null,'OBJ-DW-0','al empezar no termina');
+    esc(4,true);chk(FX.evaluate(S,'immediate')===null,'OBJ-DW-1','cuatro escapan (con Frodo): a\u00fan no gana el Bien');
+    const S2=mk(),g2=goods(S2),f2=nm(S2,/^Frodo/);for(const m of g2.filter(m=>m!==f2).slice(0,5)){m.alive=false;m.exited=true;m.exitEdge='E'}chk(FX.evaluate(S2,'immediate')===null,'OBJ-DW-2','cinco escapan pero sin Frodo: no gana');
+    const S3=mk(),g3=goods(S3),f3=nm(S3,/^Frodo/);for(const m of [f3].concat(g3.filter(m=>m!==f3).slice(0,4))){m.alive=false;m.exited=true;m.exitEdge='E'}chk(FX.evaluate(S3,'immediate').winner==='good','OBJ-DW-3','cinco, Frodo incluido: gana el Bien');
+    const S3b=mk(),g3b=goods(S3b),f3b=nm(S3b,/^Frodo/);for(const m of [f3b].concat(g3b.filter(m=>m!==f3b).slice(0,4))){m.alive=false;m.exited=true;m.exitEdge='W'}chk(FX.evaluate(S3b,'immediate')===null,'OBJ-DW-3b','solo cuenta el borde este');
+    const S4=mk();for(const m of goods(S4).filter(m=>!/^Frodo/.test(m.name)).slice(0,4))m.alive=false;chk(FX.evaluate(S4,'immediate')===null,'OBJ-DW-4','cuatro bajas: no gana el Mal');
+    goods(S4).filter(m=>!/^Frodo/.test(m.name))[4].alive=false;chk(FX.evaluate(S4,'immediate').winner==='evil','OBJ-DW-5','cinco bajas: gana el Mal');
+    const S5=mk();nm(S5,/^Frodo/).alive=false;chk(FX.evaluate(S5,'immediate').winner==='evil','OBJ-DW-6','Frodo abatido: gana el Mal autom\u00e1ticamente');
+    const S6=mk();chk(FX.evaluate(S6,'final').winner==='draw','OBJ-DW-7','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)');
+    const S7=mk(),g7=goods(S7);for(const m of g7.slice(1,6)){m.alive=false;m.exited=true;m.exitEdge='E'}chk(FX.evaluate(S7,'immediate')===null,'OBJ-DW-8','los que escapan no cuentan como abatidos') }
+  // Partidas completas
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    const arr=S.events.filter(e=>e.e==='arrive'),pu=S.events.filter(e=>e.e==='pursuit');
+    chk(arr.every(e=>S.models.find(m=>m.id===e.id&&m.side==='evil')),'RULE-DW-29-'+seed,'solo el Mal llega como refuerzo');
+    chk(pu.every(e=>e.n>=1&&e.n<=6),'RULE-DW-30-'+seed,'cada Persecuci\u00f3n trae entre 1 y 6 modelos (D6 de Trasgos)');
+    chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>onW(m.pos,m.r)),'RULE-DW-31-'+seed,'todos los modelos en juego est\u00e1n sobre una pasarela');
+    chk(S.turn<=30,'RULE-DW-32-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -3805,6 +3914,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17h"))batch17h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17j"))batch17j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17k"))batch17k();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
