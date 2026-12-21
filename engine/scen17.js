@@ -51,6 +51,8 @@ const AH_BOATS=[{x:1.5,y:22.5,r:1.5},{x:1.5,y:25.5,r:1.5}];
 const ahGap=(p,m,b)=>G.dist(p,b)-m.r-b.r;
 const ahKind=m=>m.missile?'bow':(m.weapon&&m.weapon.shield?'shield':'none');
 const ahName=(re)=>m=>re.test(m.name||'');
+const tsIsHob=m=>m.side==='good'&&/^(Frodo|Samwise)/i.test(m.name||'');
+const tsIsGol=m=>m.side==='evil'&&/^(Sm\u00e9agol|Smeagol|Gollum)/i.test(m.name||'');
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -664,6 +666,27 @@ HOOK.balinTomb={
       m.wounds=1;m.paralysed=true;m.prone=true;m.knockedOut=true;if(!m.koObj)m.koObj={id:'ko'+m.id,pos:{x:m.pos.x,y:m.pos.y},heavy:true,holder:null,model:m,ko:true};S.emit({e:'knockedOut',id:m.id},'17-p47');return true},
     setup(S){HOOK.amonHen.setup(S);S.boats=AH_BOATS.map(b=>Object.assign({},b));
       S.terrain=(S.terrain||[]).concat(wallsOf(AH_SEAT,1,'seat').map(o=>Object.assign(o,{scalable:true})))}});   // el Asiento de la Vista es un obst\u00e1culo
+  // ===== Escenario 20: The Taming of Sm\u00e9agol [17-p49-50]: tablero 2'x2' =====
+  PART.tamingSmeagol={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee'],evil:['Sm\u00e9agol']};
+  SC.tamingSmeagol={name:'The Taming of Sm\u00e9agol',board:{w:24,h:24},turns:30,
+    evaluate(S,when){const fr=S.models.find(m=>/^Frodo/i.test(m.name)&&m.side==='good'),sm=S.models.find(m=>/^Samwise/i.test(m.name)&&m.side==='good'),go=S.models.find(tsIsGol);
+      if(fr&&!fr.alive)return{winner:'evil',why:'Gollum mata a Frodo y recupera el Anillo'};
+      if(go&&go.subdued)return sm&&!sm.alive?{winner:'draw',why:'Gollum sometido pero Sam ha muerto'}:{winner:'good',why:'Gollum sometido'};
+      if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al l\u00edmite (asunci\u00f3n)'};return null}};
+  const tsWake=(S,why)=>{if(S.tsAwake)return;S.tsAwake=true;for(const h of S.models.filter(m=>tsIsHob(m)&&m.alive))h.prone=false;S.emit({e:'hobbitsWake',why},'17-p49')};   // se levantan de inmediato
+  HOOK.tamingSmeagol={
+    setup(S){for(const m of S.models)if(tsIsHob(m)){m.sr=Object.assign({},m.sr,{'Stalk Unseen':true});m.prone=true}   // Capa \u00e9lfica; los Hobbits duermen Tumbados
+      S.tsAwake=false},
+    cannotMove(S,m){return tsIsHob(m)&&!S.tsAwake},                                // no pueden mover hasta que los molesten
+    beforeMove(S,m){if(S.tsAwake||!tsIsGol(m))return;const hs=S.models.filter(h=>tsIsHob(h)&&h.alive);if(!hs.length)return;
+      const d=S.rng.d6(),dist=Math.min(...hs.map(h=>G.gap(m,h)));S.emit({e:'disturbRoll',dice:d,dist:+dist.toFixed(2),woke:d===6||d>dist},'17-p49');
+      if(d===6||d>dist)tsWake(S,'ruido')},                                         // D6 antes de que Gollum mueva: mayor que la distancia, o un 6
+    onCharge(S,m,t){if(tsIsGol(m)&&t&&tsIsHob(t))tsWake(S,'ataque')},              // atacar a un Hobbit dormido los despierta
+    fightStart(S){const go=S.models.find(tsIsGol);if(go&&go.alive&&S.models.some(h=>tsIsHob(h)&&h.alive&&G.touching(go,h)))tsWake(S,'ataque')},
+    finalWound(S,m){if(!tsIsGol(m))return false;m.wounds=1;m.subdued=true;m.paralysed=true;m.prone=true;S.emit({e:'subdued',id:m.id,how:'herida'},'17-p49');return true},   // sometido, no abatido
+    afterDuel(S,winners,w){const go=S.models.find(tsIsGol);if(!go||!go.alive||go.subdued||go.lostTurn!==S.turn)return;
+      const fr=winners.find(m=>/^Frodo/i.test(m.name)&&m.side==='good'&&m.alive);if(!fr)return;
+      if(!require('./game').courageTestT(S,go,'Sting')){go.subdued=true;go.paralysed=true;S.emit({e:'subdued',id:go.id,how:'Sting'},'17-p49')}}};   // Sting: pierde un Combate contra Frodo \u2192 prueba de Valor; si falla se rinde
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -759,6 +782,8 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'evil',match:m=>/Scout Captain/i.test(m.name)||seatSet.has(m.id),zone:nearSeat},
       {side:'evil',match:()=>true,zone:nearBor},
       {side:'good',match:ahName(/^Samwise/i),zone:(S2,m)=>({test:p=>S.models.every(x=>x===m||x.side!=='good'||!x.deployed||G.dist(p,x.pos)-m.r-x.r>=12-1e-6)})}]};
+  DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
+    {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

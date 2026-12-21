@@ -4,12 +4,12 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
   for(const l of seg){if(/^[‘'’]?Good[‘'’]?:/i.test(l)){cur='good';out.good+=l.replace(/^[‘'’]?Good[‘'’]?:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
-  const sp=s=>s.replace(/\.\s*All Good models have .*$/i,'').split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
+  const sp=s=>s.replace(/\.\s*All Good models have .*$/i,'').replace(/,\s*Mithril Coat and Elven Cloak/i,' and Mithril Coat').replace(/ with Elven Cloak/i,'').split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
     if(t&&id==='maggotCrop'){const L=TXT(d,p),i0=L.findIndex(l=>l.includes('PARTICIPANTS')),col=L[i0].indexOf('PARTICIPANTS');let tx='';for(const l of L.slice(i0+1)){const c=l.slice(col).trim();if(/^Whilst/.test(c))break;tx+=c+' '}   // la lista Evil de este escenario va seguida de una nota en la misma columna
       const mm=/Evil[\u2018\u2019']*:\s*([^.]*?)\./.exec(tx);if(mm)t.evil=mm[1].split(/;\s*/).map(x=>x.trim()).filter(Boolean)}
@@ -4157,6 +4157,65 @@ function batch17s(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.models.filter(m=>m.alive&&!m.reserve&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<49),'RULE-AH-28-'+seed,'todos dentro del tablero 48x48');
     chk(S.turn<=30,'RULE-AH-29-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
 }
+function batch17t(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='tamingSmeagol',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const place=(S,gap)=>{const go=nm(S,/^Sm/),fr=nm(S,/^Frodo/),sm=nm(S,/^Samwise/);fr.pos={x:12,y:12};sm.pos={x:12,y:13};go.pos={x:12+fr.r+go.r+gap,y:12};return{go,fr,sm}};
+  // ---- 20. The Taming of Sm\u00e9agol [17-p49-50]
+  { const S=mk(),go=nm(S,/^Sm/),fr=nm(S,/^Frodo/),sm=nm(S,/^Samwise/);
+    chk(S.models.length===3&&!!go&&!!fr&&!!sm&&go.side==='evil','PART-TS-1','Frodo, Sam y Sm\u00e9agol [17-p50]');
+    chk(FX.board.w===24&&FX.board.h===24,'RULE-TS-1','tablero de 2\u2019x2\u2019');
+    chk([fr,sm].every(m=>Math.hypot(m.pos.x-12,m.pos.y-12)<=1.2+1e-6),'RULE-TS-2','Frodo y Sam en el centro');
+    chk(Math.abs(24-go.pos.x-go.r)<1e-6,'RULE-TS-3','Sm\u00e9agol tocando el borde este');
+    chk([fr,sm].every(m=>m.sr&&m.sr['Stalk Unseen']),'RULE-TS-4','Frodo y Sam llevan Capa \u00c9lfica');
+    chk(fr.prone===true&&sm.prone===true&&go.prone!==true,'RULE-TS-5','los Hobbits empiezan Tumbados (dormidos)');
+    const hk=S.scenarioHooks;chk(hk.cannotMove(S,fr)&&hk.cannotMove(S,sm)&&!hk.cannotMove(S,go),'RULE-TS-6','los Hobbits no pueden mover hasta que los molesten; Gollum s\u00ed') }
+  // Tirada para despertarlos
+  { for(const [gap,roll,woke] of [[8,5,false],[8,6,true],[3,3,false],[3,4,true],[2.5,3,true],[0.2,1,true],[5.5,5,false],[4.9,5,true]]){
+      const S=mk(),{go,fr,sm}=place(S,gap),hk=S.scenarioHooks;scr(S,[roll]);const e=ev(S);hk.beforeMove(S,go);
+      chk(e.some(x=>x.e==='disturbRoll')&&(fr.prone===false&&sm.prone===false)===woke&&(!!S.tsAwake)===woke,'RULE-TS-7-'+gap+'-'+roll,'a '+gap+'" una tirada de '+roll+(woke?' despierta':' no despierta')+' a los Hobbits') } }
+  { const S=mk(),{go,fr,sm}=place(S,8),hk=S.scenarioHooks;let n=0;S.rng.d6=()=>{n++;return 1};hk.beforeMove(S,fr);hk.beforeMove(S,sm);chk(n===0,'RULE-TS-8','solo se tira antes de que mueva Gollum');
+    scr(S,[6]);hk.beforeMove(S,go);const e=ev(S);let m=0;S.rng.d6=()=>{m++;return 1};hk.beforeMove(S,go);chk(m===0&&!hk.cannotMove(S,fr),'RULE-TS-9','una vez despiertos no se vuelve a tirar y ya pueden mover') }
+  { const S=mk(),{go,fr}=place(S,8),hk=S.scenarioHooks;hk.onCharge(S,fr,go);chk(S.tsAwake!==true,'RULE-TS-10','un Hobbit no despierta al cargar (no puede)');
+    hk.onCharge(S,go,fr);chk(S.tsAwake===true&&fr.prone===false&&nm(S,/^Samwise/).prone===false,'RULE-TS-11','si Gollum ataca a un Hobbit dormido, despiertan los dos') }
+  { const S=mk(),{go,fr}=place(S,0.01),hk=S.scenarioHooks;hk.fightStart(S);chk(S.tsAwake===true,'RULE-TS-11b','en contacto al empezar el combate, despiertan');
+    const S2=mk();place(S2,8);S2.scenarioHooks.fightStart(S2);chk(S2.tsAwake!==true,'RULE-TS-11c','sin contacto no') }
+  // Someter
+  { const S=mk(),hk=S.scenarioHooks,go=nm(S,/^Sm/),fr=nm(S,/^Frodo/);go.wounds=0;const e=ev(S);const r=hk.finalWound(S,go);chk(r===true&&go.subdued===true&&go.wounds===1&&e.some(x=>x.e==='subdued'),'RULE-TS-12','con su \u00faltima Herida Gollum queda sometido, no abatido');
+    chk(hk.finalWound(S,fr)===false&&hk.finalWound(S,nm(S,/^Samwise/))===false,'RULE-TS-13','los Hobbits mueren de forma normal') }
+  // Sting
+  { const run=(rolls,tweak)=>{const S=mk(),{go,fr,sm}=place(S,0.01),hk=S.scenarioHooks;go.lostTurn=S.turn;if(tweak)tweak(S,go,fr,sm);scr(S,rolls.slice());const e=ev(S);hk.afterDuel(S,[tweak&&tweak.sam?sm:fr],'good');return{S,go,e}};
+    const lo=run([1,1]),hi=run([6,6]);chk(lo.e.some(x=>x.e==='courage')&&hi.e.some(x=>x.e==='courage'),'RULE-TS-14','cada Combate perdido contra Frodo exige una prueba de Valor');
+    chk(lo.go.subdued===true&&lo.go.paralysed===true&&hi.go.subdued!==true,'RULE-TS-15','si falla, se rinde y queda sometido; si pasa, no ('+lo.go.subdued+'/'+hi.go.subdued+')');
+    const S=mk(),{go,sm}=place(S,0.01),hk=S.scenarioHooks;go.lostTurn=S.turn;scr(S,[1,1]);const e=ev(S);hk.afterDuel(S,[sm],'good');chk(!e.some(x=>x.e==='courage')&&!go.subdued,'RULE-TS-16','solo cuenta perder contra Frodo, no contra Sam');
+    const S2=mk(),{go:g2,fr:f2}=place(S2,0.01);g2.lostTurn=S2.turn-1;scr(S2,[1,1]);const e2=ev(S2);S2.scenarioHooks.afterDuel(S2,[f2],'good');chk(!e2.some(x=>x.e==='courage'),'RULE-TS-17','si Gollum no perdi\u00f3 este turno, nada') }
+  { const S=mk(),{go,fr,sm}=place(S,2.5),hk=S.scenarioHooks;scr(S,[3]);const e=ev(S);hk.beforeMove(S,go);const q=e.find(x=>x.e==='disturbRoll');
+    chk(q&&q.woke===true&&q.dice===3,'RULE-TS-7e','el evento refleja que despiertan (3 > 2.5)');
+    const S2=mk(),p2=place(S2,8);scr(S2,[6]);const e2=ev(S2);S2.scenarioHooks.beforeMove(S2,p2.go);chk(e2.find(x=>x.e==='disturbRoll').woke===true,'RULE-TS-7f','un 6 despierta siempre (evento)');
+    const S3=mk(),p3=place(S3,8);S3.scenarioHooks.onCharge(S3,p3.go,p3.go);chk(S3.tsAwake!==true,'RULE-TS-10b','solo cargar contra un Hobbit despierta');
+    S3.scenarioHooks.onCharge(S3,p3.go,null);chk(S3.tsAwake!==true,'RULE-TS-10c','sin objetivo no despierta');
+    const gm=S3.models.find(m=>m.side==='good');S3.scenarioHooks.onCharge(S3,gm,p3.go);chk(S3.tsAwake!==true,'RULE-TS-10d','el Bien cargando a Gollum no despierta');
+    const S4=mk(),p4=place(S4,8),sm4=p4.sm;sm4.name='Orco';sm4.side='evil';S4.scenarioHooks.onCharge(S4,p4.go,sm4);chk(S4.tsAwake!==true,'RULE-TS-10e','cargar a quien no es Hobbit no despierta') }
+  { const S=mk(),hk=S.scenarioHooks,go=nm(S,/^Sm/);hk.finalWound(S,go);chk(go.paralysed===true&&go.prone===true,'RULE-TS-12b','sometido queda inm\u00f3vil y Tumbado') }
+  { const S=mk(),W=24,H=24,Z=DP.DEPLOY[id](S,W,H),go=nm(S,/^Sm/),fr=nm(S,/^Frodo/);
+    chk(Z[0].zone(S,fr).test({x:12+1.19,y:12})&&!Z[0].zone(S,fr).test({x:12+1.5,y:12})&&!Z[0].zone(S,fr).test({x:12,y:12-2}),'RULE-TS-2b','zona de los Hobbits: radio 1,2" del centro');
+    chk(Z[1].zone(S,go).test({x:W-go.r,y:5})&&!Z[1].zone(S,go).test({x:W-go.r-1,y:5})&&!Z[1].zone(S,go).test({x:W-go.r-0.7,y:5}),'RULE-TS-3b','zona de Sm\u00e9agol: tocando el borde este') }
+  // Victoria
+  { const S=mk(),go=nm(S,/^Sm/),fr=nm(S,/^Frodo/),sm=nm(S,/^Samwise/);chk(FX.evaluate(S,'immediate')===null,'OBJ-TS-0','al empezar no termina');
+    go.subdued=true;chk(FX.evaluate(S,'immediate').winner==='good','OBJ-TS-1','Gollum sometido: gana el Bien');
+    sm.alive=false;chk(FX.evaluate(S,'immediate').winner==='draw','OBJ-TS-2','sometido pero Sam muerto: empate');
+    fr.alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-TS-3','Frodo muerto: gana el Mal (aunque Gollum est\u00e9 sometido)');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-TS-4','Gollum mata a Frodo: gana el Mal');
+    const S3=mk();nm(S3,/^Samwise/).alive=false;chk(FX.evaluate(S3,'immediate')===null,'OBJ-TS-5','muerto Sam sin sometimiento: sigue');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-TS-6','sin tope en el libro: empate al l\u00edmite (asunci\u00f3n)') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.models.filter(m=>m.alive&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<25&&m.pos.y>-1&&m.pos.y<25),'RULE-TS-28-'+seed,'todos dentro del tablero 24x24');
+    chk(S.turn<=30,'RULE-TS-29-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
+    chk(S.events.filter(e=>e.e==='disturbRoll').every((e,i,a)=>a.slice(0,i).every(x=>!x.woke)),'RULE-TS-30-'+seed,'solo se tira mientras duermen') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4352,7 +4411,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

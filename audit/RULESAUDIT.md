@@ -650,3 +650,10 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Reglas heredadas y ahora verificadas por el oráculo (la versión antigua no tenía ninguna sonda): Hobbit con su última Herida → 1 Herida e inconsciente (Paralizado), ahora también si ya lo estaba (el libro no dice que muera nunca); Objeto Pesado; captura saliendo por N/E/S, no por el oeste; revive al terminar un Bueno su movimiento en contacto (empieza Tumbado); Legiones de Isengard (4+ por Guerrero abatido, no por Héroes; entran por N/E/S con todas sus Heridas); Frodo gana tocando los botes; empate reclamable si hay dos Hobbits capturados.
 - Oráculo: batch17s 1234 comprobaciones, 0 violaciones; mutaciones cerradas (equivalentes: los botes también se fijan en `setup`, la salida por el oeste solo la ofrece `moveOptions` a Frodo). Batería total 3570/0.
 - Asunciones: tope de 30 turnos = empate; el reparto de Exploradores entre el Asiento y Lurtz es 4+4+4 por tipo; el árbol/follaje no se modela.
+
+## Fase 96 — Escenario 20 «The Taming of Sméagol» (libro 17, p.49-50)
+- Tablero 24x24; Frodo (Sting, Cota de mithril, Capa élfica) y Sam (Capa élfica) en el centro; Sméagol tocando el borde este (perfil Sméagol; asunción documentada).
+- Hobbits dormidos (Tumbados, sin mover). D6 antes de que mueva Gollum: despiertan con 6 o si supera la distancia; atacar/contacto también los despierta.
+- Última Herida de Gollum lo somete (no lo abate). Sting: cada Combate perdido contra Frodo → prueba de Valor; si falla, sometido.
+- Victoria: sometido → Bien; Frodo muerto → Mal; sometido con Sam muerto → empate; tope de turnos = empate (asunción).
+- batch17t (1304 comprobaciones), mutaciones cerradas (supervivientes equivalentes: onCharge sin comprobar bando de Gollum). Completo 3624/0.
