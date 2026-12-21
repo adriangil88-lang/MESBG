@@ -162,7 +162,7 @@ function install(H){
       let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'istariReroll',id:m.id,dice:dice.slice()},'doc10-p85')}
     if(free){dice.push(6);best=6;S.emit({e:'circlet',id:m.id,power:pw.name},'doc10-p72')}   // Circlet of Kings: se lanza automáticamente contando como 6
     if(best+cb<pw.cast&&m.sr&&m.sr['Crown of Morgul']&&dice.length&&S.decide('crownReroll',{model:m,pw,S},[true,false])){let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'crownReroll',id:m.id,dice:dice.slice()},'02-p114')}   // Corona de Morgul: repite un dado de Lanzar
-    if(best+cb<pw.cast&&dice.length&&S.scenarioHooks&&S.scenarioHooks.castRr&&S.scenarioHooks.castRr(S,m)&&S.decide('campCastRr',{model:m,pw,S},[true,false])){   // campaña [14-p71]: repite UN D6 al fallar el Lanzamiento
+    if(best+cb<pw.cast&&dice.length&&S.scenarioHooks&&S.scenarioHooks.castRr&&S.scenarioHooks.castRr(S,m,pw)&&S.decide('campCastRr',{model:m,pw,S},[true,false])){   // campaña [14-p71]: repite UN D6 al fallar el Lanzamiento
       let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice);S.emit({e:'campCastRr',id:m.id,dice:dice.slice()},'14-p71')}
     let ok=best+cb>=pw.cast;
     // Assault on Lothlorien — Dark Magics: repetir cualquier número de D6 de la tirada de Lanzamiento (decide el jugador) [16-p98]

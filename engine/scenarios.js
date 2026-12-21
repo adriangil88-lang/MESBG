@@ -449,12 +449,12 @@ HOOK.deepingWall={
       m.reserve=false;m.alive=true;m.wounds=m.P0.W;m.prone=false;m.fled=false;m.moved=0;m.pos={x:hole.x,y:hole.y};if(!S.models.includes(m))S.models.push(m);spreadFrom(S,m,hole)}}};
 function spreadFrom(S,m,c){for(let k=0;k<40;k++){const a=k*0.9,rad=k*0.2;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
 const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen15')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));
-function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;S.scenarioId=S.scenarioId||id;if(h&&h.setup)h.setup(S);if(S.campaign){if(S.campaign.kind==='rohan')require('./campaign15').install(S,id);else require('./campaign14').install(S,id)}const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}   // la campaña «Gondor at War» [14-p68-73] se aplica tras el setup propio del escenario
+function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;S.scenarioId=S.scenarioId||id;if(h&&h.setup)h.setup(S);if(S.campaign){if(S.campaign.kind==='rohan')require('./campaign15').install(S,id);else if(S.campaign.kind==='north')require('./campaign16').install(S,id);else require('./campaign14').install(S,id)}const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}   // la campaña «Gondor at War» [14-p68-73] se aplica tras el setup propio del escenario
 // Enlaza los escenarios del libro con el motor (matched.SC['book:id']): fin de turno, PV, hooks de Movimiento
 function register(){const M=require('./matched');
   for(const id of Object.keys(SC)){M.SC['book:'+id]={name:SC[id].name,
-    turnEnd:S=>{const r=SC[id].evaluate(S,'turnEnd');if(r){S.bookResult=r;return true}return false},
-    vp:S=>{const r=S.bookResult||SC[id].evaluate(S,'turnEnd')||SC[id].evaluate(S,'final');if(r&&r.vp)return r.vp;return r&&r.winner==='good'?{good:1,evil:0}:r&&r.winner==='evil'?{good:0,evil:1}:{good:0,evil:0}},
+    turnEnd:S=>{const r=require('./campaign16').fixDraw(S,id,SC[id].evaluate(S,'turnEnd'));if(r){S.bookResult=r;return true}return false},
+    vp:S=>{const r=S.bookResult||require('./campaign16').fixDraw(S,id,SC[id].evaluate(S,'turnEnd')||SC[id].evaluate(S,'final'));if(r&&r.vp)return r.vp;return r&&r.winner==='good'?{good:1,evil:0}:r&&r.winner==='evil'?{good:0,evil:1}:{good:0,evil:0}},
     afterMove:(S,side)=>{const h=HOOK[id];if(h&&h.afterMove)h.afterMove(S,side)}}}}
 register();
 function evaluate(id,S,when){const sc=SC[id];if(!sc)throw new Error('Escenario desconocido: '+id);return sc.evaluate(S,when||'turnEnd')}

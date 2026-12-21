@@ -559,7 +559,7 @@ const eowynMark=(S,m)=>{const k=m.sr&&m.sr[EOWYN]&&S.theodenMark&&S.theodenMark[
 const eowynNear=(S,m)=>{const k=eowynMark(S,m);return !!k&&Math.hypot(m.pos.x-k.pos.x,m.pos.y-k.pos.y)<=3+1e-9};
 function moveOptions(S,m){let o0=moveOptionsB(S,m);const H=S.scenarioHooks;if(m.prone)o0=o0.filter(x=>(x.kind!=='move'&&x.kind!=='charge')||(x.kind==='charge'&&H&&H.proneCharge&&H.proneCharge(S,m,x.target)));   // [01-p33] un modelo tumbado solo puede levantarse o gatear (salvo escenario)
   if(H&&H.noCharge&&H.noCharge(S,m))o0=o0.filter(x=>x.kind!=='charge');if(H&&H.chargeTargetOk)o0=o0.filter(x=>x.kind!=='charge'||!x.target||H.chargeTargetOk(S,m,x.target));if(H&&H.restrictCharges){const c0=o0.filter(x=>x.kind==='charge');if(c0.length){const r=H.restrictCharges(S,m,c0);if(r&&r.length!==c0.length)o0=o0.filter(x=>x.kind!=='charge').concat(r)}}if(H&&H.mustCharge&&H.mustCharge(S,m)){const c=o0.filter(x=>x.kind==='charge');if(c.length)return c}if(H&&H.mustMoveBack&&H.mustMoveBack(S,m)){const mv=o0.filter(x=>x.kind==='move'&&(!H.canEnter||H.canEnter(S,m,x.dest)));if(mv.length)return mv}return o0}
-function moveOptionsB(S,m){if(m.snared&&m.alive)return[{kind:'stay'}];if(m.noActiveTurn===S.turn&&!m._nat){m._nat=true;try{return moveOptionsB(S,m).filter(x=>!['heal','raiseSpirits','fellLight'].includes(x.kind))}finally{m._nat=false}}   // A Fell Light is in Them [02-p56]: no puede usar habilidades Activas el resto de la fase de Movimiento
+function moveOptionsB(S,m){if((m.snared||m.campHold===S.turn)&&m.alive)return[{kind:'stay'}];if(m.noActiveTurn===S.turn&&!m._nat){m._nat=true;try{return moveOptionsB(S,m).filter(x=>!['heal','raiseSpirits','fellLight'].includes(x.kind))}finally{m._nat=false}}   // A Fell Light is in Them [02-p56]: no puede usar habilidades Activas el resto de la fase de Movimiento
   if(m.sr&&m.sr['Water Dweller']){const iw=ABL.inWater(S,m);if(iw)m.moveAllow=Math.max(m.moveAllow,m.P0.Mv*2);m.sr['Monstrous Charge']=iw?true:undefined}   // Watcher: en agua Movimiento doble y Carga Monstruosa [02-p163]
   const mk=eowynMark(S,m);if(mk&&m.alive){const o=moveOptions0(S,m),d=Math.hypot(m.pos.x-mk.pos.x,m.pos.y-mk.pos.y);   // Éowyn [02-p67]: debe avanzar hacia el marcador; a 3" no puede alejarse más de 3"
   if(d>3+1e-9){const mv=o.filter(x=>x.kind==='move'&&x.dest);if(mv.length){mv.sort((u,v)=>Math.hypot(u.dest.x-mk.pos.x,u.dest.y-mk.pos.y)-Math.hypot(v.dest.x-mk.pos.x,v.dest.y-mk.pos.y));return [mv[0]]}}
@@ -962,7 +962,8 @@ function mightBoost0(S,m,kind,deficit){
   const k=S.decide('useMight',{model:m,kind,deficit,S},[0,deficit]);
   if(k>0&&laFree&&!(m.sr['Mighty Hero']&&!m.mhUsed)){m.laUsed=true;m.might=Math.max(0,m.might-(k-1));S.emit({e:'lethalAim',id:m.id},'doc10-p106');S.emit({e:'might',id:m.id,kind,spent:k,left:m.might},'01-p67');return k}
   if(k>0){if(m.sr&&m.sr['Mighty Hero']&&!m.mhUsed){m.mhUsed=true;m.might=Math.max(0,m.might-(k-1));S.emit({e:'mightyHero',id:m.id},'01-p106')}else m.might-=k;   // [01-p106] Héroe Poderoso: 1 Poder por turno gratis
-  S.emit({e:'might',id:m.id,kind,spent:k,left:m.might},'01-p67');if(sapFortitude(S,m,'might',k)<0)return 0}return k||0}
+  S.emit({e:'might',id:m.id,kind,spent:k,left:m.might},'01-p67');if(sapFortitude(S,m,'might',k)<0)return 0;
+    if(S.scenarioHooks&&S.scenarioHooks.mightFree&&S.scenarioHooks.mightFree(S,m)){let back=0;const ds=[];for(let i=0;i<k;i++){const d=S.rng.d6();ds.push(d);if(d>=5)back++}if(back){m.might+=back}S.emit({e:'campMightFree',id:m.id,dice:ds,back},'16-p46')}}return k||0}
 // Onwards, Men of Esgaroth [doc10-p55]: Milicia a 3" de un Héroe de Lake-town amigo Trabado no hace pruebas de Valor por Fuerza rota
 const onwardsMen=(S,m)=>!!(m.sr&&Object.keys(m.sr).some(k=>k.startsWith('Onwards, Men'))&&S.models.some(h=>h.alive&&h.hero&&h.side===m.side&&(h.kw||[]).includes('Lake-town')&&G.gap(h,m)<=3+1e-9&&isEngaged(S,h)));
 // Valor prestado: perros de Maggot [02-p23] usan el Valor de Farmer Maggot mientras viva y esté en el campo; Bat/Warg/Spider a 12" de Drûzhag pueden usar el suyo [02-p157] (opcional: se usa el mejor)
@@ -982,6 +983,7 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
   if(!pass&&(m.kw||[]).includes('Dwarf')&&S.models.some(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Shieldbearer Lead']&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+dkC+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'02-habilidad')}   // Shieldbearer: Dwarf a 12" repiten Valor fallado
   if(!pass&&S.pof&&S.pof[m.side]&&S.pof[m.side].alive&&/^(Hunter Orc( Captain)?|Fimbul the Hunter|Narzug)$/i.test(String(m.name||'').split('::').pop())){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'doc10-p107')}   // El precio del fracaso [doc10-p107]: repiten pruebas de Valor falladas
   if(!pass&&AB.legionCourageReroll(S,m)){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'14-fall-back-to-the-keep')}   // Legión: repetir pruebas de Valor falladas
+  if(!pass&&S.scenarioHooks&&S.scenarioHooks.courageRr&&S.scenarioHooks.courageRr(S,m)){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'16-p47')}
   const gsW=!pass?ABL.goodSortLend(S,m,'will'):()=>{},gsM=!pass?ABL.goodSortLend(S,m,'might'):()=>{};   // A Good Sort Really [doc10-p42]
   if(!pass&&m.hero&&(m.will+m.might)>0){ // [01-p68/p75] Voluntad y/o Poder suben el resultado; se pueden mezclar
     const need=10-tot,opts=[null];
@@ -1081,7 +1083,7 @@ function fateSave0(S,m){
   if(TW.angmarSave(S,m))return true;   // Estandarte de Angmar [doc10-p94]
   while(m.hero&&m.fate>0){
     const go=S.decide('useFate',{model:m,S},[false,true]);if(!go)return false;
-    m.fate--;if(sapFortitude(S,m,'fate',1)<0)return false;const ark=!!(m.sr&&m.sr['Arkenstone']),th=ark?3:4;let r=S.rng.d6();if(r<th&&m.sr&&(m.sr['Nenya']||m.sr['Narya']||m.sr['Vilya'])){S.emit({e:'nenya',id:m.id,dice:r},'doc10-p86');r=S.rng.d6()}let ok=r>=th;   // Nenya: Galadriel repite sus dados de Destino; Arkenstone [doc10-p19]: Destino con 3+ y con 4+ el punto no se gasta
+    m.fate--;if(sapFortitude(S,m,'fate',1)<0)return false;const ark=!!(m.sr&&m.sr['Arkenstone']),th=ark?3:4;let r=S.rng.d6();if(r<th&&m.sr&&(m.sr['Nenya']||m.sr['Narya']||m.sr['Vilya'])){S.emit({e:'nenya',id:m.id,dice:r},'doc10-p86');r=S.rng.d6()}let ok=r>=th;if(!ok&&S.scenarioHooks&&S.scenarioHooks.fateRr&&S.scenarioHooks.fateRr(S,m)){const r0=r;r=S.rng.d6();ok=r>=th;S.emit({e:'campFateRr',id:m.id,first:r0,dice:r},'16-p46')}   // Nenya: Galadriel repite sus dados de Destino; Arkenstone [doc10-p19]: Destino con 3+ y con 4+ el punto no se gasta
     if(ark&&r>=4)m.fate++;
     if(!ok){const sp=mightBoost(S,m,'destino',th-r);if(sp)ok=true}
     S.emit({e:'fate',id:m.id,dice:r,ok,left:m.fate},'01-p76');if(ok)return true}

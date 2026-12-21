@@ -54,7 +54,7 @@ PART.plainsErebor={good:['Brand, King of Dale','Bard II, Prince of Dale','Dáin 
   evil:['The Dragon Emperor of Rhûn','Rutabi, General of the Dragon Legion','Brórgîr the Conjurer','21 Easterling Warriors: 8 with shield, 4 with shield and pike, 8 with bow, 1 with banner','12 Black Dragons: 6 with shield, 6 with pike and shield','6 Dragon Cult Acolytes','2 Rhûnish War Drakes']};
 const plainsMarks=(W,H)=>[{x:W/2,y:H/2},{x:W*0.75,y:H*0.75},{x:W*0.25,y:H*0.75}];   // centro, a medio camino del centro a la esquina NE y a la NO [16-p12]
 const controls=(S,sd)=>{const b=S.board||{w:48,h:48};let n=0;
-  for(const pt of plainsMarks(b.w,b.h)){const near=x=>S.models.filter(m=>m.alive&&m.side===x&&m.pos&&G.dist(m.pos,pt)-m.r<=3+1e-9).length;if(near(sd)>near(sd==='good'?'evil':'good'))n++}return n};   // controla quien tiene más modelos a ≤3" del marcador; igualdad = nadie
+  for(const pt of plainsMarks(b.w,b.h)){const near=x=>S.models.filter(m=>m.alive&&m.side===x&&m.pos&&G.dist(m.pos,pt)-m.r<=3+1e-9).length;const a=near(sd),o=near(sd==='good'?'evil':'good');if(a>o||(S.campTie===sd&&a===o&&a>0))n++}return n};   // controla quien tiene más modelos a ≤3" del marcador; igualdad = nadie
 SC.plainsErebor={name:'Llanuras de Erebor',board:{w:48,h:48},turns:10,
   evaluate(S,when){if(when!=='final')return null;const g=controls(S,'good'),e=controls(S,'evil');
     return{winner:g>=2?'good':e>=2?'evil':'draw',why:'objetivos controlados: Bien '+g+', Mal '+e+' [16-p13]'}}};
@@ -118,7 +118,7 @@ const seArrive=S=>{const asd=seAside(S),arrived=[];
   if(arrived.length)require('./game').moveGroup(S,'evil',arrived)};
 SC.siegeErebor={name:'Asedio de Erebor',board:{w:SE_W,h:SE_H},turns:12,
   evaluate(S,when){if(when!=='final')return null;const k=S.seKills||0,heir=S.models.some(m=>isHeir(m)&&!m.alive&&!m.exited);
-    return{winner:k>=35?(heir?'draw':'good'):'evil',why:k+' Malvados abatidos (35 o más para el Bien)'+(heir?'; Bard o Thorin han caído: lo mejor es empatar [16-p21]':'')}}};
+    const need=S.seNeed||35;return{winner:k>=need?(heir?'draw':'good'):'evil',why:k+' Malvados abatidos ('+need+' o más para el Bien)'+(heir?'; Bard o Thorin han caído: lo mejor es empatar [16-p21]':'')}}};
 HOOK.siegeErebor={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.seKills=0;S.wallsAside=[];
     S.siegeLadders=SE_LAD.map((x,i)=>({i,x,y:0}));
@@ -220,7 +220,7 @@ PART.burningMirkwood={good:['Tauriel','Mirkwood Captain','Mirkwood Ranger Captai
   evil:['Razg\u00fbsh, War Leader of the North','The Spider Queen','Orc Captain with shield','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers','2 Mirkwood Spiders','2 Giant Spiders','1 Bat Swarm']};
 const bmTrees=S=>S.bmTrees||(S.bmTrees=[]);
 const isOrcM=m=>m.side==='evil'&&!m.isMount&&!m.sepMount&&(m.kw||[]).includes('Orc');
-function bmFall(S,t){const g=require('./game');const d=S.rng.d6();let dir=null;
+function bmFall(S,t){const g=require('./game');let d=S.rng.d6();if(S.bmDirRr&&S.decide('bmDirRr',{tree:t,dice:d,S},[false,true])){const d0=d;d=S.rng.d6();S.emit({e:'bmDirRr',first:d0,dice:d},'16-p48')}let dir=null;
   if(d===1)dir=S.decide('treeFall',{tree:t,S,chooser:'evil'},['N','E','S','W']);else if(d===6)dir=S.decide('treeFall',{tree:t,S,chooser:'good'},['N','E','S','W']);
   else dir={2:'S',3:'E',4:'W',5:'N'}[d];
   const v={N:{x:0,y:1},E:{x:1,y:0},S:{x:0,y:-1},W:{x:-1,y:0}}[dir],b={x:t.x+6*v.x,y:t.y+6*v.y};
@@ -301,7 +301,7 @@ PART.trappedBoth={good:['R\u00famil','Orophin','Wood Elf Captain with Elf bow','
 const nightSetup=S=>{S.darkNight=true;S.isLit=()=>false};   // Cover of Darkness: visibilidad 12", +1 para herir a los disparos (Moradores de las Cuevas ven normal) [16-p39]
 const wholly6=(m,b)=>G.dist(m.pos,{x:b.w/2,y:b.h/2})+m.r<=6+1e-9;
 SC.trappedBoth={name:'Atrapados por ambos lados',board:{w:48,h:48},turns:12,
-  evaluate(S,when){if(when!=='final')return null;const b=board(S),n=sd=>S.models.filter(m=>m.side===sd&&m.alive&&!m.exited&&!m.isMount&&!m.sepMount&&m.pos&&wholly6(m,b)).length,g=n('good'),e=n('evil');
+  evaluate(S,when){const end11=when==='turnEnd'&&S.campEnd11&&S.turn===11&&S.decide('trappedEnd11',{side:'good',S},[false,true]);if(when!=='final'&&!end11)return null;const b=board(S),n=sd=>S.models.filter(m=>m.side===sd&&m.alive&&!m.exited&&!m.isMount&&!m.sepMount&&m.pos&&wholly6(m,b)).length,g=n('good'),e=n('evil');
     return{winner:g>e?'good':e>g?'evil':'draw',why:g+' Buenos contra '+e+' Malvados totalmente a \u22646" del centro [16-p39]'}}};
 HOOK.trappedBoth={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};nightSetup(S)},
@@ -360,7 +360,7 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>=6-1e-6)})}]};   // en cualquier punto a ≥6" de todo Bueno
   DEPLOY.retreatErebor=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil').sort((a,b)=>a.id-b.id),ru=ev.find(m=>/^Rutabi/i.test(m.name)),bg=ev.find(m=>/^Br[oó]rg[iî]r/i.test(m.name));
     const rest=ev.filter(m=>m!==ru&&m!==bg),halfW=new Set([ru.id,...rest.filter((m,i)=>i%2===0).map(m=>m.id)]);   // dos mitades (casi) iguales, cada una con un Héroe con nombre
-    return[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:0})-m.r<=12+1e-6})},   // a ≤12" del centro del borde sur
+    return[{side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:0})-m.r<=(require('./campaign16').has(S,'deploy15')?15:12)+1e-6})},   // a ≤12" del centro del borde sur (15" con el bonus de campaña [16-p47])
       {side:'evil',match:m=>halfW.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r<=6+1e-6&&p.y+m.r<=H-12+1e-6})},   // la mitad de Rutabi: a ≤6" del borde oeste y no a ≤12" del norte
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r>=W-6-1e-6&&p.y+m.r<=H-12+1e-6})}]};   // la de Brórgîr: a ≤6" del borde este
   DEPLOY.siegeErebor=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-6-1e-6})},   // a ≤6" del borde norte

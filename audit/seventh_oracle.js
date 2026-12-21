@@ -2518,6 +2518,98 @@ function batch16g(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const r=playScenario('fallDolGuldur',5);chk(!!r.res&&r.S.turn>=1,'RUN-16g-fallDolGuldur','partida IA completa sin errores: '+(r.res&&r.res.why))}
 }
 
+function batch16h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),C16=require('../engine/campaign16');
+  const results=(o)=>Object.assign({kind:'north'},{results:o});
+  const mk=(id,res,dec,seed)=>{const camp=res?results(res):null;const part=camp?C16.partFor(id,X.PART,camp):X.PART[id];const SS=E.createGame({seed:seed||3,models:R.roster(part),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;if(camp)SS.campaign=camp;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);SS.__miss=miss||[];X.setup(id,SS);SS.turn=1;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  const cap=S=>{const ev=[];const e0=S.emit;S.emit=function(e,...r){ev.push(e);return e0.call(this,e,...r)};return ev};
+  const yes=(...k)=>(q,c,o)=>k.includes(q)?true:q==='selectMovingModel'?null:o[0];
+  // ---- tabla de la campaña [16-p46-49]
+  chk(C16.ORDER.length===18&&C16.ORDER.every(o=>!!X.SC[o.id]),'CAMP-N-1','18 escenarios, todos implementados [16-p46]');
+  chk(C16.T.length===30&&C16.T.every(([f,w,to])=>{const d=C16.byKey(to);return d&&d.n>f&&d.n<=f+3&&(w==='good'||w==='evil')}),'CAMP-N-2','30 bonus (15 pares Bien/Mal): cada uno va a un escenario posterior de su bloque (a lo sumo 3 después) [16-p46-49]');
+  chk(C16.fxFor(results({1:'good'}).results&&results({1:'good'}),'hostsClash').join()==='heroRr1Good'&&C16.fxFor(results({1:'evil'}),'hostsClash').join()==='heroRr1Evil','CAMP-N-3','el ganador del origen decide el bonus de destino [16-p46]');
+  chk(C16.fxFor(results({1:'draw'}),'hostsClash').length===0,'CAMP-N-4','un empate en el escenario 1 no da bonus ni penalización (asunción)');
+  chk(C16.fxFor(results({8:'good',9:'draw'}),'burningMirkwood').join()==='taurielRr1'&&C16.fxFor(results({8:'evil',9:'draw'}),'burningMirkwood').join()==='treeDirRr','CAMP-N-5','en la campaña de Mirkwood un escenario empatado cuenta como victoria de quien ganó The Tide Turns [16-p47]');
+  chk(C16.fxFor(results({13:'evil',14:'draw'}),'attackLorien').join()==='decayRr'&&C16.fxFor(results({13:'good',14:'draw'}),'attackLorien').join()==='goodPriorityOnce','CAMP-N-6','en la campaña de Lothlórien un empate cuenta como victoria de quien ganó Battle under the Trees [16-p48]');
+  chk(C16.fxFor(results({9:'draw'}),'burningMirkwood').length===0,'CAMP-N-7','sin ganador del escenario 8, el empate no da nada');
+  chk(C16.fixDraw({campaign:results({8:'good'}),scenarioId:'gollumEscape'},'gollumEscape',{winner:'draw',why:'x'}).winner==='good'&&C16.fixDraw({campaign:results({13:'evil'})},'crossingAnduin',{winner:'draw',why:'x'}).winner==='evil'&&C16.fixDraw({campaign:results({8:'good'})},'tideTurns',{winner:'draw',why:'x'}).winner==='draw'&&C16.fixDraw({campaign:results({8:'good'})},'battleTrees',{winner:'draw',why:'x'}).winner==='good'&&C16.fixDraw({campaign:results({13:'evil'})},'battleTrees',{winner:'draw',why:'x'}).winner==='draw'&&C16.fixDraw({campaign:results({8:'good'})},'gollumEscape',{winner:'evil',why:'x'}).winner==='evil','CAMP-N-8','el empate pasa al ganador de la regla solo dentro de la campaña correspondiente; The Tide Turns empatado sigue empatado [16-p47-48]');
+  // ---- heroes re-roll 1s (escenario 2 y 17)
+  { const S=mk('hostsClash',{1:'good'}),h=S.scenarioHooks,hero=S.models.find(m=>m.side==='good'&&m.hero),sol=S.models.find(m=>m.side==='good'&&!m.hero),eh=S.models.find(m=>m.side==='evil'&&m.hero);
+    chk(!!h.fightRr1(S,hero)&&!h.fightRr1(S,sol)&&!h.fightRr1(S,eh),'CAMP-N-10a','Héroes Buenos repiten 1 para Herir al golpear; solo Héroes y solo del bando ganador [16-p46]');
+    const S2=mk('hostsClash',{1:'evil'}),h2=S2.scenarioHooks;chk(!!h2.fightRr1(S2,S2.models.find(m=>m.side==='evil'&&m.hero))&&!h2.fightRr1(S2,S2.models.find(m=>m.side==='good'&&m.hero)),'CAMP-N-10b','si gana el Mal: sus Héroes [16-p46]');
+    const S3=mk('hostsClash',null);chk(!S3.scenarioHooks.fightRr1,'CAMP-N-10c','sin campaña no hay bonus') }
+  // ---- Plains of Erebor: empate en un objetivo
+  { const mkP=(res)=>{const S=mk('plainsErebor',res);for(const m of S.models){m.pos={x:1,y:1+m.id*0.05};m.alive=true}const gd=S.models.filter(m=>m.side==='good'),ev=S.models.filter(m=>m.side==='evil');gd[0].pos={x:24,y:24};ev[0].pos={x:24.5,y:24};return S};
+    const f=S=>/Bien (\d+), Mal (\d+)/.exec(S.scenarioHooks&&X.SC.plainsErebor.evaluate(S,'final').why).slice(1,3).join();
+    chk(f(mkP(null))==='0,0','CAMP-N-11a','sin bonus: igualdad en el objetivo = nadie lo controla');
+    chk(f(mkP({2:'good'}))==='1,0','CAMP-N-11b','bonus del Bien: con el mismo número (y al menos uno cada uno) a ≤3" lo controla el Bien [16-p46]');
+    chk(f(mkP({2:'evil'}))==='0,1','CAMP-N-11c','bonus del Mal: lo controla el Mal [16-p46]');
+    const S=mkP({2:'good'});S.models.filter(m=>m.side==='evil')[0].pos={x:1,y:1};chk(f(S)==='1,0','CAMP-N-11d','si solo hay un bando cerca lo controla igual');
+    const S2=mkP({2:'good'});for(const m of S2.models)if(m.side==='good')m.pos={x:1,y:1+m.id*0.05};S2.models.find(m=>m.side==='evil').pos={x:24,y:24};chk(f(S2)==='0,1','CAMP-N-11e','el empate solo favorece al bando con bonus si hay al menos uno de cada bando (aquí gana el Mal por mayoría)') }
+  // ---- Death of Brand / Dáin's Last Stand
+  { const dec=yes('useFate');const S=mk('deathBrand',{3:'good'},dec),b=nm(S,/^Brand/,'good');b.fate=1;stub(S,[1,4]);const ok=GM.fateSaveT(S,b);chk(ok===true,'CAMP-N-12a','Brand repite una tirada de Destino fallada (1 y luego 4 = salvado) [16-p46]');
+    const S2=mk('deathBrand',null,dec),b2=nm(S2,/^Brand/,'good');b2.fate=1;stub(S2,[1,4]);chk(GM.fateSaveT(S2,b2)===false,'CAMP-N-12b','sin bonus un 1 falla la tirada de Destino');
+    const S3=mk('deathBrand',{3:'evil'}),d3=nm(S3,/^D[aá]in/,'good');chk(d3.might===1&&nm(S3,/^Brand/,'good').might===nm(S,/^Brand/,'good').might,'CAMP-N-12c','si gana el Mal, Dáin empieza con 1 solo punto de Poder [16-p46]');
+    const S4=mk('deathBrand',{3:'good'});chk(nm(S4,/^D[aá]in/,'good').might===nm(mk('deathBrand',null),/^D[aá]in/,'good').might,'CAMP-N-12d','con el bonus del Bien el Poder de Dáin es el normal') }
+  { const um=(q,c,o)=>q==='useMight'?o[o.length-1]:q==='selectMovingModel'?null:o[0];const S=mk('dainLast',{4:'good'},um),d=nm(S,/^D[aá]in/,'good');d.might=3;stub(S,[5]);GM.mightBoostT(S,d,'x',1);chk(d.might===3,'CAMP-N-13a','Dáin gasta 1 de Poder y con un 5 es gratis [16-p46]');
+    stub(S,[4]);GM.mightBoostT(S,d,'x',1);chk(d.might===2,'CAMP-N-13b','con un 4 se gasta');
+    stub(S,[5,4,6]);d.might=5;GM.mightBoostT(S,d,'x',3);chk(d.might===5-3+2,'CAMP-N-13c','cada punto gastado tiene su D6: con 3 puntos y dados 5,4,6 vuelven 2');
+    const S2=mk('dainLast',null,um),d2=nm(S2,/^D[aá]in/,'good');d2.might=3;stub(S2,[6]);GM.mightBoostT(S2,d2,'x',1);chk(d2.might===2,'CAMP-N-13d','sin bonus no hay Poder gratis');
+    const S3=mk('dainLast',{4:'evil'});const n=S3.models.filter(m=>m.side==='good'&&/Iron Hills Dwar/i.test(m.name)).length;chk(n===9&&S3.__miss.length===0,'CAMP-N-13e','si gana el Mal: solo nueve Enanos de las Colinas de Hierro con lanza en vez de 12 [16-p46]: '+n);
+    chk(mk('dainLast',{4:'good'}).models.filter(m=>m.side==='good'&&/Iron Hills Dwar/i.test(m.name)).length===12,'CAMP-N-13f','con el bonus del Bien siguen 12') }
+  // ---- Retreat to Erebor
+  { const S=mk('retreatErebor',{5:'good'}),z=DP.DEPLOY.retreatErebor(S,48,48)[0],m=S.models.find(x=>x.side==='good'),far={x:24,y:14.9+m.r};
+    chk(z.zone(S,m).test(far)&&!z.zone(S,m).test({x:24,y:15.1+m.r}),'CAMP-N-14a','bonus del Bien: despliegue a ≤15" del centro del borde sur [16-p47]');
+    const S2=mk('retreatErebor',null),z2=DP.DEPLOY.retreatErebor(S2,48,48)[0];chk(!z2.zone(S2,m).test({x:24,y:13+m.r})&&z2.zone(S2,m).test({x:24,y:11.9+m.r}),'CAMP-N-14b','sin bonus: 12"');
+    const S3=mk('retreatErebor',{5:'evil'}),bt=S3.models.filter(x=>/^(Bard II|Thorin III)/i.test(x.name));stub(S3,[1,1,1,1,1,1]);S3.scenarioHooks.moveStart(S3,'good');
+    chk(bt.length===2&&bt.every(x=>x.campHold===S3.turn)&&bt.every(x=>GM.moveOptionsT(S3,x).every(o=>o.kind==='stay')),'CAMP-N-14c','bonus del Mal: Bard y Thorin hacen una prueba de Valor antes de mover; si fallan no se mueven ese turno [16-p47]');
+    const S4=mk('retreatErebor',{5:'evil'}),bt4=S4.models.filter(x=>/^(Bard II|Thorin III)/i.test(x.name));stub(S4,[6,6,6,6,6,6]);S4.scenarioHooks.moveStart(S4,'good');chk(bt4.every(x=>x.campHold!==S4.turn),'CAMP-N-14d','si pasan la prueba se mueven con normalidad');
+    const S5=mk('retreatErebor',{5:'evil'}),b5=S5.models.filter(x=>/^(Bard II|Thorin III)/i.test(x.name));stub(S5,[1,1,1,1,1,1]);S5.scenarioHooks.moveStart(S5,'evil');chk(b5.every(x=>x.campHold!==S5.turn),'CAMP-N-14e','solo en la Fase de Movimiento del Bien') }
+  // ---- Siege of Erebor
+  { for(const [res,need] of [[{6:'good'},30],[{6:'evil'},40],[null,35]]){const S=mk('siegeErebor',res);S.seKills=need-1;const lo=X.SC.siegeErebor.evaluate(S,'final');S.seKills=need;const hi=X.SC.siegeErebor.evaluate(S,'final');
+      chk(lo.winner==='evil'&&hi.winner==='good'&&new RegExp(need+' o m').test(hi.why),'CAMP-N-15-'+need,'el Bien necesita abatir '+need+' modelos Malvados [16-p47]') } }
+  // ---- The Tide Turns
+  { const S=mk('tideTurns',{7:'good'}),de=nm(S,/^The Dragon Emperor/,'evil'),gh=S.models.find(m=>m.side==='good'&&m.hero);gh.pos={x:20,y:20};de.pos={x:20+gh.r+de.r+11.9,y:20};
+    chk(S.scenarioHooks.courageMod(S,de)===-1,'CAMP-N-16a','el Emperador del Dragón tiene -1 al Valor a ≤12" de un Héroe Bueno [16-p47]');
+    de.pos={x:20+gh.r+de.r+12.2,y:20};S.models.filter(m=>m.side==='good'&&m.hero&&m!==gh).forEach(m=>m.pos={x:1,y:1});chk(!S.scenarioHooks.courageMod(S,de),'CAMP-N-16b','a más de 12" no hay penalización');
+    const S2=mk('tideTurns',{7:'evil'}),h2=S2.scenarioHooks;chk(!!h2.courageRr(S2,nm(S2,/^The Dragon Emperor/,'evil'))&&!h2.courageRr(S2,nm(S2,/^Rutabi/,'evil')),'CAMP-N-16c','el Emperador puede repetir pruebas de Valor falladas; los demás no [16-p47]');
+    const de2=nm(S2,/^The Dragon Emperor/,'evil');de2.P.C=5;de2.pos={x:2,y:2};stub(S2,[1,1,2,3]);const r2=GM.courageTestT(S2,de2,'prueba',0,true);chk(r2===true,'CAMP-N-16d','la repetición de Valor se aplica en la prueba (Valor 5: 1+1 falla, 2+3 repite y pasa con 10)') }
+  // ---- Mirkwood
+  { const S=mk('burningMirkwood',{9:'good',10:'good'}),h=S.scenarioHooks;const ta=nm(S,/^Tauriel/,'good'),rz=nm(S,/^Razg/,'evil');
+    chk(!!h.fightRr1(S,ta)&&!h.fightRr1(S,nm(S,/^Mirkwood Captain/,'good')),'CAMP-N-17a','Tauriel repite 1 para Herir al golpear [16-p48]');
+    chk(rz.might===1,'CAMP-N-17b','Razgûsh empieza con 1 solo punto de Poder [16-p48]');
+    const S2=mk('burningMirkwood',{9:'evil',10:'evil'}),orcs=S2.models.filter(m=>m.side==='evil'&&!m.isMount&&(m.kw||[]).includes('Orc')),gd=S2.models.filter(m=>m.side==='good');
+    chk(S2.bmDirRr===true&&orcs.length>0&&orcs.every(m=>m.poisonedMelee&&m.poisonedMissile)&&!gd.some(m=>m.poisonedMelee)&&!S2.models.filter(m=>m.side==='evil'&&!(m.kw||[]).includes('Orc')).some(m=>m.poisonedMelee),'CAMP-N-17c','bonus del Mal: Armas Envenenadas en todas las armas de los Orcos (solo ellos) y repetir la dirección del árbol [16-p48]');
+    const mkF=(rr)=>{const SS=mk('burningMirkwood',rr?{9:'evil'}:null,yes('bmDirRr'));const t=SS.bmTrees[2],o=SS.models.find(m=>m.side==='evil'&&!m.isMount&&(m.kw||[]).includes('Orc'));for(const m of SS.models)if(m!==o)m.pos={x:1,y:1+m.id*0.01};
+      o.pos={x:t.x,y:t.y-t.r-o.r};o.fought=false;o.supportedTurn=false;o.fired=false;o.prone=false;const ev=[];const e0=SS.emit;SS.emit=function(e,...r){ev.push(e);return e0.call(this,e,...r)};stub(SS,[5,2,3,6,6,6]);SS.scenarioHooks.endPhase(SS);return ev.find(e=>e.e==='timber')};
+    chk(mkF(true)&&mkF(true).dir==='E'&&mkF(true).dice===3,'CAMP-N-17d','con el bonus el Mal repite el D6 de dirección (2→3: cae al este) [16-p48]');chk(mkF(false)&&mkF(false).dir==='S'&&mkF(false).dice===2,'CAMP-N-17e','sin bonus no se repite') }
+  { const S=mk('battleTrees',{11:'good',12:'good'}),h=S.scenarioHooks,gr=nm(S,/^Grimbeorn/,'good');
+    chk(!!gr&&!gr.alive&&S.gbAside===true&&gr.reserve===true,'CAMP-N-18a','Grimbeorn se une al Bien y espera fuera del tablero [16-p48]');
+    chk(!!h.woundReroll(S,nm(S,/^Tauriel/,'good'))&&!h.woundReroll(S,nm(S,/^Thranduil/,'good')),'CAMP-N-18b','Tauriel repite TODAS las tiradas fallidas para Herir al golpear (no los demás) [16-p48]');
+    S.turn=3;h.moveStart(S,'good');chk(!gr.alive&&S.gbAside===true,'CAMP-N-18c','no entra en el turno 3');
+    S.turn=4;h.moveStart(S,'evil');chk(!gr.alive,'CAMP-N-18d','ni en la Fase de Movimiento del Mal');
+    gr.wounds=1;h.moveStart(S,'good');chk(gr.alive&&S.gbAside===false&&!!gr.pos&&(gr.pos.x<=gr.r+1e-6||gr.pos.y<=gr.r+1e-6||gr.pos.x>=48-gr.r-1e-6||gr.pos.y>=48-gr.r-1e-6)&&gr.form==='bear'&&gr.wounds===gr.P0.W,'CAMP-N-18e','entra al inicio de su 4.ª Fase de Movimiento por un borde, ya en forma de oso [16-p48]');
+    const S2=mk('battleTrees',{11:'evil',12:'evil'}),h2=S2.scenarioHooks;chk(!!h2.woundReroll(S2,nm(S2,/^Raz/,'evil'))&&!nm(S2,/^Grimbeorn/,'good'),'CAMP-N-18f','bonus del Mal: Razgûsh repite todas las fallidas; sin Grimbeorn [16-p48]');
+    const S3=mk('battleTrees',{11:'evil'},yes('seizePriority'));chk(S3.scenarioHooks.priority(S3)==='evil'&&S3.scenarioHooks.priority(S3)===null,'CAMP-N-18g','el Mal elige tener Prioridad una vez por partida [16-p48]');
+    const S4=mk('battleTrees',{11:'evil'},(q,c,o)=>q==='seizePriority'?false:o[0]);chk(S4.scenarioHooks.priority(S4)===null,'CAMP-N-18h','si no la elige, se tira normalmente') }
+  // ---- Lothlórien
+  { const S=mk('attackLorien',{14:'good'},yes('seizePriority'));chk(S.scenarioHooks.priority(S)==='good'&&S.scenarioHooks.priority(S)===null,'CAMP-N-19a','el Bien elige Prioridad una vez por partida [16-p49]');
+    const S2=mk('attackLorien',{14:'evil'},(q,c,o)=>q==='campCastRr'?false:o[0]),h2=S2.scenarioHooks,mz=nm(S2,/^Muzg/,'evil');
+    chk(!!h2.castRr(S2,mz,{name:'Decay'})&&!h2.castRr(S2,mz,{name:'Fortify Spirit'})&&!h2.castRr(S2,nm(S2,/^Orophin/,'good'),{name:'Decay'}),'CAMP-N-19b','los Malvados repiten un D6 al lanzar Decay (solo Decay) [16-p49]');
+    stub(S2,[1,5,1]);mz.will=3;mz.castThisTurn=false;mz.pos={x:24+1.5+mz.r+4.5,y:24};const ch=GM.MG.castOptions(S2,mz).find(o=>o&&o.pw&&o.pw.name==='Decay');const t=S2.mallornM,w0=t.wounds;GM.MG.cast(S2,mz,ch,false);
+    chk(t.wounds===w0,'CAMP-N-19c','la repetición solo se usa si decide el jugador (la IA por defecto no repite)') }
+  { const S=mk('attackLorien',{14:'evil'},yes('campCastRr')),mz=nm(S,/^Muzg/,'evil');stub(S,[1,5,5]);mz.will=3;mz.castThisTurn=false;mz.decayWill=0;mz.pos={x:24+1.5+mz.r+4.5,y:24};const ch=GM.MG.castOptions(S,mz).find(o=>o&&o.pw&&o.pw.name==='Decay'),t=S.mallornM,w0=t.wounds;GM.MG.cast(S,mz,ch,false);chk(t.wounds===w0-1,'CAMP-N-19d','con la repetición un 1 se vuelve 5 y Decay se lanza [16-p49]') }
+  { const S=mk('trappedBoth',{15:'good'},yes('trappedEnd11')),T=X.SC.trappedBoth;S.turn=10;chk(T.evaluate(S,'turnEnd')===null,'CAMP-N-20a','no acaba en el turno 10');S.turn=11;const r=T.evaluate(S,'turnEnd');chk(!!r&&/Buenos contra/.test(r.why),'CAMP-N-20b','el Bien puede acabar la partida en el turno 11 [16-p49]');
+    const S2=mk('trappedBoth',{15:'good'});S2.turn=11;chk(T.evaluate(S2,'turnEnd')===null,'CAMP-N-20c','si el Bien no quiere, sigue');const S3=mk('trappedBoth',null,yes('trappedEnd11'));S3.turn=11;chk(T.evaluate(S3,'turnEnd')===null,'CAMP-N-20d','sin bonus no existe esa opción');
+    const S4=mk('trappedBoth',{15:'evil'});chk(nm(S4,/^Orophin/,'good').might===1,'CAMP-N-20e','bonus del Mal: Orophin empieza con 1 punto de Poder [16-p49]') }
+  { const S=mk('finalLorien',{16:'evil'});chk(nm(S,/^Orophin/,'good').might===1&&nm(S,/^R[uú]mil/,'good').might===1&&nm(S,/^Celeborn/,'good').might>1,'CAMP-N-21a','bonus del Mal: Rúmil y Orophin con 1 punto de Poder cada uno [16-p49]');
+    const S2=mk('finalLorien',{16:'good'});chk(!!S2.scenarioHooks.fightRr1(S2,nm(S2,/^Celeborn/,'good'))&&!S2.scenarioHooks.fightRr1(S2,S2.models.find(m=>m.side==='good'&&!m.hero)),'CAMP-N-21b','bonus del Bien: los Héroes repiten 1 para Herir [16-p49]') }
+  { const S=mk('fallDolGuldur',{17:'evil'}),ga=nm(S,/^Galadriel/,'good');chk(ga.will===3,'CAMP-N-22a','bonus del Mal: Galadriel empieza con solo 3 puntos de Voluntad [16-p49]');
+    const S2=mk('fallDolGuldur',{17:'good'}),g2=nm(S2,/^Galadriel/,'good'),h2=S2.scenarioHooks;chk(g2.will>3&&!!h2.castRr(S2,g2,{name:'Break Stone'})&&!h2.castRr(S2,g2,{name:'Decay'})&&!h2.castRr(S2,nm(S2,/^Celeborn/,'good'),{name:'Break Stone'}),'CAMP-N-22b','bonus del Bien: repite un D6 al lanzar Break Stone [16-p49]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');const all={};C16.ORDER.forEach(o=>all[o.n]=o.n%2?'good':'evil');for(const id of ['battleTrees','trappedBoth','fallDolGuldur']){const r=playScenario(id,5,null,results(all));chk(!!r.res&&r.S.turn>=1,'RUN-16h-'+id,'partida IA con campaña sin errores: '+(r.res&&r.res.why))}}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
@@ -2526,6 +2618,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16d"))batch16d();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16e"))batch16e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16f"))batch16f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16g"))batch16g();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16h"))batch16h();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
