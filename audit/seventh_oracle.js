@@ -3463,10 +3463,86 @@ function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const hr=S.events.filter(e=>e.e==='horseRoll');chk(hr.every(e=>{const m=S.models.find(x=>x.id===e.id);return m&&m.side==='evil'&&e.dice>=1&&e.dice<=6}),'RULE-FF-20-'+seed,'solo los caballos de los Espectros tiran D6+4');
     chk(S.events.filter(e=>e.e==='reinforceRoll').every(e=>e.turn>=2),'RULE-FF-21-'+seed,'tiradas de llegada solo desde el turno 2') }
 }
+function batch17i(){const M=require('../engine/minigame27'),RN=require('../engine/rng').makeRng;
+  const mk=(seed)=>M.create(RN(seed||1)),mem=(S,n)=>S.members.find(m=>m.name.startsWith(n)),at=(S,x,y)=>M.cardAt(S,x,y);
+  const place=(S,m,x,y)=>{m.state='on';m.card=at(S,x,y)};
+  const scriptDec=(S,map)=>{S.decide=(k,o,m)=>map[k]?map[k](o,m):o[0]};
+  // ---- 9. The Pass of Caradhras [17-p27-28] (minijuego)
+  { const S=mk(),rows=[0,1,2,3].map(y=>S.cards.filter(c=>c.y===y).length);
+    chk(JSON.stringify(rows)==='[6,7,7,6]'&&S.cards.length===26,'MINI27-1','26 cartas en 4 filas de 6, 7, 7 y 6 [17-p28]');
+    const cnt=a=>{const o={};for(const r of a)o[r]=(o[r]||0)+1;return o};
+    chk(Object.keys(cnt(S.cards.map(c=>c.rank))).length===13&&Object.values(cnt(S.cards.map(c=>c.rank))).every(n=>n===2),'MINI27-2','Corazones+Diamantes: cada n\u00famero (A..K) dos veces');
+    chk(S.hand.length===26&&Object.keys(cnt(S.hand)).length===13&&Object.values(cnt(S.hand)).every(n=>n===2),'MINI27-3','el Mal tiene Picas+Tr\u00e9boles: 26 cartas, cada n\u00famero dos veces');
+    chk(S.cards.filter(c=>c.x===M.EAST).length===2&&S.cards.every(c=>c.x<=M.EAST)&&S.cards.filter(c=>c.x===0).length===4,'MINI27-4','columna oriental con las dos cartas centrales; 4 cartas en el borde oeste');
+    chk(S.members.length===9&&S.members.filter(m=>m.wounds===2).map(m=>m.name.split(' ')[0]).join()==='Frodo,Samwise,Meriadoc,Peregrin'&&S.members.filter(m=>m.wounds===3).length===5,'MINI27-5','nueve miembros; Hobbits 2 Heridas, el resto 3');
+    const t=textParticipants(17,28);chk(!!t&&JSON.stringify(t.good.map(norm).sort())===JSON.stringify(M.PARTICIPANTS.map(norm).sort())&&t.evil.join('').toLowerCase().includes('none'),'PART-caradhras','PARTICIPANTS del libro: Comunidad completa; Mal: ninguno');
+    chk(JSON.stringify(RN(5)().toFixed(6))===JSON.stringify(RN(5)().toFixed(6))&&M.create(RN(5)).cards.map(c=>c.rank).join()===M.create(RN(5)).cards.map(c=>c.rank).join(),'MINI27-6','reparto reproducible por semilla') }
+  // Movimiento
+  { const S=mk();const d=M.moveDests(S,mem(S,'Frodo'));chk(d.length===4&&d.every(c=>c.x===0),'MINI27-7','primer turno: cualquier carta del borde oeste');
+    place(S,mem(S,'Gimli'),2,1);const g=M.moveDests(S,mem(S,'Gimli')),ids=g.map(c=>c.x+','+c.y).sort().join(' ');
+    chk(g.length===8&&!g.includes(at(S,2,1))&&g.every(c=>M.king(at(S,2,1),c)),'MINI27-8','un espacio en cualquier direcci\u00f3n (8 vecinas, diagonales incluidas), nunca la misma carta ('+ids+')');
+    place(S,mem(S,'Gimli'),0,0);chk(M.moveDests(S,mem(S,'Gimli')).length===3,'MINI27-9','esquina: 3 vecinas');
+    const L=mem(S,'Legolas');place(S,L,1,1);const l=M.moveDests(S,L).map(c=>c.x+','+c.y);chk(l.includes('3,1')&&l.includes('3,3')&&l.includes('2,1')&&!l.includes('4,1')&&!l.includes('1,1'),'MINI27-10','Legolas se mueve hasta dos espacios');
+    at(S,2,0).buried=at(S,2,1).buried=at(S,2,2).buried=true;const l2=M.moveDests(S,L).map(c=>c.x+','+c.y);chk(!l2.includes('3,1')&&!l2.includes('2,1')&&!l2.includes('2,0'),'MINI27-11','no se mueve sobre cartas enterradas ni acaba en ellas');
+    at(S,2,2).buried=false;chk(M.moveDests(S,L).map(c=>c.x+','+c.y).includes('3,1'),'MINI27-11b','con un hueco libre s\u00ed rodea');
+    for(const c of S.cards)c.buried=false;
+    const B=mem(S,'Boromir');place(S,B,5,1);chk(!M.moveDests(S,B).includes('exit'),'MINI27-12a','desde x=5 no se sale (1 espacio)');
+    place(S,B,6,1);chk(M.moveDests(S,B).includes('exit')&&!M.moveDests(S,B).includes(at(S,6,1)),'MINI27-12b','desde la columna oriental se puede salir por el este');
+    place(S,L,5,1);chk(M.moveDests(S,L).includes('exit'),'MINI27-12c','Legolas entra y sale con sus dos espacios');
+    place(S,L,5,0);chk(M.moveDests(S,L).includes('exit'),'MINI27-12d','... tambi\u00e9n por la diagonal');
+    place(S,L,4,1);chk(!M.moveDests(S,L).includes('exit'),'MINI27-12e','desde x=4 no');
+    place(S,B,5,0);chk(!M.moveDests(S,B).includes('exit'),'MINI27-12f','las filas de 6 no tienen salida directa');
+    mem(S,'Samwise').state='dead';chk(M.moveDests(S,mem(S,'Samwise')).length===0,'MINI27-12g','un miembro enterrado no se mueve');mem(S,'Samwise').state='exited';chk(M.moveDests(S,mem(S,'Samwise')).length===0,'MINI27-12h','ni uno que ya ha salido') }
+  // Turno
+  { const S=mk(3);const keys=[];S.hand=[5,5,9,9,1,2];scriptDec(S,{evilPlace:o=>{keys.push('evilPlace');return 9},move:(o,m)=>{keys.push('move');return o[0]},evilBury:o=>{keys.push('evilBury');return null}});
+    M.playTurn(S);chk(keys[0]==='evilPlace'&&keys.slice(1,10).every(k=>k==='move')&&keys[10]==='evilBury'&&keys.length===11,'MINI27-13','orden: el Mal coloca, el Bien mueve a los nueve, se revela, extras ('+keys.join(',')+')');
+    chk(S.hand.length===5&&S.hand.filter(r=>r===9).length===1,'MINI27-14','la carta colocada sale de la mano');
+    chk(S.members.every(m=>m.state==='on'&&m.card.x===0||m.state==='dead'),'MINI27-15','todos entran por el borde oeste el primer turno') }
+  { // heridas
+    const S=mk(4);for(const c of S.cards)c.rank=1;at(S,3,1).rank=7;at(S,3,2).rank=7;at(S,4,1).rank=8;
+    place(S,mem(S,'Frodo'),3,1);place(S,mem(S,'Gimli'),3,2);place(S,mem(S,'Boromir'),4,1);place(S,mem(S,'Gandalf'),0,0);place(S,mem(S,'Aragorn'),0,1);
+    for(const m of S.members)if(m.state==='off')m.state='dead';
+    S.hand=[7,7,8];scriptDec(S,{evilPlace:o=>7,move:(o,m)=>m.card,evilBury:()=>null});
+    // ning\u00fan miembro se mueve (decidimos quedarnos): move devuelve su propia carta, que no est\u00e1 en las opciones
+    M.playTurn(S);chk(mem(S,'Frodo').wounds===1&&mem(S,'Gimli').wounds===2&&mem(S,'Boromir').wounds===3&&mem(S,'Gandalf').wounds===3,'MINI27-16','las dos cartas del mismo n\u00famero hieren; el resto no (Frodo 2\u21921, Gimli 3\u21922)');
+    M.playTurn(S);chk(mem(S,'Frodo').wounds===0&&mem(S,'Frodo').state==='dead'&&mem(S,'Frodo').card===null,'MINI27-17','Hobbit con 0 Heridas: enterrado y retirado');
+    chk(mem(S,'Gimli').wounds===1,'MINI27-17b','Gimli 2\u21921 (tres Heridas)') }
+  { const S=mk(5);for(const c of S.cards)c.rank=1;const f=mem(S,'Frodo');place(S,f,3,1);for(const m of S.members)if(m!==f)m.state='dead';S.members.filter(m=>m!==f).forEach((m,i)=>{if(i>=4)m.state='off'});
+    // wounds on a face (13): picture cards count
+    at(S,3,1).rank=13;S.hand=[13,2];scriptDec(S,{evilPlace:o=>13,move:()=>null,evilBury:()=>null});M.playTurn(S);chk(f.wounds===1,'MINI27-18','las figuras cuentan como n\u00famero') }
+  // Enterrar
+  { const S=mk(6);for(const c of S.cards)c.rank=2;at(S,1,1).rank=9;at(S,1,2).rank=9;at(S,6,1).rank=9;at(S,3,0).rank=9;at(S,2,3).rank=9;
+    S.hand=[9,4];place(S,mem(S,'Gimli'),1,2);const o=M.buryOptions(S);const key=o.map(x=>x.rank+':'+x.card.x+','+x.card.y).sort().join(' ');
+    chk(!o.some(x=>x.card.x===6)&&!o.some(x=>x.card===at(S,1,2))&&o.some(x=>x.card===at(S,1,1))&&o.some(x=>x.card===at(S,3,0))&&o.every(x=>x.rank===9),'MINI27-19','solo cartas con ese n\u00famero, sin modelos encima y fuera de la columna oriental ('+key+')');
+    at(S,1,1).buried=true;S.buriedCols.push(1);chk(!M.buryOptions(S).some(x=>x.card.x===1),'MINI27-20','una sola carta enterrada por columna');
+    chk(M.buryOptions(S).some(x=>x.card===at(S,3,0)),'MINI27-20b','otras columnas siguen disponibles');
+    S.hand=[4];chk(M.buryOptions(S).length===0,'MINI27-21','sin carta de ese n\u00famero en la mano (o en la mesa libre) no se entierra');
+    const S2=mk(7);for(const c of S2.cards)c.rank=2;at(S2,2,1).rank=9;S2.hand=[9,9,3];scriptDec(S2,{evilPlace:o=>3,move:(o,m)=>m.card?m.card:o[0],evilBury:o=>o.find(x=>x&&x.card===at(S2,2,1))});
+    for(const m of S2.members){m.state='on';m.card=at(S2,0,m.name.length%4)}M.playTurn(S2);chk(at(S2,2,1).buried&&S2.buriedCols.includes(2)&&S2.hand.length===1,'MINI27-22','se entierra la carta elegida, sale de la mano y queda anotada la columna');
+    M.playTurn(S2);const ds=M.moveDests(S2,(()=>{const m=mem(S2,'Gimli');place(S2,m,1,1);return m})());chk(!ds.includes(at(S2,2,1)),'MINI27-23','la carta enterrada ya no se pisa') }
+  // Victoria
+  { const S=mk(8);for(const c of S.cards)c.rank=1;S.hand=[1,1];S.members.forEach((m,i)=>{if(i<4){m.state='exited'}else if(i===4){place(S,m,6,1)}else{place(S,m,0,0)}});
+    scriptDec(S,{evilPlace:o=>1,move:(o,m)=>m===S.members[4]?'exit':o[0],evilBury:()=>null});const w0=S.members[5].wounds;M.playTurn(S);chk(S.winner==='good'&&S.members[5].wounds===w0,'MINI27-24','cinco fuera por el este: gana el Bien antes de revelar');
+    const S2=mk(9);for(const c of S2.cards)c.rank=1;S2.members.forEach((m,i)=>{if(i<4)m.state='dead';else place(S2,m,i===4?3:0,i===4?1:0)});S2.members[4].wounds=1;
+    S2.hand=[1,1];scriptDec(S2,{evilPlace:o=>1,move:(o,m)=>m.card,evilBury:()=>null});M.playTurn(S2);chk(S2.winner==='evil','MINI27-25','cinco enterrados: gana el Mal');
+    const S3=mk(10);S3.members.forEach((m,i)=>{if(i<4)m.state='dead';else{m.state='on';m.card=at(S3,0,0)}});chk(M.checkWin(S3)===null,'MINI27-26','cuatro enterrados no bastan');
+    const S4=mk(11);S4.members.forEach((m,i)=>{if(i<4)m.state='exited';else{m.state='on';m.card=at(S4,0,0)}});chk(M.checkWin(S4)===null,'MINI27-27','cuatro fuera no bastan');
+    const S5=mk(12);S5.members.forEach((m,i)=>{if(i<3)m.state='exited';else if(i<6)m.state='dead';else{m.state='on';m.card=at(S5,0,0)}});chk(M.checkWin(S5)===null,'MINI27-28','tres fuera y tres enterrados: nadie gana todav\u00eda') }
+  { const S=mk(13);S.members.forEach(m=>{m.state='on';m.card=at(S,2,1);m.wounds=9});S.hand=[];scriptDec(S,{move:(o,m)=>m.card,evilBury:()=>null});S.turn=38;M.playTurn(S);chk(S.winner===null&&S.turn===39,'MINI27-29','turno 39: sin ganador');M.playTurn(S);chk(S.winner==='draw'&&S.turn===40,'MINI27-30','tope de 40 turnos: empate') }
+  // Partidas completas
+  { let g=0,e=0,d=0;for(let seed=1;seed<=60;seed++){
+      const pol={move:(S0=>null)};const S=M.play(seed,{move:(S1,o,m)=>{const ex=o.includes('exit')?'exit':null;if(ex)return ex;return o.slice().sort((a,b)=>b.x-a.x||(S1.rng()-0.5))[0]}});
+      if(S.winner==='good')g++;else if(S.winner==='evil')e++;else d++;
+      const ok=S.members.every(m=>m.wounds>=0&&(m.state!=='dead'||m.wounds===0)&&(m.state!=='on'||m.card&&!m.card.buried))&&S.cards.filter(c=>c.buried).every(c=>c.x!==M.EAST)&&[0,1,2,3,4,5,6].every(x=>S.cards.filter(c=>c.x===x&&c.buried).length<=1)&&S.hand.length>=0&&S.cards.filter(c=>c.buried).length===S.buriedCols.length;
+      chk(ok,'MINI27-G'+seed,'partida completa: invariantes (Heridas, enterradas por columna, columna este)');
+      chk(S.winner==='good'?S.members.filter(m=>m.state==='exited').length>=5:S.winner==='evil'?S.members.filter(m=>m.state==='dead').length>=5:S.turn>=40,'MINI27-W'+seed,'el ganador cumple su objetivo') }
+    chk(g>0,'MINI27-H','con una pol\u00edtica que marcha al este el Bien puede ganar ('+g+'/'+e+'/'+d+')');let ev=0;for(let seed=1;seed<=80;seed++)if(M.play(seed).winner==='evil')ev++;chk(ev>0,'MINI27-H2','con movimientos al azar el Mal tambi\u00e9n puede ganar ('+ev+'/80)') }
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17e"))batch17e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17f"))batch17f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17h"))batch17h();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

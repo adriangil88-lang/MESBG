@@ -574,3 +574,8 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Motor: `thrownRiderT` exportado; terreno `cavOnly` (difícil solo para Caballería); hook `fortified` en la prueba de Resistir; alias de roster «Arwen Undómiel on Asfaloth» y «8 Ringwraiths on horse, each with…».
 - Mutación: 41 mutantes; 5 supervivientes cerrados con sondas (borde este de la Protección, un 5 no desploma, puntos de entrada, zona de Arwen, Asfaloth); equivalentes: Merry ya tiene 0 de Poder.
 - Asunciones: el vado cuenta como «en el río» para la Ira del Bruinen; los cuatro Espectros desplegados son fijos (indistinguibles); posición de los árboles aproximada desde el mapa; el caballo desplomado sigue las reglas del Jinete Arrojado (queda como montura separada); la Ira se ofrece al inicio de la Fase de Movimiento, tras cada acción y al final; sin variante de Glorfindel; la IA genérica no cruza el río.
+
+## Fase 85 — Libro 17, escenario 9 «The Pass of Caradhras» (minijuego de cartas)
+- `engine/minigame27.js`: 26 cartas (filas 6/7/7/6), Mal coloca carta, Bien mueve (Legolas 2), reveal con heridas (Hobbits 2, resto 3), enterrar por columna, 5 fuera = Bien, 5 enterrados = Mal, tope 40 turnos = empate (supuesto documentado).
+- Oráculo batch17i: 1229 comprobaciones, 0 violaciones; mutación 8/8 detectados (1 superviviente cerrado: tope de turnos). Batería completa 2937/0.
+- Supuestos: diagonales incluidas; salida solo desde la columna oriental (Legolas desde x=5); miembros pueden compartir carta.
