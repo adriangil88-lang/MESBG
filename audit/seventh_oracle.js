@@ -771,6 +771,65 @@ function mini55(){const M=require('../engine/minigame55');const mkS=(dice)=>{con
 }
 mini55();
 
+function mini57(){const M=require('../engine/minigame57'),RN=require('../engine/rng').makeRng;
+  const mk=(seed,path)=>{const S=M.create(RN(seed||1));if(path)S.path=path.slice();S.winner=null;return S};
+  let S=mk(3);
+  chk(S.path.slice().sort((a,b)=>a-b).join()==='1,2,3,4,5,6,7,8,9,10,11,12,13'&&S.path.length===13,'MINI57-S1','el Camino son los 13 Corazones, una sola fila [17-p57]');
+  chk(S.deck.length+S.hand.good.length+S.hand.evil.length===39,'MINI57-S2','la baraja de juego son las otras tres palas (39) menos las manos');
+  chk(S.hand.good.length===5&&S.hand.evil.length===5,'MINI57-S3','cinco cartas a cada jugador');
+  chk(S.pos.good===-1&&S.pos.evil===13&&S.up.every(x=>!x),'MINI57-S4','Sam a la izquierda de la carta m\u00e1s occidental, Gollum a la derecha de la oriental; todo boca abajo');
+  chk(M.MID===6,'MINI57-S5','Frodo sobre la carta central (7.\u00aa de 13)');
+  chk(M.target(S,'good')===0&&M.target(S,'evil')===12,'MINI57-S6','cada uno intenta pasar a la carta m\u00e1s cercana a su lado');
+  // tirada de salida: sin empates
+  { const rl=S.log.filter(e=>e.e==='rollOff');const l=rl[rl.length-1];chk(l.good!==l.evil&&S.first===(l.good>l.evil?'good':'evil'),'MINI57-S7','primero el que saque m\u00e1s alto (empates se repiten)') }
+  { const R=RN(7);const q=[3,3,2,5];const X=M.create(Object.assign(()=>R(),{d6:()=>q.shift()}));chk(X.first==='evil'&&X.log.filter(e=>e.e==='rollOff').length===2,'MINI57-S8','empate 3-3: se repite; 2 contra 5: empieza el Mal') }
+  // intentar mover
+  S=mk(1,[5,9,2,13,4,1,7,11,3,6,8,10,12]);S.hand.good=[6,3,13,2,2];S.side='good';S.first='good';
+  S.decide=(k,o,sd)=>o.find(a=>a.k==='move'&&a.card===6)||o[0];M.playTurn(S);
+  chk(S.pos.good===0&&S.up[0]&&S.log.some(e=>e.e==='attempt'&&e.ok&&e.card===6&&e.pathCard===5),'MINI57-M1','carta jugada m\u00e1s alta (6 \u2265 5): se gira la carta y Sam se mueve encima');
+  chk(S.log.filter(e=>e.e==='attempt').length>=2,'MINI57-M2','tras mover con \u00e9xito toma otra jugada');
+  // empate: igual cuenta como \u00e9xito
+  S=mk(1,[5,9,2,13,4,1,7,11,3,6,8,10,12]);S.hand.good=[5,1,1,1,1];S.side='good';S.decide=(k,o)=>o.find(a=>a.k==='move'&&a.card===5)||o.find(a=>a.k==='discardHand');M.playTurn(S);
+  chk(S.pos.good===0&&S.log.find(e=>e.e==='attempt').ok===true,'MINI57-M3','igual (5 = 5): se mueve');
+  // fallo: no se mueve y el turno termina
+  S=mk(1,[9,9,2,13,4,1,7,11,3,6,8,10,12]);S.hand.good=[4,8,8,8,8];S.side='good';let calls=0;S.decide=(k,o)=>{calls++;return o.find(a=>a.k==='move'&&a.card===4)||o[0]};M.playTurn(S);
+  chk(S.pos.good===-1&&!S.up[0]&&calls===1&&S.side==='evil','MINI57-M4','carta m\u00e1s baja (4 < 9): no se mueve, la carta vuelve boca abajo y el turno termina');
+  chk(S.hand.good.length===4&&S.discard.includes(4),'MINI57-M5','la carta jugada se descarta');
+  // Gollum entra por el lado oriental
+  S=mk(1,[5,9,2,13,4,1,7,11,3,6,8,10,12]);S.hand.evil=[13,1,1,1,1];S.side='evil';S.decide=(k,o)=>o.find(a=>a.k==='move'&&a.card===13)||o.find(a=>a.k==='discardHand');M.playTurn(S);
+  chk(S.pos.evil===12&&S.up[12],'MINI57-M6','Gollum pasa a la carta m\u00e1s oriental (12.\u00aa)');
+  chk(M.target(S,'evil')===11,'MINI57-M7','y luego va hacia el oeste');
+  // sin mano: robar cinco y termina el turno; con mano: descartar y robar cinco, termina el turno
+  S=mk(2);S.hand.good=[];S.side='good';let oo;S.decide=(k,o)=>{oo=o;return o[0]};const dk=S.deck.length;M.playTurn(S);
+  chk(oo.length===1&&oo[0].k==='drawHand'&&S.hand.good.length===5&&S.deck.length===dk-5&&S.side==='evil','MINI57-D1','sin cartas: solo puede robar cinco; el turno termina');
+  S=mk(2);S.hand.good=[1,2,3,4,5];S.side='good';const old=S.hand.good.slice();S.decide=(k,o)=>(oo=o,o.find(a=>a.k==='discardHand'));const dc=S.discard.length;M.playTurn(S);
+  chk(oo.some(a=>a.k==='discardHand')&&!oo.some(a=>a.k==='drawHand')&&S.hand.good.length===5&&S.discard.length===dc+5&&S.side==='evil','MINI57-D2','con cartas: puede descartar la mano y robar cinco; el turno termina');
+  S=mk(2);S.hand.good=[1,2,3,4,5];S.side='good';S.decide=(k,o)=>o.find(a=>a.k==='discardHand');M.playTurn(S);chk(S.pos.good===-1,'MINI57-D3','descartar no mueve');
+  // ganar: llegar a la carta central
+  S=mk(1,[1,1,1,1,1,1,3,1,1,1,1,1,1]);S.pos.good=5;S.up.fill(true);S.hand.good=[3,1,1,1,1];S.side='good';S.decide=(k,o)=>o.find(a=>a.k==='move'&&a.card===3)||o[0];M.playTurn(S);
+  chk(S.winner==='good'&&S.pos.good===6,'MINI57-W1','Sam llega a Frodo (carta central) y gana');
+  S=mk(1,[1,1,1,1,1,1,3,1,1,1,1,1,1]);S.pos.evil=7;S.hand.evil=[3,1,1,1,1];S.side='evil';S.decide=(k,o)=>o.find(a=>a.k==='move'&&a.card===3)||o[0];M.playTurn(S);
+  chk(S.winner==='evil'&&S.pos.evil===6,'MINI57-W2','Gollum llega a Frodo y gana');
+  S=mk(1,[1,1,1,1,1,1,9,1,1,1,1,1,1]);S.pos.good=5;S.hand.good=[8,1,1,1,1];S.side='good';S.decide=(k,o)=>o.find(a=>a.k==='move'&&a.card===8)||o.find(a=>a.k==='discardHand');M.playTurn(S);
+  chk(!S.winner&&S.pos.good===5,'MINI57-W3','no llega si la carta central es mayor que la jugada');
+  S=mk(1,[1,1,1,1,1,1,3,1,1,1,1,1,1]);S.pos.good=4;S.hand.good=[3,3,1,1,1];S.side='good';S.decide=(k,o)=>o.find(a=>a.k==='move'&&a.card===3)||o[0];M.playTurn(S);
+  chk(S.winner==='good','MINI57-W4','dos pasos seguidos en un turno hasta Frodo');
+  // la carta jugada nunca se queda en mano; baraja vac\u00eda: se baraja el descarte
+  S=mk(2);S.deck=[];S.discard=[2,3,4,5,6,7];S.hand.good=[];S.side='good';S.decide=(k,o)=>o[0];M.playTurn(S);
+  chk(S.hand.good.length===5&&S.log.some(e=>e.e==='reshuffle'),'MINI57-D4','baraja agotada: se baraja el descarte');
+  // partidas completas
+  let bad=0,wg=0,we=0,dr=0;for(let i=1;i<=200;i++){const U=M.play(i);
+    if(!U.winner)bad++;if(U.winner==='good')wg++;else if(U.winner==='evil')we++;else dr++;
+    if(U.pos.good<-1||U.pos.good>6||U.pos.evil<6||U.pos.evil>13)bad++;
+    const ups=U.up.filter(Boolean).length;const ok=(U.pos.good+1)+(13-U.pos.evil);if(ups!==Math.max(0,U.pos.good+1)+Math.max(0,12-U.pos.evil)+(U.pos.evil===6&&U.pos.good<6?1:0)&&ups>13)bad++;
+    if(U.winner&&U.winner!=='draw'&&U.pos[U.winner]!==6)bad++;
+    if(U.hand.good.length>5||U.hand.evil.length>5)bad++;
+    for(const e of U.log)if(e.e==='attempt'&&(e.ok!==(e.card>=e.pathCard)))bad++}
+  chk(bad===0,'MINI57-G1','200 partidas: siempre hay ganador, el ganador est\u00e1 en la carta central, \u00e9xito \u21d4 carta \u2265 carta del Camino, manos \u22645');
+  chk(wg>30&&we>30&&dr===0,'MINI57-G2','ambos bandos ganan partidas ('+wg+'/'+we+')');
+}
+mini57();
+
 function batch14k(){const DP=require('../engine/deploy'),G=require('../engine/geom');
   const mk=(id,seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
   const cnt=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.noCount).length;

@@ -678,3 +678,8 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Tres edificios medidos del mapa; control = más modelos vivos con la peana entera dentro. Frodo (Anillo prohibido: baja si se lo pone), Nazgûl en reserva que llega al final del 3.er Movimiento Malvado por el borde O, chillido opcional una vez (−3 Valor al Bien hasta fin de turno), refuerzos de Guerreros (D6: 1-3 fuera, 4+ reentra tras su siguiente Movimiento; Héroes excluidos), Sméagol sin Acciones Heroicas.
 - Oráculo batch17w: 1456 comprobaciones sin partidas; mutaciones cerradas (3 equivalentes: guardas redundantes). Full 3831/0.
 - Asunciones: centro (12,12) con tolerancia 2,5"; fin de turnos sin escape = empate o Mal si controla más edificios.
+
+## Fase 100 — Libro 17, escenario 24 «Sméagol's Treachery» (minijuego de cartas, `engine/minigame57.js`)
+- Camino de 13 Corazones boca abajo, baraja de 39 (otras tres palas), 5 cartas por mano, tirada de salida sin empates; Sam a la izquierda y Gollum a la derecha, Frodo en la carta central. Intentar mover (carta jugada ≥ carta del Camino: se gira y se mueve, otra jugada; si es menor: vuelve boca abajo y termina el turno), descartar mano y robar cinco, robar con la mano vacía (ambos terminan el turno). Gana quien llegue a Frodo.
+- Oráculo mini57: 25 comprobaciones + 200 partidas. Mutaciones: 26 de 26 detectadas. Full 3856/0.
+- Asunciones: A=1 y K=13; la carta jugada siempre se descarta; «llegar a Frodo» = mover sobre la carta central (7 pasos cada uno); baraja agotada → se baraja el descarte; tope 400 turnos = empate.
