@@ -35,7 +35,7 @@ function los(S,a,b,opts){opts=opts||{};
   if(a.sr&&a.sr['Master of Birds'])return true;                  // Radagast [doc10-p79]: siempre tiene Línea de Visión a cualquier punto
   if(opts.charge&&a.sr&&a.sr['Fell Sight'])return true;         // [01-p105]
   const ok=seen(S,a,b);
-  if(((b.sr&&b.sr['Stalk Unseen'])||(S.scenarioHooks&&S.scenarioHooks.stalk&&S.scenarioHooks.stalk(S,b)))&&!b.cav&&G.gap(a,b)>6&&!require('./armybonus').ignoresStalk(S,a,b)){          // [01-p107] a más de 6" solo se ve con vista completamente despejada
+  if(((b.sr&&b.sr['Stalk Unseen'])||(S.scenarioHooks&&S.scenarioHooks.stalk&&S.scenarioHooks.stalk(S,b))||require('./armybonus').birdNear(S,b))&&!b.cav&&G.gap(a,b)>6&&!require('./armybonus').ignoresStalk(S,a,b,opts)){          // [01-p107] a más de 6" solo se ve con vista completamente despejada
     const free=seen(Object.assign({},S,{terrain:[]}),a,b);const clear=ok&&(S.terrain||[]).every(f=>!segBlocks(f,a,b))&&!(S.models||[]).some(n=>n.alive&&(n.siege||n.charge)&&segCircle(a.pos,b.pos,n.pos,n.r));return clear}   // [06-p41] máquinas y cargas cuentan como terreno para Pasos Sigilosos
   return ok}
 function segBlocks(f,a,b){if(f.type==='obstacle'&&f.a)return segSeg(a.pos,b.pos,f.a,f.b)!==null;if(f.type==='sight')return false;if(f.c&&f.r)return segCircle(a.pos,b.pos,f.c,f.r);return false}

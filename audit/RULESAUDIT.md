@@ -665,3 +665,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Call of the Ring: Frodo se pone el Anillo → el Nazgûl deja de ser Centinela.
 - Victoria: Frodo sale por el este → Bien; Frodo muerto → Mal; límite de turnos = empate (asunción).
 - batch17u (1378 comprobaciones), mutaciones cerradas (superviviente equivalente: el chequeo `paralysed` en la baja, redundante con `succumbed`). Completo 3691/0. Nota: la IA no suele cruzar el tablero (12/12 partidas empatadas); es calidad de IA, no de reglas.
+
+## Fase 98 — Escenario 22 «Ambush at Ithilien» (libro 17, p.53-54) + Anborn, Mablung y Birdcalls
+- Nueva versión `ambushIthilien17` (con Frodo, Sam, Sméagol, Anborn y Mablung; la del libro 14 `ambushIthilien` se mantiene). Tablero 48x48; Mûmakil tocando el borde oeste en y 26,4 / 21,3 (medido del mapa); resto de Malos a 6" de un Mûmak; mitad de Faramir (Faramir + 12 Rangers) con toda la peana a 6" del borde sur, el resto al norte. Los Haradrim no se despliegan en ninguna otra zona (el despliegue del libro 14 permitía «cualquier sitio»: no se toca).
+- Unseen Hunters: disparo libre de cada Bueno antes de la primera Prioridad. **Fallo real corregido**: el gancho del libro 14 (`ambushIthilien`) llamaba a `S.freeShoot`, que no existe, y nunca disparaba; ahora usa `api.shootOne`. Acechar y repetir 1 para herir los 3 primeros turnos.
+- Perfiles nuevos en `data/catalog.json`: Anborn (Lethal Aim, ya existente) y Mablung (Birdcalls); 6" 4/3+ 4 5 1 1 4 1 1 1 [17-p83-84].
+- Birdcalls (nuevo, `armybonus.birdNear`, `los.js`, `shootTargets` con `{shoot:true}`): Mablung y los Rangers de Gondor (incl. héroes) a 6" ganan Acechar; sus objetivos no se benefician de Acechar al ser disparados por ellos (FAQ: pueden elegirlos a más de 6"). Siempre activa (asunción: sin coste de activación).
+- Victoria: ambos Mûmakil abatidos → Bien; ambos salen por el este → Mal; uno y uno → empate.
+- batch17v (1390 comprobaciones), mutaciones cerradas (equivalentes: exitEdges sin comprobar bando; `c===m` en birdNear). Completo 3751/0.

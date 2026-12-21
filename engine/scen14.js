@@ -54,7 +54,7 @@ HOOK.ambushIthilien={
   exitEdges(S,m){return m.isBeast&&m.side==='evil'?['E']:null},
   stalk(S,m){return m.side==='good'&&S.turn<=3},
   shootRr1(S,m){return m.side==='good'&&S.turn<=3},
-  gameStart(S){for(const m of S.models.filter(x=>x.side==='good'&&x.alive)){S.emit({e:'unseenHunters',id:m.id},'14-p14');if(S.freeShoot)S.freeShoot(m)}}};
+  gameStart(S,api){for(const m of S.models.filter(x=>x.side==='good'&&x.alive)){S.emit({e:'unseenHunters',id:m.id},'14-p14');api.shootOne(m)}}};
 
 // 4. Escape from Osgiliath [14-p18-19]
 PART.escapeOsgiliath={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow','12 Rangers of Gondor: 8 with no additional wargear, 4 with spear'],evil:['Gothmog, Lieutenant of Sauron','Gothmog\'s Enforcer','Guritz, Master of Reserves','36 Morannon Orcs: 9 with shield, 9 with spear, 9 with spear & shield, 9 with no additional wargear']};

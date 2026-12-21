@@ -17317,5 +17317,115 @@ null,
 "capacity": 12
 },
 "commander": "Mahud Beastmaster (commander alternativo, War Mûmak)"
+},
+"Anborn Ranger of Ithilien": {
+"page": 83,
+"pts": 35,
+"kw": [
+"Man",
+"Gondor",
+"Infantry",
+"Hero",
+"Minor Hero"
+],
+"P": {
+"Mv": 6,
+"F": 4,
+"Sh": 3,
+"S": 4,
+"D": 5,
+"A": 1,
+"W": 1,
+"C": 4,
+"M": 1,
+"Wi": 1,
+"Fa": 1
+},
+"hero": true,
+"tier": 4,
+"wargear": [
+"armour",
+"sword",
+"bow"
+],
+"heroic": [
+"Heroic Accuracy"
+],
+"options": [],
+"sr": [
+"Woodland Creature",
+"Lethal Aim"
+],
+"abilities": [
+"Lethal Aim (ACTIVE): cada turno, Anborn puede gastar un solo punto de Poder sin reducir su reserva (incluso si no le queda ninguno) para modificar una tirada para Impactar, de En medio o para Herir al disparar con su arco"
+],
+"powers": [],
+"raw_stats": {
+"Mv": 6,
+"F": "4/3+",
+"S": 4,
+"D": 5,
+"A": 1,
+"W": 1,
+"C": 4,
+"M": 1,
+"Wi": 1,
+"Fa": 1
+}
+},
+"Mablung Ranger of Ithilien": {
+"page": 84,
+"pts": 35,
+"kw": [
+"Man",
+"Gondor",
+"Infantry",
+"Hero",
+"Minor Hero"
+],
+"P": {
+"Mv": 6,
+"F": 4,
+"Sh": 3,
+"S": 4,
+"D": 5,
+"A": 1,
+"W": 1,
+"C": 4,
+"M": 1,
+"Wi": 1,
+"Fa": 1
+},
+"hero": true,
+"tier": 4,
+"wargear": [
+"armour",
+"sword",
+"bow"
+],
+"heroic": [
+"Heroic Accuracy"
+],
+"options": [],
+"sr": [
+"Woodland Creature",
+"Birdcalls"
+],
+"abilities": [
+"Birdcalls (ACTIVE): Mablung y cualquier Ranger de Gondor a 6\" de él (incluidos Faramir, Madril, Damrod y Anborn) ganan Acechar sin ser visto; los enemigos objetivo de un disparo de Mablung o de cualquier Ranger de Gondor a 6\" de él no se benefician de Acechar sin ser visto durante ese disparo"
+],
+"powers": [],
+"raw_stats": {
+"Mv": 6,
+"F": "4/3+",
+"S": 4,
+"D": 5,
+"A": 1,
+"W": 1,
+"C": 4,
+"M": 1,
+"Wi": 1,
+"Fa": 1
+}
 }
 }

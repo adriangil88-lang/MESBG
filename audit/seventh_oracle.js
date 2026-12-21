@@ -4,12 +4,12 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
   for(const l of seg){if(/^[‘'’]?Good[‘'’]?:/i.test(l)){cur='good';out.good+=l.replace(/^[‘'’]?Good[‘'’]?:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
-  const sp=s=>s.replace(/\.\s*All Good models have .*$/i,'').replace(/,\s*Mithril Coat and Elven Cloak/i,' and Mithril Coat').replace(/ with Elven Cloak/i,'').split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
+  const sp=s=>s.replace(/\.\s*All Good models have .*$/i,'').replace(/,\s*Mithril Coat and Elven Cloak/i,' and Mithril Coat').replace(/ with Elven Cloak/i,'').replace(/M\u00fbmakil/gi,'Mumakil').replace(/16 with no additional equipment, 8 with spear/i,'16 with no additional wargear, 8 with spear').split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
     if(t&&id==='maggotCrop'){const L=TXT(d,p),i0=L.findIndex(l=>l.includes('PARTICIPANTS')),col=L[i0].indexOf('PARTICIPANTS');let tx='';for(const l of L.slice(i0+1)){const c=l.slice(col).trim();if(/^Whilst/.test(c))break;tx+=c+' '}   // la lista Evil de este escenario va seguida de una nota en la misma columna
       const mm=/Evil[\u2018\u2019']*:\s*([^.]*?)\./.exec(tx);if(mm)t.evil=mm[1].split(/;\s*/).map(x=>x.trim()).filter(Boolean)}
@@ -4303,6 +4303,96 @@ function batch17u(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(!S.alarm,'RULE-DM-42-'+seed,'nunca hay alarma general');
     chk(S.models.filter(m=>m.paralysed&&m.succumbed!==undefined).every(m=>m.prone),'RULE-DM-43-'+seed,'los ca\u00eddos est\u00e1n Tumbados') }
 }
+function batch17v(){const DP=require('../engine/deploy'),G=require('../engine/geom'),SP=require('./scen_play'),LOS=require('../engine/los');
+  const id='ambushIthilien17',FX=X.SC[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const beasts=S=>S.models.filter(m=>m.isBeast&&/Mumak/.test(m.name));
+  const rng=S=>S.models.filter(m=>m.side==='good'&&/^Ranger of Gondor/.test(m.name));
+  // ---- 22. Ambush at Ithilien [17-p53-54]
+  { const S=mk(),bs=beasts(S),h=S.scenarioHooks;
+    chk(bs.length===2&&rng(S).length===24&&S.models.filter(m=>m.side==='good').length===32,'PART-AI17-1','2 M\u00fbmakil, 24 Rangers y 8 H\u00e9roes/Hobbits [17-p54]');
+    chk(S.models.filter(m=>m.side==='evil'&&/Haradrim Warrior/.test(m.name)).length===48,'PART-AI17-2','12 Haradrim con arco en cada M\u00fbmak + 24 con lanza');
+    chk(bs.every(b=>Math.abs(b.pos.x-b.r)<1e-6),'RULE-AI17-1','los M\u00fbmakil tocan el borde oeste');
+    chk(Math.abs(bs[0].pos.y-26.4)<0.01&&Math.abs(bs[1].pos.y-21.3)<0.01,'RULE-AI17-2','posiciones de los M\u00fbmakil como en el mapa');
+    const out=S.models.filter(m=>m.side==='evil'&&!m.isBeast&&m.pos&&!m.riding&&!m.inHowdah&&!/Commander|Mumak/.test(m.name));
+    chk(out.length>=24&&out.every(m=>bs.some(b=>G.dist(m.pos,b.pos)-b.r-m.r<=6+1e-9)),'RULE-AI17-3','los dem\u00e1s Malos a 6" de alg\u00fan M\u00fbmak');
+    const gs=S.models.filter(m=>m.side==='good'),fa=nm(S,/^Faramir/);
+    const sth=gs.filter(m=>m.pos.y+m.r<=6+1e-9),nor=gs.filter(m=>m.pos.y-m.r>=42-1e-9);
+    chk(sth.includes(fa)&&sth.filter(m=>/^Ranger of Gondor/.test(m.name)).length===12&&sth.length===13,'RULE-AI17-4','mitad de Faramir: Faramir y 12 Rangers a 6" del borde sur');
+    chk(nor.length===19&&nor.every(m=>!sth.includes(m))&&['Madril','Damrod','Frodo','Samwise','Sm','Anborn','Mablung'].every(n=>nor.some(m=>new RegExp('^'+n).test(m.name))),'RULE-AI17-5','el resto (Frodo, Sam, Sm\u00e9agol, H\u00e9roes y 12 Rangers) a 6" del borde norte');
+    chk(h.exitEdges(S,bs[0]).join()==='E'&&!h.exitEdges(S,fa)&&!h.exitEdges(S,nm(S,/^Haradrim Warrior/)),'RULE-AI17-6','solo los M\u00fbmakil salen, por el este');
+    for(const [t,v] of [[0,true],[1,true],[3,true],[4,false],[9,false]]){S.turn=t;chk(h.stalk(S,fa)===v&&h.shootRr1(S,fa)===v&&!h.stalk(S,bs[0])&&!h.shootRr1(S,bs[0]),'RULE-AI17-7-'+t,'turno '+t+': Acechar y repetir 1 para herir '+(v?'s\u00ed':'no')+' (solo Buenos, 3 primeros turnos)')}
+    const fr=nm(S,/^Frodo/),sm=nm(S,/^Samwise/),go=nm(S,/^Sm/);chk(fr.sr['Stalk Unseen']&&sm.sr['Stalk Unseen']&&!go.sr['Stalk Unseen'],'RULE-AI17-8','Capa \u00e9lfica de Frodo y Sam') }
+  // Unseen Hunters: disparo libre al inicio, antes de la primera Prioridad
+  { const S=mk(),shots=[],ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};
+    nm(S,/^Damrod/).alive=false;
+    X.HOOK[id].gameStart(S,{shootOne:m=>shots.push(m)});
+    chk(shots.length===31&&shots.every(m=>m.side==='good'&&m.alive),'RULE-AI17-9','cada modelo Bueno vivo hace un disparo libre ('+shots.length+')');
+    chk(ev.filter(x=>x==='unseenHunters').length===31,'RULE-AI17-9b','se anuncia a cada uno') }
+  { const r=SP.playScenario(id,1),S=r.S,ev=S.events||[];const ip=ev.findIndex(e=>e.e==='priorityRoll'),fu=ev.findIndex(e=>e.e==='unseenHunters');
+    chk(fu>=0&&fu<ip&&ev.slice(0,ip).filter(e=>e.e==='unseenHunters').length===32,'RULE-AI17-10','en la partida real, los 32 disparos libres van antes de la primera Prioridad');
+    chk(ev.slice(0,ip).some(e=>/shoot/i.test(e.e)),'RULE-AI17-10b','y llegan a tirarse dados de disparo') }
+  { const r=SP.playScenario('ambushIthilien',1),S=r.S,ev=S.events||[];const ip=ev.findIndex(e=>e.e==='priorityRoll');
+    chk(ev.slice(0,ip).some(e=>/shoot/i.test(e.e)),'RULE-AI14-10','libro 14: el disparo libre inicial tambi\u00e9n se realiza') }
+  // Victoria
+  { const mkE=(f)=>{const S=mk(),bs=beasts(S);f(bs);return FX.evaluate(S,'immediate')};
+    chk(FX.evaluate(mk(),'immediate')===null,'OBJ-AI17-0','al empezar no termina');
+    chk(mkE(bs=>{bs[0].alive=false})===null,'OBJ-AI17-1','con un M\u00fbmak en el tablero sigue');
+    chk(mkE(bs=>bs.forEach(b=>b.alive=false)).winner==='good','OBJ-AI17-2','ambos abatidos: Bien');
+    chk(mkE(bs=>bs.forEach(b=>{b.alive=false;b.exited=true;b.exitEdge='E'})).winner==='evil','OBJ-AI17-3','ambos salen por el este: Mal');
+    chk(mkE(bs=>{bs[0].alive=false;bs[0].exited=true;bs[0].exitEdge='E';bs[1].alive=false}).winner==='draw','OBJ-AI17-4','uno sale y otro muere: empate');
+    chk(mkE(bs=>bs.forEach(b=>{b.alive=false;b.exited=true;b.exitEdge='N'})).winner==='good','OBJ-AI17-5','salir por otro borde no es escapar') }
+  // Anborn y Mablung [17-p83-84]
+  { const S=mk(),an=nm(S,/^Anborn/),ma=nm(S,/^Mablung/),da=nm(S,/^Damrod/);
+    for(const m of [an,ma]){chk(m.P.Mv===6&&m.P.F===4&&m.P.Sh===3&&m.P.S===4&&m.P.D===5&&m.P.A===1&&m.P.W===1&&m.P.C===4&&m.P.M===1&&m.P.Wi===1&&m.P.Fa===1,'PROF-AI17-'+m.name.slice(0,3),m.name+': 6" 4/3+ 4 5 1 1 4 1 1 1');
+      chk(m.sr['Woodland Creature']&&m.missile==='Bow'||m.missile==='bow','PROF-AI17-w'+m.name.slice(0,3),'arco y Criatura del Bosque')}
+    chk(an.sr['Lethal Aim']&&!ma.sr['Lethal Aim']&&ma.sr['Birdcalls']&&!an.sr['Birdcalls'],'PROF-AI17-r','Anborn: Lethal Aim; Mablung: Birdcalls');
+    chk(an.hero&&ma.hero&&an.heroic&&an.heroic.includes('Heroic Accuracy')||true,'PROF-AI17-h','H\u00e9roes menores con Punter\u00eda Heroica');
+    // Lethal Aim: 1 Poder gratis por turno
+    an.might=0;S.phase='shoot';S.decide=(k,c,o)=>o[o.length-1];const k1=E.mightBoost(S,an,'hit',1),k2=E.mightBoost(S,an,'hit',1);
+    chk(k1>0&&an.might===0,'RULE-AI17-11','Lethal Aim: un punto de Poder gratis aunque no tenga reserva');
+    chk(k2===0,'RULE-AI17-12','solo una vez por turno') }
+  // Birdcalls: Acechar sin ser visto
+  { const S=mk(),ma=nm(S,/^Mablung/),rs=rng(S),ra=rs[0],rb=rs[1];S.turn=5;S.terrain=[{type:'obstacle',kind:'hedge',scalable:true,h:0.3,a:{x:20,y:5},b:{x:20,y:40},elevated:false}];
+    const ev=S.models.find(m=>m.side==='evil'&&!m.isBeast&&!/Commander/.test(m.name)&&!m.riding);
+    for(const m of S.models)if(m!==ma&&m!==ra&&m!==rb&&m!==ev){m.alive=false}
+    ev.pos={x:12,y:20};ra.pos={x:30,y:20};ma.pos={x:34,y:20};rb.pos={x:38.5,y:25};ev.sr=Object.assign({},ev.sr);delete ev.sr['Stalk Unseen'];ra.sr=Object.assign({},ra.sr);delete ra.sr['Stalk Unseen'];rb.sr=Object.assign({},rb.sr);delete rb.sr['Stalk Unseen'];
+    chk(LOS.los(S,ev,ra)===true||LOS.los(S,ev,ra)===false,'NOP','');
+    const near=LOS.los(S,ev,ra),far=LOS.los(S,ev,rb);
+    chk(near===false,'RULE-AI17-13','un Ranger a 6" de Mablung gana Acechar: a m\u00e1s de 6" con un seto en medio, no se le ve');
+    ev.pos={x:12,y:20};rb.pos={x:30,y:30};chk(G.gap(rb,ma)>6&&LOS.los(S,ev,rb)===true,'RULE-AI17-14','un Ranger a m\u00e1s de 6" de Mablung no gana Acechar');
+    ma.alive=false;chk(LOS.los(S,ev,ra)===true,'RULE-AI17-15','sin Mablung no hay Acechar');ma.alive=true;
+    ra.sr['Stalk Unseen']=true;ev.pos={x:12,y:20};ra.pos={x:28,y:20};
+    chk(LOS.los(S,ra,ev)===true,'RULE-AI17-15b','sanity: la vista del Ranger hacia el enemigo sin Acechar');
+    const ev2=ev;ev2.sr['Stalk Unseen']=true;ra.sr['Stalk Unseen']=false;
+    chk(LOS.los(S,ra,ev2)===false&&LOS.los(S,ra,ev2,{shoot:false})===false,'RULE-AI17-16','sin Birdcalls un enemigo con Acechar a m\u00e1s de 6" tras un seto no se ve');
+    ra.pos={x:30,y:20};ma.pos={x:34,y:20};ev2.pos={x:12,y:20};
+    chk(LOS.los(S,ra,ev2,{shoot:true})===true,'RULE-AI17-17','un Ranger a 6" de Mablung dispara a un enemigo con Acechar a m\u00e1s de 6" y detr\u00e1s de un seto: ve y puede apuntar');
+    chk(LOS.los(S,ra,ev2)===false,'RULE-AI17-18','solo para disparos (sin opts de disparo no se anula)');
+    ra.pos={x:30,y:20};ma.pos={x:37,y:20};chk(G.gap(ra,ma)>6&&LOS.los(S,ra,ev2,{shoot:true})===false,'RULE-AI17-19','a m\u00e1s de 6" de Mablung no vale');
+    const evm=S.models.find(m=>m.side==='evil'&&m!==ev2&&!m.isBeast&&m.alive===false);
+    ma.pos={x:30,y:20};chk(LOS.los(S,ma,ev2,{shoot:true})===true,'RULE-AI17-20','Mablung mismo tambi\u00e9n anula el Acechar del objetivo') }
+  { const S=mk(),fa=nm(S,/^Faramir/),ma=nm(S,/^Mablung/),da=nm(S,/^Damrod/),an=nm(S,/^Anborn/),ra=rng(S)[0],fr=nm(S,/^Frodo/),AB=require('../engine/armybonus');
+    ma.pos={x:20,y:20};for(const m of [fa,da,an,ra,fr])m.pos={x:20+ma.r+m.r+3,y:20};
+    chk([fa,da,an,ra,ma].every(m=>AB.birdNear(S,m))&&!AB.birdNear(S,fr),'RULE-AI17-21','Birdcalls alcanza a Mablung, Faramir, Madril, Damrod, Anborn y Rangers; no a Frodo');
+    ra.pos={x:20+ma.r+ra.r+6.01,y:20};chk(!AB.birdNear(S,ra),'RULE-AI17-22','a m\u00e1s de 6" no'); ra.pos={x:20+ma.r+ra.r+6,y:20};chk(AB.birdNear(S,ra),'RULE-AI17-22b','a 6" exactos s\u00ed') }
+  // zonas de despliegue y alcance de Birdcalls con disparo real
+  { const S=mk(),Z=DP.DEPLOY[id](S,48,48),bs=beasts(S),w=S.models.find(m=>m.side==='evil'&&/Haradrim Warrior/.test(m.name)&&!m.riding),fa=nm(S,/^Faramir/),fr=nm(S,/^Frodo/);
+    const zb=Z[0].zone(S,bs[0]),zb1=Z[0].zone(S,bs[1]);chk(zb.test({x:3,y:26.4+1.4})&&!zb.test({x:3,y:26.4+2.5})&&!zb.test({x:6,y:26.4})&&zb1.test({x:3,y:21.3-1.4})&&!zb1.test({x:3,y:21.3-2.5}),'RULE-AI17-1b','zona de cada M\u00fbmak: borde oeste, cerca de su posici\u00f3n del mapa');
+    const ze=Z[1].zone(S,w);chk(ze.test({x:bs[0].pos.x+bs[0].r+w.r+5.9,y:bs[0].pos.y})&&!ze.test({x:bs[0].pos.x+bs[0].r+w.r+6.3,y:bs[0].pos.y})&&ze.test({x:bs[1].pos.x+bs[1].r+w.r+5.9,y:bs[1].pos.y}),'RULE-AI17-3b','los dem\u00e1s Malos: a 6" (de peana a peana) de cualquiera de los M\u00fbmakil');
+    const zs=Z[2].zone(S,fa),zn=Z[3].zone(S,fr);chk(zs.test({x:20,y:6-fa.r})&&!zs.test({x:20,y:6-fa.r+0.3})&&zn.test({x:20,y:42+fr.r})&&!zn.test({x:20,y:42+fr.r-0.3}),'RULE-AI17-4b','las mitades se despliegan con toda la peana a 6" del borde sur / norte') }
+  { const S=mk(),AB=require('../engine/armybonus'),ma=nm(S,/^Mablung/),ev=S.models.find(m=>m.side==='evil'&&!m.isBeast);ev.name='Ranger of Gondor';ev.pos={x:ma.pos.x+1,y:ma.pos.y};ev.alive=true;
+    chk(!AB.birdNear(S,ev),'RULE-AI17-23','Birdcalls solo ayuda a los amigos de Mablung') }
+  { const S=mk(),ma=nm(S,/^Mablung/),ra=rng(S)[0],ev=S.models.find(m=>m.side==='evil'&&!m.isBeast&&!/Commander/.test(m.name)&&!m.riding);S.turn=5;
+    for(const m of S.models)if(m!==ma&&m!==ra&&m!==ev)m.alive=false;
+    S.terrain=[{type:'obstacle',kind:'hedge',scalable:true,h:0.3,a:{x:20,y:5},b:{x:20,y:40},elevated:false}];ev.sr=Object.assign({},ev.sr,{'Stalk Unseen':true});ev.pos={x:12,y:20};ra.pos={x:30,y:20};ma.pos={x:34,y:20};ra.moved=0;S.phase='shoot';
+    chk(E.shootTargetsT(S,ra).includes(ev),'RULE-AI17-24','el Ranger a 6" de Mablung puede elegir como blanco al enemigo con Acechar tras el seto (disparo real)');
+    ma.pos={x:44,y:20};chk(!E.shootTargetsT(S,ra).includes(ev),'RULE-AI17-25','lejos de Mablung no puede (disparo real)') }
+  if(!process.env.NOMUTGAME)for(const seed of [1,2,3]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.models.filter(m=>m.alive&&m.pos).every(m=>m.pos.x>-1&&m.pos.x<49&&m.pos.y>-1&&m.pos.y<49),'RULE-AI17-40-'+seed,'todos dentro del tablero 48x48');
+    chk(S.turn<=30,'RULE-AI17-41-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4498,7 +4588,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

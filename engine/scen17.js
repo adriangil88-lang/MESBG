@@ -713,6 +713,18 @@ HOOK.balinTomb={
     afterAction(S,m){if(m.side!=='good'||!m.alive||m.paralysed||!(m.moved>1e-9))return;
       for(const c of S.models)if(c!==m&&c.side==='good'&&c.alive&&c.paralysed&&c.succumbed!==undefined&&G.touching(m,c)){c.paralysed=false;c.succumbed=undefined;S.emit({e:'marshRescue',id:c.id,by:m.id},'17-p52')}},   // rescate: acabar su Movimiento en contacto
     endPhase(S){for(const c of S.models)if(c.alive&&c.paralysed&&c.succumbed!==undefined&&S.turn>=c.succumbed+1&&dmIn(c.pos)){S.emit({e:'marshDrown',id:c.id},'17-p52');require('./game').removeModel(S,c,'Espectros del Pantano')}}};   // sigue en el pantano en la Fase Final del turno siguiente: baja
+  PART.ambushIthilien17={good:['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Sm\u00e9agol','Anborn, Ranger of Ithilien','Mablung, Ranger of Ithilien','24 Rangers of Gondor: 16 with no additional wargear, 8 with spear'],evil:['2 War Mumakil of Harad each with 12 Haradrim Warriors with bow','24 Haradrim Warriors with spear']};
+  SC.ambushIthilien17={name:'Ambush at Ithilien',board:{w:48,h:48},
+    evaluate(S,when){const bs=S.models.filter(m=>m.side==='evil'&&m.isBeast&&/Mumak/i.test(m.name));
+      if(!bs.length)return null;if(bs.some(m=>m.alive))return null;    // la partida dura mientras quede alg\u00fan M\u00fbmak en el tablero
+      const esc=bs.filter(m=>m.exited&&m.exitEdge==='E').length;
+      return esc===bs.length?{winner:'evil',why:'Ambos M\u00fbmakil salieron por el este'}:esc===0?{winner:'good',why:'Ambos M\u00fbmakil abatidos'}:{winner:'draw',why:'Solo un M\u00fbmak escap\u00f3'}}};
+  HOOK.ambushIthilien17={
+    exitEdges(S,m){return m.isBeast&&m.side==='evil'&&/Mumak/i.test(m.name)?['E']:null},
+    setup(S){for(const m of S.models)if(m.side==='good'&&/^(Frodo|Samwise)/i.test(m.name||''))m.sr=Object.assign({},m.sr,{'Stalk Unseen':true})},   // Capa \u00e9lfica
+    stalk(S,m){return m.side==='good'&&S.turn<=3},                       // Unseen Hunters: Acechar sin ser visto los tres primeros turnos
+    shootRr1(S,m){return m.side==='good'&&S.turn<=3},                    // y repiten los 1 para herir al disparar
+    gameStart(S,api){for(const m of S.models.filter(x=>x.side==='good'&&x.alive)){S.emit({e:'unseenHunters',id:m.id},'17-p53');api.shootOne(m)}}};   // antes de la primera Prioridad: disparo \u00ablibre\u00bb de cada Bueno
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -812,6 +824,12 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&Math.abs(p.y-H/2)<=4}),snap:(S2,m)=>{m.pos={x:m.r,y:m.pos.y}}},
     ...DM_MARSH.map((z,i)=>({side:'evil',match:m=>sp[i]===m,zone:(S2,m)=>({test:p=>Math.hypot(p.x-z.sx,p.y-z.sy)<=0.6}),snap:(S2,m)=>{m.pos={x:z.sx,y:z.sy}}})),
     {side:'evil',match:m=>dmIsWr(m),zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&Math.abs(p.y-H/2)<=1.5}),snap:(S2,m)=>{m.pos={x:W-m.r,y:H/2}}}]};
+  DEPLOY.ambushIthilien17=(S,W,H)=>{const bs=S.models.filter(m=>m.side==='evil'&&m.isBeast&&/Mumak/i.test(m.name));
+    const good=S.models.filter(m=>m.side==='good'),A=new Set(good.filter(m=>/^Faramir/i.test(m.name)).concat(good.filter(m=>/^Ranger of Gondor|^Rangers? of Gondor/i.test(m.name)).slice(0,12)).map(m=>m.id));   // mitad de Faramir: Faramir + 12 Rangers
+    return[{side:'evil',match:m=>m.isBeast&&/Mumak/i.test(m.name),zone:(S2,m)=>({test:p=>p.x-m.r<=1.1&&Math.abs(p.y-(bs.indexOf(m)?21.3:26.4))<=1.5}),snap:(S2,m)=>{m.pos={x:m.r,y:bs.indexOf(m)?21.3:26.4}}},   // tocando el borde oeste, como en el mapa
+      {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>bs.some(b=>G.dist(p,b.pos)-b.r-m.r<=6+1e-9)})},
+      {side:'good',match:m=>A.has(m.id),zone:(S2,m)=>({test:p=>p.y+m.r<=6+1e-9})},
+      {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.y-m.r>=H-6-1e-9})}]};
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };
