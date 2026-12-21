@@ -214,6 +214,64 @@ HOOK.attackBeornings={
     H.enter(S,gr,edge)},
   woundReroll(S,m,t){return isGrim(m)}};   // Furia desatada: repite todas las tiradas fallidas para Herir
 
+// 12. Burning of Mirkwood [16-p30-31]
+const BM_X=W=>[1,2,3,4,5].map(i=>W*i/6),BM_R=1.5;   // cinco árboles grandes equidistantes por la línea central de oeste a este (radio 1,5": asunción)
+PART.burningMirkwood={good:['Tauriel','Mirkwood Captain','Mirkwood Ranger Captain','12 Mirkwood Elves: 4 with shield, 4 with Elven-made glaive, 4 with Elf bow','10 Mirkwood Rangers'],
+  evil:['Razg\u00fbsh, War Leader of the North','The Spider Queen','Orc Captain with shield','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers','2 Mirkwood Spiders','2 Giant Spiders','1 Bat Swarm']};
+const bmTrees=S=>S.bmTrees||(S.bmTrees=[]);
+const isOrcM=m=>m.side==='evil'&&!m.isMount&&!m.sepMount&&(m.kw||[]).includes('Orc');
+function bmFall(S,t){const g=require('./game');const d=S.rng.d6();let dir=null;
+  if(d===1)dir=S.decide('treeFall',{tree:t,S,chooser:'evil'},['N','E','S','W']);else if(d===6)dir=S.decide('treeFall',{tree:t,S,chooser:'good'},['N','E','S','W']);
+  else dir={2:'S',3:'E',4:'W',5:'N'}[d];
+  const v={N:{x:0,y:1},E:{x:1,y:0},S:{x:0,y:-1},W:{x:-1,y:0}}[dir],b={x:t.x+6*v.x,y:t.y+6*v.y};
+  S.emit({e:'timber',tree:t.i,dice:d,dir},'16-p30');
+  for(const m of S.models.filter(x=>x.alive&&x.pos&&!x.isMount&&G.distSeg(x.pos,t,b)<=x.r+1e-9)){   // todo modelo cuya peana quede bajo la línea
+    S.emit({e:'treeHit',id:m.id,S:8},'16-p30');if(g.rollToWound(S,8,m.P.D,{victim:m}))g.inflictWound(S,m,'\u00e1rbol que cae',null);if(m.alive)g.knockProneT(S,m)}}
+SC.burningMirkwood={name:'La quema de Mirkwood',board:{w:48,h:48},turns:10,
+  evaluate(S,when){const d=S.bmDown||0;if(d>=3)return{winner:'evil',why:d+' \u00e1rboles destruidos (3 o m\u00e1s) [16-p30]'};
+    if(when==='final')return{winner:'good',why:'quedan '+(5-d)+' \u00e1rboles en pie (3 o m\u00e1s) [16-p30]'};return null}};
+HOOK.burningMirkwood={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.bmDown=0;const W=board(S).w,H=board(S).h;
+    S.bmTrees=BM_X(W).map((x,i)=>({i,x,y:H/2,r:BM_R}));S.terrain=(S.terrain||[]).concat(S.bmTrees.map(t=>({type:'difficult',kind:'tree',bm:t.i,c:{x:t.x,y:t.y},r:t.r})))},
+  endPhase(S){for(const m of S.models.filter(x=>x.alive&&x.pos&&isOrcM(x)).sort((a,b)=>a.id-b.id)){
+      if(m.fought||m.supportedTurn||m.fired||m.prone)continue;   // no combatió, no apoyó, no disparó y no está Derribado
+      const t=bmTrees(S).find(t=>!t.down&&G.dist(m.pos,t)-t.r-m.r<=0.05+1e-9);if(!t)continue;   // en contacto de peana con un árbol grande
+      const r=S.rng.d6();S.emit({e:'destroyTree',id:m.id,tree:t.i,dice:r,need:5},'16-p30');
+      if(r>=5){t.down=true;S.bmDown=(S.bmDown||0)+1;bmFall(S,t);S.terrain=S.terrain.filter(f=>f.bm!==t.i);if(S.bmDown>=3)return}}}};
+
+// 13. Battle under the Trees [16-p32-33]
+PART.battleTrees={good:['Thranduil, King of the Woodland Realm, with heavy armour and additional Elven-made hand-and-a-half sword','Tauriel','Palace Guard Captain with shield','Mirkwood Captain','Mirkwood Ranger Captain','10 Palace Guard: 4 with shield, 4 with spear, 2 with spear & shield','12 Mirkwood Elves: 4 with shield, 4 with Elven-made glaive, 4 with Elf bow','10 Mirkwood Rangers'],
+  evil:['Razg\u00fbsh, War Leader of the North','The Spider Queen','2 Orc Captains with shield','Orc Shaman','36 Orc Warriors: 12 with shield, 12 with spear, 6 with two-handed weapon, 6 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers','4 Mirkwood Spiders','4 Giant Spiders','2 Bat Swarms','6 Fell Wargs']};
+const isRaz=m=>/^Razg/i.test(m.name||'');
+SC.battleTrees={name:'La batalla bajo los árboles',board:{w:48,h:48},turns:15,   // el libro no pone límite de turnos: 15 (asunción)
+  evaluate(S,when){if(when==='immediate')return null;const g=reduced(S,'good'),e=reduced(S,'evil');
+    if(g&&e)return{winner:'draw',why:'ambas fuerzas reducidas al 25% en el mismo turno [16-p33]'};
+    if(e)return{winner:'good',why:'la fuerza Malvada reducida al 25% [16-p33]'};
+    if(g)return{winner:'evil',why:'la fuerza Buena reducida al 25% [16-p33]'};
+    return when==='final'?{winner:'draw',why:'límite de turnos sin que ninguna fuerza llegue al 25% (asunción)'}:null}};
+HOOK.battleTrees={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};
+    for(const m of S.models.filter(x=>x.side==='evil')){m.sr=m.sr||{};m.sr['Woodland Creature']=true;const h=m.sr.Hatred;m.sr.Hatred=Array.isArray(h)?(h.includes('Elf')?h:h.concat(['Elf'])):['Elf']}},   // Por el bosque: Criatura del Bosque; Muerte a los Elfos: Odio (Elfo)
+  fightBonus(S,m){return isRaz(m)&&require('./game').engagedWithT(S,m).some(e=>(e.kw||[]).includes('Elf'))?1:0},   // El Señor de la Guerra: +1 al Combate contra un Elfo
+  fightRr1(S,m){return (m.kw||[]).includes('Elf')}};   // Defender el bosque: los Elfos repiten los 1 para Herir en la Fase de Lucha
+
+// 14. Crossing of the Anduin [16-p34-35]
+PART.crossingAnduin={good:['Wood Elf Captain with Elf bow','12 Wood Elf Warriors: 4 with throwing daggers, 4 with Wood Elf spear, 4 with Elf bow','1 Wood Elf Sentinel'],
+  evil:['Muzg\u00far, Orc Shaman','Orc Captain with shield','12 Orc Warriors: 4 with shield, 4 with spear, 2 with two-handed weapon, 2 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers']};
+const caOut=(S,m)=>m.pos.x-m.r>12+1e-9;   // m\u00e1s all\u00e1 de 12" del borde oeste (medido a la peana)
+const caLeft=S=>S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.sepMount&&m.alive&&!m.exited).length;
+SC.crossingAnduin={name:'El cruce del Anduin',board:{w:48,h:48},turns:15,   // el libro no pone l\u00edmite de turnos: 15 (asunci\u00f3n)
+  evaluate(S,when){const out=S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.sepMount&&m.exited&&m.exitEdge==='W').length;
+    if(out>=10)return{winner:'evil',why:out+' Malvados han escapado por el borde oeste [16-p34]'};
+    if(out+caLeft(S)<10)return{winner:'good',why:'imposible que escapen 10 Malvados [16-p34]'};
+    return when==='final'?{winner:'draw',why:'l\u00edmite de turnos sin objetivo cumplido (asunci\u00f3n)'}:null}};
+HOOK.crossingAnduin={
+  setup(S){const b=board(S);S.terrain=(S.terrain||[]).concat(carnenRiver(b.w,b.h));S.start={good:side(S,'good').length,evil:side(S,'evil').length}},   // r\u00edo de 6" con un vado de 6" en el centro
+  swimMod(S,m){return-1},   // La Anduin: -1 adicional a la prueba de Nadar
+  exitEdges(S,m){return m.side==='evil'?['W']:[]},
+  canEnter(S,m,dest){if(m.side!=='good')return true;return dest.x-m.r<=12+1e-9||(caOut(S,m)&&dest.x<m.pos.x-1e-9)},   // Defended nuestras fronteras: sin alejarse voluntariamente a m\u00e1s de 12" del borde oeste
+  mustMoveBack(S,m){return m.side==='good'&&!m.moved&&caOut(S,m)}};   // si empieza su Movimiento a m\u00e1s de 12", debe intentar volver
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
@@ -256,4 +314,10 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
     return[{side:'good',match:m=>!/^Grimbeorn/i.test(m.name||''),zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})},   // los Beornings a ≤6" del centro
       {side:'evil',match:m=>half.has(m.id),zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})},   // la mitad a ≤12" del borde este
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})}]};   // la otra mitad a ≤12" del borde oeste
+  DEPLOY.burningMirkwood=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6})},   // el Bien a ≤12" del borde norte
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // el Mal a ≤12" del borde sur
+  DEPLOY.battleTrees=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6&&p.x-m.r>=12-1e-6&&p.x+m.r<=W-12+1e-6})},   // el Bien a ≤12" del norte pero no a ≤12" del este ni del oeste
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];
+  DEPLOY.crossingAnduin=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})},   // el Bien a ≤12" del borde oeste
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})}];   // el Mal a ≤12" del borde este
 };

@@ -4,8 +4,8 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
-const norm=s=>s.toLowerCase().replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
+const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
   for(const l of seg){if(/^[‘'’]?Good[‘'’]?:/i.test(l)){cur='good';out.good+=l.replace(/^[‘'’]?Good[‘'’]?:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
@@ -2314,10 +2314,93 @@ function batch16c(){const DP=require('../engine/deploy'),G=require('../engine/ge
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['uneasyAlliance','attackBeornings']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16c-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
 }
 
+function batch16d(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss||[];return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  // ---- Burning of Mirkwood [16-p30-31]
+  { const S=mk('burningMirkwood'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===25&&ev.length===44&&S.__miss.length===0,'PART-BM-1','Bien 25 y Mal 44 (conteo impreso)');
+    chk(gd.every(m=>m.pos.y+m.r>=36-1e-6)&&ev.every(m=>m.pos.y-m.r<=12+1e-6),'RULE-BM-1','Bien a ≤12" del norte; Mal a ≤12" del sur [16-p30]');
+    const tr=S.bmTrees;chk(tr.length===5&&tr.every((t,i)=>Math.abs(t.x-8*(i+1))<1e-9&&t.y===24)&&S.terrain.filter(f=>f.kind==='tree').length===5,'RULE-BM-2','cinco árboles grandes equidistantes por la línea central de oeste a este [16-p30]');
+    const orc=ev.find(m=>/^Orc Warriors/.test(m.name)),orc2=ev.filter(m=>/^Orc Warriors/.test(m.name))[1];
+    const place=(m,t)=>{m.pos={x:t.x,y:t.y-(t.r+m.r)};m.fought=false;m.supportedTurn=false;m.fired=false;m.prone=false;m.alive=true};
+    const quiet=()=>{for(const m of S.models)if(m!==orc)m.pos=m.pos};
+    place(orc,tr[2]);for(const k of['fought','supportedTurn','fired','prone']){orc[k]=true;stub(S,[6,2]);h.endPhase(S);chk((S.bmDown||0)===0,'RULE-BM-3-'+k,'un Orco que '+k+' no intenta destruir el árbol [16-p30]');orc[k]=false}
+    const hu=ev.find(m=>m.side==='evil'&&!(m.kw||[]).includes('Orc')&&!m.isMount);hu.pos={x:tr[2].x,y:tr[2].y+tr[2].r+hu.r};stub(S,[6,2]);const o0=orc.pos;orc.pos={x:5,y:5};h.endPhase(S);chk((S.bmDown||0)===0,'RULE-BM-3e','solo los Orcos (en contacto de peana) pueden intentarlo [16-p30]');orc.pos=o0;
+    stub(S,[4]);h.endPhase(S);chk((S.bmDown||0)===0&&!tr[2].down,'RULE-BM-4a','con 4 el árbol sigue en pie [16-p30]');
+    // modelo bajo la línea de caída hacia el sur (2): árbol en (24,24) cae hasta (24,18)
+    const victim=gd[0],far=gd[1],side=gd[2];victim.pos={x:24,y:20};victim.alive=true;far.pos={x:24,y:17};far.alive=true;side.pos={x:27,y:21};side.alive=true;[victim,far,side].forEach(m=>m.prone=false);
+    stub(S,[5,2,6,6,6,6,6,6]);h.endPhase(S);
+    chk(S.bmDown===1&&tr[2].down&&!S.terrain.some(f=>f.bm===2),'RULE-BM-4b','con 5+ el árbol se destruye y se retira del juego [16-p30]');
+    chk((!victim.alive||victim.prone)&&far.prone!==true&&side.prone!==true,'RULE-BM-5a','el modelo bajo la línea sufre un impacto de F8 y queda Derribado; el que está a más de 6" o fuera de la línea no [16-p30]');
+    { const S5=mk('burningMirkwood'),t=S5.bmTrees[2],gs=S5.models.filter(m=>m.side==='good'&&!m.isMount&&!m.hero);for(const m of S5.models)m.pos={x:2,y:2};
+      const v=gs[0],nr=gs[1],fr=gs[2];v.pos={x:24,y:21};v.P.D=9;v.prone=false;nr.pos={x:24,y:24-5.7};nr.prone=false;fr.pos={x:24,y:24-6.9};fr.prone=false;const w0=v.wounds;
+      const orc5=S5.models.find(m=>m.side==='evil'&&(m.kw||[]).includes('Orc')&&!m.isMount);orc5.pos={x:24,y:24+1.5+orc5.r};orc5.fought=orc5.supportedTurn=orc5.fired=orc5.prone=false;
+      stub(S5,[5,2,5,5,5,5,5,5]);S5.scenarioHooks.endPhase(S5);
+      chk(!v.alive||v.wounds<w0,'RULE-BM-5b','impacto de Fuerza 8 (contra Defensa 9 hiere con 5+, no con F6 (6+)) [16-p30]');
+      chk((nr.prone||!nr.alive)&&fr.prone!==true&&fr.alive,'RULE-BM-5c','la línea mide 6" desde el centro del árbol: a 5,7" se golpea, a 6,9" no [16-p30]') }
+    // tabla de dirección: 2 sur, 3 este, 4 oeste, 5 norte; 1 elige el Mal; 6 elige el Bien
+    const dirTest=(d,pick)=>{const SS=mk('burningMirkwood'),t=SS.bmTrees[2],P={S:{x:24,y:20.5},E:{x:28.5,y:24},W:{x:19.5,y:24},N:{x:24,y:27.5}};let ch=null;
+      SS.decide=(k,c,o)=>{if(k==='treeFall'){ch=c.chooser;return pick}return o[0]};
+      for(const m of SS.models)m.pos={x:2,y:2};const gs=SS.models.filter(m=>m.side==='good'&&!m.isMount).slice(0,4);['S','E','W','N'].forEach((k,j)=>{gs[j].pos=P[k];gs[j].prone=false;gs[j].alive=true});
+      const orc=SS.models.find(m=>m.side==='evil'&&(m.kw||[]).includes('Orc')&&!m.isMount);orc.pos={x:24,y:24-1.5-orc.r};orc.fought=orc.supportedTurn=orc.fired=orc.prone=false;
+      stub(SS,[5,d,6,6,6,6,6,6,6,6,6,6]);SS.scenarioHooks.endPhase(SS);
+      return{hit:['S','E','W','N'].filter((k,j)=>gs[j].prone||!gs[j].alive),ch}};
+    for(const[d,k]of[[2,'S'],[3,'E'],[4,'W'],[5,'N']]){const r=dirTest(d,'N');chk(r.hit.length===1&&r.hit[0]===k&&r.ch===null,'RULE-BM-6-'+d,'tirada '+d+': el árbol cae hacia '+k+' (golpea solo lo que hay bajo la línea) [16-p30]')}
+    {const r=dirTest(1,'E');chk(r.ch==='evil'&&r.hit.join()==='E','RULE-BM-6-1','tirada 1: elige el Mal la dirección [16-p30]')}
+    {const r=dirTest(6,'W');chk(r.ch==='good'&&r.hit.join()==='W','RULE-BM-6-6','tirada 6: elige el Bien la dirección [16-p30]')}
+    // evaluación
+    const S2=mk('burningMirkwood');S2.bmDown=2;chk(X.SC.burningMirkwood.evaluate(S2,'turnEnd')===null&&X.SC.burningMirkwood.evaluate(S2,'final').winner==='good'&&X.SC.burningMirkwood.turns===10,'RULE-BM-7a','10 turnos; con 2 destruidos el Bien gana (3 en pie) [16-p30]');
+    S2.bmDown=3;chk(X.SC.burningMirkwood.evaluate(S2,'immediate').winner==='evil','RULE-BM-7b','3 árboles destruidos: gana el Mal [16-p30]') }
+  // ---- Battle under the Trees [16-p32-33]
+  { const S=mk('battleTrees'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===37&&ev.length===69&&S.__miss.length===0,'PART-BT-1','Bien 37 y Mal 69 (conteo impreso)');
+    chk(gd.every(m=>m.pos.y+m.r>=36-1e-6&&m.pos.x-m.r>=12-1e-6&&m.pos.x+m.r<=36+1e-6)&&ev.every(m=>m.pos.y-m.r<=12+1e-6),'RULE-BT-1','Bien a ≤12" del norte y no a ≤12" del este/oeste; Mal a ≤12" del sur [16-p32]');
+    chk(S.models.filter(m=>m.side==='evil').every(m=>m.sr['Woodland Creature']===true&&[].concat(m.sr.Hatred).includes('Elf'))&&S.models.filter(m=>m.side==='good').every(m=>!(m.sr&&m.sr['Woodland Creature']&&false)),'RULE-BT-2','los Malvados ganan Criatura del Bosque y Odio (Elfo) [16-p33]');
+    const raz=nm(S,/^Razg/,'evil'),elf=nm(S,/^Mirkwood Elves/,'good'),orc=nm(S,/^Orc Warriors/,'evil');
+    raz.pos={x:20,y:20};elf.pos={x:20,y:20+raz.r+elf.r};chk(h.fightBonus(S,raz)===1,'RULE-BT-3a','Razgûsh +1 al Combate trabado con un Elfo [16-p33]');
+    elf.pos={x:40,y:40};chk(h.fightBonus(S,raz)===0,'RULE-BT-3b','sin Elfo trabado no hay bonificación');
+    const pg=nm(S,/^Palace Guard/,'good');pg.pos={x:20,y:20+raz.r+pg.r};chk(h.fightBonus(S,raz)===1,'RULE-BT-3c','el Guardia del Palacio también es un Elfo [16-p33]');
+    pg.pos={x:40,y:41};orc.pos={x:20,y:20+raz.r+orc.r};chk(h.fightBonus(S,raz)===0&&h.fightBonus(S,orc)===0,'RULE-BT-3d','trabado con un Orco: nada; solo Razgûsh');
+    chk(h.fightRr1(S,elf)===true&&h.fightRr1(S,nm(S,/^Orc Captain/,'evil'))===false&&h.fightRr1(S,orc)===false,'RULE-BT-4','los modelos Elfos repiten los 1 para Herir en la Fase de Lucha [16-p33]');
+    S.start.evil=69;S.start.good=37;ev.slice(0,51).forEach(m=>m.alive=false);chk(X.SC.battleTrees.evaluate(S,'turnEnd')===null,'RULE-BT-5a','51 bajas de 69: quedan 18 (>25%): aún no [16-p33]');
+    ev[51].alive=false;chk(X.SC.battleTrees.evaluate(S,'turnEnd').winner==='good'&&X.SC.battleTrees.evaluate(S,'immediate')===null,'RULE-BT-5b','52 bajas (17 en pie ≤ 25%): gana el Bien al final del turno [16-p33]');
+    gd.slice(0,28).forEach(m=>m.alive=false);chk(X.SC.battleTrees.evaluate(S,'turnEnd').winner==='draw','RULE-BT-5c','ambas al 25% en el mismo turno: empate [16-p33]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['burningMirkwood','battleTrees']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16d-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
+}
+
+function batch16e(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss||[];return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  // ---- Crossing of the Anduin [16-p34-35]
+  { const S=mk('crossingAnduin'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===14&&ev.length===26&&S.__miss.length===0,'PART-CA-1','Bien 14 y Mal 26 (conteo impreso)');
+    chk(gd.every(m=>m.pos.x-m.r<=12+1e-6)&&ev.every(m=>m.pos.x+m.r>=36-1e-6),'RULE-CA-1','Bien a ≤12" del borde oeste; Mal a ≤12" del este [16-p35]');
+    const wat=S.terrain.filter(f=>f.kind==='water');chk(wat.length===2&&wat.every(f=>f.deep===true),'RULE-CA-2','río de 6" de agua profunda con un vado abierto de 6" en el centro [16-p35]');
+    const ot=nm(S,/^Orc Trackers?/,'evil');
+    stub(S,[2]);let res=null;const em0=S.emit;S.emit=function(e,...r){if(e&&e.e==='swimTest')res=e;return em0.call(this,e,...r)};TR.swimTest(S,ot,0);chk(res&&res.mod===-1&&res.res==='sink','RULE-CA-3a','la Anduin: -1 adicional a la prueba de Nadar (2 -1 = 1: se hunde) [16-p35]');
+    stub(S,[3]);TR.swimTest(S,ot,0);chk(res.total===2&&res.res==='half','RULE-CA-3b','con 3: total 2, avanza la mitad');S.emit=em0;
+    const g=gd[1];g.pos={x:10,y:10};chk(h.canEnter(S,g,{x:12.4,y:10})===true&&h.canEnter(S,g,{x:13,y:10})===false&&h.canEnter(S,ev[0],{x:40,y:10})===true,'RULE-CA-4a','los Buenos no se alejan voluntariamente a más de 12" del borde oeste; el Mal sí [16-p35]');
+    g.pos={x:14,y:10};g.moved=0;chk(h.mustMoveBack(S,g)===true&&h.canEnter(S,g,{x:13,y:10})===true&&h.canEnter(S,g,{x:15,y:10})===false,'RULE-CA-4b','a más de 12" al empezar su Movimiento debe intentar volver; solo se permiten destinos más cerca [16-p35]');
+    const opts=GM.moveOptionsT(S,g);chk(opts.length>0&&opts.every(o=>o.kind==='move'&&o.dest.x<g.pos.x)&&!opts.some(o=>o.kind==='stay'),'RULE-CA-4c','integración: sus opciones de movimiento son solo las que le acercan al borde oeste y no puede quedarse quieto [16-p35]');
+    g.moved=3;chk(h.mustMoveBack(S,g)===false,'RULE-CA-4d','solo al empezar su Movimiento');g.moved=0;g.pos={x:10,y:10};chk(h.mustMoveBack(S,g)===false,'RULE-CA-4e','dentro de las 12" no está obligado');chk(h.mustMoveBack(S,ev[0])===false,'RULE-CA-4f','el Mal no tiene esa obligación');
+    chk(JSON.stringify(h.exitEdges(S,ev[0]))==='["W"]'&&h.exitEdges(S,g).length===0,'RULE-CA-5','el Mal sale por el borde oeste; el Bien no sale [16-p34]');
+    ev.slice(0,9).forEach(m=>{m.exited=true;m.alive=false;m.exitEdge='W'});chk(X.SC.crossingAnduin.evaluate(S,'turnEnd')===null,'RULE-CA-6a','9 Malvados fuera por el oeste: sigue [16-p34]');
+    ev[9].exited=true;ev[9].alive=false;ev[9].exitEdge='E';chk(X.SC.crossingAnduin.evaluate(S,'turnEnd')===null,'RULE-CA-6b','salir por otro borde no cuenta');ev[9].exitEdge='W';chk(X.SC.crossingAnduin.evaluate(S,'immediate').winner==='evil','RULE-CA-6c','10 fuera por el oeste: gana el Mal al instante [16-p34]');
+    ev[9].exited=false;ev[9].alive=true;ev[9].exitEdge=null;ev.slice(10).forEach(m=>m.alive=false);chk(X.SC.crossingAnduin.evaluate(S,'immediate')===null,'RULE-CA-6d','9 fuera + 1 vivo: aún posible llegar a 10 [16-p34]');ev[9].alive=false;chk(X.SC.crossingAnduin.evaluate(S,'immediate').winner==='good','RULE-CA-6e','9 fuera y ninguno vivo: imposible llegar a 10: gana el Bien [16-p34]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['crossingAnduin']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16e-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16c"))batch16c();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16d"))batch16d();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16e"))batch16e();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

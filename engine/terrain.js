@@ -13,7 +13,7 @@ const inFeat=(m,f)=>f.poly?G.featHit(f,m.pos.x,m.pos.y,m.r-1e-9):Math.hypot(m.po
 const inDeep=(S,m)=>!ignoresWater(m,{deep:true})&&(S.terrain||[]).some(f=>f.kind==='water'&&f.deep&&inFeat(m,f));
 const inShallow=(S,m)=>(S.terrain||[]).some(f=>f.kind==='water'&&!f.deep&&inFeat(m,f));
 // Prueba de Nadar [01-p110]: D6 + 1 montado, -1 armadura pesada o de enano, -1 armadura pesada de enano, -1 escudo, -1 estandarte (+ extra). 1 Se hunde; 2-5 mitad; 6 todo
-function swimTest(S,m,extra){let mod=(extra||0)+(m.cav?1:0)-((m.armKind==='heavy'||m.armKind==='dwarf'||m.armKind==='heavydwarf')?1:0)-(m.armKind==='heavydwarf'?1:0)-((m.weapon&&m.weapon.shield)?1:0)-(m.banner?1:0);
+function swimTest(S,m,extra){let mod=(extra||0)+((S.scenarioHooks&&S.scenarioHooks.swimMod)?S.scenarioHooks.swimMod(S,m):0)+(m.cav?1:0)-((m.armKind==='heavy'||m.armKind==='dwarf'||m.armKind==='heavydwarf')?1:0)-(m.armKind==='heavydwarf'?1:0)-((m.weapon&&m.weapon.shield)?1:0)-(m.banner?1:0);
   const d=S.rng.d6(),t=Math.min(6,d+mod),res=t<=1?'sink':t>=6?'full':'half';
   S.emit({e:'swimTest',id:m.id,dice:d,mod,total:t,res},'01-p110');return res}
 function difficultExtra(S,m,path){
