@@ -590,3 +590,10 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Victoria: cinco miembros fuera incluido Frodo → Bien; Frodo abatido o cinco modelos del Bien abatidos → Mal; el tope de turnos (30) = empate (asunción).
 - Oráculo batch17k: 1160 comprobaciones, 0 violaciones; mutación 45 (equivalentes: `ph!=='fight'`, `_wInit` redundante con el borrado de «From the Deep», `afterWound` sin `wounds>0` pues `finalWound` ya retorna; el resto detectados o cerrados con sondas). Batería completa 3088/0.
 - Supuestos: puertas de 8" de ancho en el centro del borde este; «6" away» de los Hobbits = como máximo 6"; árboles aproximados del mapa; Bill no participa.
+
+## Fase 88 — Libro 17, escenario 12 «Balin's Tomb» (p.33-34)
+- Tablero 2'x2', 10 turnos; Compañía a 6" del centro, Trasgos a 6" de la puerta; Trol de las Cavernas en reserva.
+- Marea de Trasgos (solo Guerreros abatidos; trampillas 1+1, pozo 2, puerta sin límite; trampilla bloqueada con un modelo del Bien encima; opcional) y llegada del Trol en el turno 4 con avance a través de Trasgos amigos (`raOf` en el motor: impacto F3, baja si acaba encima).
+- Victoria: Frodo abatido o 5 bajas del Bien → Mal; a los 10 turnos con ≥5 vivos y Frodo → Bien.
+- Oráculo batch17l: 1128 comprobaciones, 0 violaciones; mutaciones cerradas; batería total 3148/0.
+- Asunciones: pozo en (12,15) según el texto; tumba escalable; pilares como cuadrados de igual área; martillo del Trol = hand-and-a-half; Capitanes y Trol no reentran.
