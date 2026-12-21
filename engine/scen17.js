@@ -77,6 +77,34 @@ const slInRock=(p,r)=>SL_ROCKS.some(poly=>slInPoly(p,poly)||poly.some((a,i)=>{co
 const slRockWalls=()=>{const o=[];for(const poly of SL_ROCKS)poly.forEach((a,i)=>o.push({type:'obstacle',kind:'rock',scalable:false,h:6,a,b:poly[(i+1)%poly.length],elevated:false}));return o};
 const slIsFrodo=m=>m.side==='good'&&/^Frodo/i.test(m.name||'');const slIsSam=m=>m.side==='good'&&/^Samwise/i.test(m.name||'');
 const slIsShelob=m=>m.side==='evil'&&/^Shelob/i.test(m.name||'');const slIsSm=m=>m.side==='evil'&&/^(Sm\u00e9agol|Smeagol)/i.test(m.name||'');
+// Cirith Ungol [17-p61-62]: tablero 2'x2'; geometr\u00eda medida del mapa (px -> pulgadas, 21,67 px/")
+const CU={W:24,H:24,
+  octC:{x:20.3,y:20.4},octA:3.25,                                   // torre principal (oct\u00f3gono de 6,5" de lado a lado) sobre la base de 9"x9"
+  base:{x0:15,x1:24,y0:15,y1:24},                                   // base de la torre: sobre la muralla interior, en la esquina NE
+  doors:{W:{p:{x:15,y:20.5},out:{x:-1,y:0},trap:'T1'},S:{p:{x:20.4,y:15},out:{x:0,y:-1},trap:'T2'}},   // puertas de la base, accesibles desde la muralla interior
+  traps:{T1:{x:16.1,y:22.5,door:'W',in:{x:0.7,y:-0.7}},T2:{x:22.5,y:16.2,door:'S',in:{x:-0.7,y:0.7}}},   // trampillas sobre la base
+  tdoor:{p:{x:18.0,y:18.3},out:{x:-0.7071,y:-0.7071}},              // puerta de la torre, hacia el borde SO
+  stairS:{x0:19.6,x1:23.5,y0:9.5,y1:12},stairW:{x0:10.6,x1:12,y0:19.6,y1:24},   // escaleras a la muralla interior
+  gateIn:{x:7.2,y:7.2}};                                              // la puerta del recinto, en la esquina SO
+const cuSeg=(a,b,o)=>Object.assign({type:'obstacle',scalable:false,h:6,a,b,elevated:false},o);
+const cuTerrain=()=>{const T=[],P=(x,y)=>({x,y});
+  // muralla exterior (3" de ancho, a 3" de los bordes O y S): bandas con la puerta en la esquina SO (el recinto queda abierto entre 3" y 8")
+  for(const [a,b] of [[P(3,8),P(3,24)],[P(3,8),P(6,8)],[P(8,3),P(24,3)],[P(8,3),P(8,6)]])T.push(cuSeg(a,b,{kind:'wall'}));
+  for(const [a,b] of [[P(6,8),P(6,24)],[P(8,6),P(24,6)]])T.push(cuSeg(a,b,{kind:'wall',scalable:true,h:3}));   // cara interior: se sube a las almenas
+  // muralla interior (3" de alto, 3" de ancho, a 6" de la exterior): bordes escalables salvo las escaleras
+  const E=(a,b)=>T.push(cuSeg(a,b,{kind:'innerwall',scalable:true,h:3}));
+  E(P(12,12),P(12,CU.stairW.y0));E(P(12,12),P(CU.stairS.x0,12));E(P(CU.stairS.x1,12),P(24,12));
+  // base de la torre: infranqueable (se entra por las puertas)
+  T.push(cuSeg(P(15,15),P(15,24),{kind:'keep'}),cuSeg(P(15,15),P(24,15),{kind:'keep'}));
+  // oct\u00f3gono de la torre (ap\u00f3tema 3,25")
+  const R=CU.octA/Math.cos(Math.PI/8),v=[...Array(8).keys()].map(k=>({x:+(CU.octC.x+R*Math.cos(Math.PI/8+k*Math.PI/4)).toFixed(3),y:+(CU.octC.y+R*Math.sin(Math.PI/8+k*Math.PI/4)).toFixed(3)}));
+  v.forEach((a,i)=>T.push(cuSeg(a,v[(i+1)%8],{kind:'tower'})));return T};
+const cuIsSam=m=>/^Samwise/i.test(m.name||'');
+const cuInBase=p=>p.x>=CU.base.x0&&p.y>=CU.base.y0;
+const cuOnTop=m=>!!m.pos&&cuInBase(m.pos);
+const cuTouch=(m,p,pad)=>Math.hypot(m.pos.x-p.x,m.pos.y-p.y)<=m.r+(pad==null?0.1:pad);
+const cuPlace=(S,m,c)=>{for(let k=0;k<64;k++){const a=k*Math.PI/8,d=0.02+Math.floor(k/16)*m.r*2,p={x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d};
+    if(S.models.every(n=>n===m||!n.alive||n.inert||!n.pos||Math.hypot(n.pos.x-p.x,n.pos.y-p.y)>=n.r+m.r+0.001)){m.pos=p;return true}}m.pos={x:c.x,y:c.y};return false};
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -792,6 +820,50 @@ HOOK.balinTomb={
     afterMove(S,sd){if(sd!=='good'||!S.stingMarker||S.stingMarker.taken)return;const sam=S.models.find(slIsSam);if(!sam||!sam.alive||!sam.pos)return;
       const mk=S.stingMarker,moved=!S.slSamPos||Math.hypot(sam.pos.x-S.slSamPos.x,sam.pos.y-S.slSamPos.y)>1e-9;
       if(moved&&Math.hypot(sam.pos.x-mk.x,sam.pos.y-mk.y)-sam.r-mk.r<=0.03){mk.taken=true;sam.sr=Object.assign({},sam.sr,{Sting:true,'Sting+1':true});S.emit({e:'stingTaken',id:sam.id},'17-p60')}}};   // Sam empu\u00f1a Sting desde ese momento
+  PART.cirithUngol={good:['Shagrat, Captain of Cirith Ungol','15 Mordor Uruk-hai','Samwise Gamgee'],evil:['Gorbag, Orc Captain','24 Orc Warriors: 8 with shield, 8 with spear, 4 with Orc bow and 4 with two-handed weapon']};   // el «Bien» son los Uruk-hai de Shagrat; Sam es un modelo extra controlado por quien tenga Prioridad
+  SC.cirithUngol={name:'Cirith Ungol',board:{w:24,h:24},turns:30,
+    evaluate(S,when){const sam=S.models.find(cuIsSam),mi=S.mithril;const poss=()=>mi&&mi.holder&&mi.holder.alive?{winner:mi.holder.side,why:'Posee la Cota de Mithril'}:{winner:'draw',why:'Nadie posee la Cota de Mithril'};
+      if(sam&&!sam.alive&&!sam.climbing)return Object.assign(poss(),{how:'Sam abatido'});
+      if(S.samAt!=null&&(when==='turnEnd'||when==='final')&&S.turn>=S.samAt+1)return Object.assign(poss(),{how:'Sam llega hasta Frodo'});
+      if(when==='final')return Object.assign(poss(),{how:'L\u00edmite de turnos (asunci\u00f3n)'});return null}};
+  const cuWalls=S=>(S.terrain||[]).filter(f=>f.type==='obstacle'&&f.a&&f.b&&!f.scalable);
+  const cuDist=(S,m,a,b)=>{const r=require('./geom').shortestPath(a,b,[],0,cuWalls(S),m.r);return r?r.length:Math.hypot(a.x-b.x,a.y-b.y)+50};   // sin camino: penalización
+  const cuContact=(d,r)=>({x:d.p.x+d.out.x*(r+0.02),y:d.p.y+d.out.y*(r+0.02)});
+  // distancia restante de Sam hasta Frodo siguiendo la ruta obligada: puerta del recinto -> escalera -> puerta de la base -> trampilla -> puerta de la torre
+  const cuRemain=(S,m,p)=>{const r=m.r;if(cuInBase(p))return cuDist(S,m,p,cuContact(CU.tdoor,r));
+    const dS=cuContact(CU.doors.S,r),dW=cuContact(CU.doors.W,r),toDoor=q=>Math.min(cuDist(S,m,q,dS)+cuDist(S,m,CU.traps.T2,CU.tdoor.p)*0,cuDist(S,m,q,dW))+9;
+    if(p.x>=12&&p.y>=12)return Math.min(cuDist(S,m,p,dS),cuDist(S,m,p,dW))+9;
+    const stS={x:21.55,y:12.6},stW={x:12.6,y:21.8},gate=p.x<6.5||p.y<6.5;const base=gate?cuDist(S,m,p,CU.gateIn)+cuDist(S,m,CU.gateIn,stS):0;
+    const viaS=(gate?base:cuDist(S,m,p,stS))+cuDist(S,m,stS,dS)+9,viaW=(gate?cuDist(S,m,p,CU.gateIn)+cuDist(S,m,CU.gateIn,stW):cuDist(S,m,p,stW))+cuDist(S,m,stW,dW)+9;
+    return Math.min(viaS,viaW)};
+  HOOK.cirithUngol={
+    setup(S){S.terrain=(S.terrain||[]).concat(cuTerrain());const sam=S.models.find(cuIsSam);
+      S.mithril={id:'mithril',pos:{x:12.5,y:12.5},r:25/25.4/2,holder:null,light:true};S.samAt=null;     // marcador: sobre la muralla interior, lo m\u00e1s cerca posible del centro
+      if(sam){sam.P.A=2;sam.P0.A=2;sam.sr=Object.assign({},sam.sr,{Sting:true,'Sting+1':true,Terror:true,'Mighty Hero':true,'Stalk Unseen':true});   // Sting, Ataques 2, Terror, Poder gratuito, capa \u00e9lfica
+        if(S.start&&S.start[sam.side])S.start[sam.side]--}},                                          // Sam no cuenta para la Fuerza Rota
+    moveStart(S,side){const sam=S.models.find(cuIsSam);if(sam&&sam.alive&&!sam.climbing&&S.priority&&sam.side!==S.priority){sam.side=S.priority;S.emit({e:'samControl',side:S.priority},'17-p61')}},   // lo controla quien tiene Prioridad
+    onDeath(S,m){if(cuIsSam(m)&&S.casualties&&S.casualties[m.side]>0)S.casualties[m.side]--},
+    moveThrough(S,m){return cuIsSam(m)?/./:null},                                                      // Sam atraviesa a los modelos del bando que lo controla
+    noMarch(S,h){return cuIsSam(h)},                                                                   // los dem\u00e1s nunca se benefician de sus Acciones Heroicas
+    cannotMove(S,m){return cuIsSam(m)&&!!m.climbing},
+    afterAction(S,m){const o=S.mithril;if(!o||o.holder||cuIsSam(m)||!m.alive||m.carrying||m.cav||m.prone||m.inert||!m.pos)return;
+      if(Math.hypot(m.pos.x-o.pos.x,m.pos.y-o.pos.y)<=m.r+o.r+0.02&&S.decide('pickUp',{model:m,S},[true,false])){o.holder=m;m.carrying=o;S.emit({e:'pickUp',id:m.id,obj:o.id},'17-p61')}},   // Objeto Ligero: la Cota
+    moveOptions(S,m){const o=[];if(!m.alive||m.inert||m.climbing||!m.pos||(m.moved||0)>1e-9)return o;const sam=cuIsSam(m);
+      const run=(to,why,tower)=>(S2,mm)=>{const from={x:mm.pos.x,y:mm.pos.y};mm.moved=mm.moveAllow;
+        if(tower){S2.samAt=S2.turn;mm.climbing=true;mm.alive=false;mm.reserve=true;mm.pos={x:-10,y:-10};S2.emit({e:'samClimbs',turn:S2.turn},'17-p61');return}
+        cuPlace(S2,mm,to(mm));S2.emit({e:'doorway',id:mm.id,why,from,to:{x:+mm.pos.x.toFixed(2),y:+mm.pos.y.toFixed(2)}},'17-p61')};
+      if(!cuOnTop(m)){for(const k of ['W','S']){const d=CU.doors[k];if(cuTouch(m,d.p,0.12))o.push({kind:'scenarioAct',label:'door '+k,samDoor:sam,run:run(mm=>{const t=CU.traps[d.trap],n=Math.hypot(t.in.x,t.in.y);return{x:t.x+t.in.x/n*(mm.r+0.02),y:t.y+t.in.y/n*(mm.r+0.02)}},'door '+k)})}}
+      else{for(const k of ['T1','T2']){const t=CU.traps[k];if(cuTouch(m,t,0.12))o.push({kind:'scenarioAct',label:'trap '+k,samDoor:sam,run:run(mm=>cuContact(CU.doors[t.door],mm.r),'trap '+k)})}
+        if(sam&&cuTouch(m,CU.tdoor.p,0.12))o.push({kind:'scenarioAct',label:'tower door',samDoor:true,run:run(null,'tower door',true)})}
+      return o},
+    restrictMove(S,m,o0){if(!cuIsSam(m)||!m.alive||m.climbing)return null;
+      const acts=o0.filter(x=>x.kind==='scenarioAct'&&x.samDoor);if(acts.length)return acts;       // en contacto con la puerta de su ruta: la usa (se acerca a Frodo)
+      const ch=o0.filter(x=>x.kind==='charge'),mv=o0.filter(x=>x.kind==='move'&&x.dest);
+      const friends=S.models.filter(n=>n!==m&&n.alive&&n.side===m.side&&n.pos&&!n.inert&&!n.reserve);
+      const legal=mv.filter(x=>friends.every(n=>Math.hypot(x.dest.x-n.pos.x,x.dest.y-n.pos.y)-n.r-m.r>1+1e-9));   // no puede acabar en la Zona de Control de los suyos
+      const full=Math.max(0,...legal.map(x=>Math.hypot(x.dest.x-m.pos.x,x.dest.y-m.pos.y))),cand=legal.filter(x=>Math.hypot(x.dest.x-m.pos.x,x.dest.y-m.pos.y)>=full-1e-6);   // debe mover todo su Movimiento
+      cand.sort((u,v)=>cuRemain(S,m,u.dest)-cuRemain(S,m,v.dest));
+      const best=cand.length?[cand[0]]:[];return best.length||ch.length?ch.concat(best):[{kind:'stay'}]}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -906,6 +978,13 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     {side:'good',match:m=>slIsSam(m),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6+1e-9&&Math.abs(p.y-H/2)<=1.2}),snap:(S2,m)=>{m.pos={x:m.r,y:H/2}}},                 // Sam tocando el centro del borde oeste
     {side:'evil',match:m=>slIsShelob(m),zone:(S2,m)=>({test:p=>p.y-m.r<=0.6+1e-9&&Math.abs(p.x-W/2)<=1.2}),snap:(S2,m)=>{m.pos={x:W/2,y:m.r}}},                  // Shelob tocando el centro del borde sur
     {side:'evil',match:m=>slIsSm(m),zone:(S2,m)=>({test:p=>!slInRock(p,m.r)&&S2.models.every(o=>o===m||!o.alive||!o.pos||o.deployed!==true||Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-m.r>=12-1e-9)})}];   // Sm\u00e9agol a \u226512\" de cualquier otro modelo
+  DEPLOY.cirithUngol=(S,W,H)=>{const sam={side:'good',match:m=>cuIsSam(m),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&p.y-m.r<=0.6}),snap:(S2,m)=>{m.pos={x:m.r,y:m.r}}};
+    const oct=(p,m)=>Math.hypot(p.x-CU.octC.x,p.y-CU.octC.y)<CU.octA/Math.cos(Math.PI/8)+m.r;
+    const inside=(p,m)=>p.x-m.r>=3-1e-9&&p.y-m.r>=3-1e-9&&!(p.x<8&&p.y<8&&p.x+p.y<12)&&!oct(p,m);   // dentro de las murallas (incluidas sus almenas, la muralla interior y lo alto de la base), fuera del oct\u00f3gono y de la puerta
+    const zone=(S2,m)=>({test:p=>inside(p,m)&&Math.hypot(p.x-12.5,p.y-12.5)-m.r-25/25.4/2>=1-1e-9&&S2.models.every(o=>o===m||!o.alive||!o.pos||o.deployed!==true||cuIsSam(o)||Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-m.r>=2-1e-9)});
+    const evil=S.models.filter(m=>m.side==='evil').sort((a,b)=>(b.hero?1:0)-(a.hero?1:0)),good=S.models.filter(m=>m.side==='good'&&!cuIsSam(m)).sort((a,b)=>(b.hero?1:0)-(a.hero?1:0));
+    const rules=[sam];for(let i=0;i<Math.max(evil.length,good.length);i++){if(evil[i])rules.push({side:'evil',match:m=>m===evil[i],zone});if(good[i])rules.push({side:'good',match:m=>m===good[i],zone})}   // se alternan, empieza el Mal
+    return rules};
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };

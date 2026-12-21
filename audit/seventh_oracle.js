@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],cirithUngol:[17,61],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -16,7 +16,7 @@ function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGE
     if(t&&id==='flightFord'){const ev=t.evil.join('; ').replace(/\.[^]*$/,'');t.evil=ev.split(/,\s+and\s+/).map(x=>x.trim()).filter(Boolean)}   // la lista Evil lleva «, and» y una nota de diseñador en la misma columna
     if(t&&id==='oldForest'&&t.evil.length===1&&/^None/i.test(t.evil[0]))t.evil=[];   // «Evil: None. No, really!»
     chk(!!t&&t.good.length&&(t.evil.length||id==='oldForest'),'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
-    for(const sd of ['good','evil']){const a=t[sd].map(norm).sort(),b=P[sd].map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
+    for(const sd of ['good','evil']){const a=t[sd].map(norm).map(x=>id==='cirithUngol'?x.replace(/\. extra models: samwise gamgee and sting$/,''):x).sort(),b=P[sd].filter(x=>!(id==='cirithUngol'&&x==='Samwise Gamgee')).map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
 participantsAxis();
 // ---- Sondas de condiciones de victoria ----
 function world(id,seed){const models=R.roster(X.PART[id]);const S=E.createGame({seed:seed||1,models,turnLimit:12,decider:(k,c,o)=>o[0]});S.board=Object.assign({},X.SC[id].board);S.models.forEach((m,i)=>{m.pos={x:2+i*0.5,y:2};m.deployed=true});S.turn=1;X.setup(id,S);if(!S.start)S.start={good:S.models.filter(m=>m.side==='good').length,evil:S.models.filter(m=>m.side==='evil').length};return S}
@@ -4618,6 +4618,58 @@ function batch17x(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(S.turn<=30,'RULE-SL-41-'+seed,'termina en 30 turnos como m\u00e1ximo ('+S.turn+')');
     chk(!S.models.find(m=>/^Frodo/.test(m.name)).ringWorn,'RULE-SL-42-'+seed,'Frodo nunca se pone el Anillo') }
 }
+function batch17y(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain');
+  const id='cirithUngol',FX=X.SC[id],H=X.HOOK[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:30,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=H;DP.deploy(id,SS);H.setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const opts=(S,m)=>{m.moved=0;return GM.moveOptionsT(S,m)};
+  { const S=mk(),sam=nm(S,/^Samwise/),sg=nm(S,/^Shagrat/),gb=nm(S,/^Gorbag/);
+    chk(S.models.length===42&&S.models.filter(m=>m.side==='evil').length===25,'SCEN-CU-1','Shagrat+15 Uruk-hai (Bien), Gorbag+24 Orcos (Mal), m\u00e1s Sam');
+    chk(FX.board.w===24&&FX.board.h===24,'SCEN-CU-2','tablero de 2\' x 2\' (24" x 24")');
+    chk(Math.hypot(sam.pos.x-sam.r,sam.pos.y-sam.r)<0.6,'SCEN-CU-3','Sam toca la esquina SO del tablero');
+    const mi=S.mithril;chk(mi&&Math.abs(mi.pos.x-12.5)<1e-9&&Math.abs(mi.pos.y-12.5)<1e-9,'SCEN-CU-4','la Cota de mithril empieza en la muralla interior lo m\u00e1s cerca del centro');
+    const others=S.models.filter(m=>m!==sam);let ok=true,okm=true;for(const a of others){if(G.dist(a.pos,mi.pos)-a.r-mi.r<1-1e-9)okm=false;for(const b of others)if(a!==b&&G.dist(a.pos,b.pos)-a.r-b.r<2-1e-9)ok=false}
+    chk(ok,'SCEN-CU-5','ning\u00fan modelo a menos de 2" de otro');chk(okm,'SCEN-CU-6','ning\u00fan modelo a menos de 1" de la Cota');
+    chk(others.every(m=>m.pos.x>=3&&m.pos.y>=3),'SCEN-CU-7','todos dentro de las murallas');
+    chk(sam.P.A===2&&sam.sr.Sting&&sam.sr['Sting+1']&&sam.sr.Terror&&sam.sr['Stalk Unseen'],'SPEC-CU-1','Sam: Sting, 2 Ataques, Terror, capa \u00e9lfica');
+    chk(S.start.good===16&&S.start.evil===25,'SCEN-CU-8','Sam no cuenta para el Bien (16 modelos)');
+    chk(S.terrain.filter(f=>f.kind==='keep').length===2&&S.terrain.some(f=>f.kind==='innerwall'),'SCEN-CU-9','terreno: base de la torre y muralla interior');
+    chk(S.terrain.filter(f=>f.kind==='wall'&&!f.scalable).length>=4,'SCEN-CU-10','muralla exterior infranqueable'); }
+  // control de Sam por quien tiene Prioridad
+  { const S=mk(),sam=nm(S,/^Samwise/);S.priority='evil';H.moveStart(S,'evil');chk(sam.side==='evil','RULE-CU-1','con Prioridad el Mal, el Mal controla a Sam');
+    S.priority='good';H.moveStart(S,'good');chk(sam.side==='good','RULE-CU-1b','con Prioridad el Bien, lo controla el Bien');
+    chk(H.moveThrough(S,sam)&&H.moveThrough(S,sam).test('Orc')&&!H.moveThrough(S,nm(S,/^Gorbag/)),'RULE-CU-2','Sam atraviesa modelos de su controlador; los dem\u00e1s no');
+    chk(H.noMarch(S,sam)===true&&!H.noMarch(S,nm(S,/^Shagrat/)),'RULE-CU-3','nadie se beneficia de las Acciones Heroicas de Sam'); }
+  // movimiento obligado de Sam
+  { const S=mk(),sam=nm(S,/^Samwise/);const o=opts(S,sam);chk(o.length<=2&&o.every(x=>x.kind==='move'||x.kind==='stay'||x.kind==='charge'),'RULE-CU-4','Sam: una sola opci\u00f3n de movimiento (o carga)');
+    if(o[0]&&o[0].dest){const d=Math.hypot(o[0].dest.x-sam.pos.x,o[0].dest.y-sam.pos.y);chk(Math.abs(d-sam.moveAllow)<0.05||d>=sam.moveAllow-0.05,'RULE-CU-5','mueve todo su Movimiento ('+d.toFixed(2)+')')}
+    const T=mk(),s2=nm(T,/^Samwise/),far=T.models.filter(m=>m!==s2&&m.side==='good');s2.pos={x:5,y:5};for(const f of T.models)if(f!==s2)f.pos={x:20,y:8};const o2=opts(T,s2);const dest=o2.find(x=>x.dest);
+    chk(!!dest&&dest.dest.x>5-1e-9,'RULE-CU-6','Sam se acerca a Frodo (hacia la puerta/escalera)');}
+  // puertas y trampillas
+  { const S=mk(),m=nm(S,/^Shagrat/);const d=FX&&null;const W={x:15-m.r-0.02,y:20.5};for(const f of S.models)if(f!==m)f.pos={x:2,y:2};m.pos=W;const o=opts(S,m);const a=o.find(x=>x.kind==='scenarioAct');
+    chk(!!a,'RULE-CU-7','en contacto con la puerta de la base, puede atravesarla gastando el Movimiento');
+    if(a){a.run(S,m);chk(m.moved>=m.moveAllow-1e-9&&m.pos.x>15&&m.pos.y>20,'RULE-CU-8','pasa a la trampilla de la base (en contacto con ella) y gasta todo su Movimiento')}
+    m.moved=0;const o3=GM.moveOptionsT(S,m);const b=o3.find(x=>x.kind==='scenarioAct');chk(!!b,'RULE-CU-9','desde la trampilla puede volver a salir por la puerta');
+    if(b){b.run(S,m);chk(m.pos.x<15,'RULE-CU-10','sale al lado de la puerta, fuera de la base')}
+    const t=mk(),n=nm(t,/^Gorbag/);for(const f of t.models)if(f!==n)f.pos={x:2,y:2};n.pos={x:8,y:8};n.moved=0;chk(!GM.moveOptionsT(t,n).some(x=>x.kind==='scenarioAct'),'RULE-CU-11','lejos de puertas no hay opciones de paso'); }
+  // Sam en la puerta de la torre
+  { const S=mk(),sam=nm(S,/^Samwise/);for(const f of S.models)if(f!==sam)f.pos={x:2,y:2};sam.pos={x:15+0.2+sam.r,y:16.5};S.turn=4;sam.pos={x:18.0-0.7071*(sam.r+0.02),y:18.3-0.7071*(sam.r+0.02)};sam.moved=0;
+    const o=GM.moveOptionsT(S,sam);const a=o.find(x=>x.kind==='scenarioAct'&&x.label==='tower door');chk(!!a,'RULE-CU-12','Sam en contacto con la puerta de la torre la atraviesa');
+    if(a){a.run(S,sam);chk(S.samAt===4,'RULE-CU-13','Sam alcanza a Frodo en el turno 4');
+      S.turn=4;chk(FX.evaluate(S,'turnEnd')===null,'RULE-CU-14','la partida sigue en el turno en que Sam entra (acaba al final del siguiente)');S.turn=5;const r=FX.evaluate(S,'turnEnd');chk(r&&r.winner==='draw','RULE-CU-15','sin poseedor de la Cota: empate');
+      const g=nm(S,/^Shagrat/);S.mithril.holder=g;g.carrying=S.mithril;g.alive=true;chk(FX.evaluate(S,'turnEnd').winner==='good','RULE-CU-16','gana quien tenga la Cota al acabar');g.side='evil';chk(FX.evaluate(S,'turnEnd').winner==='evil','RULE-CU-17','... sea del bando que sea');} }
+  { const S=mk(),m=nm(S,/^Shagrat/);for(const f of S.models)if(f!==m)f.pos={x:2,y:2};m.pos={x:15-m.r-1,y:20.5};m.moved=0;chk(!GM.moveOptionsT(S,m).some(x=>x.kind==='scenarioAct'),'RULE-CU-11b','a 1" de la puerta no puede atravesarla (solo en contacto)') }
+  { const S=mk(),sam=nm(S,/^Samwise/);for(const f of S.models)if(f!==sam)f.pos={x:2,y:2};sam.pos={x:8,y:8};const fr=nm(S,/^Shagrat/);fr.pos={x:2,y:2};sam.moved=0;const d0=GM.moveOptionsT(S,sam).find(x=>x.dest);fr.pos={x:d0.dest.x,y:d0.dest.y};sam.moved=0;const o=GM.moveOptionsT(S,sam).filter(x=>x.dest);
+    chk(o.every(x=>Math.hypot(x.dest.x-fr.pos.x,x.dest.y-fr.pos.y)-fr.r-sam.r>1-1e-9),'RULE-CU-5b','Sam no acaba en la Zona de Control de modelos de su bando') }
+  // fin por muerte de Sam y recogida de la Cota
+  { const S=mk(),sam=nm(S,/^Samwise/),g=nm(S,/^Shagrat/);sam.alive=false;S.mithril.holder=g;g.carrying=S.mithril;const r=FX.evaluate(S,'turnEnd');chk(r&&r.winner===g.side,'RULE-CU-18','Sam abatido: gana quien posee la Cota');
+    S.mithril.holder=null;g.carrying=null;chk(FX.evaluate(S,'turnEnd').winner==='draw','RULE-CU-19','Sam abatido y nadie la posee: empate');
+    const T=mk(),h=nm(T,/^Gorbag/),sm=nm(T,/^Samwise/);for(const f of T.models)if(f!==h&&f!==sm)f.pos={x:2,y:2};h.pos={x:T.mithril.pos.x+h.r+0.1,y:T.mithril.pos.y};T.decide=()=>true;H.afterAction(T,h);chk(T.mithril.holder===h,'RULE-CU-20','un modelo en contacto con la Cota la recoge');
+    const U=mk(),sm2=nm(U,/^Samwise/);for(const f of U.models)if(f!==sm2)f.pos={x:2,y:2};sm2.pos={x:U.mithril.pos.x+sm2.r+0.1,y:U.mithril.pos.y};U.decide=()=>true;H.afterAction(U,sm2);chk(!U.mithril.holder,'RULE-CU-21','Sam nunca puede llevar la Cota'); }
+  chk(S_PAGES_OK(),'PAGE-CU','p\u00e1gina del escenario Cirith Ungol registrada');
+  function S_PAGES_OK(){return PAGES.cirithUngol&&PAGES.cirithUngol[1]===61}
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4813,7 +4865,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
