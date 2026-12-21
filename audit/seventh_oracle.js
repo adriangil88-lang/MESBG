@@ -4,11 +4,11 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
-  for(const l of seg){if(/^Good:/i.test(l)){cur='good';out.good+=l.replace(/^Good:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
+  for(const l of seg){if(/^[‘'’]?Good[‘'’]?:/i.test(l)){cur='good';out.good+=l.replace(/^[‘'’]?Good[‘'’]?:\s*/i,'')+' '}else if(/^[‘'’]?Evil[‘'’]?:/i.test(l)){cur='evil';out.evil+=l.replace(/^[‘'’]?Evil[‘'’]?:\s*/i,'')+' '}else if(cur&&!/^(SPECIAL|OBJECTIVES|LAYOUT|STARTING)/.test(l)&&l.length<70)out[cur]+=l+' ';else if(/^[A-Z ]{6,}$/.test(l))break}
   const sp=s=>s.split(/;\s*/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);return{good:sp(out.good),evil:sp(out.evil)}}
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
     chk(!!t&&t.good.length&&t.evil.length,'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
@@ -2244,9 +2244,80 @@ function batch16b(){const DP=require('../engine/deploy'),G=require('../engine/ge
     chk(X.SC.gollumEscape.evaluate(S,'immediate')===null,'RULE-GE-4e','el Bien solo gana al acabar el turno (no al instante) [16-p25]') }
   if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['dainLast','retreatErebor','tideTurns','gollumEscape']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-AP16-'+id,'la partida IA vs IA termina y se evalúa')}}
 }
+function batch16c(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss||[];return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount);
+  const stub=(S,seq)=>{let i=0;S.rng.d6=()=>seq[Math.min(i++,seq.length-1)]};
+  const NESTS=[{x:12,y:12},{x:36,y:12},{x:12,y:36},{x:36,y:36}];
+  // ---- An Uneasy Alliance [16-p26-27]
+  { const S=mk('uneasyAlliance'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,q=nm(S,/^The Spider Queen/,'good');
+    chk(gd.length===11&&ev.length===35&&S.__miss.length===0,'PART-UA-1','Bien: Reina, 4+4 Arañas, 2 Murciélagos; Mal: Razgûsh, Capitán, 24 Orcos, 6 Jinetes, 3 Rastreadores (conteo impreso)');
+    const nests=S.terrain.filter(f=>f.kind==='nest');
+    chk(nests.length===4&&nests.every(f=>f.only==='evil'&&f.r<=3)&&NESTS.every(n=>nests.some(f=>f.c.x===n.x&&f.c.y===n.y)),'RULE-UA-1a','cuatro Nidos de ≤6" de diámetro, uno en el centro de cada zona de 2\'x2\' [16-p27]');
+    const sp=gd.filter(m=>(m.kw||[]).includes('Spider')&&m!==q),inNest=sp.filter(m=>NESTS.some(n=>G.dist(m.pos,n)<=3+1e-6));
+    chk(inNest.length===4&&NESTS.every(n=>inNest.filter(m=>G.dist(m.pos,n)<=3+1e-6).length>=1),'RULE-UA-1b','una araña en cada Nido [16-p27]');
+    const ent={x:48,y:24},rest=gd.filter(m=>!inNest.includes(m));
+    chk(rest.length===7&&rest.every(m=>G.dist(m.pos,ent)-m.r<=12+1e-6),'RULE-UA-1c','la Reina, 2+2 arañas y los Murciélagos a ≤12" de la entrada (centro del borde este) [16-p27]');
+    chk(ev.every(m=>m.pos.x-m.r<=12+1e-6),'RULE-UA-1d','el Mal a ≤12" del borde oeste [16-p27]');
+    // nidos difíciles solo para el Mal
+    const ew=nm(S,/^Orc Warriors/,'evil'),gs=nm(S,/^Giant Spiders/,'good');
+    const path=[{x:6,y:12},{x:18,y:12}];ew.pos={x:6,y:12};gs.pos={x:6,y:12};
+    ew.side='good';const exG=TR.difficultExtra(S,ew,path);ew.side='evil';chk(TR.difficultExtra(S,ew,path)>0&&TR.difficultExtra(S,gs,path)===0&&exG===0,'RULE-UA-2','los Malvados tratan los Nidos como terreno difícil; el Bien no [16-p27]');
+    // Reina: prueba de Valor
+    const ev0=S.emit;S.emit=(...a)=>ev0.apply(S,a);q.might=3;q.will=3;q.wounds=3;stub(S,[1,1,1,1,1,1,1,1,1]);
+    h.endPhase(S);chk(S.queenFails===0,'RULE-UA-3a','con 3 Heridas no hay prueba [16-p27]');
+    q.wounds=2;h.endPhase(S);chk(S.queenFails===1&&q.might===3&&q.will===3&&!S.queenSubmitted,'RULE-UA-3b','con 2 Heridas: prueba de Valor; no se gastan Poder ni Voluntad; primer fallo [16-p27]');
+    h.endPhase(S);chk(S.queenFails===2&&!S.queenSubmitted&&X.SC.uneasyAlliance.evaluate(S,'turnEnd')===null,'RULE-UA-3c','segundo fallo: aún no se somete [16-p27]');
+    stub(S,[6,6,6]);q.wounds=1;h.endPhase(S);chk(S.queenFails===2,'RULE-UA-3d','una prueba superada no cuenta como fallo [16-p27]');
+    stub(S,[1,1,1]);h.endPhase(S);chk(S.queenFails===3&&S.queenSubmitted&&X.SC.uneasyAlliance.evaluate(S,'immediate').winner==='evil','RULE-UA-3e','tercer fallo: la Reina se somete y gana el Mal [16-p27]');
+    S.queenSubmitted=false;q.alive=false;chk(X.SC.uneasyAlliance.evaluate(S,'immediate').winner==='draw','RULE-UA-4','si la Reina muere: empate inmediato [16-p27]');q.alive=true;
+    // arañas abatidas
+    const sA=gd.find(m=>/^Mirkwood Spiders/.test(m.name)),bat=nm(S,/^Bat Swarm/,'good');
+    h.onDeath(S,bat);chk(!S.spiderAside.includes(bat),'RULE-UA-5a','un Murciélago abatido no se aparta (no es Araña)');
+    sA.alive=false;h.onDeath(S,sA);chk(S.spiderAside.includes(sA),'RULE-UA-5b','una Araña abatida se aparta [16-p27]');
+    stub(S,[4]);let c0=S.spiderAside.length;h.turnStart(S);chk(!sA.alive&&S.spiderAside.length===c0,'RULE-UA-5c','con 4 no vuelve [16-p27]');
+    stub(S,[5,2]);const asked=[];const dec0=S.decide;S.decide=(k,c,o)=>{if(k==='nestChoice'){asked.push(c.chooser);return o[2]}return dec0(k,c,o)};
+    h.turnStart(S);const n3=NESTS[2];chk(sA.alive&&G.dist(sA.pos,n3)-sA.r<=3+1e-6&&!S.spiderAside.includes(sA)&&sA.noCharge!==true&&asked[0]==='evil','RULE-UA-5d','con 5+ vuelve; 1-3 en la 2ª tirada elige el Mal; se coloca dentro o tocando el Nido y puede actuar [16-p27]');
+    sA.alive=false;S.spiderAside.push(sA);asked.length=0;stub(S,[6,4]);S.decide=(k,c,o)=>{if(k==='nestChoice'){asked.push(c.chooser);return o[0]}return dec0(k,c,o)};h.turnStart(S);
+    chk(sA.alive&&asked[0]==='good'&&G.dist(sA.pos,NESTS[0])-sA.r<=3+1e-6,'RULE-UA-5e','con 4+ en la 2ª tirada elige el Bien [16-p27]');
+    sA.alive=false;S.spiderAside.push(sA);asked.length=0;stub(S,[6,3]);S.decide=(k,c,o)=>{if(k==='nestChoice'){asked.push(c.chooser);return o[0]}return dec0(k,c,o)};h.turnStart(S);
+    chk(asked[0]==='evil','RULE-UA-5f','con 3 en la 2ª tirada aún elige el Mal (1-3) [16-p27]');
+    S.decide=dec0;q.wounds=2;q.might=3;q.will=3;S.queenFails=0;stub(S,[1,1,1,1]);S.decide=(k,c,o)=>k==='courageBoost'?o[o.length-1]:dec0(k,c,o);let boosted=0;const em0=S.emit;S.emit=(e,...r)=>{if(e&&e.e==='courageBoost')boosted++;return em0.call(S,e,...r)};h.endPhase(S);S.emit=em0;S.decide=dec0;
+    chk(boosted===0&&S.queenFails===1&&q.might===3&&q.will===3,'RULE-UA-3f','la prueba de la Reina no admite gastar Poder ni Voluntad aunque el motor lo ofrezca [16-p27]');
+    S.decide=dec0;
+    // 25%
+    ev.slice(0,26).forEach(m=>m.alive=false);S.start.evil=35;chk(X.SC.uneasyAlliance.evaluate(S,'turnEnd')===null,'RULE-UA-6a','26 bajas de 35: aún no 25% [16-p27]');
+    ev[26].alive=false;chk(X.SC.uneasyAlliance.evaluate(S,'turnEnd').winner==='good'&&X.SC.uneasyAlliance.evaluate(S,'immediate')===null,'RULE-UA-6b','27 bajas (≤25% = 8): gana el Bien al final del turno [16-p27]') }
+  // ---- Attack on the Beornings [16-p28-29]
+  { const S=mk('attackBeornings'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,gr=nm(S,/^Grimbeorn/,'good'),be=gd.filter(m=>/^Beornings?$/.test(m.name));
+    chk(gd.length===13&&ev.length===38&&be.length===12&&S.__miss.length===0,'PART-AB-1','Bien: Grimbeorn y 12 Beornings; Mal: 2 Capitanes, 24 Orcos, 6 Jinetes, 6 Rastreadores (conteo impreso)');
+    chk(be.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6),'RULE-AB-1a','los Beornings a ≤6" del centro [16-p29]');
+    const E_=ev.filter(m=>m.pos.x+m.r>=36-1e-6),W_=ev.filter(m=>m.pos.x-m.r<=12+1e-6);
+    chk(E_.length===19&&W_.length===19&&E_.every(m=>!W_.includes(m)),'RULE-AB-1b','el Mal en dos mitades iguales: 19 a ≤12" del este y 19 a ≤12" del oeste [16-p29]');
+    chk(!gr.alive&&gr.reserve===true&&S.gbAside===true,'RULE-AB-1c','Grimbeorn se mantiene aparte [16-p29]');
+    stub(S,[6]);S.turn=1;h.turnStart(S);chk(S.gbAside===true,'RULE-AB-2a','el turno 1 no se tira por Grimbeorn [16-p29]');
+    S.turn=2;stub(S,[5]);h.turnStart(S);chk(S.gbAside===true&&!gr.alive,'RULE-AB-2b','turno 2, D6 5: 7 <8, no llega [16-p29]');
+    S.turn=2;stub(S,[6]);S.decide=((d0)=>(k,c,o)=>k==='reinforceEdge'?'S':d0(k,c,o))(S.decide);h.turnStart(S);
+    chk(S.gbAside===false&&gr.alive&&Math.abs(gr.pos.x-24)<1e-6&&gr.pos.y<=gr.r+1e-6+1,'RULE-AB-2c','turno 2, D6 6: 8 ≥ 8, Grimbeorn entra por el centro del borde elegido [16-p29]');
+    chk(gr.form==='bear'&&gr.P0.Mv===8&&gr.P0.F===7,'RULE-AB-2d','entra ya en forma de oso (sin tirada) [16-p29]');
+    chk(h.woundReroll(S,gr,null)===true&&h.woundReroll(S,be[0],null)===false&&h.woundReroll(S,ev[0],null)===false,'RULE-AB-3','Furia desatada: solo Grimbeorn repite las heridas fallidas [16-p29]');
+    // llegada tardía: turno 8 con D6 1 -> 9
+    const S2=mk('attackBeornings'),g2=nm(S2,/^Grimbeorn/,'good');S2.turn=7;stub(S2,[1]);S2.scenarioHooks.turnStart(S2);chk(S2.gbAside===false&&g2.alive,'RULE-AB-2e','turno 7, D6 1: 8 ≥ 8 llega (1+7)','');
+    // fin de partida
+    const S3=mk('attackBeornings'),b3=S3.models.filter(m=>m.side==='good'&&/^Beornings?$/.test(m.name)),g3=nm(S3,/^Grimbeorn/,'good');
+    chk(X.SC.attackBeornings.turns===10&&X.SC.attackBeornings.evaluate(S3,'turnEnd')===null,'RULE-AB-4a','10 turnos; antes del final no se decide [16-p29]');
+    chk(X.SC.attackBeornings.evaluate(S3,'final').winner==='good','RULE-AB-4b','tras el turno 10 con 12 Beornings y Grimbeorn aún por llegar: gana el Bien [16-p29]');
+    b3.slice(0,8).forEach(m=>m.alive=false);chk(X.SC.attackBeornings.evaluate(S3,'final').winner==='good','RULE-AB-4c','4 Beornings vivos bastan [16-p29]');
+    g3.alive=false;S3.gbAside=false;chk(X.SC.attackBeornings.evaluate(S3,'final').winner==='draw','RULE-AB-4d','con Grimbeorn abatido lo mejor es empatar [16-p29]');
+    g3.alive=true;b3[8].alive=false;chk(X.SC.attackBeornings.evaluate(S3,'turnEnd').winner==='evil','RULE-AB-4e','quedan 3 Beornings: gana el Mal [16-p29]') }
+  if(!process.env.NOGAME15){const {playScenario}=require('./scen_play');for(const id of ['uneasyAlliance','attackBeornings']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RUN-16c-'+id,'partida IA completa sin errores: '+(r.res&&r.res.why))}}
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16a"))batch16a();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16b"))batch16b();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch16c"))batch16c();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

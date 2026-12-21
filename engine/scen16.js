@@ -4,6 +4,7 @@
 // Norte = borde y=H, sur = borde y=0, oeste = x=0, este = x=W (convención del resto de escenarios).
 const G=require('./geom');
 const A=()=>require('./armies');
+const UA_NESTS=[{x:12,y:12},{x:36,y:12},{x:12,y:36},{x:36,y:36}],UA_NR=3;   // un Nido (≤6" de diámetro) en el centro de cada zona de 2'x2'
 const isDain=m=>/^D[aá]in Ironfoot/i.test(m.name||'');
 const isBrand=m=>/^Brand, King/i.test(m.name||'');
 const isEast=m=>m.side==='evil'&&(m.kw||[]).includes('Easterling');
@@ -158,6 +159,61 @@ HOOK.gollumEscape={
   noCharge(S,m){return isGollum(m)},   // no puede cargar (sí lucha si lo cargan)
   exitEdges(S,m){return isGollum(m)?['S']:[]}};
 
+// 10. An Uneasy Alliance [16-p26-27]
+const isQueen=m=>/^The Spider Queen/i.test(m.name||'');
+const isSpider=m=>(m.kw||[]).includes('Spider');
+PART.uneasyAlliance={good:['The Spider Queen','4 Mirkwood Spiders','4 Giant Spiders','2 Bat Swarms'],
+  evil:['Razg\u00fbsh, War Leader of the North','Orc Captain with shield','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','3 Orc Trackers']};
+const uaAside=S=>S.spiderAside||(S.spiderAside=[]);
+function uaSpot(S,m,n){const R=UA_NR;for(let ring=0;ring<=R+m.r+4;ring+=m.r){const k=ring===0?1:Math.max(6,Math.floor(2*Math.PI*ring/(m.r*2)));
+  for(let i=0;i<k;i++){const a=2*Math.PI*i/k+ring,p={x:n.x+ring*Math.cos(a),y:n.y+ring*Math.sin(a)};
+    if(G.dist(p,n)-m.r>R+1e-9)continue;   // dentro o tocando el Nido
+    if(p.x<m.r||p.y<m.r||p.x>48-m.r||p.y>48-m.r)continue;
+    if(S.models.every(o=>o===m||!o.alive||!o.pos||G.dist(o.pos,p)>=o.r+m.r-1e-6))return p}}return null}
+function uaReturn(S){const asd=uaAside(S);if(!asd.length)return;const g=require('./game');
+  for(const m of asd.slice()){const r=S.rng.d6();S.emit({e:'reinforceRoll',why:'Spider Nests',id:m.id,dice:r,need:5},'16-p27');if(r<5)continue;
+    const q=S.rng.d6(),nest=q<=3?S.decide('nestChoice',{model:m,S,chooser:'evil'},UA_NESTS):S.decide('nestChoice',{model:m,S,chooser:'good'},UA_NESTS);   // 1-3 elige el Mal; 4+ el 'Bien'
+    S.emit({e:'nestRoll',id:m.id,dice:q,chooser:q<=3?'evil':'good'},'16-p27');
+    const order=[nest,...UA_NESTS.filter(n=>n!==nest)];let p=null,nn=null;for(const n of order){p=uaSpot(S,m,n);if(p){nn=n;break}}
+    if(!p)continue;   // sin hueco: sigue aparte y volver\u00e1 a tirar (asunci\u00f3n)
+    m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.reserve=false;m.deployed=true;m.pos=p;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;m.charged=false;
+    asd.splice(asd.indexOf(m),1);S.emit({e:'arrive',side:m.side,id:m.id,at:p,why:'Spider Nest'},'16-p27');g.moveGroup(S,m.side,[m])}}
+SC.uneasyAlliance={name:'Una alianza inc\u00f3moda',board:{w:48,h:48},turns:15,   // el libro no pone l\u00edmite de turnos: 15 (asunci\u00f3n)
+  evaluate(S,when){const q=S.models.find(isQueen);
+    if(q&&!q.alive&&!q.exited)return{winner:'draw',why:'la Reina Ara\u00f1a ha muerto: la partida termina en empate [16-p27]'};
+    if(S.queenSubmitted)return{winner:'evil',why:'la Reina Ara\u00f1a se somete (tercer fallo de Valor) [16-p27]'};
+    if(when==='immediate')return null;
+    if(reduced(S,'evil'))return{winner:'good',why:'la fuerza Malvada reducida al 25% [16-p27]'};
+    return when==='final'?{winner:'draw',why:'l\u00edmite de turnos sin objetivo cumplido (asunci\u00f3n)'}:null}};
+HOOK.uneasyAlliance={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.spiderAside=[];S.queenFails=0;S.queenSubmitted=false;
+    S.terrain=(S.terrain||[]).concat(UA_NESTS.map(n=>({type:'difficult',kind:'nest',only:'evil',c:{x:n.x,y:n.y},r:UA_NR})))},   // los Malvados tratan los Nidos como terreno dif\u00edcil
+  onDeath(S,m){if(m.side==='good'&&isSpider(m)&&!isQueen(m)&&!uaAside(S).includes(m))uaAside(S).push(m)},   // un Ara\u00f1a abatido se aparta
+  turnStart(S){uaReturn(S)},   // al inicio de cada turno, antes de la Prioridad
+  endPhase(S){const q=S.models.find(isQueen);if(!q||!q.alive||S.queenSubmitted||q.wounds>2)return;
+    const mi=q.might,wi=q.will;q.might=0;q.will=0;let ok;try{ok=require('./game').courageTestT?require('./game').courageTestT(S,q,'Spider Queen',0):true}finally{q.might=mi;q.will=wi}   // no se puede modificar con Poder ni Voluntad
+    if(!ok){S.queenFails=(S.queenFails||0)+1;S.emit({e:'queenCourageFail',id:q.id,n:S.queenFails},'16-p27');if(S.queenFails>=3)S.queenSubmitted=true}}};
+
+// 11. Attack on the Beornings [16-p28-29]
+PART.attackBeornings={good:['Grimbeorn','12 Beornings: 8 with hand-and-a-half axe, 4 with great bow'],
+  evil:['2 Orc Captains with shield','24 Orc Warriors: 8 with shield, 8 with spear, 4 with two-handed weapon, 4 with Orc bow','6 Warg Riders: 2 with shield, 2 with throwing spear, 2 with Orc bow','6 Orc Trackers']};
+const isGrim=m=>/^Grimbeorn/i.test(m.name||'');
+const isBeorning=m=>m.side==='good'&&/^Beornings?$/i.test(m.name||'');   // los 12 Beornings (Grimbeorn se lista aparte; asunci\u00f3n)
+SC.attackBeornings={name:'Ataque a los Beornings',board:{w:48,h:48},turns:10,
+  evaluate(S,when){const gr=S.models.find(isGrim),dead=gr&&!gr.alive&&!gr.exited&&!S.gbAside,n=S.models.filter(m=>isBeorning(m)&&m.alive).length;
+    if(n<4)return{winner:'evil',why:'quedan '+n+' Beornings (menos de 4) [16-p29]'};
+    if(when!=='final')return null;
+    return{winner:dead?'draw':'good',why:n+' Beornings en pie tras el turno 10'+(dead?'; Grimbeorn ha ca\u00eddo: lo mejor es empatar [16-p29]':' [16-p29]')}}};
+HOOK.attackBeornings={
+  setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};const gr=S.models.find(isGrim);
+    if(gr){gr.alive=false;gr.deployed=false;gr.reserve=true;gr.pos=null;S.gbAside=true}},   // Grimbeorn se mantiene aparte
+  turnStart(S){if(!S.gbAside||S.turn<2)return;const gr=S.models.find(isGrim);if(!gr)return;
+    const d=S.rng.d6();S.emit({e:'reinforceRoll',why:'Grimbeorn',id:gr.id,dice:d,turn:S.turn,need:8,total:d+S.turn},'16-p29');if(d+S.turn<8)return;
+    const edge=S.decide('reinforceEdge',{model:gr,S},['N','E','S','W']);S.gbAside=false;gr.reserve=false;gr.deployed=true;gr.wounds=gr.P0.W;
+    require('./abilities').forceBear(S,gr);   // ya en forma de oso: no hace falta tirar
+    H.enter(S,gr,edge)},
+  woundReroll(S,m,t){return isGrim(m)}};   // Furia desatada: repite todas las tiradas fallidas para Herir
+
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
@@ -190,4 +246,14 @@ module.exports.deploy=function(DEPLOY,D){const{within,any,G}=D;
   DEPLOY.gollumEscape=(S,W,H)=>[{side:'evil',match:m=>/^Gollum/i.test(m.name||''),zone:within({x:W/2,y:H/2},0.6)},   // Gollum en el centro (lo coloca el Mal primero)
       {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})},   // el Bien a ≤6" del centro
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>Math.min(p.x,W-p.x,p.y,H-p.y)-m.r<=6+1e-6})}];   // el resto del Mal a ≤6" de cualquier borde
+  DEPLOY.uneasyAlliance=(S,W,H)=>{const gd=S.models.filter(m=>m.side==='good').sort((a,b)=>a.id-b.id),isMk=m=>/^Mirkwood Spiders?$/i.test(m.name||''),isGi=m=>/^Giant Spiders?$/i.test(m.name||'');
+    const nestSp=new Map();let k=0;for(const lst of[gd.filter(isMk).slice(2),gd.filter(isGi).slice(2)])for(const m of lst)nestSp.set(m.id,UA_NESTS[(k++)%4]);   // los 2+2 restantes: uno en cada Nido
+    const ent={x:W,y:H/2};
+    return[{side:'good',match:m=>nestSp.has(m.id),zone:(S2,m)=>({test:p=>G.dist(p,nestSp.get(m.id))<=UA_NR+1e-6})},
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>G.dist(p,ent)-m.r<=12+1e-6})},   // la Reina, 2 Arañas del Bosque Negro, 2 Arañas Gigantes y los Murciélagos a ≤12" de la entrada
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})}]};   // el Mal a ≤12" del borde oeste
+  DEPLOY.attackBeornings=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil').sort((a,b)=>a.id-b.id),half=new Set(ev.filter((m,i)=>i%2===0).map(m=>m.id));
+    return[{side:'good',match:m=>!/^Grimbeorn/i.test(m.name||''),zone:(S2,m)=>({test:p=>G.dist(p,{x:W/2,y:H/2})-m.r<=6+1e-6})},   // los Beornings a ≤6" del centro
+      {side:'evil',match:m=>half.has(m.id),zone:(S2,m)=>({test:p=>p.x+m.r>=W-12-1e-6})},   // la mitad a ≤12" del borde este
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=12+1e-6})}]};   // la otra mitad a ≤12" del borde oeste
 };

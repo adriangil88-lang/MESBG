@@ -677,7 +677,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
 function fallHit(S,m,str,part){if(part==='mount'){hurt(S,m,'mount','caída');return}if(part==='thrown'){if(m.alive&&m.cav)thrownRider(S,m);return}if(rollToWound(S,str,m.P.D,{victim:m}))inflictWound(S,m,'caída')}
 // ---- Caballería ---- [01-p58..p63]
 const isMonster=m=>!!m.monster||(m.kw||[]).includes('Monster');   // [01-p76] los Monstruos se identifican por su palabra clave
-function inDifficult(S,m){if(m.sr&&m.sr['Hunt Master']&&m.cav)return false;return (S.terrain||[]).some(f=>f.type==='difficult'&&G.featHit(f,m.pos.x,m.pos.y,m.r))}
+function inDifficult(S,m){if(m.sr&&m.sr['Hunt Master']&&m.cav)return false;return (S.terrain||[]).some(f=>f.type==='difficult'&&(!f.only||f.only===m.side)&&G.featHit(f,m.pos.x,m.pos.y,m.r))}
 // [01-p60] Montura separada: Valor inmediato; los caballos/ponis (C o A = 0) huyen sin tirar; si pasa, se sustituye por montura sin jinete
 // [01-p53 Caballería y Puntos de Ruptura] Un modelo de Caballería cuenta como baja cuando han muerto un jinete y una montura, aunque no sean del mismo modelo: bajas = min(jinetes, monturas)
 function cavTally(S,side,kind){S.cavT=S.cavT||{good:{r:0,m:0,c:0},evil:{r:0,m:0,c:0}};const t=S.cavT[side];t[kind]++;const n=Math.min(t.r,t.m);if(n>t.c){S.casualties[side]+=n-t.c;t.c=n}}

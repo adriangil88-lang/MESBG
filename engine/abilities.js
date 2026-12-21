@@ -260,6 +260,9 @@ function skinChange(S,m){
   else if(r<need&&m.might>0&&S.decide('skinMight',{m,r},[false,true])){const k=Math.min(m.might,need-r);m.might-=k;r+=k}
   if(!free)S.emit({e:'skinChanger',id:m.id,dice:r,ok:r>=need},'doc10-p80');
   if(r<need)return;
+  swapForm(S,m)}
+function swapForm(S,m){
+  if(!m.baseName)m.baseName=m.name.replace(/ the Bear$/i,'');
   if(!m.formOther){const alt=altProfile(m);if(!alt)return;
     const sr={};for(const k of alt.rules?alt.rules.std:[])sr[k]=true;for(const a of alt.rules?alt.rules.rules:[])sr[a.name]=true;sr['Skin-changer']=true;if(m.sr['Skin-changer free'])sr['Skin-changer free']=true;if(AB().has(S,m,'chargeOfBear'))sr['Monstrous Charge']=true;
     m.formOther={P:{Mv:alt.Mv,F:alt.fight,S:alt.S,D:alt.D,A:alt.A,C:alt.C},kw:alt.kw.slice(),sr,form:'bear'}}
@@ -267,6 +270,8 @@ function skinChange(S,m){
   const nx=m.formOther;for(const k of keys){m.P0[k]=nx.P[k];m.P[k]=nx.P[k]}
   m.kw=nx.kw;m.sr=nx.sr;m.form=nx.form;m.formOther=cur;m.moveAllow=m.P0.Mv;
   S.emit({e:'formChange',id:m.id,form:m.form},'doc10-p80')}
+// Escenario [16-p29]: Grimbeorn entra ya en forma de oso (sin tirada)
+function forceBear(S,m){if(m.form!=='bear')swapForm(S,m)}
 // Prognostication (Oin) [doc10-p43]: una vez por Fase de Lucha gasta 1 Voluntad para que un amigo a 3" repita un solo dado de su tirada de Duelo
 function prognostication(S,fight,per){
   for(const o of S.models.filter(x=>x.alive&&sr(x,'Prognostication')&&x.will>0&&x.progTurn!==S.turn)){
@@ -316,4 +321,4 @@ function mercenaryAmbush(S,side){
     wb.models.forEach((m,i)=>{m.pos=placed[i];m.moved=m.moveAllow=m.P.Mv;m.noCharge=true;m.alive=true;if(!S.models.includes(m))S.models.push(m)});
     S.ambush[side]=S.ambush[side].filter(x=>x!==wb);S.emit({e:'ambushArrive',side,n:wb.models.length},'doc10-p97')}}
 
-module.exports={serpentSelect,serpentFight,watcher,watcherN,inWater,draggedToDepths,livingLore,loremaster,loremasterEnd,mercenaryAmbush,afterPriority,placeOk,combatSynergy,dubiousCounsel,purseStart,purseEnd,goodSortLend,applyRaise,longbeard,freeJoin,joinOptions,masterOfReserves,lookToSunStart,lookToSunMod,stoicStart,stoicDuel,altPayer,payAlt,prognostication,chronicler,skinChange,moveOptions,applyHeal,coolHeaded,redirectWound,onDeath,phaseStart,readiedStance,onSurvive,woundPlus,rr1,rrAll,shootHitRr,shootWoundRr,shootItwRr,noMovePenalty,fightStart,fightEnd,onSlay};
+module.exports={forceBear,serpentSelect,serpentFight,watcher,watcherN,inWater,draggedToDepths,livingLore,loremaster,loremasterEnd,mercenaryAmbush,afterPriority,placeOk,combatSynergy,dubiousCounsel,purseStart,purseEnd,goodSortLend,applyRaise,longbeard,freeJoin,joinOptions,masterOfReserves,lookToSunStart,lookToSunMod,stoicStart,stoicDuel,altPayer,payAlt,prognostication,chronicler,skinChange,moveOptions,applyHeal,coolHeaded,redirectWound,onDeath,phaseStart,readiedStance,onSurvive,woundPlus,rr1,rrAll,shootHitRr,shootWoundRr,shootItwRr,noMovePenalty,fightStart,fightEnd,onSlay};
