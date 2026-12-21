@@ -64,7 +64,9 @@ function afterMove(S,m){const o=m.carrying;if(!o||!o.ladder||o.raised||!m.alive)
 // Empujar una escala abajo [01-p123]: en la Fase de Movimiento, si no hay atacante en lo alto; gasta el movimiento restante; D6 4+, +1 por cada ayudante, -1 por cada modelo en la escala; los Monstruos modifican en 3
 function pushDown(S,m,l,helpers,d){helpers=helpers||[];if(!l.raised||l.destroyed)return false;m.moved=m.moveAllow;
   const dm=x=>x.monster||(x.kw||[]).includes('Monster')?3:1;   // Monstruo: modifica 3 en lugar de 1
-  const r=S.rng.d6(),tot=r+helpers.reduce((a,h)=>a+dm(h),0)+(dm(m)===3?3:0)-l.climbers.filter(c=>c.alive).reduce((a,c)=>a+dm(c),0);
+  const mod=helpers.reduce((a,h)=>a+dm(h),0)+(dm(m)===3?3:0)-l.climbers.filter(c=>c.alive).reduce((a,c)=>a+dm(c),0);
+  let r=S.rng.d6(),tot=r+mod;
+  if(tot<4&&S.ladderRr&&S.ladderRr.test(m.name||'')&&S.decide('ladderRr',{model:m,ladder:l,S},[true,false])){const r2=S.rng.d6();S.emit({e:'ladderRr',id:m.id,old:r,dice:r2},'15-p58');r=r2;tot=r+mod}   // campaña War in Rohan [15-p58]: Aragorn, Legolas y Gimli repiten el D6
   const ok=tot>=4;S.emit({e:'pushLadder',id:m.id,ladder:l.id,dice:r,total:tot,ok},'01-p123');
   if(ok){l.raised=false;for(const c of l.climbers.filter(x=>x.alive)){c.onLadder=null;d.fallDamage(S,c,l.h||4)}l.climbers=[]}return ok}
 // Perder un Combate en una escala [01-p123]: D6, 1-3 cae y sufre daño de caída; además tira D6 por cada modelo debajo: 1-3 también cae

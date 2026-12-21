@@ -431,6 +431,8 @@ SC.huntingParty={name:'Partida de caza',board:{w:48,h:48},turns:10,
 HOOK.huntingParty={priority(S){return S.turn<=2?'good':null}};   // Elven Assault: los Buenos tienen Prioridad los dos primeros turnos
 // 5. La brecha de la Muralla de Mano [02-p228-229]
 HOOK.deepingWall={
+  cannotStand(S,m){return m.side==='good'&&!!m.campProne&&S.turn>1&&!!S.campFx15&&S.campFx15.includes('proneT1')},   // campaña War in Rohan [15-p58]: los Buenos que empiezan Tumbados solo pueden levantarse el primer turno
+  standEndsMove(S,m){return m.side==='good'&&!!m.campProne&&!!S.campFx15&&S.campFx15.includes('proneT1')},   // ...y ese turno no pueden mover más
   setup(S){for(const m of S.models.filter(x=>x.side==='good'&&x.hero))m.fate=0},     // Secuelas de la explosión
   moveOptions(S,m){if(!/Legolas/i.test(m.name)||S.legolasSlid||m.moved>1e-9||m.prone)return[];   // El Príncipe de Mirkwood: una vez por partida
     const st=(S.stairs||[]).find(t=>G.dist(m.pos,t.top)<=m.r+(t.r||1)+0.02);if(!st)return[];
@@ -447,7 +449,7 @@ HOOK.deepingWall={
       m.reserve=false;m.alive=true;m.wounds=m.P0.W;m.prone=false;m.fled=false;m.moved=0;m.pos={x:hole.x,y:hole.y};if(!S.models.includes(m))S.models.push(m);spreadFrom(S,m,hole)}}};
 function spreadFrom(S,m,c){for(let k=0;k<40;k++){const a=k*0.9,rad=k*0.2;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
 const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen15')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));
-function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;S.scenarioId=S.scenarioId||id;if(h&&h.setup)h.setup(S);if(S.campaign)require('./campaign14').install(S,id);const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}   // la campaña «Gondor at War» [14-p68-73] se aplica tras el setup propio del escenario
+function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;S.scenarioId=S.scenarioId||id;if(h&&h.setup)h.setup(S);if(S.campaign){if(S.campaign.kind==='rohan')require('./campaign15').install(S,id);else require('./campaign14').install(S,id)}const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}   // la campaña «Gondor at War» [14-p68-73] se aplica tras el setup propio del escenario
 // Enlaza los escenarios del libro con el motor (matched.SC['book:id']): fin de turno, PV, hooks de Movimiento
 function register(){const M=require('./matched');
   for(const id of Object.keys(SC)){M.SC['book:'+id]={name:SC[id].name,

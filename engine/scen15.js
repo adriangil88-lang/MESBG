@@ -3,6 +3,8 @@
 // ASUNCIONES documentadas: las posiciones «como muestra el mapa» no están en el texto; se usan posiciones simétricas sobre el tablero.
 const G=require('./geom');
 const C15=()=>require('./campaign15');
+const cfx=(S,k)=>!!(S&&S.campFx15&&S.campFx15.includes(k));   // efectos de la campaña War in Rohan [15-p56-59] activos en este escenario
+const cfxId=(S,id,k)=>!!(S&&S.campaign&&S.campaign.kind==='rohan'&&C15().fxFor(S.campaign,id).includes(k));   // igual, pero antes de la preparación (despliegue)
 // 1. Burning of the Westfold [15-p10-11]: 7 casas de Rohan (1 en el centro, 3 en cada mitad); radio 2" (asunción)
 const WF_HOUSES=[[24,24],[8,8],[8,24],[8,40],[40,8],[40,24],[40,40]];
 const WF_R=2;
@@ -89,7 +91,7 @@ HOOK.wargAttack={
   noHeroic(S,h){return S.turn===1&&h.side==='good'},                // …y el Bien no declara Acciones Heroicas en el turno 1
   fightBonus(S,m){return m.side==='evil'&&m.cav&&m.charged?1:0},   // los Jinetes malignos +1 al Combate en un turno en que cargan
   afterMove(S,sd){const b=board(S);const edge=sd==='good'?'E':'W';   // To Battle!: al final del Movimiento de cada jugador, D6 por modelo fuera del tablero: 3+ entra por su borde
-    for(const m of S.models.filter(x=>x.side===sd&&x.reserve&&!x.alive&&!x.exited&&!isGimli(x))){const r=D6(S);S.emit({e:'toBattleRoll',id:m.id,dice:r,need:3},'15-p22');if(r<3)continue;
+    for(const m of S.models.filter(x=>x.side===sd&&x.reserve&&!x.alive&&!x.exited&&!isGimli(x))){const r=D6(S),nd=sd==='good'&&cfx(S,'enter2')?2:3;S.emit({e:'toBattleRoll',id:m.id,dice:r,need:nd},'15-p22');if(r<nd)continue;
       const pts=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9].map(f=>b.h*f);const pt=S.decide('reinfEntry',{model:m,S},pts);enterM(S,m,edge,pt);S.emit({e:'arrive',side:sd,id:m.id,edge},'15-p22');
       if(isLeg(m)){const g=S.models.find(isGimli);if(g&&g.reserve&&!g.alive){g.alive=true;g.reserve=false;g.exited=false;g.wounds=g.P0.W;g.riding=true;g.inHowdah=true;g.cavRide=true;g.beastId=m.id;g.pos={x:m.pos.x,y:m.pos.y};m.passengers=[g]}}}}};
 
@@ -126,7 +128,7 @@ const WH_W=12,WH_H=24,WH_PARAPET=9,WH_LADDERS=[4,8,12,16,20];   // tablero 12"x2
 const whAside=S=>S.wallsAside||(S.wallsAside=[]);
 SC.wallsHelms={name:'Las Murallas de Helm\'s Deep',board:{w:WH_W,h:WH_H},turns:12,
   evaluate(S,when){if(when!=='final')return null;const k=S.whKills||0;const ar=S.models.find(m=>m.side==='good'&&/^Aragorn/i.test(m.name));const ad=!!ar&&!ar.alive;
-    return{winner:k>=35?(ad?'draw':'good'):'evil',why:k+' Malvados abatidos (35 o más para el Bien)'+(ad?'; Aragorn ha muerto':'')}}};
+    const need=cfx(S,'kill30')?30:cfx(S,'kill40')?40:35;return{winner:k>=need?(ad?'draw':'good'):'evil',why:k+' Malvados abatidos ('+need+' o más para el Bien)'+(ad?'; Aragorn ha muerto':'')}}};
 const whFell=(S,m)=>{if(m&&m.alive&&m.pos&&m.pos.x>WH_PARAPET+1e-9){S.emit({e:'fellFromWall',id:m.id},'15-p29');require('./game').removeModel(S,m,'caída desde las murallas');if(!m.alive)HOOK.wallsHelms.onDeath(S,m)}};   // removeModel no avisa al escenario: se cuenta la baja aquí
 const nbcArrive=S=>{const asd=whAside(S);const left=[],arrived=[];
     for(const m of asd.slice()){const opts=S.siegeLadders.filter(l=>whSpot(S,m,l));if(!opts.length){left.push(m);continue}
@@ -200,9 +202,9 @@ const rhState=S=>{const g=S.models.filter(m=>m.side==='good'&&!/Charge|Carga/.te
   const alive=g.filter(m=>m.alive&&!m.exited),aliveH=alive.filter(m=>m.hero).length;const ar=g.find(m=>/^Aragorn/i.test(m.name));
   return{out:out.length,outH,pot:out.length+alive.length,potH:outH+aliveH,ad:!!ar&&!ar.alive&&!ar.exited}};
 SC.retreatHornburg={name:'Retirada al Hornburg',board:{w:12,h:24},turns:15,   // el libro no pone límite de turnos: 15 (asunción)
-  evaluate(S,when){const t=rhState(S);
-    if(t.out>=10&&t.outH>=2)return{winner:t.ad?'draw':'good',why:t.out+' modelos fuera por el borde norte ('+t.outH+' Héroes)'+(t.ad?'; Aragorn ha muerto':'')};
-    if(t.pot<10||t.potH<2)return{winner:'evil',why:'el Bien ya no puede cumplir su objetivo ('+t.pot+' modelos, '+t.potH+' Héroes posibles)'};
+  evaluate(S,when){const t=rhState(S),N=cfx(S,'out8')?8:cfx(S,'out12')?12:10;
+    if(t.out>=N&&t.outH>=2)return{winner:t.ad?'draw':'good',why:t.out+' modelos fuera por el borde norte ('+t.outH+' Héroes)'+(t.ad?'; Aragorn ha muerto':'')};
+    if(t.pot<N||t.potH<2)return{winner:'evil',why:'el Bien ya no puede cumplir su objetivo ('+t.pot+' modelos, '+t.potH+' Héroes posibles)'};
     return when==='final'?{winner:'draw',why:'sin objetivo cumplido al llegar al límite de turnos'}:null}};
 HOOK.retreatHornburg={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.wallsAside=[];
@@ -315,7 +317,7 @@ HOOK.fords1={
   setup(S){const b=board(S);S.terrain=(S.terrain||[]).concat(riverPolys(b.w,b.h));S.start={good:side(S,'good').length,evil:side(S,'evil').length};
     for(const m of S.models.filter(x=>x.side==='good'&&/^(Riders? of Rohan|Rohan Outriders?|Elfhelm)/i.test(x.name))){m.alive=false;m.reserve=true;m.exited=false}},   // Elfhelm y el resto del Bien llegan después
   woundReroll(S,m,t){return m.side==='evil'&&!!t&&isTheo(t)&&S.phase==='fight'},   // La Perdición de Théodred: los Malvados repiten las heridas fallidas contra Théodred en la Fase de Lucha
-  endPhase(S){if(S.elfComing||!S.models.some(m=>m.side==='good'&&m.reserve&&!m.alive))return;const r=D6(S);S.emit({e:'elfhelmRoll',dice:r,turn:S.turn,total:r+S.turn,need:8},'15-p15');if(r+S.turn>=8)S.elfComing=S.turn+1},
+  endPhase(S){if(S.elfComing||!S.models.some(m=>m.side==='good'&&m.reserve&&!m.alive))return;const r=D6(S),cm=cfx(S,'elfhelmPlus1')?1:cfx(S,'elfhelmMinus1')?-1:0;S.emit({e:'elfhelmRoll',dice:r,turn:S.turn,total:r+S.turn+cm,need:8,campaign:cm},'15-p15');if(r+S.turn+cm>=8)S.elfComing=S.turn+1},
   afterMove(S,sd){if(sd!=='good'||!S.elfComing||S.elfComing!==S.turn)return;const b=board(S);   // llegan al final del siguiente Movimiento del Bien, por el borde este (Refuerzos)
     for(const m of S.models.filter(x=>x.side==='good'&&x.reserve&&!x.alive&&!x.exited)){const pts=[0.2,0.35,0.5,0.65,0.8].map(f=>b.h*f);const pt=S.decide('reinfEntry',{model:m,S},pts);enterM(S,m,'E',pt);S.emit({e:'arrive',side:'good',id:m.id,edge:'E',why:'Elfhelm'},'15-p15')}
     S.elfComing=-1}};
@@ -454,11 +456,11 @@ const UR=48,UR_TREES=(()=>{const t=[];for(let i=0;i<6;i++)for(let j=0;j<6;j++)t.
 const urTreeNear=(m)=>UR_TREES.some(t=>G.dist(m.pos,t)-1.5-m.r<=2+1e-9);
 const isUruk=m=>m.side==='evil'&&/^Uruk-hai/i.test(m.name||'')&&!m.isMount;
 SC.urukRetreat={name:'La retirada de los Uruk-hai',board:{w:UR,h:UR},turns:10,
-  evaluate(S,when){const out=S.models.filter(m=>isUruk(m)&&m.exited&&m.exitEdge==='E').length;
-    if(out>=8)return{winner:'evil',why:out+' Uruk-hai escaparon por el borde este [15-p51]'};
+  evaluate(S,when){const N=cfx(S,'uruk10')?10:8,out=S.models.filter(m=>isUruk(m)&&m.exited&&m.exitEdge==='E').length;
+    if(out>=N)return{winner:'evil',why:out+' Uruk-hai escaparon por el borde este [15-p51]'};
     const pot=out+S.models.filter(m=>isUruk(m)&&(m.alive||m.reserve)&&!m.exited).length;
-    if(pot<8)return{winner:'good',why:'ya no quedan Uruk-hai suficientes para escapar [15-p51]'};
-    return when==='final'?{winner:'good',why:out+' Uruk-hai escaparon (menos de 8)'}:null}};
+    if(pot<N)return{winner:'good',why:'ya no quedan Uruk-hai suficientes para escapar [15-p51]'};
+    return when==='final'?{winner:'good',why:out+' Uruk-hai escaparon (menos de '+N+')'}:null}};
 const urArrive=S=>{const asd=S.urAside||(S.urAside=[]);const arr=[];
   for(const m of asd.slice()){let y=null;for(let k=0;k*m.r*2<=UR-2*m.r&&y==null;k++){const c=m.r+k*m.r*2;if(S.models.every(o=>o===m||!o.alive||!o.pos||Math.hypot(o.pos.x-m.r,o.pos.y-c)>=o.r+m.r-1e-6))y=c}
     if(y==null)continue;asd.splice(asd.indexOf(m),1);m.wounds=m.P0.W;m.prone=false;m.fled=false;m.exited=false;m.reserve=false;m.deployed=true;m.charged=false;m.alive=true;
@@ -466,10 +468,12 @@ const urArrive=S=>{const asd=S.urAside||(S.urAside=[]);const arr=[];
 HOOK.urukRetreat={
   setup(S){S.start={good:side(S,'good').length,evil:side(S,'evil').length};S.urAside=[];S.urTrees=UR_TREES;
     S.terrain=(S.terrain||[]).concat(UR_TREES.map(t=>({type:'difficult',kind:'tree',c:{x:t.x,y:t.y},r:1.5})));
+    if(cfxId(S,'urukRetreat','ent2W'))for(const m of S.models.filter(x=>x.side==='good'&&/^(Ent|Treebeard|Quickbeam|Beechbone)/i.test(x.name||'')))m.wounds=Math.min(m.wounds,2);   // campaña [15-p59]: cada Ent con solo 2 Heridas
+    if(cfxId(S,'urukRetreat','deploy3W'))return;   // campaña [15-p59]: el Mal se despliega a ≤3" del borde oeste (ver DEPLOY.urukRetreat) en vez de entrar como Refuerzos
     for(const m of S.models.filter(x=>x.side==='evil')){m.alive=false;m.deployed=false;m.reserve=true;S.urAside.push(m)}},   // no se despliegan: entran como Refuerzos
   exitEdges(S,m){return isUruk(m)?['E']:null},
   endPhase(S){const g=require('./game');for(const m of S.models.filter(x=>x.alive&&x.pos&&isUruk(x)&&urTreeNear(x))){   // Restless Trees: cada Uruk-hai a ≤2" de un árbol sufre un impacto de F4 en la Fase Final
-      S.emit({e:'restlessTree',id:m.id},'15-p51');if(g.rollToWound(S,4,m.P.D,{victim:m}))g.inflictWound(S,m,'árboles inquietos',null)}},
+      S.emit({e:'restlessTree',id:m.id},'15-p51');if(g.rollToWound(S,cfx(S,'treeS5')?5:4,m.P.D,{victim:m}))g.inflictWound(S,m,'árboles inquietos',null)}},
   afterMove(S,sd){if(sd==='evil'&&S.turn===1)urArrive(S)}};   // al final del primer Movimiento Malvado (Refuerzos)
 
 // 16. Paths of the Drúadan [15-p53-54]: mismas reglas que el escenario del libro básico [02-p232-233]; el libro 15 fija la lista (todos montados, con armadura y escudo si pueden)
@@ -513,7 +517,7 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
   DEPLOY.plantCharges=(S,W,H)=>{const ev=S.models.filter(m=>m.side==='evil'),wars=ev.filter(m=>/^Uruk-hai Warriors?/i.test(m.name)).sort((a,b)=>a.id-b.id),bers=ev.filter(m=>/Berserker/i.test(m.name)).sort((a,b)=>a.id-b.id);
     const team=new Set([...wars.slice(20),...bers.slice(8)].map(m=>m.id));
     return[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&p.y-m.r>=12-1e-6&&p.y+m.r<=36+1e-6})},   // recuadro del mapa: a ≤12" del centro de la Muralla
-      {side:'evil',match:m=>team.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})},   // Equipos de Demolición: a ≤12" del borde este
+      {side:'evil',match:m=>team.has(m.id),zone:(S2,m)=>({test:p=>p.x-m.r>=W-(cfxId(S,'plantCharges','demoEast6')?6:12)-1e-6})},   // Equipos de Demolición: a ≤12" del borde este (campaña [15-p58]: ≤6")
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6&&S2.models.every(g=>g.side!=='good'||!g.alive||g.deployed!==true||G.dist(p,g.pos)-g.r-m.r>1+1e-6)})}]};   // sobre la Muralla y a más de 1" de todo enemigo
   DEPLOY.helmsDeep=(S,W,H)=>{for(const m of S.models)if(m.side==='evil'&&/Assault Ballista/i.test(m.name))m.r=1.5;   // peana grande de la Ballista (antes del despliegue)
     const gd=S.models.filter(m=>m.side==='good'&&!m.isMount).sort((a,b)=>a.id-b.id);
@@ -524,8 +528,8 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})}]};   // a ≤12" del borde este
   DEPLOY.edoras=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6&&p.y-m.r>=24+1e-6})},   // a ≤12" del borde norte (dentro de la ciudad)
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}];   // a ≤12" del borde sur
-  DEPLOY.entsWar=DEPLOY.ents;
-  DEPLOY.urukRetreat=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})}];   // a ≤6" del borde oeste (el Mal no se despliega)
+  DEPLOY.entsWar=(S,W,H)=>{const r=DEPLOY.ents(S,W,H);if(cfxId(S,'entsWar','entsEast9'))r[0]={side:'good',match:r[0].match,zone:{test:p=>p.x>=W-9}};return r};   // campaña [15-p57]: los Ents se despliegan a ≤9" del borde este
+  DEPLOY.urukRetreat=(S,W,H)=>{const r=[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=6+1e-6})}];if(cfxId(S,'urukRetreat','deploy3W'))r.push({side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r<=3+1e-6})});return r};   // a ≤6" del borde oeste (el Mal no se despliega)
   DEPLOY.druadanWar=(S,W,H)=>[{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r>=12-1e-6&&p.y+m.r<=24+1e-6})},{side:'good',match:any,zone:(S2,m)=>({test:p=>p.y+m.r>=H-12-1e-6})}];   // el Mal entre 12" y 24" del borde sur; el Bien a ≤12" del norte
   DEPLOY.retreatHornburg=(S,W,H)=>[{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y+m.r<=6+1e-6})},   // sobre las almenas, a ≤6" del borde sur
       {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=9+1e-6&&p.y-m.r>=H-6-1e-6})}];   // sobre las almenas, a ≤6" del borde norte
@@ -556,11 +560,14 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
       {side:'evil',match:any,zone:(S2,m)=>({test:nearEdgeW(18,m)})}]};
   DEPLOY.fords2=(S,W,H)=>{W0=W;const gr=S.models.find(isGrim);
     const c1={x:W-12,y:0},c2={x:W-12,y:H};
-    return[{side:'good',match:isGrim,zone:within({x:W/2,y:H/2},0.6)},
+    const goodCav={side:'good',match:m=>!!m.cav,zone:(S2,m)=>({test:p=>G.dist({x:p.x,y:p.y},{x:W,y:H/2})-m.r<=6+1e-6})};
+    const rules=[{side:'good',match:isGrim,zone:within({x:W/2,y:H/2},0.6)},
       {side:'good',match:m=>!m.cav,zone:(S2,m)=>({test:p=>G.dist(p,gr.pos)-gr.r-m.r<=6+1e-6})},
-      {side:'good',match:m=>!!m.cav,zone:(S2,m)=>({test:p=>G.dist({x:p.x,y:p.y},{x:W,y:H/2})-m.r<=6+1e-6})},
+      ...(cfxId(S,'fords2','cavalryAfter')?[]:[goodCav]),
       {side:'evil',match:m=>!m.cav,zone:(S2,m)=>({test:nearEdgeW(12,m)})},
-      {side:'evil',match:m=>!!m.cav,zone:(S2,m)=>({test:p=>G.dist(p,c1)-m.r<=6+1e-6||G.dist(p,c2)-m.r<=6+1e-6})}]};
+      {side:'evil',match:m=>!!m.cav,zone:(S2,m)=>({test:p=>G.dist(p,c1)-m.r<=6+1e-6||G.dist(p,c2)-m.r<=6+1e-6})}];
+    if(cfxId(S,'fords2','cavalryAfter'))rules.push(goodCav);   // campaña [15-p57]: el Bien despliega su Caballería cuando el Mal ha terminado de desplegar
+    return rules};
 
   const touchHouse=(p,m)=>WF_HOUSES.some(q=>G.dist(p,{x:q[0],y:q[1]})-m.r-WF_R<=3+1e-9);
   const clear=(p,m)=>WF_HOUSES.every(q=>G.dist(p,{x:q[0],y:q[1]})-m.r-WF_R>0.02);

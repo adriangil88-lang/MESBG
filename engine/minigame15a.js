@@ -22,7 +22,7 @@ const cardVal=c=>c.v==='A'?1:c.v;   // As = 1 (asunción)
 const half=v=>Math.ceil(v/2);       // «halves the number shown (rounding up)»
 function draw(S){if(!S.deck.length){S.deck=newDeck(S.rng);S.emit({e:'reshuffle'},'15-p20')}return S.deck.pop()}
 // ---- creación ----
-function create(seed,decider){
+function create(seed,decider,opts){
   const models=R.roster({good:['Meriadoc Brandybuck','Peregrin Took','Treebeard'],evil:['Grishnákh, Orc Captain']});
   const S=E.createGame({seed:seed||1,models,turnLimit:TURN_CAP,decider:decider||((k,c,o)=>o[0])});
   S.board={w:BOARD,h:BOARD};S.scenarioId='minigame15a';S.scenarioHooks={};
@@ -32,7 +32,8 @@ function create(seed,decider){
   tb.pos={x:BOARD-tb.r,y:BOARD/2};gr.pos={x:gr.r,y:BOARD/2};
   gr.might=1;gr.P.M=1;gr.P0.M=1;   // «Injured»: solo 1 punto de Poder
   tb.noCZ=true;tb.asleep=true;     // dormido
-  S.deck=newDeck(S.rng);S.turn=0;S.winner=null;S.mini={awake:false};
+  S.deck=newDeck(S.rng);S.turn=0;S.winner=null;S.mini={awake:false};S.miniOpts=opts||{};   // campaña War in Rohan [15-p57]: merryPippinRedraw / grishRedraw
+  
   S.start={good:2,evil:1};
   return S}
 // ---- utilidades ----
@@ -87,7 +88,9 @@ function moveWithCard(S,m,n,tg){m.moveAllow=n;m.moved=0;const opts=destinations(
 // ---- turno de un modelo con cartas ----
 function cardTurn(S,m,bonus,actions,apply){   // devuelve true si el modelo ya actuó
   let guard=0;
-  while(guard++<200){const c=draw(S);S.emit({e:'miniCard',id:m.id,card:c.s+c.v},'15-p20');
+  while(guard++<200){let c=draw(S);S.emit({e:'miniCard',id:m.id,card:c.s+c.v},'15-p20');
+    const rd=S.miniOpts&&(isH(m)?S.miniOpts.merryPippinRedraw:isGr(m)?S.miniOpts.grishRedraw:false);   // campaña [15-p57]: una vez por partida cada uno puede descartar la carta robada y robar otra
+    if(rd&&!m.redrawUsed&&S.decide('miniRedraw',{model:m,side:m.side,S,card:c},[false,true])){m.redrawUsed=true;S.emit({e:'miniRedraw',id:m.id,discarded:c.s+c.v},'15-p57');c=draw(S);S.emit({e:'miniCard',id:m.id,card:c.s+c.v},'15-p20')}
     if(isPic(c)){const acts=actions();let pick=null;
       if(acts.length){pick=S.decide('miniSpecial',{model:m,side:m.side,S,card:c},[...acts,null])}
       if(pick){apply(pick);return true}
@@ -119,7 +122,7 @@ function playTurn(S){S.turn++;S.phase='move';S.priority='good';
   S.phase='shoot';treebeardShoot(S);if(end(S))return;
   S.phase='fight';for(const m of S.models){m.moved=0}   // Grab/charge: sin bono de carga (no hay Cargas en el minijuego)
   E.fightPhase(S);syncClimbers(S);end(S)}
-function play(seed,decider){const S=create(seed,decider||aiDecider());while(!S.winner&&S.turn<TURN_CAP)playTurn(S);if(!S.winner)end(S,true);return S}
+function play(seed,decider,opts){const S=create(seed,decider||aiDecider(),opts);while(!S.winner&&S.turn<TURN_CAP)playTurn(S);if(!S.winner)end(S,true);return S}
 // IA heurística (con exploración aleatoria `eps`; el aprendizaje por autojuego puede sustituirla): los Hobbits buscan a Treebeard, lo despiertan y huyen; Grishnákh persigue
 function aiDecider(eps){eps=eps==null?0.1:eps;return(k,c,o)=>{const S=c.S,m=c.model;
   if(S&&S.rng&&eps>0&&o.length>1&&S.rng()<eps&&/^mini/.test(k)&&k!=='miniMove')return o[Math.floor(S.rng()*o.length)];
@@ -132,6 +135,7 @@ function aiDecider(eps){eps=eps==null?0.1:eps;return(k,c,o)=>{const S=c.S,m=c.mo
       if(m.side==='evil'&&!p.charge){const sv={...m.pos},ma=m.moveAllow,mv=m.moved;m.pos={x:p.x,y:p.y};m.moveAllow=4;m.moved=0;let ok=false;try{ok=E.moveOptions(S,m).some(o=>o.kind==='charge')}catch(e){}m.pos=sv;m.moveAllow=ma;m.moved=mv;if(ok)sc+=3}   // desde ahí podrá cargar el turno siguiente
       if(p.charge)sc+=6;
       if(eps>0&&S.rng()<eps*0.2)sc+=S.rng()*6;if(sc>bs){bs=sc;best=p}}return best}
+  if(k==='miniRedraw'){const cd=c.card;return !!cd&&!isPic(cd)&&half(cardVal(cd))<=2}   // la IA descarta las cartas de movimiento muy cortas
   if(k==='miniOrder')return o[0];
   return o[0]}}
 module.exports={aiDecider,create,playTurn,play,result,end,newDeck,half,cardVal,isPic,hobbitActions,grishActions,doThrow,doClimb,doWake,doGrab,destinations,BOARD,TURN_CAP,hobbitTurn,grishTurn,treebeardMove,draw};

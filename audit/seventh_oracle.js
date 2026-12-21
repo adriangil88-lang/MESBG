@@ -1104,6 +1104,114 @@ function batch15a(){const DP=require('../engine/deploy'),G=require('../engine/ge
   // Partida
   { const {playScenario}=require('./scen_play');const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-WF-10','la partida IA vs IA termina y se evalúa'); }
 }
+function batch15t(){const DP=require('../engine/deploy'),G=require('../engine/geom'),C=require('../engine/campaign15'),FTL=require('../engine/fortress'),TR=require('../engine/terrain'),GM=require('../engine/game');
+  const K=r=>({kind:'rohan',results:r}),win=(n,w)=>K({[n]:w});
+  const CUST={deepingWall:{good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Glóin','Haldir with heavy armour and Elf bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear, 4 with bow','12 Galadhrim Warriors: 4 with spear & shield, 4 with Elf bow, 4 with no additional equipment'],evil:['1 Uruk-hai Captains with shield','10 Uruk-hai Warriors: 5 with shield, 5 with pike','2 Uruk-hai Berserkers']}};   // el escenario del libro base [02-p228] no tiene PART: lista de pruebas
+  const mk=(id,camp,dec,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]||CUST[id]),turnLimit:12,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;if(camp)SS.campaign=camp;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  // 1. tabla del libro [15-p57-59] reescrita aquí desde el texto: [n, bien→(destino,efecto), mal→(destino,efecto)]
+  const EXP=[[1,['fords1','elfhelmPlus1'],['fords1','elfhelmMinus1']],[2,['fords2','cavalryAfter'],['fords2','evilPriorityT1']],[3,['wargAttack','enter2'],['wargAttack','theodenMight1']],
+    [4,['grishnakhEnd','merryPippinRedraw'],['grishnakhEnd','grishRedraw']],[5,[['entsWar','ents'],'entsEast9'],[['entsWar','ents'],'treebeardMight1']],[6,['eomersReturn','gandalfCastRr'],['eomersReturn','gandalfCastMinus1']],
+    [7,['raiseLadders','ladderRr'],['raiseLadders','aragornMight1']],[8,['wallsHelms','kill30'],['wallsHelms','kill40']],[9,['plantCharges','demoEast6'],['plantCharges','legolasMight1']],
+    [10,['deepingWall','heroFate1'],['deepingWall','proneT1']],[11,['retreatHornburg','out8'],['retreatHornburg','out12']],[12,['causeway','gateW2'],['causeway','evilRr1']],
+    [13,['fallBackKeep','rr1AragornGimli'],['fallBackKeep','aragornGimliMight1']],[14,['rideOut','theodenFreeCombat'],['rideOut','evilAutoPriority']],
+    [15,['eomersReturn','goodAutoPriority'],['eomersReturn','evilAutoPriority']],[16,['urukRetreat','uruk10'],['urukRetreat','deploy3W']],[17,['urukRetreat','treeS5'],['urukRetreat','ent2W']]];
+  const allIds=['burningWestfold','fords1','fords2','ambushNight','grishnakhEnd','whiteWizard','wargAttack','raiseLadders','wallsHelms','plantCharges','deepingWall','retreatHornburg','causeway','fallBackKeep','rideOut','eomersReturn','entsWar','ents','urukRetreat','helmsDeep'];
+  let tabOk=true,tabMsg='';
+  for(const [n,g,e] of EXP)for(const [w,[to,fx]] of [['good',g],['evil',e]])for(const id of allIds){const exp=(Array.isArray(to)?to.includes(id):to===id)?[fx]:[];const got=C.fxFor(win(n,w),id);if(JSON.stringify(exp)!==JSON.stringify(got)){tabOk=false;tabMsg=n+' '+w+' '+id+' esperado '+exp+' obtenido '+got}}
+  chk(tabOk,'CAMP15-1','tabla de bonus de la campaña idéntica al libro (17 escenarios x 2 resultados x todos los destinos) '+tabMsg);
+  chk(C.fxFor(K({1:'draw',2:'good'}),'fords1').length===0&&C.fxFor(K({}),'fords1').length===0&&C.fxFor(null,'x').length===0,'CAMP15-2','empate o sin resultado: ningún bonus');
+  chk(C.fxFor(K({burningWestfold:'good'}),'fords1').join()==='elfhelmPlus1','CAMP15-3','los resultados pueden darse por id o por número');
+  chk(C.ORDER.length===18&&C.ORDER.every((o,i)=>o.n===i+1),'CAMP15-4','18 escenarios en orden [15-p56-59]');
+  chk(C.fxFor(K({15:'good',16:'evil',17:'good'}),'urukRetreat').join()==='deploy3W,treeS5'||C.fxFor(K({16:'evil',17:'good'}),'urukRetreat').slice().sort().join()==='deploy3W,treeS5','CAMP15-5','el Uruk-hai Retreat recibe dos bonus (de Éomer\'s Return y de Last March of the Ents)');
+  chk(C.fxFor(K({6:'good',15:'good'}),'eomersReturn').slice().sort().join()==='gandalfCastRr,goodAutoPriority','CAMP15-6','Éomer\'s Return recibe dos bonus (del Mago Blanco y de Ride Out)');
+  // 2. Westfold → Vados 1: Elfhelm
+  { const arr=camp=>{const S=mk('fords1',camp);const h=S.scenarioHooks;S.rng.d6=()=>4;S.turn=3;S.elfComing=0;h.endPhase(S);return !!S.elfComing};   // 4+3=7: sin bonus no llega; con +1 sí
+    chk(!arr(null)&&arr(win(1,'good')),'RULE-C15-1a','Westfold ganado por el Bien: +1 a la tirada de llegada de Elfhelm [15-p57]');
+    const arr2=camp=>{const S=mk('fords1',camp);const h=S.scenarioHooks;S.rng.d6=()=>5;S.turn=3;S.elfComing=0;h.endPhase(S);return !!S.elfComing};   // 5+3=8: llega; con -1 no
+    chk(arr2(null)&&!arr2(win(1,'evil'))&&arr2(win(1,'good')),'RULE-C15-1b','…ganado por el Mal: -1 [15-p57]');
+    const arr3=camp=>{const S=mk('fords1',camp);const h=S.scenarioHooks;S.rng.d6=()=>3;S.turn=4;S.elfComing=0;h.endPhase(S);return !!S.elfComing};   // 3+4=7
+    chk(!arr3(null)&&arr3(win(1,'good'))&&!arr3(win(1,'evil')),'RULE-C15-1c','…umbral exacto 8 con el modificador'); }
+  // 3. Vados 1 → Vados 2
+  { const S0=mk('fords2',null),S1=mk('fords2',win(2,'good'));const lastSide=S=>{const r=DP.DEPLOY.fords2(S,48,48);return r[r.length-1]};
+    const l0=lastSide(S0),l1=lastSide(S1);chk(l0.side==='evil'&&l1.side==='good'&&l1.match(S1.models.find(m=>m.side==='good'&&m.cav))&&!l1.match(S1.models.find(m=>m.side==='good'&&!m.cav)),'RULE-C15-2a','Vados 1 ganado por el Bien: la Caballería Buena se despliega después del Mal [15-p57]');
+    const gc=S1.models.filter(m=>m.side==='good'&&m.cav);chk(gc.length>0&&S1.__miss.length===0,'RULE-C15-2b','…y todos los modelos se despliegan igualmente');
+    const S2=mk('fords2',win(2,'evil'));S2.turn=1;const p=S2.scenarioHooks.priority;chk(p(S2)==='evil'&&(S2.turn=2,p(S2))!=='evil','RULE-C15-2c','Vados 1 ganado por el Mal: el Mal tiene la Prioridad el primer turno [15-p57]');
+    const S3=mk('fords2',null);chk(!(S3.scenarioHooks.priority&&S3.scenarioHooks.priority(S3)),'RULE-C15-2d','sin campaña no hay Prioridad fija'); }
+  // 4. Vados 2 → Ataque de Wargos
+  { const run=(camp,sd)=>{const S=mk('wargAttack',camp);let n=0;S.rng.d6=()=>2;const arr=[];const em=S.emit;S.emit=(e,s)=>{if(e&&e.e==='arrive')arr.push(e);return em.call(S,e,s)};S.turn=2;S.scenarioHooks.afterMove(S,sd);return arr.length};
+    chk(run(null,'good')===0&&run(win(3,'good'),'good')>0&&run(win(3,'good'),'evil')===0,'RULE-C15-3a','Vados 2 ganado por el Bien: los Buenos entran con 2+ (no solo 3+) [15-p57]');
+    const S=mk('wargAttack',win(3,'evil'));chk(nm(S,/^Th[eé]oden/,'good').might===1&&mk('wargAttack',null).models.find(m=>/^Th[eé]oden/.test(m.name)).might>1,'RULE-C15-3b','…ganado por el Mal: Théoden con 1 Poder [15-p57]'); }
+  // 5. Grishnákh → Ents
+  { const S=mk('entsWar',win(5,'good')),S0=mk('entsWar',null);const gd=S.models.filter(m=>m.side==='good'),g0=S0.models.filter(m=>m.side==='good');
+    chk(gd.every(m=>m.pos.x>=48-9-1e-6)&&S.__miss.length===0&&g0.every(m=>m.pos.x>=48-6-1e-6),'RULE-C15-5a','Grishnákh ganado por el Bien: los Ents a ≤9" del borde este (antes 6") [15-p57]');
+    { const zq=DP.DEPLOY.entsWar(S,48,48)[0].zone;chk(zq.test({x:48-8.9,y:10})&&!zq.test({x:48-9.1,y:10}),'RULE-C15-5d','límite exacto de 9"'); }
+    const zz=DP.DEPLOY.entsWar(S,48,48)[0].zone,z0=DP.DEPLOY.entsWar(S0,48,48)[0].zone;chk(zz.test({x:48-8,y:10})&&!z0.test({x:48-8,y:10})&&!zz.test({x:48-9.5,y:10}),'RULE-C15-5b','zona exacta de 9" frente a 6"');
+    const Se=mk('entsWar',win(5,'evil'));chk(nm(Se,/^Treebeard/,'good').might===1&&nm(S0,/^Treebeard/,'good').might>1,'RULE-C15-5c','…ganado por el Mal: Barbol con 1 Poder [15-p57]'); }
+  // 6. Mago Blanco → Éomer's Return (lanzamiento) y Ride Out/Éomer: Prioridad
+  { const S=mk('eomersReturn',win(6,'good')),ga=nm(S,/^Gandalf/,'good'),h=S.scenarioHooks;chk(h.castRr(S,ga)===true&&!h.castRr(S,nm(S,/^Eomer/,'good'))&&!h.castRr(S,S.models.find(m=>m.side==='evil')),'RULE-C15-6a','Mago Blanco ganado por el Bien: Gandalf repite un D6 al Lanzar [15-p58]');
+    const Sm=mk('eomersReturn',win(6,'evil')),hm=Sm.scenarioHooks,gm=nm(Sm,/^Gandalf/,'good');chk(hm.castBonus(Sm,gm)===-1&&!hm.castBonus(Sm,nm(Sm,/^Eomer/,'good'))&&!(mk('eomersReturn',null).scenarioHooks.castBonus&&mk('eomersReturn',null).scenarioHooks.castBonus(null,gm)),'RULE-C15-6b','…ganado por el Mal: -1 a los Lanzamientos de Gandalf [15-p58]');
+    // integración: tirada de Lanzamiento con el -1: un 5 contra Lanzamiento 5+ falla
+    }
+  // 7. Wargos → Alzad las escalas
+  { const S=mk('raiseLadders',win(7,'evil'));chk(nm(S,/^Aragorn/,'good').might===1,'RULE-C15-7a','Wargos ganado por el Mal: Aragorn con 1 Poder [15-p58]');
+    const push=(camp,who,dice)=>{const S=mk('raiseLadders',camp);const m=nm(S,who,'good'),l=FTL.newLadder(S,{side:'evil',h:4,need:4,noDef:true,pos:{x:6,y:20}});l.raised=true;l.climbers=[];l.top={x:6,y:20};m.moveAllow=6;m.moved=0;const q=dice.slice();S.rng.d6=()=>q.shift();S.decide=(k,c,o)=>k==='ladderRr'?true:o[0];return FTL.pushDown(S,m,l,[],{fallDamage(){}})};
+    chk(push(null,/^Aragorn/,[1,6])===false&&push(win(7,'good'),/^Aragorn/,[1,6])===true&&push(win(7,'good'),/^Legolas/,[1,6])===true&&push(win(7,'good'),/^Gimli/,[1,6])===true,'RULE-C15-7b','Wargos ganado por el Bien: Aragorn, Legolas y Gimli repiten el D6 al derribar una escala [15-p58]');
+    chk(push(win(7,'good'),/^Aragorn/,[3,6])===true,'RULE-C15-7d','con un 3 (total <4) también se repite');chk(push(win(7,'good'),/^Aldor/,[1,6])===false&&push(win(7,'good'),/^Aragorn/,[4])===true&&push(win(7,'good'),/^Aragorn/,[1,2])===false,'RULE-C15-7c','otros Héroes no repiten; solo se repite UN dado y no si ya se ha tenido éxito'); }
+  // 8. Escalas → Murallas
+  { const ev=camp=>{const S=mk('wallsHelms',camp);return k=>{S.whKills=k;return X.SC.wallsHelms.evaluate(S,'final').winner}};
+    const e0=ev(null),e3=ev(win(8,'good')),e4=ev(win(8,'evil'));chk(e0(34)==='evil'&&e0(35)==='good'&&e3(29)==='evil'&&e3(30)==='good'&&e3(35)==='good'&&e4(39)==='evil'&&e4(40)==='good'&&e4(35)==='evil','RULE-C15-8','Escalas: el Bien necesita 30 (ganado por el Bien) o 40 (ganado por el Mal) abatidos en vez de 35 [15-p58]'); }
+  // 9. Murallas → Plantad las cargas
+  { const x=camp=>{const S=mk('plantCharges',camp);const t=S.models.filter(m=>m.side==='evil'&&(m.pos.x-m.r>=48-12-1e-6));return{S,n:t.length,max6:t.filter(m=>m.pos.x-m.r>=48-6-1e-6).length}};
+    const a=x(null),b=x(win(9,'good'));chk(a.n===12&&a.max6<a.n&&b.n===12&&b.max6===12&&b.S.__miss.length===0,'RULE-C15-9a','Murallas ganado por el Bien: los Equipos de Demolición a ≤6" del borde este (antes 12") [15-p58]');
+    { const zr=DP.DEPLOY.plantCharges(b.S,48,48).find(z=>z.side==='evil'&&z.zone(b.S,b.S.models.find(m=>m.side==='evil')).test({x:46,y:20})&&!z.zone(b.S,b.S.models.find(m=>m.side==='evil')).test({x:30,y:20}));const m0=b.S.models.find(m=>m.side==='evil');const zt=DP.DEPLOY.plantCharges(b.S,48,48)[1].zone(b.S,m0);chk(zt.test({x:48-6+m0.r+0.01,y:20})&&!zt.test({x:48-6+m0.r-0.3,y:20}),'RULE-C15-9c','límite exacto de 6" de las Demoliciones'); }
+    const Se=mk('plantCharges',win(9,'evil'));chk(nm(Se,/^Legolas/,'good').might===1&&nm(mk('plantCharges',null),/^Legolas/,'good').might>1,'RULE-C15-9b','…ganado por el Mal: Legolas con 1 Poder [15-p58]'); }
+  // 10. Cargas → Muralla rota
+  { const S=mk('deepingWall',win(10,'good')),hs=S.models.filter(m=>m.side==='good'&&m.hero);chk(hs.length>0&&hs.every(m=>m.fate===1)&&mk('deepingWall',null).models.filter(m=>m.side==='good'&&m.hero).every(m=>m.fate===0),'RULE-C15-10a','Cargas ganado por el Bien: cada Héroe Bueno con 1 punto de Destino (en vez de 0) [15-p58]');
+    const Sp=mk('deepingWall',win(10,'evil')),pr=Sp.models.filter(m=>m.side==='good'&&m.prone),h=Sp.scenarioHooks;chk(pr.length>0&&pr.every(m=>m.campProne),'RULE-C15-10b','…ganado por el Mal: los Buenos que empiezan Tumbados quedan marcados');
+    const m1=pr[0];m1.moveAllow=m1.P.Mv;m1.moved=0;Sp.turn=2;const r2=TR.standUp(Sp,m1);Sp.turn=1;const r1=TR.standUp(Sp,m1);chk(r2===false&&r1===true&&!m1.prone&&m1.moved>=m1.moveAllow-1e-9,'RULE-C15-10c','solo pueden levantarse el primer turno y ese turno no mueven más [15-p58]');
+    const S0=mk('deepingWall',null),p0=S0.models.find(m=>m.side==='good'&&m.prone);p0.moveAllow=p0.P.Mv;p0.moved=0;S0.turn=2;chk(TR.standUp(S0,p0)===true&&p0.moved<p0.moveAllow-1e-9,'RULE-C15-10d','sin campaña pueden levantarse en cualquier turno y seguir moviendo'); }
+  // 11. Muralla rota → Retirada al Hornburg
+  { const test=(camp,n,nh)=>{const S=mk('retreatHornburg',camp);const g=S.models.filter(m=>m.side==='good'&&!/Charge|Carga/.test(m.name));const hs=g.filter(m=>m.hero),ot=g.filter(m=>!m.hero);let k=0;for(const m of hs.slice(0,nh)){m.exited=true;m.alive=false}for(const m of ot){if(k<n-nh){m.exited=true;m.alive=false;k++}}return X.SC.retreatHornburg.evaluate(S,null)};
+    const a=[9,10,11].map(n=>(test(null,n,2)||{}).winner),b=[7,8].map(n=>(test(win(11,'good'),n,2)||{}).winner),c=[11,12].map(n=>(test(win(11,'evil'),n,2)||{}).winner);
+    chk(a.join()===',good,good'.replace(/^,/,'undefined,')||(!a[0]&&a[1]==='good'&&a[2]==='good'),'RULE-C15-11a','sin campaña: 10 modelos fuera (2 Héroes) [15-p35]');
+    chk(!b[0]&&b[1]==='good','RULE-C15-11b','Muralla ganada por el Bien: basta con 8 [15-p58]');
+    chk(!c[0]&&c[1]==='good','RULE-C15-11c','…ganada por el Mal: hacen falta 12 [15-p58]');
+    const S=mk('retreatHornburg',win(11,'evil'));const g=S.models.filter(m=>m.side==='good'&&!/Charge|Carga/.test(m.name));let kk=0;for(const m of g){if(kk<g.length-11){m.alive=false;kk++}}chk(X.SC.retreatHornburg.evaluate(S,null).winner==='evil','RULE-C15-11d','con 12 necesarios y solo 11 posibles, gana el Mal'); }
+  // 12. Retirada → Calzada
+  { const S=mk('causeway',win(12,'good'));chk(S.cwGate.gate.W===2&&mk('causeway',null).cwGate.gate.W===1,'RULE-C15-12a','Retirada ganada por el Bien: la puerta tiene 2 Heridas (antes 1) [15-p59]');
+    const Se=mk('causeway',win(12,'evil')),he=Se.scenarioHooks,ev=Se.models.find(m=>m.side==='evil'),gd=Se.models.find(m=>m.side==='good');chk(he.fightRr1(Se,ev,gd)&&!he.fightRr1(Se,gd,ev),'RULE-C15-12b','…ganada por el Mal: repiten los 1 al Herir [15-p59]');
+    const Sn=mk('causeway',null);chk(!Sn.scenarioHooks.fightRr1,'RULE-C15-12c','sin campaña no hay repetición'); }
+  // 13. Calzada → Retirada a la Torre
+  { const S=mk('fallBackKeep',win(13,'good')),h=S.scenarioHooks,ar=nm(S,/^Aragorn/,'good'),gi=nm(S,/^Gimli/,'good'),le=nm(S,/^Legolas/,'good'),ev=S.models.find(m=>m.side==='evil');
+    chk(h.fightRr1(S,ar,ev)&&h.fightRr1(S,gi,ev)&&!h.fightRr1(S,le,ev)&&!h.fightRr1(S,ev,ar),'RULE-C15-13a','Calzada ganada por el Bien: Aragorn y Gimli repiten los 1 al Herir [15-p59]');
+    const Se=mk('fallBackKeep',win(13,'evil'));chk(nm(Se,/^Aragorn/,'good').might===1&&nm(Se,/^Gimli/,'good').might===1&&nm(Se,/^Legolas/,'good').might>1,'RULE-C15-13b','…ganada por el Mal: Aragorn y Gimli con 1 Poder [15-p59]'); }
+  // 14. Retirada a la Torre → Ride Out; 15. Ride Out → Éomer's Return (Prioridad automática una vez por partida)
+  { const pr=(camp,id,answers)=>{const S=mk(id,camp);const q=answers.slice();S.decide=(k,c,o)=>k==='seizePriority'?q.shift():o[0];S.turn=3;const out=[];for(let i=0;i<answers.length;i++)out.push((S.scenarioHooks.priority?S.scenarioHooks.priority(S):null)||null);return out};
+    chk(JSON.stringify(pr(win(14,'evil'),'rideOut',[true,true]))==='["evil",null]'&&JSON.stringify(pr(win(14,'evil'),'rideOut',[false,true]))==='[null,"evil"]'&&JSON.stringify(pr(win(14,'good'),'rideOut',[true]))==='[null]','RULE-C15-14a','Retirada ganada por el Mal: el Mal puede ganar la Prioridad automáticamente una vez por partida [15-p59]');
+    chk(JSON.stringify(pr(K({15:'good'}),'eomersReturn',[true,true]))==='["good",null]'&&JSON.stringify(pr(K({15:'evil'}),'eomersReturn',[true,true]))==='["evil",null]','RULE-C15-15a','Ride Out: el ganador puede ganar la Prioridad automáticamente una vez por partida en Éomer\'s Return [15-p59]');
+    chk(JSON.stringify(pr(K({15:'good',6:'evil'}),'eomersReturn',[true,true]))==='["good",null]','RULE-C15-15b','…solo el bando que ganó (el otro no obtiene el beneficio)');
+    const S=mk('rideOut',win(14,'good')),th=nm(S,/^Th[eé]oden/,'good'),h=S.scenarioHooks;chk(h.freeHeroicCombat(S,th)===true&&!h.freeHeroicCombat(S,nm(S,/^Aragorn/,'good'))&&!h.freeHeroicCombat(S,S.models.find(m=>m.side==='evil')),'RULE-C15-14b','Retirada ganada por el Bien: Théoden declara un Combate Heroico sin gastar Poder [15-p59]');
+    h.freeUsed(S,th);chk(!h.freeHeroicCombat(S,th),'RULE-C15-14c','…solo una vez por partida');
+    // integración: la declaración real no gasta Poder
+    { const S2=mk('rideOut',win(14,'good')),t2=nm(S2,/^Th[eé]oden/,'good'),en=S2.models.find(m=>m.side==='evil'&&m.alive);t2.might=2;t2.pos={x:20,y:20};en.pos={x:20+t2.r+en.r+0.01,y:20};S2.turn=2;S2.priority='good';let seen=0;S2.decide=(k,c,o)=>{if(k==='heroicDeclare'){const pick=o.find(x=>x&&x.hero===t2&&x.act==='combat');if(pick&&!seen){seen++;return pick}return null}return o[0]};
+      let err=null;try{GM.heroicDeclare(S2,'fight')}catch(e){err=e}chk(!err&&t2.might===2&&S2.campOnce&&S2.campOnce.theoden===true,'RULE-C15-14d','integración: el Combate Heroico gratis no gasta Poder y consume el uso único '+(err?err.message:'')); } }
+  // 16/17. Éomer / Ents → Uruk-hai Retreat
+  { const S=mk('urukRetreat',win(16,'good'));const ur=S.models.filter(m=>/^Uruk-hai/.test(m.name));const out=n=>{const T=mk('urukRetreat',n);const us=T.models.filter(m=>/^Uruk-hai/.test(m.name));return k=>{us.forEach((m,i)=>{m.exited=i<k;m.exitEdge='E';m.alive=i>=k;m.reserve=false});return X.SC.urukRetreat.evaluate(T,null)}};
+    const o0=out(null),o1=out(win(16,'good'));chk(!o0(7)&&o0(8)&&o0(8).winner==='evil'&&!o1(9)&&o1(10)&&o1(10).winner==='evil','RULE-C15-16a','Éomer\'s Return ganado por el Bien: el Mal necesita 10 Uruk-hai fuera (antes 8) [15-p59]');
+    const Se=mk('urukRetreat',win(16,'evil')),eo=Se.models.filter(m=>m.side==='evil');chk(eo.length>0&&eo.every(m=>m.deployed===true&&m.alive&&!m.reserve&&m.pos.x-m.r<=3+1e-6)&&Se.__miss.length===0&&(Se.urAside||[]).length===0,'RULE-C15-16b','…ganado por el Mal: el Mal se despliega a ≤3" del borde oeste (no entra como Refuerzo) [15-p59]');
+    const S0=mk('urukRetreat',null);chk(S0.models.filter(m=>m.side==='evil').every(m=>m.reserve&&!m.alive),'RULE-C15-16c','sin campaña entra como Refuerzo');
+    const St=mk('urukRetreat',win(17,'good')),Sn=mk('urukRetreat',null);const strOf=S=>{let seen=null;const orig=GM.rollToWound;GM.rollToWound=(S2,st,d,o)=>{seen=st;return false};const u=S.models.find(m=>/^Uruk-hai/.test(m.name)&&!m.isMount);S.urTrees=S.urTrees||[];const tr=(S.terrain||[]).find(f=>f.kind==='tree');u.alive=true;u.reserve=false;u.pos={x:tr.c.x+tr.r+u.r+0.5,y:tr.c.y};try{S.scenarioHooks.endPhase(S)}finally{GM.rollToWound=orig}return seen};
+    chk(strOf(St)===5&&strOf(Sn)===4,'RULE-C15-17a','Ents ganado por el Bien: los árboles inquietos impactan a F5 (antes F4) [15-p59]');
+    const Sw=mk('urukRetreat',win(17,'evil')),ents=Sw.models.filter(m=>m.side==='good');chk(ents.length===3&&ents.every(m=>m.wounds===2)&&mk('urukRetreat',null).models.filter(m=>m.side==='good').every(m=>m.wounds>2),'RULE-C15-17b','…ganado por el Mal: cada Ent con 2 Heridas [15-p59]'); }
+  // 18. Minijuegos
+  { const M=require('../engine/minigame15a');const run=(opts,seed)=>{const ev=[];const dec=M.aiDecider(0);const S=M.create(seed,(k,c,o)=>k==='miniRedraw'?true:dec(k,c,o),opts);const em=S.emit;S.emit=(e,s2)=>{if(e&&/^mini(Redraw|Card)$/.test(e.e))ev.push(e);return em.call(S,e,s2)};let g=0;while(!S.winner&&S.turn<M.TURN_CAP&&g++<60)M.playTurn(S);return ev};
+    let okA=true,okB=true,okC=true;for(let sd=1;sd<=8;sd++){const e0=run(undefined,sd),e1=run({merryPippinRedraw:true,grishRedraw:true},sd),e2=run({grishRedraw:true},sd);
+      if(e0.some(x=>x.e==='miniRedraw'))okA=false;const rd=e1.filter(x=>x.e==='miniRedraw'),ids=rd.map(x=>x.id);if(new Set(ids).size!==ids.length||rd.length>3)okB=false;const r2=e2.filter(x=>x.e==='miniRedraw');if(r2.length>1)okC=false}
+    chk(okA,'RULE-C15-4b','sin campaña nadie descarta cartas');chk(okB,'RULE-C15-4c','con la campaña, Merry, Pippin y Grishnákh descartan como mucho una carta cada uno (una vez por partida) [15-p57]');chk(okC,'RULE-C15-4d','solo Grishnákh si solo ganó el Mal'); }
+  chk(C.miniOpts(win(4,'good'),'grishnakhEnd').merryPippinRedraw===true&&C.miniOpts(win(4,'evil'),'grishnakhEnd').grishRedraw===true&&!C.miniOpts(win(4,'evil'),'grishnakhEnd').merryPippinRedraw,'RULE-C15-4','Emboscada ganada: Merry y Pippin (Bien) o Grishnákh (Mal) pueden descartar una carta y robar otra [15-p57]');
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15a"))batch15a();
 
 function batch15b(){const DP=require('../engine/deploy'),G=require('../engine/geom'),TRN=require('../engine/terrain');
@@ -1908,6 +2016,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15p"))batch15p();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15q"))batch15q();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15r"))batch15r();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15s"))batch15s();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15t"))batch15t();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
