@@ -147,6 +147,7 @@ function moveObstacles(S,m,chargeTarget){
   for(const n of S.models){if(!n.alive||n===m)continue;
     let extra=0;
     if(n.invisible&&n.side!==m.side&&!isEngaged(S,n))continue;   // [01-p91] invisible: los enemigos pueden pasar 'a través'; [06-p41] salvo si está en combate: no se puede acabar encima
+    if(n.side!==m.side&&S.scenarioHooks&&S.scenarioHooks.moveThroughEnemy&&S.scenarioHooks.moveThroughEnemy(S,m,n))continue;   // [17-p63] «as if they weren't there»
     if(n.side!==m.side&&hasCZ(S,n)&&n!==chargeTarget)extra=G.CZ; // [01-p25]
     {const ra=raOf(S,m,chargeTarget);if(ra&&n.side===m.side&&(n.kw||[]).some(k=>ra.test(k)))continue}   // Avance Implacable [doc10-p102]: carga 'a través' de Orcos, Trasgos y Murciélagos amigos
     obs.push({pos:n.pos,r:n.r+m.r,extra}); // el centro del móvil debe quedar a r1+r2 (no atraviesa peanas)
@@ -1242,7 +1243,7 @@ function shoot1(S,m,t){
   if(!hit&&ABL.shootHitRr(S,m)){S.emit({e:'reroll',why:'disparo (habilidad)'},'abilities');r=S.rng.d6();hit=r===6||(r!==1&&r>=need)}
   if(!hit&&S.scenarioHooks&&S.scenarioHooks.rerollOne&&S.scenarioHooks.rerollOne(S,m)){r=S.rng.d6();hit=r===6||(r!==1&&r>=need)}   // Girion [doc10-p135]
   let mb=0;if(!hit&&m.hero){const sp=mightBoost(S,m,'impactar',need-r);if(sp){hit=true;mb=sp}} // [01-p68]
-  m.fired=true;m.shotTurn=S.turn;S.emit({e:'shootRoll',id:m.id,target:t.id,need,dice:r,hit,mightBonus:mb},'01-p37');
+  m.fired=true;m.shotTurn=S.turn;if(S.scenarioHooks&&S.scenarioHooks.onShoot)S.scenarioHooks.onShoot(S,m,t);S.emit({e:'shootRoll',id:m.id,target:t.id,need,dice:r,hit,mightBonus:mb},'01-p37');
   if(w.shieldThrow){m.shieldThrown=true;m.weapon=Object.assign({},m.weapon,{shield:false});S.emit({e:'shieldThrow',id:m.id,target:t.id},'17-p46')}   // ya no lleva escudo; su Defensa no baja
   if(!hit)return{ok:true,hit:false};
   // Deadeye (Ori) [doc10-p14]: con un 6 al impactar no hay In The Way ni Herir: el objetivo sufre automáticamente 1 Herida

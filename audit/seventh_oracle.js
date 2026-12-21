@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],cirithUngol:[17,61],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],cirithUngol:[17,61],plateauGorgoroth:[17,63],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -16,7 +16,7 @@ function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGE
     if(t&&id==='flightFord'){const ev=t.evil.join('; ').replace(/\.[^]*$/,'');t.evil=ev.split(/,\s+and\s+/).map(x=>x.trim()).filter(Boolean)}   // la lista Evil lleva «, and» y una nota de diseñador en la misma columna
     if(t&&id==='oldForest'&&t.evil.length===1&&/^None/i.test(t.evil[0]))t.evil=[];   // «Evil: None. No, really!»
     chk(!!t&&t.good.length&&(t.evil.length||id==='oldForest'),'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
-    for(const sd of ['good','evil']){const a=t[sd].map(norm).map(x=>id==='cirithUngol'?x.replace(/\. extra models: samwise gamgee and sting$/,''):x).sort(),b=P[sd].filter(x=>!(id==='cirithUngol'&&x==='Samwise Gamgee')).map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
+    for(const sd of ['good','evil']){const a=t[sd].map(norm).map(x=>id==='cirithUngol'?x.replace(/\. extra models: samwise gamgee and sting$/,''):x).map(x=>id==='plateauGorgoroth'?x.replace(/ in orc armour$/,''):x).sort(),b=P[sd].filter(x=>!(id==='cirithUngol'&&x==='Samwise Gamgee')).map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
 participantsAxis();
 // ---- Sondas de condiciones de victoria ----
 function world(id,seed){const models=R.roster(X.PART[id]);const S=E.createGame({seed:seed||1,models,turnLimit:12,decider:(k,c,o)=>o[0]});S.board=Object.assign({},X.SC[id].board);S.models.forEach((m,i)=>{m.pos={x:2+i*0.5,y:2};m.deployed=true});S.turn=1;X.setup(id,S);if(!S.start)S.start={good:S.models.filter(m=>m.side==='good').length,evil:S.models.filter(m=>m.side==='evil').length};return S}
@@ -4670,6 +4670,60 @@ function batch17y(){const DP=require('../engine/deploy'),G=require('../engine/ge
   chk(S_PAGES_OK(),'PAGE-CU','p\u00e1gina del escenario Cirith Ungol registrada');
   function S_PAGES_OK(){return PAGES.cirithUngol&&PAGES.cirithUngol[1]===61}
 }
+function batch17z(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),RG=require('../engine/ring');
+  const id='plateauGorgoroth',FX=X.SC[id],H=X.HOOK[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:10,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=H;DP.deploy(id,SS);H.setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const opts=(S,m)=>{m.moved=0;return GM.moveOptionsT(S,m)};
+  { const S=mk(),fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/),tm=nm(S,/Taskmaster/),oc=nm(S,/^Orc Captain/);
+    chk(S.models.length===28&&S.models.filter(m=>m.side==='evil').length===26,'SCEN-PG-1','Bien: Frodo y Sam; Mal: Capit\u00e1n, Capataz y 24 Orcos');
+    chk(FX.board.w===24&&FX.board.h===24&&FX.turns===10,'SCEN-PG-2','tablero 2\' x 2\' y 10 turnos');
+    chk(Math.abs(fr.pos.x-fr.r)<0.6+1e-9&&Math.abs(sam.pos.x-sam.r)<0.6+1e-9&&Math.abs(fr.pos.y-12)<=1.5&&Math.abs(sam.pos.y-12)<=2.5,'SCEN-PG-3','Frodo y Sam tocando el centro del borde oeste');
+    chk(S.models.filter(m=>m.side==='evil').every(m=>Math.hypot(m.pos.x-12,m.pos.y)-m.r<=6+1e-9),'SCEN-PG-4','el Mal a 6" del centro del borde sur');
+    chk(fr.P.D===fr.P0.D&&fr.P.D===4&&sam.P.D===4,'SPEC-PG-1','armadura orca: Defensa +1 (Frodo 3\u21924, Sam 3\u21924)');
+    chk(H.noRing(S,fr)===true,'SPEC-PG-2','Frodo no puede ponerse el Anillo');
+    const e=ev(S);fr.ring=true;S.decide=k=>k==='ringPutOn';RG.ringStart(S,fr,{mightBoost:()=>0,courageTest:()=>true});chk(!fr.ringWorn,'SPEC-PG-2b','ni aunque quiera');
+    chk(H.noCharge(S,oc)===true&&!H.noCharge(S,fr),'SPEC-PG-3','los Orcos no cargan mientras no haya descubrimiento');
+    chk(H.moveThroughEnemy(S,fr,oc)&&H.moveThroughEnemy(S,sam,oc)&&!H.moveThroughEnemy(S,oc,fr),'SPEC-PG-4','los Hobbits atraviesan enemigos; los Orcos no'); }
+  // marcha obligatoria
+  { const S=mk(),oc=nm(S,/^Orc Captain/);for(const m of S.models)if(m!==oc)m.pos={x:2+m.id*0.01,y:1};oc.pos={x:12,y:8};const o=opts(S,oc);const mv=o.filter(x=>x.kind==='move');
+    chk(mv.length>0&&mv.every(x=>x.dest.y-oc.pos.y>=2-1e-9),'RULE-PG-1','los Orcos mueven al menos 2" hacia el norte');
+    chk(!o.some(x=>x.kind==='stay')&&!o.some(x=>x.kind==='charge'),'RULE-PG-2','no pueden quedarse quietos ni cargar');
+    S.discovered=true;const o2=opts(S,oc);chk(o2.some(x=>x.kind==='stay')&&o2.some(x=>x.kind==='move'&&x.dest.y<oc.pos.y),'RULE-PG-3','descubiertos, los Orcos se mueven libremente');
+    const T=mk(),oc2=nm(T,/^Orc Captain/);for(const m of T.models)if(m!==oc2)m.pos={x:2+m.id*0.01,y:1};oc2.pos={x:12,y:24-oc2.r-1};const o3=opts(T,oc2);chk(o3.some(x=>x.kind==='exitBoard'&&x.edge==='N'),'RULE-PG-4','al llegar al borde norte escapan (salen del tablero)'); }
+  // pausa del Capataz
+  { const S=mk(),tm=nm(S,/Taskmaster/),oc=nm(S,/^Orc Captain/);for(const m of S.models)if(m!==oc&&m!==tm)m.pos={x:2+m.id*0.01,y:1};oc.pos={x:12,y:8};S.decide=(k)=>k==='haltMarch'?true:undefined;
+    H.moveStart(S,'good');chk(!S.haltUsed,'RULE-PG-5','solo se decide en el movimiento del Mal');H.moveStart(S,'evil');chk(S.haltUsed&&S.haltTurn===S.turn,'RULE-PG-6','el Capataz detiene la marcha');
+    const o=opts(S,oc);chk(o.length===1&&o[0].kind==='stay','RULE-PG-7','ning\u00fan modelo Malvado se mueve ese turno');
+    S.turn++;H.moveStart(S,'evil');chk(S.haltTurn===S.turn-1,'RULE-PG-8','solo una vez por partida');
+    const T=mk(),t2=nm(T,/Taskmaster/);t2.alive=false;T.decide=()=>true;H.moveStart(T,'evil');chk(!T.haltUsed,'RULE-PG-9','sin Capataz vivo no hay pausa'); }
+  // descubrimiento
+  { const S=mk(),fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/);for(const m of S.models)if(m.side==='evil')m.pos={x:20,y:20};fr.pos={x:2,y:2};sam.pos={x:2,y:3};const e=ev(S);scr(S,[6],6);H.endPhase(S);chk(!S.discovered&&!e.some(x=>x.e==='discoverRoll'),'RULE-PG-10','a m\u00e1s de 6" no se tira');
+    const oc=nm(S,/^Orc Captain/);oc.pos={x:2+fr.r+oc.r+6-0.01,y:2};scr(S,[5],5);H.endPhase(S);chk(!S.discovered&&e.some(x=>x.e==='discoverRoll'&&x.dice===5),'RULE-PG-11','a 6" o menos se tira; con 5 no pasa nada');
+    scr(S,[6],6);H.endPhase(S);chk(S.discovered===true,'RULE-PG-12','con 6 quedan descubiertos');
+    const T=mk(),f2=nm(T,/^Frodo/),s2=nm(T,/^Samwise/);for(const m of T.models)if(m.side==='evil')m.pos={x:20,y:20};f2.pos={x:2,y:2};s2.pos={x:2,y:3};const o2=nm(T,/^Orc Captain/);o2.pos={x:2+s2.r+o2.r+3,y:3};const e2=ev(T);scr(T,[6],6);H.endPhase(T);chk(T.discovered&&e2.filter(x=>x.e==='discoverRoll').length===1,'RULE-PG-13','basta que uno de los dos est\u00e9 a 6"; una sola tirada por turno');
+    const U=mk(),f3=nm(U,/^Frodo/);U.models.filter(m=>m.side==='evil').forEach(m=>{m.pos={x:20,y:20}});f3.charged=true;f3.chargedAt=5;f3.moved=2;H.afterAction(U,f3);chk(U.discovered,'RULE-PG-14','cargar a un enemigo los descubre');
+    const V=mk(),s3=nm(V,/^Samwise/);s3.stoneKey=false;H.onShoot(V,s3,null);chk(!V.discovered,'RULE-PG-15','disparar sin Lanzar Piedras no descubre');s3.stoneKey=true;H.onShoot(V,s3,null);chk(V.discovered,'RULE-PG-16','Lanzar Piedras contra un enemigo los descubre');
+    const W=mk(),o4=nm(W,/^Orc Captain/);H.onShoot(W,o4,null);o4.charged=true;o4.chargedAt=5;o4.moved=2;H.afterAction(W,o4);chk(!W.discovered,'RULE-PG-17','los actos de los Orcos no descubren a nadie'); }
+  // atravesar y contacto
+  { const mkp=()=>{const S=mk(),fr=nm(S,/^Frodo/),oc=nm(S,/^Orc Captain/);for(const m of S.models)if(m!==fr&&m!==oc)m.pos={x:20,y:20};fr.pos={x:5,y:12};oc.pos={x:7,y:12};fr.moved=0;fr.moveAllow=4;return{S,fr,oc}};
+    { const{S,fr,oc}=mkp();const r=GM.tryMoveT(S,fr,{x:9,y:12});chk(r&&r.ok&&Math.abs(fr.pos.x-9)<1e-6,'RULE-PG-18','Frodo atraviesa a un Orco y llega al otro lado');
+      const T=mkp();const r2=GM.tryMoveT(T.S,T.fr,{x:7,y:12});chk(!(r2&&r2.ok&&Math.abs(T.fr.pos.x-7)<1e-6),'RULE-PG-19','pero no puede acabar en el mismo punto/contacto con un enemigo (restricci\u00f3n en opciones)');
+      const o=opts(T.S,T.fr).filter(x=>x.kind==='move'&&x.dest);chk(o.every(x=>Math.hypot(x.dest.x-T.oc.pos.x,x.dest.y-T.oc.pos.y)-T.oc.r-T.fr.r>0.02),'RULE-PG-19b','ninguna opci\u00f3n de movimiento acaba en contacto de peana con un enemigo');
+      const U=mkp();U.S.discovered=true;const r3=GM.tryMoveT(U.S,U.fr,{x:9,y:12});chk(!(r3&&r3.ok&&Math.abs(U.fr.pos.x-9)<1e-6),'RULE-PG-20','descubiertos, ya no atraviesan');
+      const V=mkp();const r4=GM.tryMoveT(V.S,V.oc,{x:3,y:12});chk(!(r4&&r4.ok&&Math.abs(V.oc.pos.x-3)<1e-6),'RULE-PG-20b','los Orcos no atraviesan a los Hobbits'); } }
+  // final
+  { const S=mk(),fr=nm(S,/^Frodo/);chk(FX.evaluate(S,'turnEnd')===null,'RULE-PG-21','la partida sigue');fr.alive=false;chk(FX.evaluate(S,'turnEnd').winner==='evil','RULE-PG-22','Frodo muerto: gana el Mal');
+    const T=mk(),f2=nm(T,/^Frodo/);f2.alive=false;f2.exited=true;chk(FX.evaluate(T,'turnEnd').winner==='good','RULE-PG-23','Frodo sale por el este: gana el Bien');
+    const U=mk();chk(FX.evaluate(U,'final').winner==='draw','RULE-PG-24','10 turnos sin resultado: empate (asunci\u00f3n)');
+    chk(H.exitEdges(U,nm(U,/^Frodo/)).join()==='E'&&H.exitEdges(U,nm(U,/^Samwise/)).length===0,'RULE-PG-25','solo Frodo puede salir por el borde este');
+    { const oc=nm(U,/^Orc Captain/);chk(H.exitEdges(U,oc).join()==='N','RULE-PG-26','los Orcos escapan por el norte mientras no hay descubrimiento');U.discovered=true;chk(H.exitEdges(U,oc).length===0,'RULE-PG-27','descubiertos, ya no') }
+    { const T=mk(),f=nm(T,/^Frodo/),s2=nm(T,/^Samwise/),o=nm(T,/^Orc Captain/);for(const m of T.models)if(m.side==='evil')m.pos={x:20,y:20};f.pos={x:2,y:2};s2.pos={x:2,y:3};o.pos={x:2+f.r+o.r+7,y:2};const e=ev(T);scr(T,[6],6);H.endPhase(T);chk(!T.discovered&&!e.some(x=>x.e==='discoverRoll'),'RULE-PG-10b','a 7" tampoco se tira') }
+    { const T=mk(),rules=DP.DEPLOY.plateauGorgoroth(T,24,24),r=rules.find(x=>x.side==='evil'),m=nm(T,/^Orc Captain/),z=r.zone(T,m);chk(z.test({x:12,y:5})&&!z.test({x:12,y:8})&&!z.test({x:19,y:3}),'SCEN-PG-5','zona del Mal: a 6" del centro del borde sur') }
+    const o=opts(U,nm(U,/^Frodo/));chk(PAGES.plateauGorgoroth&&PAGES.plateauGorgoroth[1]===63,'PAGE-PG','p\u00e1gina del escenario registrada'); }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4865,7 +4919,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

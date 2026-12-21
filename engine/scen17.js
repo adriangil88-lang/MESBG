@@ -105,6 +105,7 @@ const cuOnTop=m=>!!m.pos&&cuInBase(m.pos);
 const cuTouch=(m,p,pad)=>Math.hypot(m.pos.x-p.x,m.pos.y-p.y)<=m.r+(pad==null?0.1:pad);
 const cuPlace=(S,m,c)=>{for(let k=0;k<64;k++){const a=k*Math.PI/8,d=0.02+Math.floor(k/16)*m.r*2,p={x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d};
     if(S.models.every(n=>n===m||!n.alive||n.inert||!n.pos||Math.hypot(n.pos.x-p.x,n.pos.y-p.y)>=n.r+m.r+0.001)){m.pos=p;return true}}m.pos={x:c.x,y:c.y};return false};
+const pgDiscover=(S,why)=>{if(S.discovered)return;S.discovered=true;S.emit({e:'hobbitsDiscovered',why},'17-p63')};
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -864,6 +865,34 @@ HOOK.balinTomb={
       const full=Math.max(0,...legal.map(x=>Math.hypot(x.dest.x-m.pos.x,x.dest.y-m.pos.y))),cand=legal.filter(x=>Math.hypot(x.dest.x-m.pos.x,x.dest.y-m.pos.y)>=full-1e-6);   // debe mover todo su Movimiento
       cand.sort((u,v)=>cuRemain(S,m,u.dest)-cuRemain(S,m,v.dest));
       const best=cand.length?[cand[0]]:[];return best.length||ch.length?ch.concat(best):[{kind:'stay'}]}};
+  PART.plateauGorgoroth={good:['Frodo Baggins','Samwise Gamgee'],evil:['Orc Captain with shield','Orc Taskmaster','24 Orc Warriors: 8 with shield, 8 with spear, 4 with Orc bow and 4 with two-handed weapon']};
+  SC.plateauGorgoroth={name:'Plateau of Gorgoroth',board:{w:24,h:24},turns:10,
+    evaluate(S,when){const fr=S.models.find(m=>/^Frodo/.test(m.name));
+      if(fr&&fr.exited)return{winner:'good',why:'Frodo escapa por el borde este'};
+      if(fr&&!fr.alive)return{winner:'evil',why:'Frodo ha muerto'};
+      if(when==='final')return{winner:'draw',why:'Pasan 10 turnos sin que Frodo escape ni muera (asunci\u00f3n: empate)'};return null}};
+  const pgHob=m=>/^(Frodo|Samwise)/.test(m.name||'')&&m.side==='good',pgFrodo=m=>/^Frodo/.test(m.name||'');
+  HOOK.plateauGorgoroth={
+    setup(S){S.discovered=false;S.haltUsed=false;S.haltTurn=null;
+      for(const m of S.models)if(pgHob(m)){m.P.D+=1;m.P0.D+=1}},                                      // Armadura orca: Defensa +1
+    noRing(S,m){return pgFrodo(m)},                                                                   // Frodo no se pone el Anillo
+    exitEdges(S,m){return pgFrodo(m)?['E']:(m.side==='evil'&&!S.discovered?['N']:[])},                // Frodo por el este; los Orcos, al norte mientras no los descubran
+    moveThroughEnemy(S,m,n){return pgHob(m)&&!S.discovered},                                          // Orc Armour: atraviesan enemigos hasta ser descubiertos
+    noCharge(S,m){return m.side==='evil'&&!S.discovered},                                             // On the March: los Orcos no cargan
+    afterAction(S,m){if(pgHob(m)&&!S.discovered&&m.alive&&m.charged&&m.chargedAt!=null&&m.moved>1e-9)pgDiscover(S,'carga')},   // la carga declarada (no las simuladas al listar opciones)
+    onShoot(S,m,t){if(pgHob(m)&&!S.discovered&&m.stoneKey)pgDiscover(S,'Throw Stones')},
+    moveStart(S,side){if(side!=='evil'||S.discovered||S.haltUsed)return;const t=S.models.find(x=>x.alive&&x.side==='evil'&&/Taskmaster/.test(x.name));
+      if(t&&S.decide('haltMarch',{model:t,S},[false,true])){S.haltUsed=true;S.haltTurn=S.turn;S.emit({e:'haltMarch',id:t.id,turn:S.turn},'17-p63')}},   // una vez por partida, tras la Prioridad
+    restrictMove(S,m,o0){
+      if(m.side==='evil'&&!S.discovered){if(S.haltTurn===S.turn)return[{kind:'stay'}];
+        const ex=o0.filter(x=>x.kind==='exitBoard'&&x.edge==='N');if(ex.length)return ex.concat(o0.filter(x=>x.kind==='move'&&x.dest&&x.dest.y-m.pos.y>=2-1e-9));
+        const mv=o0.filter(x=>x.kind==='move'&&x.dest&&x.dest.y-m.pos.y>=2-1e-9);return mv.length?mv:[{kind:'stay'}]}   // al menos 2" hacia el norte
+      if(pgHob(m)&&!S.discovered){const en=S.models.filter(n=>n.alive&&n.side==='evil'&&n.pos);
+        return o0.filter(x=>!(x.kind==='move'&&x.dest&&en.some(n=>Math.hypot(x.dest.x-n.pos.x,x.dest.y-n.pos.y)-n.r-m.r<=0.02)))}   // no acaban en contacto de peana con un enemigo
+      return null},
+    endPhase(S){if(S.discovered)return;const hs=S.models.filter(pgHob),en=S.models.filter(n=>n.alive&&n.side==='evil'&&n.pos);
+      if(!hs.some(h=>h.alive&&en.some(n=>G.gap(h,n)<=6+1e-9)))return;
+      const r=D6(S);S.emit({e:'discoverRoll',dice:r,need:6},'17-p63');if(r===6)pgDiscover(S,'olfato')}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -985,6 +1014,10 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     const evil=S.models.filter(m=>m.side==='evil').sort((a,b)=>(b.hero?1:0)-(a.hero?1:0)),good=S.models.filter(m=>m.side==='good'&&!cuIsSam(m)).sort((a,b)=>(b.hero?1:0)-(a.hero?1:0));
     const rules=[sam];for(let i=0;i<Math.max(evil.length,good.length);i++){if(evil[i])rules.push({side:'evil',match:m=>m===evil[i],zone});if(good[i])rules.push({side:'good',match:m=>m===good[i],zone})}   // se alternan, empieza el Mal
     return rules};
+  DEPLOY.plateauGorgoroth=(S,W,H)=>[
+    {side:'good',match:m=>/^Frodo/.test(m.name),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&Math.abs(p.y-12)<=1.5})},
+    {side:'good',match:m=>/^Samwise/.test(m.name),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&Math.abs(p.y-12)<=2.5})},
+    {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-12,p.y)-m.r<=6+1e-9&&p.y-m.r>=-1e-9})}];   // a 6" del centro del borde sur
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };
