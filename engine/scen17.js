@@ -17,6 +17,11 @@ const wallsOf=(R,h,kind,gaps)=>{const seg=(a,b)=>({type:'obstacle',kind,scalable
 const SC_TREES=[[97,117],[108,113],[95,157],[185,115],[205,170],[250,118],[290,80],[293,147],[350,145],[365,70],[375,100],[235,215],[262,195],[272,185],[177,236],[250,175],[335,190],[365,195],[330,215],[375,258],[270,255],[300,265],[310,285],[85,280],[95,312],[120,300],[195,290],[200,345],[335,338],[375,360],[265,370],[255,385],[300,385]]
   .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));
 const treesOf=pts=>pts.map(t=>({type:'difficult',kind:'tree',c:{x:t.x,y:t.y},r:1.5}));
+// Balin's Tomb [17-p33-34]: tablero 2'x2'; tumba en el centro, pozo, 8 pilares octogonales y trampillas leídos del mapa
+const BT_TOMB={x0:11,x1:13,y0:10.5,y1:13.5},BT_WELL={x:12,y:15,r:0.7},BT_DOOR={x:12,y:0,half:3},BT_TRAP=[{id:'trapW',x:1,y:12,hx:0.5,hy:0.65},{id:'trapE',x:23,y:12,hx:0.5,hy:0.65}];
+const BT_PILLARS=[4,20].flatMap(x=>[18.5,14,10,5.5].map(y=>({x,y,r:1})));
+const btPoly=(c,r,n)=>{const o=[];for(let i=0;i<n;i++){const a0=Math.PI/n+i*2*Math.PI/n,a1=a0+2*Math.PI/n;o.push({type:'obstacle',kind:'pillar',scalable:false,h:3,a:{x:c.x+Math.cos(a0)*r,y:c.y+Math.sin(a0)*r},b:{x:c.x+Math.cos(a1)*r,y:c.y+Math.sin(a1)*r},elevated:false})}return o};
+const btTrapOn=(S,t)=>S.models.some(m=>m.alive&&m.side==='good'&&rectDist(m.pos,{x0:t.x-t.hx,x1:t.x+t.hx,y0:t.y-t.hy,y1:t.y+t.hy})<m.r-1e-9);   // un modelo del Bien «de pie sobre» la trampilla
 const GM_POOL=[[0,0],[10.6,0],[10.6,2],[10,5],[8.5,8],[6,10.5],[3,11.7],[0,12]];   // el estanque: esquina SO, leído del mapa (borde NE redondeado) [17-p32]
 const GM_GATE={y:12,half:4};   // las puertas: centro del borde este; ancho 8" (asunción: el libro no da la medida)
 // Un modelo se mueve hasta d" hacia otro (movimiento libre del escenario: «each Ringwraith will move up to 6" towards Frodo if able»)
@@ -433,6 +438,38 @@ HOOK.gatesMoria={
   finalWound(S,m,by,why){if(!isWatcher(m))return false;   // no puede morir: retrocede D6"
     m.wounds=1;const G2=require('./game'),d=D6(S);S.emit({e:'watcherRetreat',id:m.id,by:by&&by.id,dice:d,dist:d,final:true},'17-p32');const eng=G2.engagedWithT(S,m).length>0;if(by&&by.alive)G2.backAwayT(S,m,by,d);
     if(S.phase==='shoot'&&eng)for(let k=0;k<3&&G2.engagedWithT(S,m).length;k++)G2.backAwayT(S,m,G2.engagedWithT(S,m)[0],1);return true}};
+// ===== Escenario 12: Balin's Tomb [17-p33-34] =====
+const isGobW=m=>m.side==='evil'&&/^Moria Goblin Warrior/i.test(m.name||'');
+const isTroll=m=>m.side==='evil'&&/^Cave Troll/i.test(m.name||'');
+const btSlain=S=>S.models.filter(m=>m.side==='good'&&!m.alive&&!m.reserve).length;
+PART.balinTomb={good:['Frodo Baggins with Sting and Mithril Coat','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Gandalf the Grey','Aragorn – Strider with bow','Legolas Greenleaf','Gimli, son of Glóin','Boromir of Gondor with shield'],evil:['2 Moria Goblin Captains','24 Moria Goblins: 8 with shield, 8 with spear, 8 with Orc bow','1 Cave Troll with two-handed hammer and Troll chain']};
+SC.balinTomb={name:"Balin's Tomb",board:{w:24,h:24},turns:10,
+  evaluate(S,when){const fr=S.models.find(isFrodo);
+    if(fr&&!fr.alive)return{winner:'evil',why:'Frodo abatido: el Mal gana automáticamente'};
+    if(btSlain(S)>=5)return{winner:'evil',why:'Cinco o más modelos del Bien abatidos'};
+    if(when==='final'){const al=S.models.filter(m=>m.side==='good'&&m.alive).length;return al>=5&&fr&&fr.alive?{winner:'good',why:'Al final de los 10 turnos sobreviven al menos cinco miembros, Frodo incluido'}:{winner:'evil',why:'Menos de cinco miembros con vida'}}
+    return null}};
+function btEnter(S,m,c,ok){m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;m.prone=false;m.fled=false;
+  let pos=null;for(let k=0;k<60&&!pos;k++){const rr=k*0.3;for(let i=0;i<(k?12:1)&&!pos;i++){const an=i*Math.PI/6,p={x:c.x+Math.cos(an)*rr,y:c.y+Math.sin(an)*rr};
+    if(p.x>=m.r&&p.y>=m.r&&p.x<=24-m.r&&p.y<=24-m.r&&(!ok||ok(p))&&S.models.every(n=>n===m||!n.alive||G.dist(n.pos,p)>=n.r+m.r+0.001))pos=p}}
+  m.pos=pos||c;m.moved=0;m.moveAllow=m.P0.Mv;m.noCharge=false;if(!S.models.includes(m))S.models.push(m);   // pueden cargar el turno que llegan
+  S.emit({e:'arrive',side:'evil',id:m.id,at:m.pos},'17-p33');require('./game').moveGroup(S,'evil',[m])}
+HOOK.balinTomb={
+  setup(S){S.terrain=(S.terrain||[]).concat(wallsOf(BT_TOMB,1,'tomb').map(o=>Object.assign(o,{scalable:true})),wallsOf({x0:BT_WELL.x-BT_WELL.r,x1:BT_WELL.x+BT_WELL.r,y0:BT_WELL.y-BT_WELL.r,y1:BT_WELL.y+BT_WELL.r},1,'well'),...BT_PILLARS.map(q=>btPoly(q,0.91*Math.SQRT2,4)));
+    for(const m of S.models)if(isTroll(m)){m.isTroll=true;m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}},   // el Trol llegará más tarde
+  moveThrough(S,m){return m.isTroll&&m.trollTurn===S.turn?/^Goblin$/i:null},   // durante el turno que entra, puede «atravesar» Trasgos amigos
+  moveStart(S,sd){if(sd!=='evil'||S.turn!==4)return;const t=S.models.find(m=>isTroll(m)&&m.reserve);if(!t)return;   // cuarta Fase de Movimiento del Mal
+    if(!S.decide('trollEnter',{model:t,S,side:'evil'},[true,false]))return;
+    t.trollTurn=S.turn;btEnter(S,t,{x:BT_DOOR.x,y:t.r+0.01},p=>Math.abs(p.x-BT_DOOR.x)<=BT_DOOR.half)},
+  afterMove(S,sd){if(sd!=='evil')return;   // La Marea de Trasgos: al final de cada Fase de Movimiento del Mal
+    const q=S.models.filter(m=>isGobW(m)&&!m.alive&&!m.reserve&&!m.exited).sort((a,b)=>a.id-b.id);
+    const cap={trapW:1,trapE:1,well:2};
+    for(const m of q){const o=[];for(const t of BT_TRAP)if(cap[t.id]>0&&!btTrapOn(S,t))o.push(t.id);if(cap.well>0)o.push('well');o.push('door');o.push('no');
+      const ch=S.decide('goblinTide',{model:m,S,side:'evil'},o);if(ch==='no'||!ch)continue;
+      if(cap[ch]!=null)cap[ch]--;
+      const c=ch==='door'?{x:BT_DOOR.x,y:m.r+0.01}:ch==='well'?{x:BT_WELL.x,y:BT_WELL.y}:BT_TRAP.find(t=>t.id===ch);
+      const ok=ch==='door'?(p=>Math.abs(p.x-BT_DOOR.x)<=BT_DOOR.half):ch==='well'?(p=>G.dist(p,BT_WELL)>=BT_WELL.r+m.r+0.01):(p=>true);
+      S.emit({e:'goblinTide',id:m.id,via:ch},'17-p33');btEnter(S,m,c,ok)}}};
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -480,6 +517,10 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
       {side:'good',match:m=>/^(Samwise|Meriadoc|Peregrin)/i.test(m.name||''),zone:(S2,m)=>({test:p=>!GG.featHit(pf(),p.x,p.y,m.r-1e-6)&&(!fr()||GG.dist(p,fr().pos)-m.r-fr().r<=6+1e-6)})},   // los demás Hobbits a 6" de Frodo (asunción: «a 6» = como máximo), fuera del estanque
       {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>p.x+m.r>=24-0.6&&Math.abs(p.y-GM_GATE.y)+m.r<=GM_GATE.half+0.6}),snap:(S2,m)=>{m.pos={x:24-m.r-0.001,y:m.pos.y}}},   // el resto tocando las puertas
       {side:'evil',match:()=>true,zone:()=>({test:()=>true})}]};
+  DEPLOY.balinTomb=(S,W,H)=>{const c={x:12,y:12},clear=(p,m)=>rectDist(p,BT_TOMB)>=m.r+0.001&&BT_PILLARS.every(q=>GG.dist(p,q)>=q.r+m.r+0.001)&&GG.dist(p,{x:BT_WELL.x,y:BT_WELL.y})>=BT_WELL.r+m.r+0.001;
+    return[{side:'evil',match:m=>/^Cave Troll/i.test(m.name||''),zone:()=>({test:()=>true})},   // el Trol llegará más tarde
+      {side:'good',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,c)-m.r<=6+1e-6&&clear(p,m)})},   // la Compañía a 6" del centro del tablero
+      {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>GG.dist(p,{x:BT_DOOR.x,y:0})-m.r<=6+1e-6&&clear(p,m)})}]};   // los Trasgos a 6" de la puerta
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

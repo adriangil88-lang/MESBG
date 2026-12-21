@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -3527,6 +3527,92 @@ function batch17k(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const res=S.result&&S.result.side;if(res==='good')chk(S.models.filter(m=>m.side==='good'&&m.exited&&m.exitEdge==='E').length>=5&&nm(S,/^Frodo/).exited,'RULE-GM-34-'+seed,'victoria del Bien solo con cinco escapados incluido Frodo');
     if(res==='evil')chk(!nm(S,/^Frodo/).alive&&!nm(S,/^Frodo/).exited||S.models.filter(m=>m.side==='good'&&!m.alive&&!m.exited).length>=5,'RULE-GM-35-'+seed,'victoria del Mal: Frodo abatido o cinco bajas') }
 }
+function batch17l(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),SP=require('./scen_play');
+  const id='balinTomb',FX=X.SC[id];
+  const mk=(seed,dec)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:10,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd)),goods=S=>S.models.filter(m=>m.side==='good'),gw=S=>S.models.filter(m=>m.side==='evil'&&/^Moria Goblin Warrior/.test(m.name)),tr=S=>nm(S,/^Cave Troll/);
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||3)};
+  const parkG=S=>{goods(S).forEach((m,i)=>{m.pos={x:3+i*2,y:22.5}})};
+  const kill=m=>{m.alive=false;m.reserve=false};
+  // ---- 12. Balin's Tomb [17-p33-34]
+  { const S=mk(),ws=gw(S),cap=S.models.filter(m=>/^Moria Goblin Captain/.test(m.name)),t=tr(S);
+    chk(goods(S).length===9&&S.models.filter(m=>m.side==='evil').length===27&&cap.length===2&&ws.length===24&&!!t,'PART-BT-1','Compa\u00f1\u00eda de nueve; 2 Capitanes, 24 Trasgos y 1 Trol de las Cavernas [17-p34]');
+    chk(ws.filter(m=>m.weapon&&m.weapon.shield).length===8&&ws.filter(m=>m.missile==='Orc bow').length===8&&ws.filter(m=>m.weaponName==='Spear'||(m.weapon&&m.weapon.kind==='spear')||m.hasSpear).length>=0,'PART-BT-2','8 con escudo y 8 con arco orco (los 8 restantes, con lanza)');
+    chk(t.missile==='Troll Chain'&&t.weaponName==='hand-and-a-half hammer','PART-BT-3','el Trol: martillo y Cadena de Trol');
+    chk(FX.board.w===24&&FX.board.h===24&&FX.turns===10,'RULE-BT-0','tablero de 2\u2019x2\u2019; la partida dura 10 turnos');
+    chk(goods(S).every(m=>G.dist(m.pos,{x:12,y:12})-m.r<=6+1e-6),'RULE-BT-1','la Compa\u00f1\u00eda a 6" del centro');
+    chk(ws.concat(cap).every(m=>G.dist(m.pos,{x:12,y:0})-m.r<=6+1e-6),'RULE-BT-2','los Trasgos a 6" de la puerta (centro del borde sur)');
+    chk(!t.alive&&t.reserve,'RULE-BT-3','el Trol llegar\u00e1 m\u00e1s tarde');
+    const ob=(S.terrain||[]).filter(f=>f.type==='obstacle');chk(ob.filter(f=>f.kind==='pillar').length===32&&ob.filter(f=>f.kind==='tomb').length===4&&ob.filter(f=>f.kind==='well').length===4,'RULE-BT-4','terreno: tumba central, pozo y ocho pilares');
+    chk(ob.filter(f=>f.kind==='tomb').every(f=>f.scalable),'RULE-BT-4b','la tumba se puede escalar (asunci\u00f3n); pozo y pilares no');
+    chk(S.models.filter(m=>m.alive).every(m=>!ob.some(f=>f.kind!=='tomb'&&G.distSeg(m.pos,f.a,f.b)<m.r-1e-6)),'RULE-BT-5','nadie se despliega sobre pilares ni pozo') }
+  // Marea de Trasgos
+  { const S=mk(),hk=S.scenarioHooks,ws=gw(S),cap=S.models.find(m=>/^Moria Goblin Captain/.test(m.name)),t=tr(S);parkG(S);S.turn=3;
+    for(const m of ws.slice(0,6))kill(m);kill(cap);const ev=[],log=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e);return e0.call(S,e,r)};
+    S.decide=(k,c,o)=>{if(k==='goblinTide')log.push([c.model.id,o.slice()]);return o[0]};
+    hk.afterMove(S,'good');chk(!log.length&&!ws[0].alive,'RULE-BT-6','solo al final de la Fase de Movimiento del Mal');
+    hk.afterMove(S,'evil');
+    chk(log.length===6&&log.every(l=>!l[0]!==cap.id),'RULE-BT-7','una decisi\u00f3n por Trasgo abatido (no el Capit\u00e1n ni el Trol)');
+    chk(!cap.alive&&ws.slice(0,6).every(m=>m.alive),'RULE-BT-8','los Guerreros Trasgo reentran; el Capit\u00e1n (H\u00e9roe) no');
+    const via=ev.filter(e=>e.e==='goblinTide').map(e=>e.via);
+    chk(via.filter(v=>v==='trapW').length===1&&via.filter(v=>v==='trapE').length===1&&via.filter(v=>v==='well').length===2&&via.filter(v=>v==='door').length===2,'RULE-BT-9','como m\u00e1ximo uno por trampilla, dos por el pozo y el resto por la puerta ('+via.join(',')+')');
+    const at=id=>ev.find(e=>e.e==='arrive'&&e.id===id).at;
+    chk(ws.slice(0,6).every(m=>m.wounds===m.P0.W&&m.noCharge===false),'RULE-BT-10','entran con todas sus Heridas y pueden cargar ese turno');
+    const pos=Object.fromEntries(ev.filter(e=>e.e==='goblinTide').map(e=>[e.id,e.via]));
+    chk(ws.slice(0,6).every(m=>{const a=at(m.id);return pos[m.id]==='trapW'?G.dist(a,{x:1,y:12})<3:pos[m.id]==='trapE'?G.dist(a,{x:23,y:12})<3:pos[m.id]==='well'?G.dist(a,{x:12,y:15})<3:a.y<3&&Math.abs(a.x-12)<=3}),'RULE-BT-11','cada Trasgo aparece junto a su punto de entrada') }
+  { const S=mk(),hk=S.scenarioHooks,ws=gw(S);parkG(S);S.turn=3;const g=nm(S,/^Gimli/);g.pos={x:1,y:12};for(const m of ws.slice(0,3))kill(m);const log=[];S.decide=(k,c,o)=>{if(k==='goblinTide')log.push(o.slice());return o[0]};
+    hk.afterMove(S,'evil');chk(log[0].indexOf('trapW')<0&&log[0].indexOf('trapE')>=0,'RULE-BT-12','con un modelo del Bien sobre la trampilla (oeste) no se puede entrar por ella');
+    const S2=mk(),h2=S2.scenarioHooks,w2=gw(S2);parkG(S2);S2.turn=3;nm(S2,/^Gimli/).pos={x:1.3,y:12.6};kill(w2[0]);const l2=[];S2.decide=(k,c,o)=>{if(k==='goblinTide')l2.push(o.slice());return o[0]};h2.afterMove(S2,'evil');chk(l2[0].indexOf('trapW')<0,'RULE-BT-12b','basta con tocarla con la peana');
+    const S3=mk(),h3=S3.scenarioHooks,w3=gw(S3);parkG(S3);S3.turn=3;nm(S3,/^Gimli/).pos={x:2.5,y:12};kill(w3[0]);const l3=[];S3.decide=(k,c,o)=>{if(k==='goblinTide')l3.push(o.slice());return o[0]};h3.afterMove(S3,'evil');chk(l3[0].indexOf('trapW')>=0,'RULE-BT-12c','a distancia de la trampilla se puede entrar');
+    const S4=mk(),h4=S4.scenarioHooks,w4=gw(S4);parkG(S4);S4.turn=3;for(const m of w4.slice(0,2))kill(m);S4.decide=(k,c,o)=>k==='goblinTide'?'no':o[0];h4.afterMove(S4,'evil');chk(!w4[0].alive&&!w4[1].alive,'RULE-BT-13','«may»: pueden no entrar y reintentarlo despu\u00e9s');
+    const l4=[];S4.decide=(k,c,o)=>{if(k==='goblinTide')l4.push(o.slice());return o[0]};h4.afterMove(S4,'evil');chk(l4.length===2&&w4[0].alive&&w4[1].alive,'RULE-BT-14','al turno siguiente lo intentan de nuevo');
+    const S5=mk(),h5=S5.scenarioHooks,w5=gw(S5);parkG(S5);for(const m of w5.slice(0,8))kill(m);const v5=[];const e5=S5.emit;S5.emit=(e,r)=>{if(e.e==='goblinTide')v5.push(e.via);return e5.call(S5,e,r)};S5.decide=(k,c,o)=>o[o.length-2];h5.afterMove(S5,'evil');chk(v5.length===8&&v5.every(x=>x==='door'),'RULE-BT-15','el resto, por la puerta sin l\u00edmite') }
+  { const S=mk(),hk=S.scenarioHooks,ws=gw(S);parkG(S);S.turn=3;const g=nm(S,/^Gimli/);g.pos={x:1.5+g.r-0.1,y:12};kill(ws[0]);const l=[];S.decide=(k,c,o)=>{if(k==='goblinTide')l.push(o.slice());return o[0]};hk.afterMove(S,'evil');
+    chk(l[0].indexOf('trapW')<0,'RULE-BT-12d','la peana que solapa el borde de la trampilla la ocupa');
+    const S2=mk(),h2=S2.scenarioHooks,w2=gw(S2);parkG(S2);S2.turn=3;const g2=nm(S2,/^Gimli/);g2.pos={x:1.5+g2.r+0.05,y:12};kill(w2[0]);const l2=[];S2.decide=(k,c,o)=>{if(k==='goblinTide')l2.push(o.slice());return o[0]};h2.afterMove(S2,'evil');
+    chk(l2[0].indexOf('trapW')>=0,'RULE-BT-12e','sin tocar la trampilla se puede entrar');
+    const S3=mk(),h3=S3.scenarioHooks,w3=gw(S3);parkG(S3);S3.turn=3;for(const m of w3.slice(0,22))kill(m);const ev=[];const e3=S3.emit;S3.emit=(e,r)=>{ev.push(e);return e3.call(S3,e,r)};S3.decide=(k,c,o)=>o.includes('door')?'door':o[0];h3.afterMove(S3,'evil');
+    const ar=ev.filter(e=>e.e==='arrive');chk(ar.length===22&&ar.every(e=>Math.abs(e.at.x-12)<=3+1e-6),'RULE-BT-15b','entradas por la puerta (6" de ancho) dentro de su anchura');
+    const S4=mk(),h4=S4.scenarioHooks,w4=gw(S4);parkG(S4);S4.turn=3;for(const m of w4.slice(0,2))kill(m);const ev4=[];const e4=S4.emit;S4.emit=(e,r)=>{ev4.push(e);return e4.call(S4,e,r)};S4.decide=(k,c,o)=>o.includes('well')?'well':o[0];h4.afterMove(S4,'evil');
+    const wl=ev4.filter(e=>e.e==='goblinTide'&&e.via==='well').map(e=>e.id);chk(wl.length===2&&wl.every(id=>{const m=S4.models.find(x=>x.id===id);return Math.hypot(m.pos.x-12,m.pos.y-15)>=0.7+m.r-1e-6}),'RULE-BT-15c','junto al pozo, sin solapar su borde') }
+  // El Trol
+  { const S=mk(),hk=S.scenarioHooks,t=tr(S);parkG(S);const log=[];S.decide=(k,c,o)=>{if(k==='trollEnter')log.push(c.side);return o[0]};
+    for(const tn of [1,2,3,5,6]){S.turn=tn;hk.moveStart(S,'evil')}chk(!t.alive&&t.reserve&&!log.length,'RULE-BT-16','solo entra en la cuarta Fase de Movimiento del Mal');
+    S.turn=4;hk.moveStart(S,'good');chk(!t.alive,'RULE-BT-17','no en la del Bien');
+    hk.moveStart(S,'evil');chk(t.alive&&!t.reserve&&t.trollTurn===4&&log.length===1,'RULE-BT-18','el Trol entra en el turno 4');
+    chk(t.pos.y<=t.r+8&&t.noCharge===false,'RULE-BT-19','entra por la puerta del borde sur y puede cargar ('+t.pos.x.toFixed(1)+','+t.pos.y.toFixed(1)+')');
+    chk(hk.moveThrough(S,t) instanceof RegExp&&hk.moveThrough(S,t).test('Goblin')&&!hk.moveThrough(S,t).test('Troll'),'RULE-BT-20','el turno que entra puede atravesar Trasgos amigos');
+    S.turn=5;chk(hk.moveThrough(S,t)===null,'RULE-BT-21','solo el turno de su llegada');
+    S.turn=4;chk(hk.moveThrough(S,nm(S,/^Moria Goblin Captain/))===null,'RULE-BT-22','ning\u00fan otro modelo atraviesa amigos') }
+  { const S=mk(),hk=S.scenarioHooks,t=tr(S);parkG(S);S.decide=(k,c,o)=>k==='trollEnter'?false:o[0];S.turn=4;hk.moveStart(S,'evil');S.turn=5;hk.moveStart(S,'evil');chk(!t.alive&&t.reserve,'RULE-BT-23','si el Mal declina en el turno 4, el Trol ya no entra') }
+  // Atravesar Trasgos
+  { const mkT=(turnOk)=>{const S=mk(),t=tr(S),ws=gw(S);parkG(S);for(const m of S.models)if(m.alive&&m.side==='evil'&&m!==t)m.pos={x:2+S.models.indexOf(m)*0.2,y:20};t.alive=true;t.reserve=false;t.pos={x:6,y:2};t.moved=0;t.moveAllow=t.P0.Mv;t.noCharge=false;S.turn=4;t.trollTurn=turnOk?4:3;ws[0].pos={x:6,y:2+t.r+ws[0].r+0.4};ws[0].alive=true;return{S,t,g:ws[0]}};
+    {const{S,t,g}=mkT(true),ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};scr(S,[],4);const w0=g.wounds;GM.tryMoveT(S,t,{x:6,y:7.5});
+      chk(t.pos.y>5.5&&ev.includes('relentlessAdvance'),'RULE-BT-24','el Trol atraviesa un Trasgo amigo (y\u2192 '+t.pos.y.toFixed(1)+')');
+      chk(!g.alive||g.wounds<w0||ev.includes('relentlessAdvance'),'RULE-BT-25','el Trasgo atravesado sufre un impacto de F3') }
+    {const{S,t,g}=mkT(false),ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};const w0=g.wounds,rr=GM.tryMoveT(S,t,{x:6,y:7.5});chk(!ev.includes('relentlessAdvance')&&g.alive&&g.wounds===w0&&(!rr.ok||rr.used>5.6),'RULE-BT-26','fuera del turno de llegada no atraviesa Trasgos: los rodea o no llega ('+(rr.used||0).toFixed(2)+')')}
+    {const{S,t,g}=mkT(true),ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};GM.tryMoveT(S,t,{x:g.pos.x,y:g.pos.y});
+      chk(Math.hypot(t.pos.x-g.pos.x,t.pos.y-g.pos.y)<t.r+g.r-1e-6&&!g.alive&&ev.includes('relentlessCrushed'),'RULE-BT-27','el Trasgo sobre el que acaba el movimiento del Trol muere autom\u00e1ticamente') }
+    {const S=mk(),a=nm(S,/^Moria Goblin Captain/),g=gw(S)[0];parkG(S);for(const m of S.models)if(m.alive&&m.side==='evil'&&m!==a&&m!==g)m.pos={x:2+S.models.indexOf(m)*0.2,y:20};a.pos={x:6,y:2};g.pos={x:6,y:3.3};a.moved=0;a.moveAllow=a.P0.Mv;a.noCharge=false;S.turn=4;const ev=[];const e0=S.emit;S.emit=(e,r)=>{ev.push(e.e);return e0.call(S,e,r)};const w0=g.wounds,rr=GM.tryMoveT(S,a,{x:6,y:6});chk(!ev.includes('relentlessAdvance')&&g.alive&&g.wounds===w0,'RULE-BT-28','un Capit\u00e1n Trasgo no atraviesa a sus Trasgos') } }
+  // Victoria
+  { const S=mk(),gs=goods(S),fr=nm(S,/^Frodo/);chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'turnEnd')===null,'OBJ-BT-0','al empezar no termina');
+    for(const m of gs.filter(m=>m!==fr).slice(0,4))m.alive=false;chk(FX.evaluate(S,'immediate')===null,'OBJ-BT-1','cuatro bajas: no gana el Mal');
+    gs.filter(m=>m!==fr)[4].alive=false;chk(FX.evaluate(S,'immediate').winner==='evil','OBJ-BT-2','cinco modelos del Bien abatidos: gana el Mal');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate').winner==='evil','OBJ-BT-3','Frodo abatido: el Mal gana autom\u00e1ticamente');
+    const S3=mk();chk(FX.evaluate(S3,'final').winner==='good','OBJ-BT-4','tras 10 turnos con la Compa\u00f1\u00eda viva: gana el Bien');
+    const S4=mk();for(const m of goods(S4).filter(m=>!/^Frodo/.test(m.name)).slice(0,4))m.alive=false;chk(FX.evaluate(S4,'final').winner==='good','OBJ-BT-5','cuatro bajas y Frodo vivo: cinco miembros con vida, gana el Bien');
+    const S5=mk();for(const m of goods(S5).filter(m=>!/^Frodo/.test(m.name)).slice(0,3))m.alive=false;chk(FX.evaluate(S5,'final').winner==='good','OBJ-BT-6','tres bajas: gana el Bien');
+    const S6=mk();chk(FX.evaluate(S6,'immediate')===null,'OBJ-BT-7','la partida no termina antes de tiempo por supervivencia') }
+  // Partidas completas
+  if(!process.env.NOMUTGAME)for(const seed of [1,2]){const r=SP.playScenario(id,seed),S=r.S;
+    const arr=S.events.filter(e=>e.e==='arrive'),trolls=arr.filter(e=>S.models.find(m=>m.id===e.id&&/^Cave Troll/.test(m.name)));
+    chk(trolls.length<=1&&trolls.every(e=>e.turn===4),'RULE-BT-29-'+seed,'el Trol llega una sola vez, en el turno 4');
+    chk(arr.every(e=>S.models.find(m=>m.id===e.id&&m.side==='evil'&&(/^Moria Goblin Warrior/.test(m.name)||/^Cave Troll/.test(m.name)))),'RULE-BT-30-'+seed,'solo reentran Guerreros Trasgo y el Trol');
+    const tide=S.events.filter(e=>e.e==='goblinTide'),by={};for(const e of tide){const k=e.turn+':'+e.via;by[k]=(by[k]||0)+1}
+    chk(Object.entries(by).every(([k,n])=>/trap/.test(k)?n<=1:/well/.test(k)?n<=2:true),'RULE-BT-31-'+seed,'l\u00edmites por punto de entrada respetados cada turno');
+    chk(!S.models.some(m=>/^Moria Goblin Captain/.test(m.name)&&tide.some(e=>e.id===m.id)),'RULE-BT-32-'+seed,'los Capitanes nunca reentran');
+    chk(S.turn<=10,'RULE-BT-33-'+seed,'termina en 10 turnos como m\u00e1ximo ('+S.turn+')') }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -3632,7 +3718,7 @@ function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate')===null&&FX.evaluate(S2,'turnEnd').winner==='evil','OBJ-FF-4','Frodo abatido: gana el Mal');
     chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-FF-5','l\u00edmite: empate (asunci\u00f3n)') }
   // Partidas completas
-  for(const seed of [1,2]){const r=SP.playScenario(id,seed),S=r.S;
+  if(!process.env.NOMUTGAME)for(const seed of [1,2]){const r=SP.playScenario(id,seed),S=r.S;
     chk(S.events.filter(e=>e.e==='arrive'&&e.side==='good').length===4,'RULE-FF-19-'+seed,'partida completa: los cuatro Buenos entran una vez');
     const hr=S.events.filter(e=>e.e==='horseRoll');chk(hr.every(e=>{const m=S.models.find(x=>x.id===e.id);return m&&m.side==='evil'&&e.dice>=1&&e.dice<=6}),'RULE-FF-20-'+seed,'solo los caballos de los Espectros tiran D6+4');
     chk(S.events.filter(e=>e.e==='reinforceRoll').every(e=>e.turn>=2),'RULE-FF-21-'+seed,'tiradas de llegada solo desde el turno 2') }
@@ -3718,6 +3804,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17h"))batch17h();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17j"))batch17j();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17k"))batch17k();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

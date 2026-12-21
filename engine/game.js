@@ -140,13 +140,15 @@ function priorityPhaseX(S){
 }
 // ---- Movimiento ---- [01-p24..p26]
 const raKinds=m=>(m.sr&&m.sr['Goblin Projectile'])?/^Goblin$/i:/^(Orc|Goblin|Bat)$/i;   // Relentless Advance: Goblin King solo Goblins [doc10-p119]; Ogre/War Bat Orcos, Trasgos y Murciélagos
+// «Avance a través» de modelos amigos: Relentless Advance (solo cargando) o, por regla de escenario, cualquier movimiento (hook moveThrough: devuelve la expresión de las clases atravesables) [17-p33]
+function raOf(S,m,chargeTarget){if(chargeTarget&&m.sr&&m.sr['Relentless Advance'])return raKinds(m);const h=S.scenarioHooks&&S.scenarioHooks.moveThrough&&S.scenarioHooks.moveThrough(S,m);return h||null}
 function moveObstacles(S,m,chargeTarget){
   const obs=[];
   for(const n of S.models){if(!n.alive||n===m)continue;
     let extra=0;
     if(n.invisible&&n.side!==m.side&&!isEngaged(S,n))continue;   // [01-p91] invisible: los enemigos pueden pasar 'a través'; [06-p41] salvo si está en combate: no se puede acabar encima
     if(n.side!==m.side&&hasCZ(S,n)&&n!==chargeTarget)extra=G.CZ; // [01-p25]
-    if(chargeTarget&&m.sr&&m.sr['Relentless Advance']&&n.side===m.side&&(n.kw||[]).some(k=>raKinds(m).test(k)))continue;   // Avance Implacable [doc10-p102]: carga 'a través' de Orcos, Trasgos y Murciélagos amigos
+    {const ra=raOf(S,m,chargeTarget);if(ra&&n.side===m.side&&(n.kw||[]).some(k=>ra.test(k)))continue}   // Avance Implacable [doc10-p102]: carga 'a través' de Orcos, Trasgos y Murciélagos amigos
     obs.push({pos:n.pos,r:n.r+m.r,extra}); // el centro del móvil debe quedar a r1+r2 (no atraviesa peanas)
   }
   return obs;
@@ -188,8 +190,8 @@ function swimEntry(S,m,A,mv0,o){if(!m.alive||!(S.terrain||[]).some(f=>f.kind==='
   S.emit({e:'swimEntry',id:m.id,res},'01-p110');if(fails&&m.alive)forceSwim(S,m,res==='half'?2:1)}
 function tryMove(S,m,dest,o){if(o&&o.chargeTarget&&!S.spec&&m.carrying&&m.carrying.heavy)dropHeavyBeforeCharge(S,m);   // [01-p111] quien lleva un Objeto Pesado debe soltarlo antes de cargar
   const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);if(r&&r.ok&&!r.failed&&S.traps&&S.traps.length)require('./traps').afterMove(S,m,A);if(r&&r.ok&&!r.failed&&!S.spec)swimEntry(S,m,A,mv0,o);
-  if(r&&r.ok&&o&&o.chargeTarget&&m.sr&&m.sr['Relentless Advance']&&m.alive){const B=m.pos,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
-    for(const n of S.models.filter(x=>x!==m&&x.alive&&x.side===m.side&&(x.kw||[]).some(k=>raKinds(m).test(k)))){
+  if(r&&r.ok&&raOf(S,m,o&&o.chargeTarget)&&m.alive){const B=m.pos,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,raK=raOf(S,m,o&&o.chargeTarget);
+    for(const n of S.models.filter(x=>x!==m&&x.alive&&x.side===m.side&&(x.kw||[]).some(k=>raK.test(k)))){
       const t=L2>1e-9?Math.max(0,Math.min(1,((n.pos.x-A.x)*dx+(n.pos.y-A.y)*dy)/L2)):0,px=A.x+dx*t,py=A.y+dy*t,d=Math.hypot(n.pos.x-px,n.pos.y-py);
       if(d>=m.r+n.r-1e-6)continue;
       if(Math.hypot(n.pos.x-B.x,n.pos.y-B.y)<m.r+n.r-1e-6){S.emit({e:'relentlessCrushed',id:n.id,by:m.id},'doc10-p102');removeModel(S,n,'Avance Implacable');continue}   // acaba su movimiento sobre él: baja automática
@@ -241,7 +243,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
   if(cost>allow+1e-9&&chargeTarget)return{ok:false,why:'demasiado lejos'};   // una carga debe llegar al contacto con su Movimiento [01-p25]
   // destino válido: no solapar peanas
   for(const n of S.models){if(!n.alive||n===m)continue;const d=Math.hypot(dest.x-n.pos.x,dest.y-n.pos.y);
-    if(d<m.r+n.r-1e-6){if(!(chargeTarget&&n===chargeTarget&&d>=m.r+n.r-0.02))return{ok:false,why:'solapa peana'}}}
+    if(d<m.r+n.r-1e-6){if(chargeTarget&&n===chargeTarget&&d>=m.r+n.r-0.02)continue;{const ra=raOf(S,m,chargeTarget);if(ra&&n.side===m.side&&(n.kw||[]).some(k=>ra.test(k)))continue}return{ok:false,why:'solapa peana'}}}
   // [01-p31] la peana no puede quedar sobre una superficie que no se puede escalar
   if(!S.siegeInfo&&TR.wallsFor(S,m).some(w=>G.segSegDist(dest,dest,w.a,w.b)<m.r-0.02))return{ok:false,why:'infranqueable'};
   // [01-p25] no se puede acabar en ZC enemiga salvo cargando; si empieza en ZC solo puede alejarse
