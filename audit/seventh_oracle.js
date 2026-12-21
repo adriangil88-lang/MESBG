@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],cirithUngol:[17,61],plateauGorgoroth:[17,63],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],wargsNight:[17,29],gatesMoria:[17,31],balinTomb:[17,33],dwarrowdelf:[17,35],bridgeKhazad:[17,37],lothlorien:[17,39],aragornStand:[17,41],boromirRedemption:[17,43],breakingFellowship:[17,45],ambushAmonHen:[17,47],tamingSmeagol:[17,49],deadMarshes:[17,51],ambushIthilien17:[17,53],osgiliath17:[17,55],shelobsLair:[17,59],cirithUngol:[17,61],plateauGorgoroth:[17,63],endAllThings:[17,67],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -16,7 +16,7 @@ function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGE
     if(t&&id==='flightFord'){const ev=t.evil.join('; ').replace(/\.[^]*$/,'');t.evil=ev.split(/,\s+and\s+/).map(x=>x.trim()).filter(Boolean)}   // la lista Evil lleva «, and» y una nota de diseñador en la misma columna
     if(t&&id==='oldForest'&&t.evil.length===1&&/^None/i.test(t.evil[0]))t.evil=[];   // «Evil: None. No, really!»
     chk(!!t&&t.good.length&&(t.evil.length||id==='oldForest'),'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
-    for(const sd of ['good','evil']){const a=t[sd].map(norm).map(x=>id==='cirithUngol'?x.replace(/\. extra models: samwise gamgee and sting$/,''):x).map(x=>id==='plateauGorgoroth'?x.replace(/ in orc armour$/,''):x).sort(),b=P[sd].filter(x=>!(id==='cirithUngol'&&x==='Samwise Gamgee')).map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
+    for(const sd of ['good','evil']){const a=t[sd].map(norm).map(x=>id==='cirithUngol'?x.replace(/\. extra models: samwise gamgee and sting$/,''):x).map(x=>id==='plateauGorgoroth'?x.replace(/ in orc armour$/,''):x).map(x=>id==='endAllThings'?x.replace(/ with sting$/,''):x).sort(),b=P[sd].filter(x=>!(id==='cirithUngol'&&x==='Samwise Gamgee')).map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
 participantsAxis();
 // ---- Sondas de condiciones de victoria ----
 function world(id,seed){const models=R.roster(X.PART[id]);const S=E.createGame({seed:seed||1,models,turnLimit:12,decider:(k,c,o)=>o[0]});S.board=Object.assign({},X.SC[id].board);S.models.forEach((m,i)=>{m.pos={x:2+i*0.5,y:2};m.deployed=true});S.turn=1;X.setup(id,S);if(!S.start)S.start={good:S.models.filter(m=>m.side==='good').length,evil:S.models.filter(m=>m.side==='evil').length};return S}
@@ -4724,6 +4724,85 @@ function batch17z(){const DP=require('../engine/deploy'),G=require('../engine/ge
     { const T=mk(),rules=DP.DEPLOY.plateauGorgoroth(T,24,24),r=rules.find(x=>x.side==='evil'),m=nm(T,/^Orc Captain/),z=r.zone(T,m);chk(z.test({x:12,y:5})&&!z.test({x:12,y:8})&&!z.test({x:19,y:3}),'SCEN-PG-5','zona del Mal: a 6" del centro del borde sur') }
     const o=opts(U,nm(U,/^Frodo/));chk(PAGES.plateauGorgoroth&&PAGES.plateauGorgoroth[1]===63,'PAGE-PG','p\u00e1gina del escenario registrada'); }
 }
+function batch17aa(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),RG=require('../engine/ring');
+  const id='endAllThings',FX=X.SC[id],H=X.HOOK[id];
+  const mk=(seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:40,decider:(q,c,o)=>o[0]});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=H;for(const m of SS.models)m.deployed=false;DP.deploy(id,SS);H.setup(SS);return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const OX=100;
+  const clear=(S,keep)=>{for(const m of S.models)if(!keep.includes(m)&&m.alive){m.pos={x:30+m.id%10*0.01,y:2}}};
+  { const S=mk(),fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/),gol=nm(S,/^Gollum/),tr=nm(S,/Troll/),gd=nm(S,/^Gandalf/);
+    chk(S.models.length===115&&S.models.filter(m=>m.side==='good').length===59&&S.models.filter(m=>m.side==='evil').length===56,'SCEN-EA-1','participantes: 59 del Bien (Frodo, Sam, 7 H\u00e9roes, 50 Guerreros) y 56 del Mal');
+    chk(FX.board.h===48,'SCEN-EA-2','dos tableros: 4\' x 4\' (Puerta Negra) y 2\' x 2\' (Grieta del Destino)');
+    chk(Math.abs(fr.pos.x-(OX+fr.r))<1e-6&&Math.abs(fr.pos.y-fr.r)<1e-6,'SCEN-EA-3','Frodo toca la esquina SO del tablero de la Grieta');
+    chk(sam.pos.x>OX&&sam.pos.x<OX+3&&sam.pos.y<1.5,'SCEN-EA-4','Sam junto a Frodo en esa esquina');
+    const gg=S.models.filter(m=>m.side==='good'&&m!==fr&&m!==sam);chk(gg.every(m=>G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-9),'SCEN-EA-5','el resto del Bien a 6" del centro del campo de la Puerta Negra');
+    const ee=S.models.filter(m=>m.side==='evil'&&m!==gol);chk(ee.every(m=>gg.every(g=>G.dist(g.pos,m.pos)-g.r-m.r>=6-1e-9)&&m.pos.x<=48),'SCEN-EA-6','el Mal a 6" o m\u00e1s de cualquier modelo del Bien, en el campo de la Puerta Negra');
+    chk(!gol.alive&&gol.reserve,'SCEN-EA-7','Gollum no se despliega');
+    chk(tr.sr.Fearless&&tr.might===3&&tr.will===2&&tr.fate===2&&tr.P.M===3&&tr.P.Wi===2&&tr.P.Fa===2,'SPEC-EA-1','Jefe Troll: Impert\u00e9rrito y +1 Poder, Voluntad y Destino');
+    chk(!gd.sr['Staff of Power']&&gd.noStaff,'SPEC-EA-2','Gandalf sin Bast\u00f3n de Poder');
+    chk(sam.sr.Sting&&H.noRing(S,fr)===true&&!H.noRing(S,sam),'SPEC-EA-3','Sam con Sting; Frodo no se pone el Anillo');
+    chk(S.terrain.some(f=>f.kind==='precipice')&&S.terrain.some(f=>f.kind==='wall'),'SCEN-EA-8','terreno: Puerta Negra, ladera y precipicio'); }
+  // Poder del Anillo
+  { const S=mk(),fr=nm(S,/^Frodo/),gol=nm(S,/^Gollum/);S.decide=(k,c,o)=>k==='ringPower'?'exhaustion':o[0];scr(S,[2],2);H.turnStart(S);chk(S.exhaust==null,'RULE-EA-1','Agotamiento falla con 2');scr(S,[3],3);H.turnStart(S);chk(S.exhaust===S.turn,'RULE-EA-2','Agotamiento con 3+ queda activo este turno');
+    const T=mk(),f2=nm(T,/^Frodo/);T.decide=(k)=>k==='ringPower'?'corruption':false;scr(T,[3],3);const e3=ev(T);H.turnStart(T);chk(f2.P.C===6&&!e3.some(x=>x.e==='corruption'),'RULE-EA-3','Corrupci\u00f3n falla con 3 (no llega a tirar contra el Valor)');
+    scr(T,[4,5],5);H.turnStart(T);chk(f2.P.C===6,'RULE-EA-4','Corrupci\u00f3n 4+ pero el D6 (5) es menor que el Valor 6: sin efecto');
+    scr(T,[4,6],6);H.turnStart(T);chk(f2.P.C===5&&f2.P0.C===5,'RULE-EA-5','con resultado igual o superior al Valor, Valor -1');
+    f2.P.C=1;f2.P0.C=1;scr(T,[4,6],6);H.turnStart(T);chk(f2.P.C===0&&T.ringCorrupted===true&&FX.evaluate(T,'turnEnd').winner==='evil','RULE-EA-6','Valor 0: el Anillo domina a Frodo y gana el Mal');
+    const U=mk(),f3=nm(U,/^Frodo/),g3=nm(U,/^Gollum/);U.decide=(k)=>k==='ringPower'?'lure':false;scr(U,[4],4);H.turnStart(U);chk(!g3.alive,'RULE-EA-7','Atracci\u00f3n del Anillo falla con 4');
+    scr(U,[5],5);const e=ev(U);H.turnStart(U);chk(g3.alive&&G.dist(g3.pos,f3.pos)-g3.r-f3.r<=0.05&&f3.pos.x>OX,'RULE-EA-8','con 5+ Gollum aparece en contacto de peana con el Portador');
+    H.endPhase(U);chk(!g3.alive&&g3.reserve,'RULE-EA-9','al terminar el turno Gollum se esconde');
+    U.gollumSlain=true;U.turn++;scr(U,[6],6);const opts=[];U.decide=(k,c,o)=>{if(k==='ringPower')opts.push(...o);return 'none'};H.turnStart(U);chk(!opts.includes('lure')&&opts.includes('exhaustion'),'RULE-EA-10','si Gollum muere ya no se puede usar Atracci\u00f3n');
+    const V=mk(),f4=nm(V,/^Frodo/);V.decide=()=> 'none';scr(V,[6],6);const e2=ev(V);H.turnStart(V);chk(!e2.some(x=>x.e==='ringPowerRoll'),'RULE-EA-11','el Mal puede no usar ning\u00fan poder') }
+  // Agotamiento: una prueba de Valor por pulgada
+  { const S=mk(),fr=nm(S,/^Frodo/);clear(S,[fr]);S.exhaust=S.turn;fr.moved=0;const o=GM.moveOptionsT(S,fr);const acts=o.filter(x=>x.kind==='scenarioAct');
+    chk(acts.length>0&&!o.some(x=>x.kind==='move'),'RULE-EA-12','agotado: sus movimientos pasan a ser pruebas de Valor por pulgada');
+    let calls=0;const cm=GM.courageTestT;
+    const tryAct=(pass)=>{const T=mk(),f=nm(T,/^Frodo/);clear(T,[f]);T.exhaust=T.turn;f.moved=0;const a=GM.moveOptionsT(T,f).filter(x=>x.kind==='scenarioAct');const x0=f.pos.x,y0=f.pos.y;let n=0;GM.courageTestT=(S2,m,w)=>{n++;return pass(n)};try{a[0].run(T,f)}finally{GM.courageTestT=cm}return{T,f,n,x0,y0}};
+    { const r=tryAct(()=>true);chk(r.n>=1&&!r.f.prone&&Math.hypot(r.f.pos.x-r.x0,r.f.pos.y-r.y0)>0.5,'RULE-EA-13','supera todas las pruebas: mueve entero ('+r.n+' pruebas)');
+      const q=tryAct(k=>k<2);chk(q.f.prone===true&&q.n===2,'RULE-EA-14','si falla una prueba se desploma y queda Tumbado');
+      const z=tryAct(()=>false);chk(z.f.prone===true&&z.n===1&&Math.hypot(z.f.pos.x-z.x0,z.f.pos.y-z.y0)<1e-6,'RULE-EA-15','si falla la primera no avanza nada') }
+    const T=mk(),f=nm(T,/^Frodo/);clear(T,[f]);f.moved=0;chk(GM.moveOptionsT(T,f).some(x=>x.kind==='move'),'RULE-EA-16','sin Agotamiento mueve con normalidad') }
+  // Sam lleva a Frodo
+  { const S=mk(),fr=nm(S,/^Frodo/),sam=nm(S,/^Samwise/);clear(S,[fr,sam]);S.exhaust=S.turn;sam.pos={x:fr.pos.x+fr.r+sam.r+0.01,y:fr.pos.y};S.decide=(k)=>k==='pickUp'?true:undefined;H.afterAction(S,sam);chk(fr.objectModel===true&&sam.carrying&&sam.carrying.model===fr,'RULE-EA-17','durante el Agotamiento Sam puede llevar a Frodo');
+    const T=mk(),f2=nm(T,/^Frodo/),s2=nm(T,/^Samwise/);clear(T,[f2,s2]);s2.pos={x:f2.pos.x+f2.r+s2.r+0.01,y:f2.pos.y};T.decide=(k)=>k==='pickUp'?true:undefined;H.afterAction(T,s2);chk(!f2.objectModel,'RULE-EA-18','sin Agotamiento no puede'); }
+  // Destruir el Anillo
+  { const mkR=(rolls)=>{const S=mk(),fr=nm(S,/^Frodo/);clear(S,[fr]);const e=require('../engine/scen17');const pr=S.terrain.find(f=>f.kind==='precipice');const mid={x:(pr.a.x+pr.b.x)/2,y:(pr.a.y+pr.b.y)/2},dx=pr.b.x-pr.a.x,dy=pr.b.y-pr.a.y,L=Math.hypot(dx,dy);fr.pos={x:mid.x-dy/L*(fr.r+0.01),y:mid.y+dx/L*(fr.r+0.01)};
+      S.decide=(k)=>k==='ringMight'?false:undefined;scr(S,rolls,1);return{S,fr}};
+    { const{S,fr}=mkR([6,1,5,2,4,3]);H.afterAction(S,fr);chk(S.ringDestroyed===true&&FX.evaluate(S,'turnEnd').winner==='good','RULE-EA-19','Frodo en el precipicio: gana el Bien tres tiradas seguidas y se destruye el Anillo');}
+    { const{S,fr}=mkR([1,6,2,5,3,4]);H.afterAction(S,fr);chk(S.ringCorrupted===true&&FX.evaluate(S,'turnEnd').winner==='evil','RULE-EA-20','el Mal gana tres seguidas: Frodo es corrompido');}
+    { const{S,fr}=mkR([6,1,6,1,1,6,6,1,6,1,6,1]);H.afterAction(S,fr);chk(S.ringDestroyed===true,'RULE-EA-21','las rachas deben ser seguidas: una derrota las reinicia');}
+    { const{S,fr}=mkR([6,1,6,1,1,6,6,1,1,6,1,6,1,6]);H.afterAction(S,fr);chk(S.ringCorrupted===true&&!S.ringDestroyed,'RULE-EA-21b','una derrota reinicia la racha: G,G,M,G y luego tres del Mal seguidas corrompen');}
+    { const{S,fr}=mkR([1,6,1,6,6,1,6,1,6,1]);H.afterAction(S,fr);chk(S.ringDestroyed===true,'RULE-EA-21c','dos derrotas seguidas no bastan: tres victorias seguidas despu\u00e9s destruyen el Anillo');}
+    { const{S,fr}=mkR([6,1,6,1,6,1]);fr.pos={x:fr.pos.x-2,y:fr.pos.y};H.afterAction(S,fr);chk(!S.ringDestroyed,'RULE-EA-24b','a 2" del borde del precipicio no hay combate de voluntades');}
+    { const{S,fr}=mkR([3,3,6,2,6,1,6,5]);const e=ev(S);H.afterAction(S,fr);chk(e.some(x=>x.e==='ringWillTie')&&S.ringDestroyed===true,'RULE-EA-22','los empates se repiten');}
+    { const{S,fr}=mkR([2,3,2,3,2,3]);fr.might=2;S.decide=(k)=>k==='ringMight'?true:undefined;H.afterAction(S,fr);chk(fr.might<2,'RULE-EA-23','Frodo puede gastar Poder para influir');chk(S.ringDestroyed===true||S.ringCorrupted===true,'RULE-EA-23b','el combate de voluntades acaba');}
+    { const{S,fr}=mkR([6,1,6,1,6,1]);fr.pos={x:OX+3,y:3};H.afterAction(S,fr);chk(!S.ringDestroyed&&!S.ringBattle,'RULE-EA-24','lejos del precipicio no hay combate de voluntades');}
+    { const{S,fr}=mkR([6,1,6,1,6,1]);fr.objectModel=true;H.afterAction(S,fr);chk(!S.ringDestroyed,'RULE-EA-25','en brazos de Sam no puede destruirlo (no est\u00e1 en contacto por s\u00ed mismo)');} }
+  // Evaluaci\u00f3n
+  { const S=mk(),fr=nm(S,/^Frodo/);chk(FX.evaluate(S,'turnEnd')===null,'OBJ-EA-0','al empezar no termina');chk(FX.evaluate(S,'final').winner==='draw','OBJ-EA-1','sin l\u00edmite en el libro: empate al tope (asunci\u00f3n)');
+    fr.alive=false;chk(FX.evaluate(S,'turnEnd').winner==='evil','OBJ-EA-2','Frodo abatido: gana el Mal');
+    const T=mk();T.ringDestroyed=true;chk(FX.evaluate(T,'turnEnd').winner==='good','OBJ-EA-3','Anillo destruido: gana el Bien');
+    for(const h of T.models.filter(m=>/^(Aragorn|Gandalf|Legolas|Gimli|Meriadoc|Peregrin|\u00c9omer)/.test(m.name)))h.alive=false;chk(FX.evaluate(T,'turnEnd').winner==='draw','OBJ-EA-4','si caen todos los H\u00e9roes de la Puerta Negra, como mucho empate');
+    const U=mk();for(const h of U.models.filter(m=>/^(Aragorn|Gandalf|Legolas|Gimli|Meriadoc|Peregrin|\u00c9omer)/.test(m.name)))h.alive=false;U.ringDestroyed=true;nm(U,/^Gandalf/).alive=true;chk(FX.evaluate(U,'turnEnd').winner==='good','OBJ-EA-5','basta un H\u00e9roe vivo para la victoria'); }
+  // Mantened vuestra posici\u00f3n
+  { const S=mk(),ar=nm(S,/^Aragorn/);for(const m of S.models)if(m!==ar)m.pos={x:30+m.id*0.01,y:2};ar.pos={x:24,y:35.5};ar.moved=0;const o=GM.moveOptionsT(S,ar).filter(x=>x.dest);
+    chk(o.length>0&&o.every(x=>G.dist(x.dest,{x:24,y:24})<=12+1e-9||G.dist(x.dest,{x:24,y:24})<G.dist(ar.pos,{x:24,y:24})),'RULE-EA-26','los H\u00e9roes del Bien no se alejan voluntariamente m\u00e1s de 12" del centro');
+    const T=mk(),a2=nm(T,/^Aragorn/);for(const m of T.models)if(m!==a2)m.pos={x:30+m.id*0.01,y:2};a2.pos={x:24,y:30};a2.moved=0;chk(GM.moveOptionsT(T,a2).some(x=>x.dest&&x.dest.y>31),'RULE-EA-27','dentro de los 12" mueve con normalidad'); }
+  // Hordas incesantes
+  { const S=mk(),o=S.models.find(m=>/^Morannon Orc$/.test(m.name));o.alive=false;if(S.casualties)S.casualties.evil=1;H.onDeath(S,o);chk(S.setAside.includes(o),'RULE-EA-28','un Orco de Mordor muerto se aparta');
+    const cp=nm(S,/^Morannon Orc Captain/);H.onDeath(S,cp);chk(S.setAside.includes(cp),'RULE-EA-28b','un Capit\u00e1n Orco de Mordor tambi\u00e9n se aparta (asunci\u00f3n)');o.wounds=0;const t=nm(S,/Troll/);H.onDeath(S,t);chk(!S.setAside.includes(t),'RULE-EA-29','otros modelos (Troll) no vuelven');
+    const g=nm(S,/^Gollum/);H.onDeath(S,g);chk(S.gollumSlain===true&&!S.setAside.includes(g),'RULE-EA-30','Gollum muerto: queda abatido definitivamente');
+    S.decide=(k,c,opt)=>k==='teemingEnter'?true:opt[0];const e=ev(S);H.afterMove(S,'good');chk(S.setAside.includes(o)&&!o.alive,'RULE-EA-31','solo al final de la Fase de Movimiento del Mal');
+    H.afterMove(S,'evil');chk(o.alive&&!S.setAside.includes(o)&&o.pos.x<=48&&o.pos.x>=48-o.r-12,'RULE-EA-32','vuelve por la Puerta Negra (borde este)');chk(o.wounds===o.P0.W&&o.noCharge,'RULE-EA-33','con todas sus Heridas, sin poder cargar al entrar');
+    chk(S.casualties?S.casualties.evil===0:true,'RULE-EA-34','deja de contar como baja'); }
+  // Terreno
+  { const S=mk(),fr=nm(S,/^Frodo/);clear(S,[fr]);fr.pos={x:OX+3,y:3};fr.moved=0;fr.moveAllow=8;const r=GM.tryMoveT(S,fr,{x:OX+3,y:22});chk(!(r&&r.ok&&fr.pos.y>21),'TERR-EA-1','la ladera de la montaña (lava) es infranqueable');
+    const T=mk(),f2=nm(T,/^Frodo/);clear(T,[f2]);f2.pos={x:OX+8,y:12};f2.moved=0;f2.moveAllow=12;const r2=GM.tryMoveT(T,f2,{x:OX+16,y:19});chk(r2&&r2.ok&&f2.pos.x>OX+15,'TERR-EA-2','la pasarela por la puerta de la monta\u00f1a lleva al precipicio');
+    const U=mk(),f3=nm(U,/^Frodo/);clear(U,[f3]);f3.pos={x:OX+17,y:19.5};f3.moved=0;f3.moveAllow=8;GM.tryMoveT(U,f3,{x:OX+19,y:22});chk(f3.pos.y<20.6+0.1,'TERR-EA-3','no se puede salir de la pasarela hacia la lava');
+    chk(PAGES.endAllThings&&PAGES.endAllThings[1]===67,'PAGE-EA','p\u00e1gina registrada'); }
+}
 function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
   const id='flightFord',FX=X.SC[id];
   const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
@@ -4919,7 +4998,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

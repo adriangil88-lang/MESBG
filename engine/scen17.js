@@ -106,6 +106,24 @@ const cuTouch=(m,p,pad)=>Math.hypot(m.pos.x-p.x,m.pos.y-p.y)<=m.r+(pad==null?0.1
 const cuPlace=(S,m,c)=>{for(let k=0;k<64;k++){const a=k*Math.PI/8,d=0.02+Math.floor(k/16)*m.r*2,p={x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d};
     if(S.models.every(n=>n===m||!n.alive||n.inert||!n.pos||Math.hypot(n.pos.x-p.x,n.pos.y-p.y)>=n.r+m.r+0.001)){m.pos=p;return true}}m.pos={x:c.x,y:c.y};return false};
 const pgDiscover=(S,why)=>{if(S.discovered)return;S.discovered=true;S.emit({e:'hobbitsDiscovered',why},'17-p63')};
+const GG=G;const EA_OX=100,EA_GC={x:24,y:24};   // segundo tablero (Grieta del Destino) desplazado 100" al este del de la Puerta Negra
+const eaIsFr=m=>/^Frodo/.test(m.name||''),eaIsSam=m=>/^Samwise/.test(m.name||''),eaIsGol=m=>/^Gollum/.test(m.name||''),eaIsTroll=m=>/^Mordor Troll Chieftain/.test(m.name||'');
+const GM_courageTest=(S,m,w)=>require('./game').courageTestT(S,m,w);
+const eaGate=m=>m.pos&&m.pos.x<60,eaMOrc=m=>m.side==='evil'&&(m.kw||[]).includes('Orc')&&(m.kw||[]).includes('Mordor');
+const EA_WALK={c0:{x:EA_OX+10.5,y:15.1},c1:{x:EA_OX+17.1,y:20.2},hw:1.1};
+const eaTerrain=()=>{const T=[],P=(x,y)=>({x:EA_OX+x,y}),O=cuSeg,wall=(a,b)=>T.push(O(a,b,{kind:'wall'}));
+  wall({x:48,y:0},{x:48,y:48});                                     // la Puerta Negra, a lo largo del borde este
+  wall({x:EA_OX,y:0},{x:EA_OX,y:24});wall({x:EA_OX,y:24},{x:EA_OX+24,y:24});                     // límites del segundo tablero
+  const d={x:EA_WALK.c1.x-EA_WALK.c0.x,y:EA_WALK.c1.y-EA_WALK.c0.y},L=Math.hypot(d.x,d.y),n={x:-d.y/L,y:d.x/L},h=EA_WALK.hw;
+  const l0={x:EA_WALK.c0.x+n.x*h,y:EA_WALK.c0.y+n.y*h},l1={x:EA_WALK.c1.x+n.x*h,y:EA_WALK.c1.y+n.y*h},r0={x:EA_WALK.c0.x-n.x*h,y:EA_WALK.c0.y-n.y*h},r1={x:EA_WALK.c1.x-n.x*h,y:EA_WALK.c1.y-n.y*h};
+  // ladera de la montaña (el resto es lava): del borde NO a la puerta, y de la puerta al borde E; la pasarela sale por la puerta
+  wall(P(0,22.5),P(5.3,19.7));wall(P(5.3,19.7),l0);wall(r0,P(16.4,11.5));wall(P(16.4,11.5),P(21.3,7));wall(P(21.3,7),P(24,4.1));
+  wall(l0,l1);wall(r0,r1);T.push(O(l1,r1,{kind:'precipice'}));       // el borde del precipicio sobre la lava, al final de la pasarela
+  return T};
+const eaPrec=()=>{const d={x:EA_WALK.c1.x-EA_WALK.c0.x,y:EA_WALK.c1.y-EA_WALK.c0.y},L=Math.hypot(d.x,d.y),n={x:-d.y/L,y:d.x/L},h=EA_WALK.hw;return{a:{x:EA_WALK.c1.x+n.x*h,y:EA_WALK.c1.y+n.y*h},b:{x:EA_WALK.c1.x-n.x*h,y:EA_WALK.c1.y-n.y*h}}};
+const eaAtEdge=(m)=>{const e=eaPrec();return GG.distSeg(m.pos,e.a,e.b)<=m.r+0.02};
+const eaFreeAround=(S,m,c,r0)=>{for(let k=0;k<48;k++){const an=k*Math.PI/12+0.1,d=(r0||0)+m.r+0.02+Math.floor(k/24)*0.5,p={x:c.x+Math.cos(an)*d,y:c.y+Math.sin(an)*d};
+  if(p.x>=EA_OX+m.r&&p.y>=m.r&&p.x<=EA_OX+24-m.r&&p.y<=24-m.r&&S.models.every(n=>n===m||!n.alive||!n.pos||GG.dist(n.pos,p)>=n.r+m.r+0.001)&&!S.terrain.some(f=>f.type==='obstacle'&&f.a&&f.b&&!f.scalable&&GG.distSeg(p,f.a,f.b)<m.r))return p}return{x:c.x+m.r+0.05,y:c.y}};
 const AS_SEAT={x0:11,x1:13,y0:40.5,y1:43.5};
 const asIsUruk=m=>m.side==='evil'&&/^(Lurtz|Uruk-hai)/i.test(m.name||'');
 const asIsWarrior=m=>m.side==='evil'&&/^Uruk-hai Scouts?$/i.test(m.name||'');
@@ -893,6 +911,62 @@ HOOK.balinTomb={
     endPhase(S){if(S.discovered)return;const hs=S.models.filter(pgHob),en=S.models.filter(n=>n.alive&&n.side==='evil'&&n.pos);
       if(!hs.some(h=>h.alive&&en.some(n=>G.gap(h,n)<=6+1e-9)))return;
       const r=D6(S);S.emit({e:'discoverRoll',dice:r,need:6},'17-p63');if(r===6)pgDiscover(S,'olfato')}};
+  PART.endAllThings={good:['Frodo Baggins','Samwise Gamgee','Aragorn, King Elessar','Gandalf the White','Legolas Greenleaf','Gimli, son of Gl\u00f3in','Meriadoc, Knight of the Mark, with shield','Peregrin, Guard of the Citadel','\u00c9omer, Marshal of the Riddermark','25 Warriors of Minas Tirith: 8 with shield, 8 with spear and shield, 8 with bow and 1 with banner','25 Warriors of Rohan: 8 with shield, 8 with throwing spear and shield, 8 with bow and 1 with banner'],
+    evil:['Mordor Troll Chieftain','The Mouth of Sauron on armoured horse','Gollum','3 Morannon Orc Captains with shield','50 Morannon Orcs: 12 with shield, 12 with spear, 12 with spear and shield, 12 with no additional wargear and 2 with banner']};
+  const eaGood=S=>S.models.filter(m=>m.side==='good'&&!eaIsFr(m)&&!eaIsSam(m)&&/^(Aragorn|Gandalf|Legolas|Gimli|Meriadoc|Peregrin|\u00c9omer)/.test(m.name));
+  SC.endAllThings={name:'The End of all Things',board:{w:124,h:48},turns:40,
+    evaluate(S,when){const fr=S.models.find(eaIsFr);
+      if(S.ringCorrupted||(fr&&!fr.alive&&!fr.exited&&!S.ringDestroyed))return{winner:'evil',why:S.ringCorrupted?'El Anillo corrompe a Frodo':'Frodo ha muerto'};
+      if(fr&&fr.alive&&fr.P.C<=0)return{winner:'evil',why:'El Anillo domina a Frodo (Valor 0)'};
+      if(S.ringDestroyed)return eaGood(S).every(h=>!h.alive)?{winner:'draw',why:'Anillo destruido, pero cayeron todos los H\u00e9roes de la Puerta Negra'}:{winner:'good',why:'El Anillo es destruido'};
+      if(when==='final')return{winner:'draw',why:'L\u00edmite de turnos (asunci\u00f3n: el libro no lo fija)'};return null}};
+  const eaBattle=S=>{const fr=S.models.find(eaIsFr);let g=0,e=0,rounds=0;S.ringBattle=true;
+    while(g<3&&e<3&&rounds<200){rounds++;let a=S.rng.d6(),b=S.rng.d6();
+      if(a===b){S.emit({e:'ringWillTie',dice:a},'17-p66');continue}
+      let sp=0;while(a+sp<=b&&fr.might>0&&S.decide('ringMight',{model:fr,S,need:b-(a+sp)+1},[true,false])){fr.might--;sp++;S.emit({e:'ringMight',id:fr.id},'17-p66')}   // Frodo puede usar Poder para influir en la tirada
+      const ga=a+sp;S.emit({e:'ringWill',good:a,boost:sp,evil:b},'17-p66');
+      if(ga>b){g++;e=0}else if(ga<b){e++;g=0}else continue}
+    S.ringBattle=false;if(g>=3){S.ringDestroyed=true;S.emit({e:'ringDestroyed'},'17-p66')}else{S.ringCorrupted=true;S.emit({e:'ringCorrupts'},'17-p66')}};
+  const eaCheckRing=S=>{const fr=S.models.find(eaIsFr);if(!fr||!fr.alive||fr.objectModel||S.ringDestroyed||S.ringCorrupted||S.ringBattle||!fr.pos)return;if(eaAtEdge(fr))eaBattle(S)};
+  const eaGollumIn=(S,g,fr)=>{let c=fr.pos,carrier=null;if(fr.objectModel){carrier=S.models.find(x=>x.carrying&&x.carrying.model===fr);if(carrier){dropKO(S,carrier);c=fr.pos}}   // el Portador no puede ser atacado en brazos de Sam: se le suelta
+    g.reserve=false;g.alive=true;g.exited=false;g.pos=eaFreeAround(S,g,c,fr.r);g.moved=0;g.moveAllow=g.P0.Mv;g.noCharge=true;g.lureTurn=S.turn;S.emit({e:'lureOfTheRing',id:g.id},'17-p67')};
+  HOOK.endAllThings={
+    setup(S){S.terrain=(S.terrain||[]).concat(eaTerrain());S.ringDestroyed=false;S.ringCorrupted=false;S.setAside=[];S.exhaust=null;S.gollumSlain=false;
+      const tr=S.models.find(eaIsTroll);if(tr){tr.sr=Object.assign({},tr.sr,{Fearless:true});for(const [k,pk] of [['might','M'],['will','Wi'],['fate','Fa']]){tr[k]++;tr.P[pk]++;tr.P0[pk]++}}   // el Jefe Troll: Impertérrito, +1 Poder, Voluntad y Destino
+      const sm=S.models.find(eaIsSam);if(sm)sm.sr=Object.assign({},sm.sr,{Sting:true,'Sting+1':true});   // Samwise con Sting
+      const gd=S.models.find(m=>/^Gandalf/.test(m.name));if(gd){if(gd.sr)delete gd.sr['Staff of Power'];gd.noStaff=true}   // sin Bastón de Poder
+      const g=S.models.find(eaIsGol);if(g){g.alive=false;g.reserve=true;g.pos={x:-50,y:-50}}},
+    noRing(S,m){return eaIsFr(m)},
+    turnStart(S){const fr=S.models.find(eaIsFr);if(!fr||!fr.alive||S.ringDestroyed||S.ringCorrupted)return;
+      const g=S.models.find(eaIsGol),opts=['none','exhaustion','corruption'];if(g&&!S.gollumSlain&&!g.alive&&g.reserve)opts.push('lure');
+      const pw=S.decide('ringPower',{S,model:fr},opts);if(!pw||pw==='none')return;
+      const need={exhaustion:3,corruption:4,lure:5}[pw],r=S.rng.d6();S.emit({e:'ringPowerRoll',power:pw,dice:r,need},'17-p67');if(r<need)return;
+      if(pw==='exhaustion'){S.exhaust=S.turn;S.emit({e:'exhaustion',turn:S.turn},'17-p67')}
+      else if(pw==='corruption'){const c=S.rng.d6();S.emit({e:'corruption',dice:c,courage:fr.P.C},'17-p67');if(c>=fr.P.C){fr.P.C--;fr.P0.C--;S.emit({e:'courageDown',value:fr.P.C},'17-p67');if(fr.P.C<=0){S.ringCorrupted=true;S.emit({e:'ringCorrupts'},'17-p67')}}}
+      else if(pw==='lure'&&g)eaGollumIn(S,g,fr)},
+    endPhase(S){const g=S.models.find(eaIsGol);if(g&&g.alive&&g.lureTurn===S.turn&&!S.gollumSlain){g.alive=false;g.reserve=true;g.pos={x:-50,y:-50};g.lureTurn=null;S.emit({e:'gollumHides',id:g.id},'17-p67')}   // tras el combate se esconde otra vez
+      eaCheckRing(S)},
+    onDeath(S,m){if(eaIsGol(m)){S.gollumSlain=true}
+      if(eaMOrc(m)&&!S.setAside.includes(m)){S.setAside.push(m);S.emit({e:'setAside',id:m.id},'17-p67')}},
+    afterAction(S,m){for(const c of S.models)if(c.carrying&&c.carrying.ko&&c.alive){c.carrying.model.pos={x:c.pos.x,y:c.pos.y};c.carrying.pos={x:c.pos.x,y:c.pos.y}}
+      if(eaIsSam(m)&&m.alive&&S.exhaust===S.turn&&!m.carrying){const fr=S.models.find(eaIsFr);
+        if(fr&&fr.alive&&!fr.objectModel&&GG.dist(m.pos,fr.pos)<=m.r+fr.r+0.02&&S.decide('pickUp',{model:m,S},[true,false])){const OB=require('./game').OB,o=koOf(fr);if(OB.canPick(S,m,o)){OB.pickUp(S,m,o);fr.objectModel=true;S.emit({e:'carryFrodo',id:m.id},'17-p67')}}}   // Sam lleva a Frodo como Objeto Pesado
+      eaCheckRing(S)},
+    onCharge(S,m,t){if(t&&t.carrying&&t.carrying.ko)dropKO(S,t)},
+    afterMove(S,side){if(side!=='evil')return;const gate=S.models.filter(x=>S.setAside.includes(x));
+      for(const m of gate){if(!S.decide('teemingEnter',{model:m,S},[true,false]))continue;const ys=[4,10,16,22,28,34,40,44],y=S.decide('teemingEdge',{model:m,S},ys);
+        S.setAside.splice(S.setAside.indexOf(m),1);m.alive=true;m.reserve=false;m.exited=false;m.prone=false;m.fled=false;m.wounds=m.P0.W;m.might=m.P0.M||m.might;m.will=m.P0.Wi||m.will;m.fate=m.P0.Fa||m.fate;
+        if(S.casualties&&S.casualties[m.side]>0)S.casualties[m.side]--;
+        m.pos={x:48-m.r,y};m.noCharge=true;m.moved=0;m.moveAllow=m.P0.Mv;S.emit({e:'arrive',side:'evil',id:m.id,at:m.pos,edge:'E'},'17-p67');require('./game').moveGroup(S,'evil',[m])}},   // desde la Puerta Negra, al final de la Fase de Movimiento del Mal
+    restrictMove(S,m,o0){
+      if(m.side==='good'&&eaGate(m)){return o0.filter(x=>!x.dest||GG.dist(x.dest,EA_GC)<=12+1e-9||GG.dist(x.dest,EA_GC)<GG.dist(m.pos,EA_GC)-1e-9)}   // Mantened vuestra posici\u00f3n: no m\u00e1s de 12" del centro
+      if(eaIsFr(m)&&S.exhaust===S.turn&&m.alive&&!m.objectModel){const mv=o0.filter(x=>x.kind==='move'&&x.dest),rest=o0.filter(x=>x.kind!=='move');
+        const acts=mv.map(x=>({kind:'scenarioAct',label:'exhausted move',run:(S2,mm)=>{const from={x:mm.pos.x,y:mm.pos.y},d=GG.dist(from,x.dest),n=Math.ceil(d-1e-9);let ok=0;
+          for(let i=1;i<=n;i++){if(!GM_courageTest(S2,mm,'agotamiento')){S2.emit({e:'collapse',id:mm.id,at:i},'17-p67');ok=i-1;break}ok=i}
+          const f=Math.min(1,ok/d),dest=ok>=n?x.dest:{x:from.x+(x.dest.x-from.x)*f,y:from.y+(x.dest.y-from.y)*f};
+          if(ok>0)require('./game').tryMoveT(S2,mm,dest);mm.moved=mm.moveAllow;if(ok<n)mm.prone=true}}));
+        return rest.concat(acts)}
+      return null}};
   return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -1018,6 +1092,14 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     {side:'good',match:m=>/^Frodo/.test(m.name),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&Math.abs(p.y-12)<=1.5})},
     {side:'good',match:m=>/^Samwise/.test(m.name),zone:(S2,m)=>({test:p=>p.x-m.r<=0.6&&Math.abs(p.y-12)<=2.5})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-12,p.y)-m.r<=6+1e-9&&p.y-m.r>=-1e-9})}];   // a 6" del centro del borde sur
+  DEPLOY.endAllThings=(S,W,H)=>{const gd=m=>m.side==='good'&&!eaIsFr(m)&&!eaIsSam(m);
+    const gateGood=S.models.filter(gd).sort((a,b)=>(b.hero?1:0)-(a.hero?1:0));
+    const rules=[{side:'good',match:m=>eaIsFr(m),zone:(S2,m)=>({test:p=>p.x-EA_OX-m.r<=0.6&&p.y-m.r<=0.6}),snap:(S2,m)=>{m.pos={x:EA_OX+m.r,y:m.r}}},
+      {side:'good',match:m=>eaIsSam(m),zone:(S2,m)=>({test:p=>p.x-EA_OX>=0&&p.x-EA_OX-m.r<=1.8&&p.y-m.r<=0.6})},
+      {side:'good',match:gd,zone:(S2,m)=>({test:p=>p.x<48&&GG.dist(p,EA_GC)-m.r<=6+1e-9})},
+      {side:'evil',match:m=>eaIsGol(m),zone:()=>({test:()=>true})},
+      {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>p.x-m.r>=0&&p.x+m.r<=48&&p.y-m.r>=0&&p.y+m.r<=48&&S2.models.every(o=>!o.alive||!o.pos||o.side!=='good'||o.deployed!==true||o.pos.x>60||GG.dist(o.pos,p)-o.r-m.r>=6-1e-9)})}];   // en el campo de la Puerta Negra, a 6" o m\u00e1s de cualquier modelo del Bien
+    return rules};
   DEPLOY.tamingSmeagol=(S,W,H)=>[{side:'good',match:()=>true,zone:(S2,m)=>({test:p=>Math.hypot(p.x-W/2,p.y-H/2)<=1.2})},
     {side:'evil',match:()=>true,zone:(S2,m)=>({test:p=>W-p.x-m.r<=0.6&&p.x+m.r<=W}),snap:(S2,m)=>{m.pos={x:W-m.r,y:m.pos.y}}}];   // Frodo y Sam en el centro; Gollum tocando el borde este
 };
