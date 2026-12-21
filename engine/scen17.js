@@ -322,6 +322,66 @@ HOOK.weathertop={
   retreatInstead(S,l,winners){if(!isRW(l))return null;   // un Espectro que pierde el Duelo contra un modelo con antorcha retrocede D6" directamente alejándose de él
     const bs=winners.filter(w=>w.alive&&w.flaming&&w.side==='good'&&G.touching(w,l)).sort((a,b)=>G.gap(l,a)-G.gap(l,b));if(!bs.length)return null;
     const d=D6(S);S.emit({e:'brandRetreatRoll',id:l.id,by:bs[0].id,dice:d},'17-p24');return{by:bs[0],D:d}}};
+// ===== Escenario 8: Flight to the Ford [17-p25-26] =====
+const FF={x0:36,x1:42,y0:21,y1:27};   // el Bruinen: 6" de ancho a 6" del borde este; el vado: 6" de ancho en el centro del río [17-p26]
+const FF_TREES=[[170,72],[112,92],[148,105],[235,95],[240,150],[207,150],[163,143],[134,153],[215,195],[250,185],[222,225],[188,200],[125,220],[145,265],[120,290],[155,310],[118,340],[170,345],[195,345],[228,310],[262,275],[215,380],[255,380],[160,380],[110,358],[280,235],[115,190]]
+  .map(([x,y])=>({x:+((x-55)/7.4).toFixed(1),y:+(48-(y-57)/7.4).toFixed(1)}));   // posiciones aproximadas leídas del mapa (el libro solo pide «árboles, setos y maleza»)
+const ffPoly=(y0,y1)=>[[FF.x0,y0],[FF.x1,y0],[FF.x1,y1],[FF.x0,y1]];
+const ffDeep=(y0,y1)=>({type:'difficult',kind:'water',deep:true,poly:ffPoly(y0,y1),c:{x:39,y:(y0+y1)/2},r:Math.hypot(3,(y1-y0)/2)});
+const ffFord=()=>({type:'difficult',kind:'ford',cavOnly:true,poly:ffPoly(FF.y0,FF.y1),c:{x:39,y:24},r:Math.hypot(3,3)});
+const inRiver=m=>m.pos.x+m.r>FF.x0&&m.pos.x-m.r<FF.x1;
+const inFordOnly=(p,r)=>p.y-r>=FF.y0-1e-9&&p.y+r<=FF.y1+1e-9;
+const isArwen=m=>m.side==='good'&&/^Arwen/i.test(m.name||'');
+const isNaz=m=>m.side==='evil'&&/^(Ringwraith|The Witch-king)/i.test(m.name||'');
+PART.flightFord={good:['Frodo Baggins','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took','Aragorn – Strider','Arwen Undómiel on Asfaloth'],evil:['The Witch-king of Angmar on horse','8 Ringwraiths on horse, each with no additional Might, Will or Fate']};
+SC.flightFord={name:'Huida al Vado',board:{w:48,h:48},turns:15,
+  evaluate(S,when){if(when==='immediate')return null;   // si los dos cumplen su objetivo en el mismo turno es empate: se decide al final del turno
+    const fr=S.models.find(isFrodo),fSlain=!!fr&&!fr.alive&&!fr.exited&&!fr.reserve,naz=S.models.filter(isNaz),aSlain=naz.length>0&&naz.every(m=>!m.alive&&!m.exited&&!m.reserve);
+    if(fSlain&&aSlain)return{winner:'draw',why:'Ambos objetivos en el mismo turno'};
+    if(fSlain)return{winner:'evil',why:'Frodo abatido'};if(aSlain)return{winner:'good',why:'Los nueve Espectros abatidos'};
+    if(when==='final')return{winner:'draw',why:'Sin tope de turnos en el libro: empate al límite (asunción)'};return null}};
+function ffRelease(S){S.bruinenOn=true;const gone=S.models.filter(m=>m.alive&&inRiver(m));S.emit({e:'bruinenUnleashed',victims:gone.map(m=>m.id)},'17-p26');
+  const GMx=require('./game');for(const m of gone){if(m.passengers)for(const q of m.passengers)if(q.alive&&q.riding)GMx.removeModelT(S,q,'Bruinen');GMx.removeModelT(S,m,'Bruinen')}   // los de la corriente (buenos y malos) son retirados como bajas
+  if(S.ffFord)S.ffFord.cavOnly=false}   // el vado pasa a ser terreno difícil para todos; el río, infranqueable
+function ffOffer(S){if(S.bruinenReady&&!S.bruinenOn&&S.decide('bruinenRelease',{S,side:'good'},[false,true]))ffRelease(S)}
+function ffSteps(S){if(S.stepped!=null)return;const a=S.models.find(m=>isArwen(m)&&m.alive);if(a&&inRiver(a)){S.stepped=S.turn;S.emit({e:'asfalothInRiver'},'17-p26')}}
+function ffArrive(S,m,rollD){const edge=S.decide('ffEdge',{model:m,S},['N','S']);const xs=[3,8,13,18,23,28,33].filter(x=>x+m.r<=FF.x0);const pt=S.decide('ffPoint',{model:m,S},xs);
+  m.reserve=false;m.alive=true;m.exited=false;m.wounds=m.P0.W;const mv=m.P0.Mv;m.P0.Mv=rollD+4;try{H.enter(S,m,edge,pt)}finally{m.P0.Mv=mv}}   // Refuerzos: entra y mueve D6+4"
+HOOK.flightFord={
+  setup(S){S.stepped=null;S.bruinenReady=false;S.bruinenOn=false;S.goodIn=false;
+    S.ffFord=ffFord();S.terrain=(S.terrain||[]).concat([ffDeep(0,FF.y0),ffDeep(FF.y1,48),S.ffFord],treesOf(FF_TREES));
+    const nz=S.models.filter(isNaz).sort((a,b)=>a.id-b.id);
+    nz.forEach((m,i)=>{m.will=m.P.Wi=m.P0.Wi=(i===0?5:3);if(i>=5){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}});   // el Rey Brujo y cuatro Espectros empiezan desplegados; los otros cuatro llegan después
+    for(const m of S.models){if(m.side!=='good')continue;
+      if(/^(Frodo|Samwise|Aragorn)/i.test(m.name||'')){m.might=0;if(m.P)m.P.M=0;if(m.P0)m.P0.M=0}
+      if(isFrodo(m)){m.fate=0;if(m.P)m.P.Fa=0;if(m.P0)m.P0.Fa=0}
+      if(isArwen(m))m.powers=(m.powers||[]).filter(p=>!/Wrath of Bruinen/i.test(p.name||''));
+      if(/^(Samwise|Meriadoc|Peregrin|Aragorn)/i.test(m.name||'')){m.alive=false;m.reserve=true;m.pos={x:-10,y:-10}}}},   // entran por el borde oeste durante el primer turno
+  gameStart(S){const a=S.models.find(isArwen),f=S.models.find(isFrodo);
+    if(a&&f&&a.cav&&a.mount){f.riding=true;f.inHowdah=true;f.cavRide=true;f.beastId=a.id;f.pos={x:a.pos.x,y:a.pos.y};a.passengers=[f];S.emit({e:'passengerMount',id:f.id,cav:a.id,res:'start'},'17-p26')}},   // Frodo empieza de Pasajero sobre Asfaloth
+  fortified(S,m){return m.side==='good'&&m.alive&&m.pos.x>=FF.x1},   // Protección de Imladris: en la orilla este cuentan con Fortificar el Espíritu aunque no tengan Voluntad
+  turnStart(S){for(const m of S.models)m.collapse=false;
+    if(S.stepped!=null&&S.turn>S.stepped&&!S.bruinenReady&&!S.bruinenOn){const r=D6(S);S.emit({e:'bruinenRoll',dice:r,need:4},'17-p26');if(r>=4){S.bruinenReady=true;S.emit({e:'bruinenReady'},'17-p26')}}},
+  moveStart(S,sd){
+    if(sd==='good'){ffSteps(S);ffOffer(S);
+      if(S.turn===1&&!S.goodIn){S.goodIn=true;const rem=S.models.filter(m=>m.side==='good'&&m.reserve);
+        while(rem.length){const m=rem.length===1?rem[0]:S.decide('ffEntryOrder',{S},rem);rem.splice(rem.indexOf(m),1);
+          const ys=[4,10,16,22,28,34,40,44];const y=S.decide('ffEntry',{model:m,S},ys);m.reserve=false;m.alive=true;m.exited=false;H.enter(S,m,'W',y)}}}},
+  beforeMove(S,m){if(!isNaz(m)||!m.cav||m.rollTurn===S.turn)return;m.rollTurn=S.turn;   // caballos exhaustos: D6+4" por turno
+    const d=D6(S);S.emit({e:'horseRoll',id:m.id,dice:d},'17-p26');m.moveAllow=d+4;m.collapse=(d===6)},
+  afterAction(S,m){ffSteps(S);
+    if(m.collapse&&m.alive&&m.cav&&m.moved>1e-9){m.collapse=false;S.emit({e:'horseCollapse',id:m.id},'17-p26');require('./game').thrownRiderT(S,m)}   // con un 6 el caballo se desploma tras mover: Jinete Arrojado
+    if(m.side==='good')ffOffer(S)},
+  afterMove(S,sd){ffSteps(S);
+    if(sd==='good'){ffOffer(S);return}
+    if(S.turn<2)return;   // desde el segundo turno, tirada por cada Espectro que aún no ha llegado
+    for(const m of S.models.filter(x=>isNaz(x)&&x.reserve).sort((a,b)=>a.id-b.id)){const r=D6(S);S.emit({e:'reinforceRoll',id:m.id,dice:r,need:4},'17-p26');
+      if(r===1){m.reserve=false;m.alive=true;require('./game').removeModelT(S,m,'accidente en el viaje')}
+      else if(r>=4){const d=D6(S);S.emit({e:'horseRoll',id:m.id,dice:d},'17-p26');m.rollTurn=S.turn;ffArrive(S,m,d);if(d===6&&m.alive&&m.cav&&m.moved>1e-9){S.emit({e:'horseCollapse',id:m.id},'17-p26');require('./game').thrownRiderT(S,m)}}}},
+  canEnter(S,m,dest,from){if(!S.bruinenOn||!from)return true;   // tras el Bruinen el río es infranqueable (solo el vado es transitable)
+    const L=Math.hypot(dest.x-from.x,dest.y-from.y),n=Math.max(1,Math.ceil(L/0.25));
+    for(let k=1;k<=n;k++){const p={x:from.x+(dest.x-from.x)*k/n,y:from.y+(dest.y-from.y)*k/n};if(p.x+m.r>FF.x0&&p.x-m.r<FF.x1&&!inFordOnly(p,m.r))return false}return true},
+  swimBank(S,m){return m.pos.x<(FF.x0+FF.x1)/2?{x:FF.x0-m.r-0.01,y:m.pos.y}:{x:FF.x1+m.r+0.01,y:m.pos.y}}};
 return PART};
 
 module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
@@ -353,6 +413,11 @@ module.exports.deploy=function(DEPLOY,D){const{G:GG}=D;
     {side:'good',match:()=>true,zone:()=>({test:()=>true})},
     {side:'evil',match:m=>/^(Ringwraith|The Witch-king)/i.test(m.name||''),zone:(S2,m)=>({test:p=>Math.abs(GG.dist(p,{x:12,y:12})-(6+m.r))<=0.5}),snap:(S2,m)=>{const a=Math.atan2(m.pos.y-12,m.pos.x-12);m.pos={x:12+Math.cos(a)*(6+m.r+0.001),y:12+Math.sin(a)*(6+m.r+0.001)}}},   // tocando el borde de Amon Sûl
     {side:'evil',match:()=>true,zone:()=>({test:()=>true})}];
+  DEPLOY.flightFord=(S,W,H)=>{const ar=()=>S.models.find(m=>/^Arwen/i.test(m.name||'')&&m.side==='good'),nz=S.models.filter(m=>m.side==='evil'&&/^(Ringwraith|The Witch-king)/i.test(m.name||'')).sort((a,b)=>a.id-b.id).slice(0,5).map(m=>m.id);
+    return[{side:'good',match:m=>/^Arwen/i.test(m.name||''),zone:()=>({test:p=>p.x<=6+1e-9})},   // Arwen a 6" del borde oeste
+      {side:'good',match:()=>true,zone:()=>({test:()=>true})},
+      {side:'evil',match:m=>nz.includes(m.id),zone:(S2,m)=>({test:p=>p.x<=6+1e-9&&(!ar()||GG.dist(p,ar().pos)-m.r-ar().r>=1)})},   // Rey Brujo y cuatro Espectros a 6" del borde oeste y a más de 1" de Arwen
+      {side:'evil',match:()=>true,zone:()=>({test:()=>true})}]};
 };
 const isDogRe=/Maggot's Dogs|^(Grip|Fang|Wolf)/i;
 module.exports.FM=FM;module.exports.BF=BF;module.exports.BW=BW;module.exports.BREE=BREE;module.exports.rowFerry=null;

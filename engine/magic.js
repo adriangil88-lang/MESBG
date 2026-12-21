@@ -27,7 +27,7 @@ function install(H){
    // [01-p107]
   // Prueba de Resistir [01-p96]: se gasta Voluntad antes de tirar; +dados gratis; 6 natural en Voluntad gastada la recupera
   function resist(S,tgt,castRoll){const h=tgt.hero;const cfr=S.campfire&&/^(Bill|Bert|Tom) the Troll/i.test(tgt.name||'')&&Math.hypot(S.campfire.x-tgt.pos.x,S.campfire.y-tgt.pos.y)-tgt.r-(S.campfire.r||0.5)<=6+1e-9?1:0;   // Campfire [doc10-p125]: Resistente a la Magia a 6" de la Hoguera
-  const freeDice=cfr+free(tgt,S)+((tgt.fortify||(tgt.sr&&tgt.sr['Unbending Resolve']))?2:0)+((tgt.kw&&tgt.kw.includes('Spirit')&&S.models.some(o=>o.alive&&o.side===tgt.side&&o.sr&&o.sr['Pennant of the Dead']&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=3+1e-9&&!(tgt.sr&&tgt.sr['Resistant to Magic'])))?1:0);   // Pennant of the Dead [14-p87]
+  const freeDice=cfr+free(tgt,S)+((tgt.fortify||(tgt.sr&&tgt.sr['Unbending Resolve'])||(S.scenarioHooks&&S.scenarioHooks.fortified&&S.scenarioHooks.fortified(S,tgt)))?2:0)+((tgt.kw&&tgt.kw.includes('Spirit')&&S.models.some(o=>o.alive&&o.side===tgt.side&&o.sr&&o.sr['Pennant of the Dead']&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=3+1e-9&&!(tgt.sr&&tgt.sr['Resistant to Magic'])))?1:0);   // Pennant of the Dead [14-p87]
     const gsR=h?require('./abilities').goodSortLend(S,tgt,'will'):()=>{};   // A Good Sort Really [doc10-p42]
     const mu=tgt.cav&&tgt.mount?H.mountInit(tgt.mount):null;const mw=mu?mu.will||0:0;   // [01-p64] jinete o montura pueden gastar Voluntad para resistir (la reserva se reparte: primero el jinete)
     const opts=[0];for(let i=1;i<=((h?tgt.will:0)+mw);i++)opts.push(i);

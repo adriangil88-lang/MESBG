@@ -4,7 +4,7 @@ const fs=require('fs'),E=require('../engine/game'),X=require('../engine/scenario
 const V=[];const viol=(r,m)=>V.push(r+': '+m);let N=0;const chk=(c,r,m)=>{N++;if(!c)viol(r,m)};
 const TXT=(d,p)=>fs.readFileSync(`/home/claude/rulesapp/text/${d}/${String(p).padStart(3,'0')}.txt`,'utf8').split('\n');
 // Página del libro de cada escenario (texto en pdf: la página impresa +1 y la lista PARTICIPANTS en la 2ª página del escenario o en la 1ª)
-const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
+const PAGES={maggotCrop:[17,12],shortCuts:[17,14],buckleberryFerry:[17,16],oldForest:[17,18],fogBarrow:[17,20],nazgulBree:[17,22],weathertop:[17,24],flightFord:[17,26],dainLast:[16,18],retreatErebor:[16,20],siegeErebor:[16,22],tideTurns:[16,24],gollumEscape:[16,26],carnen:[16,10],hostsClash:[16,12],plainsErebor:[16,14],deathBrand:[16,16],uneasyAlliance:[16,28],burningMirkwood:[16,32],crossingAnduin:[16,36],attackLorien:[16,38],trappedBoth:[16,40],finalLorien:[16,42],fallDolGuldur:[16,44],highPass:[16,110],battleTrees:[16,34],attackBeornings:[16,30],skirmishBree:[13,11],ruffiansArrive:[13,13],maggotsFarm:[13,15],oldMill:[13,17],mayorsArrest:[13,19],deathLotho:[13,21],woodyEnd:[13,23],bagshotRow:[13,25],folcoArrest:[13,27],oldStorehouse:[13,29],bounders:[13,31],brockenborings:[13,33],lockholes:[13,35],tuckborough:[13,37],cottonFarm:[13,39],bywater13:[13,41]};
 const norm=s=>s.toLowerCase().replace(/-\s+/g,'-').replace(/[‘’']/g,'').replace(/\s+/g,' ').replace(/[.;]\s*$/,'').trim();
 function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)=>{const k=l.indexOf('PARTICIPANTS');if(k>=0&&i0<0){col=k;i0=i}});if(i0<0)return null;
   const seg=L.slice(i0+1,i0+18).map(l=>l.slice(col).trim()).filter(Boolean);const out={good:'',evil:''};let cur=null;
@@ -13,6 +13,7 @@ function textParticipants(d,p){const L=TXT(d,p);let col=-1,i0=-1;L.forEach((l,i)
 function participantsAxis(){for(const id of Object.keys(PAGES)){const [d,p]=PAGES[id];let t=null;for(const q of [p,p+1,p-1]){t=textParticipants(d,q);if(t&&t.good.length&&t.evil.length)break}
     if(t&&id==='maggotCrop'){const L=TXT(d,p),i0=L.findIndex(l=>l.includes('PARTICIPANTS')),col=L[i0].indexOf('PARTICIPANTS');let tx='';for(const l of L.slice(i0+1)){const c=l.slice(col).trim();if(/^Whilst/.test(c))break;tx+=c+' '}   // la lista Evil de este escenario va seguida de una nota en la misma columna
       const mm=/Evil[\u2018\u2019']*:\s*([^.]*?)\./.exec(tx);if(mm)t.evil=mm[1].split(/;\s*/).map(x=>x.trim()).filter(Boolean)}
+    if(t&&id==='flightFord'){const ev=t.evil.join('; ').replace(/\.[^]*$/,'');t.evil=ev.split(/,\s+and\s+/).map(x=>x.trim()).filter(Boolean)}   // la lista Evil lleva «, and» y una nota de diseñador en la misma columna
     if(t&&id==='oldForest'&&t.evil.length===1&&/^None/i.test(t.evil[0]))t.evil=[];   // «Evil: None. No, really!»
     chk(!!t&&t.good.length&&(t.evil.length||id==='oldForest'),'PART-TEXT-'+id,'no se pudo leer PARTICIPANTS del libro');if(!t)continue;const P=X.PART[id];
     for(const sd of ['good','evil']){const a=t[sd].map(norm).sort(),b=P[sd].map(x=>id==='maggotCrop'&&x==='Farmer Maggot with Grip, Fang and Wolf'?'Farmer Maggot':x).map(norm).sort();chk(JSON.stringify(a)===JSON.stringify(b),'PART-'+id+'-'+sd,`libro=${JSON.stringify(a)} motor=${JSON.stringify(b)}`)}}}
@@ -3352,9 +3353,120 @@ function batch17g(){const DP=require('../engine/deploy'),G=require('../engine/ge
     const arr=S.events.filter(e=>e.e==='arrive'&&e.side==='good');chk(arr.length<=1&&arr.every(e=>S.models.find(m=>m.id===e.id)&&/^Aragorn/.test(S.models.find(m=>m.id===e.id).name)),'RULE-WT-11-'+seed,'solo llega Aragorn, una vez');
     const rolls=S.events.filter(e=>e.e==='aragornRoll');chk(rolls.every(e=>e.turn>=2&&e.phase!=null),'RULE-WT-12-'+seed,'tiradas de Aragorn solo desde el turno 2') }
 }
+function batch17h(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),TR=require('../engine/terrain'),SP=require('./scen_play');
+  const id='flightFord',FX=X.SC[id];
+  const mk=(seed,dec,start)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:dec||((q,c,o)=>q==='selectMovingModel'?null:o[0])});SS.board=Object.assign({},FX.board);SS.scenario=id;SS.scenarioId=id;SS.scenarioHooks=X.HOOK[id];DP.deploy(id,SS);X.HOOK[id].setup(SS);if(start!==false)X.HOOK[id].gameStart(SS);return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd)),naz=S=>S.models.filter(m=>m.side==='evil'),rw=S=>S.models.filter(m=>/^Ringwraith/.test(m.name));
+  const scr=(S,rolls,def)=>{const c={n:0};S.rng.d6=()=>{c.n++;return rolls.length?rolls.shift():(def||3)};return c};
+  const clear=S=>{for(const m of S.models){m.alive=false;m.reserve=false}};
+  // ---- 8. Flight to the Ford [17-p25-26]
+  { const S=mk(),hk=S.scenarioHooks,fr=nm(S,/^Frodo/),ar=nm(S,/^Arwen/),ws=naz(S),wk=nm(S,/^The Witch-king/);
+    chk(S.models.filter(m=>m.side==='good').length===6&&ws.length===9&&rw(S).length===8&&ws.every(m=>m.cav),'PART-FF-1','Frodo, Sam, Merry, Pippin, Aragorn, Arwen a caballo; Rey Brujo y 8 Espectros a caballo [17-p26]');
+    chk(FX.board.w===48&&FX.board.h===48,'RULE-FF-0','tablero de 4\u2019x4\u2019');
+    chk(ar.pos.x-ar.r<=6+1e-6&&ar.alive,'RULE-FF-1','Arwen a 6" del borde oeste');
+    const dep=ws.filter(m=>m.alive);chk(dep.length===5&&dep.includes(wk)&&dep.every(m=>m.pos.x-m.r<=6+1e-6),'RULE-FF-2','Rey Brujo y cuatro Espectros desplegados a 6" del borde oeste');
+    chk(dep.every(m=>G.gap(m,ar)>=1-1e-6),'RULE-FF-2b','a m\u00e1s de 1" de Arwen (gap '+dep.map(m=>G.gap(m,ar).toFixed(2)).join(',')+')');
+    chk(ws.filter(m=>!m.alive&&m.reserve).length===4,'RULE-FF-2c','los otros cuatro Espectros llegan despu\u00e9s');
+    chk(['Samwise','Meriadoc','Peregrin','Aragorn'].every(n=>{const m=nm(S,new RegExp('^'+n));return !m.alive&&m.reserve}),'RULE-FF-3','Sam, Merry, Pippin y Aragorn entran durante el primer turno');
+    chk(fr.cavRide===true&&fr.riding===true&&ar.passengers&&ar.passengers[0]===fr&&fr.beastId===ar.id,'RULE-FF-4','Frodo empieza de Pasajero sobre Asfaloth');
+    chk(G.dist(fr.pos,ar.pos)<1e-9,'RULE-FF-4b','en la misma posici\u00f3n que Arwen');
+    chk(nm(S,/^Frodo/).might===0&&nm(S,/^Samwise/).might===0&&nm(S,/^Aragorn/).might===0&&nm(S,/^Frodo/).fate===0&&nm(S,/^Meriadoc/).might===nm(S,/^Meriadoc/).P0.M,'RULE-FF-5a','Frodo, Sam y Aragorn sin Poder; Frodo sin Destino; los dem\u00e1s intactos');
+    chk(nm(S,/^Aragorn/).fate>0&&nm(S,/^Samwise/).fate>0&&nm(S,/^Frodo/).will>0,'RULE-FF-5a2','solo se quita lo que dice el libro (Destino de Sam y Aragorn, Voluntad de Frodo)');
+    chk(rw(S).every(m=>m.will===3)&&wk.will===5,'RULE-FF-5b','Espectros con 3 puntos de Voluntad, el Rey Brujo con 5');
+    chk(!(ar.powers||[]).some(p=>/Wrath of Bruinen/i.test(p.name)),'RULE-FF-6','Arwen no puede usar el Poder \u00abIra del Bruinen\u00bb') }
+  // Terreno
+  { const S=mk(),T=S.terrain,deep=T.filter(f=>f.kind==='water'&&f.deep),ford=T.find(f=>f.kind==='ford');
+    chk(deep.length===2&&ford&&ford.cavOnly===true,'RULE-FF-7a','r\u00edo (agua profunda) y vado');
+    const xs=f=>f.poly.map(q=>q[0]),ys=f=>f.poly.map(q=>q[1]);
+    chk(deep.every(f=>Math.min(...xs(f))===36&&Math.max(...xs(f))===42)&&Math.min(...xs(ford))===36&&Math.max(...xs(ford))===42,'RULE-FF-7b','6" de ancho y a 6" del borde este');
+    chk(Math.min(...ys(ford))===21&&Math.max(...ys(ford))===27,'RULE-FF-7c','el vado: 6" de ancho en el centro del r\u00edo');
+    const t=nm(S,/^Aragorn/),c=nm(S,/^Arwen/);t.alive=true;
+    t.pos={x:39,y:10};chk(TR.inDeep(S,t),'RULE-FF-7d','el r\u00edo es agua profunda');t.pos={x:39,y:24};chk(!TR.inDeep(S,t),'RULE-FF-7e','el vado es terreno abierto');t.pos={x:30,y:10};chk(!TR.inDeep(S,t),'RULE-FF-7f','fuera del r\u00edo no');
+    const A={x:33,y:24},B={x:45,y:24};c.pos=A;c.alive=true;chk(TR.difficultExtra(S,c,[A,B])>=5.5,'RULE-FF-8a','la Caballer\u00eda va a mitad de velocidad sobre el vado ('+TR.difficultExtra(S,c,[A,B]).toFixed(2)+'")');
+    t.pos=A;t.alive=true;chk(TR.difficultExtra(S,t,[A,B])===0,'RULE-FF-8b','la Infanter\u00eda no');
+    S.ffFord.cavOnly=false;chk(TR.difficultExtra(S,t,[A,B])>=5.5,'RULE-FF-8c','tras el Bruinen el vado es terreno dif\u00edcil para todos');
+    chk(FF_TREES_OK(S),'RULE-FF-9','\u00e1rboles dispersos y fuera del r\u00edo y de la zona de despliegue') }
+  function FF_TREES_OK(S){const tr=S.terrain.filter(f=>f.kind==='tree');return tr.length>=15&&tr.every(f=>f.c.x-f.r>=3-1e-6&&f.c.x<=35&&f.c.y>=0&&f.c.y<=48)}
+  { const S=mk(),ar=nm(S,/^Arwen/),rules=DP.DEPLOY?DP.DEPLOY.flightFord(S,48,48):null;
+    if(rules){const z=rules[0].zone(S,ar);chk(z.test({x:6,y:20})&&!z.test({x:6.5,y:20}),'RULE-FF-1b','zona de Arwen: a 6" del borde oeste')}
+    chk(ar.mount&&ar.mount.name==='Asfaloth'&&ar.P.Mv===12&&ar.sr['Expert Rider'],'RULE-FF-1c','Arwen monta a Asfaloth (Mv 12")');
+    const seen=[];const S2=mk(3,(q,c,o)=>{if(q==='ffPoint')seen.push(...o.map(x=>x+c.model.r));if(q==='ffEdge')seen.push(0);return q==='selectMovingModel'?null:o[0]});S2.turn=2;scr(S2,[4,4,4,4,4,4,4,4,4,4]);S2.scenarioHooks.afterMove(S2,'evil');
+    chk(seen.length>0&&seen.every(x=>x<=36+1e-6),'RULE-FF-18i','los puntos de entrada ofrecidos nunca est\u00e1n en el Bruinen ni al este') }
+  // Entrada de los dem\u00e1s Buenos
+  { const S=mk(),hk=S.scenarioHooks;S.turn=2;hk.moveStart(S,'good');chk(!S.goodIn&&S.models.filter(m=>m.side==='good'&&m.reserve).length===4,'RULE-FF-10a','solo en el primer turno');
+    S.turn=1;hk.moveStart(S,'evil');chk(!S.goodIn,'RULE-FF-10b','en la Fase de Movimiento del Bien');
+    hk.moveStart(S,'good');const ar=S.events.filter(e=>e.e==='arrive'&&e.side==='good');
+    chk(ar.length===4&&ar.every(e=>e.edge==='W'&&e.at.x===0),'RULE-FF-10c','los cuatro entran por el borde oeste');
+    chk(S.models.filter(m=>m.side==='good').every(m=>m.alive),'RULE-FF-10d','todos en juego') }
+  // Caballos exhaustos
+  { const S=mk(),hk=S.scenarioHooks,w=rw(S).find(m=>m.alive),sam=nm(S,/^Samwise/);S.turn=2;
+    let c=scr(S,[4]);hk.beforeMove(S,w);chk(c.n===1&&w.moveAllow===8&&w.collapse===false,'RULE-FF-11a','mueve D6+4" (4 \u2192 8")');
+    c=scr(S,[2]);hk.beforeMove(S,w);chk(c.n===0&&w.moveAllow===8,'RULE-FF-11b','una sola tirada por turno');
+    S.turn=3;c=scr(S,[6]);hk.beforeMove(S,w);chk(w.moveAllow===10&&w.collapse===true,'RULE-FF-11c','con un 6: 10" y el caballo se desploma');
+    const wk=nm(S,/^The Witch-king/);S.turn=3;c=scr(S,[1]);hk.beforeMove(S,wk);chk(wk.moveAllow===5,'RULE-FF-11d','el Rey Brujo tambi\u00e9n');
+    sam.alive=true;sam.reserve=false;S.turn=3;c=scr(S,[6]);hk.beforeMove(S,sam);chk(c.n===0,'RULE-FF-11e','los Buenos no');
+    {const S5=mk(),h5=S5.scenarioHooks,w5=rw(S5).find(m=>m.alive);S5.turn=2;scr(S5,[5]);h5.beforeMove(S5,w5);chk(w5.moveAllow===9&&w5.collapse===false,'RULE-FF-11f','con un 5 no se desploma (solo con un 6)')}
+    w.moved=0;let n0=S.events.length;hk.afterAction(S,w);chk(w.collapse===true&&S.events.length===n0,'RULE-FF-12a','sin haberse movido no se desploma');
+    w.moved=4;c=scr(S,[5,5]);hk.afterAction(S,w);const ev=S.events.map(e=>e.e);chk(ev.includes('horseCollapse')&&ev.includes('thrownRider')&&!w.cav&&w.collapse===false,'RULE-FF-12b','tras mover con un 6 el caballo se desploma: prueba de Jinete Arrojado (5: salta, sigue a pie)');
+    const w2=rw(S).filter(m=>m.alive)[1];w2.moved=4;w2.collapse=false;const n1=S.events.length;hk.afterAction(S,w2);chk(S.events.length===n1,'RULE-FF-12c','sin 6 no pasa nada');
+    const S2=mk(),h2=S2.scenarioHooks,w3=rw(S2).find(m=>m.alive);w3.collapse=true;S2.turn=2;h2.turnStart(S2);chk(w3.collapse===false,'RULE-FF-12d','la marca se borra al empezar el turno') }
+  // Ira del Bruinen
+  { const S=mk(),hk=S.scenarioHooks,ar=nm(S,/^Arwen/);S.turn=2;ar.pos={x:34,y:24};hk.moveStart(S,'good');chk(S.stepped==null,'RULE-FF-13a','antes de pisar el r\u00edo no hay nada');
+    ar.pos={x:36-ar.r+0.2,y:24};hk.afterMove(S,'good');chk(S.stepped===2,'RULE-FF-13b','Asfaloth ha pisado el r\u00edo');
+    let c=scr(S,[6]);hk.turnStart(S);chk(c.n===0&&!S.bruinenReady,'RULE-FF-13c','en el mismo turno no se tira (turno siguiente)');
+    S.turn=3;c=scr(S,[3]);hk.turnStart(S);chk(c.n===1&&!S.bruinenReady,'RULE-FF-13d','3: Elrond no est\u00e1 listo');
+    S.turn=4;c=scr(S,[4]);hk.turnStart(S);chk(c.n===1&&S.bruinenReady===true,'RULE-FF-13e','4+: Elrond est\u00e1 listo');
+    S.turn=5;c=scr(S,[1]);hk.turnStart(S);chk(c.n===0,'RULE-FF-13f','ya listo: sin m\u00e1s tiradas') }
+  { const yes=(q,cx,o)=>q==='bruinenRelease'?true:q==='selectMovingModel'?null:o[0],no=(q,cx,o)=>q==='bruinenRelease'?false:q==='selectMovingModel'?null:o[0];
+    const S=mk(3,no),hk=S.scenarioHooks;S.turn=4;S.bruinenReady=true;hk.moveStart(S,'good');chk(!S.bruinenOn,'RULE-FF-14a','el Bien decide cu\u00e1ndo soltarla');
+    const S0=mk(3,yes),h0=S0.scenarioHooks;S0.turn=4;h0.moveStart(S0,'good');chk(!S0.bruinenOn,'RULE-FF-14b','si no est\u00e1 lista no se ofrece');
+    const S1=mk(3,yes),h1=S1.scenarioHooks,ar=nm(S1,/^Arwen/),fr=nm(S1,/^Frodo/),w1=rw(S1).filter(m=>m.alive),w2=w1[0],w3=w1[1],wk=nm(S1,/^The Witch-king/),sam=nm(S1,/^Samwise/);S1.turn=4;
+    ar.pos=fr.pos={x:44,y:24};fr.pos=ar.pos;w2.pos={x:39,y:24};w3.pos={x:30,y:10};wk.pos={x:36.5,y:5};sam.alive=true;sam.reserve=false;sam.pos={x:41.9,y:40};
+    S1.bruinenReady=true;h1.afterAction(S1,sam);
+    chk(S1.bruinenOn===true&&!w2.alive&&!wk.alive&&sam.alive===false,'RULE-FF-15a','todos los modelos en el r\u00edo (vado incluido; Buenos y Malos) son retirados como bajas');
+    chk(w3.alive&&ar.alive&&fr.alive,'RULE-FF-15b','los que est\u00e1n fuera del r\u00edo no sufren nada');
+    chk(!S1.ffFord.cavOnly,'RULE-FF-15c','el vado pasa a terreno dif\u00edcil');
+    chk(S1.events.some(e=>e.e==='casualty'&&e.id===w2.id),'RULE-FF-15d','... como bajas (cuentan como abatidos)');
+    const m=w3;m.alive=true;chk(h1.canEnter(S1,m,{x:39,y:10},{x:30,y:10})===false&&h1.canEnter(S1,m,{x:45,y:10},{x:30,y:10})===false,'RULE-FF-16a','el r\u00edo es infranqueable (ni entrar ni cruzar)');
+    chk(h1.canEnter(S1,m,{x:45,y:24},{x:30,y:24})===true,'RULE-FF-16b','por el vado se puede pasar');
+    chk(h1.canEnter(S1,m,{x:39,y:20.9},{x:39,y:24})===false,'RULE-FF-16c','pero no salirse del vado hacia el r\u00edo');
+    const S2=mk(3,yes);S2.scenarioHooks.canEnter&&chk(S2.scenarioHooks.canEnter(S2,w3,{x:39,y:10},{x:30,y:10})===true,'RULE-FF-16d','antes de soltarla el r\u00edo se puede vadear (agua profunda)') }
+  // Protecci\u00f3n de Imladris
+  { const S=mk(),hk=S.scenarioHooks,sam=nm(S,/^Samwise/),w=rw(S)[0];sam.alive=true;sam.reserve=false;
+    sam.pos={x:43,y:10};chk(hk.fortified(S,sam)===true,'RULE-FF-17a','orilla este: cuenta con Fortificar el Esp\u00edritu');
+    sam.pos={x:35,y:10};chk(hk.fortified(S,sam)===false,'RULE-FF-17b','orilla oeste: no');sam.pos={x:40,y:10};chk(hk.fortified(S,sam)===false,'RULE-FF-17b2','dentro del r\u00edo (a\u00fan no cruzado): no');
+    sam.pos={x:43,y:10};w.pos={x:43,y:12};chk(hk.fortified(S,w)===false,'RULE-FF-17c','solo los Buenos');
+    const MG=GM.mgT();const mer=nm(S,/^Meriadoc/);mer.alive=true;mer.reserve=false;mer.will=0;mer.pos={x:43,y:10};let c=scr(S,[1,1,1,1,1,1]);try{MG.resist(S,mer,4)}catch(e){}const n1=c.n;
+    mer.pos={x:20,y:10};c=scr(S,[1,1,1,1,1,1]);try{MG.resist(S,mer,4)}catch(e){}const n2=c.n;
+    chk(n1-n2===2,'RULE-FF-17d','integraci\u00f3n: sin Voluntad, en la orilla este tira 2 dados gratis m\u00e1s al Resistir ('+n1+' vs '+n2+')') }
+  // Llegada de los Espectros
+  { const S=mk(),hk=S.scenarioHooks,res=()=>rw(S).filter(m=>m.reserve);S.turn=1;let c=scr(S,[4,4,4,4]);hk.afterMove(S,'evil');chk(c.n===0&&res().length===4,'RULE-FF-18a','turno 1: no hay tirada');
+    S.turn=2;c=scr(S,[4]);hk.afterMove(S,'good');chk(c.n===0,'RULE-FF-18b','solo tras el Movimiento del Mal');
+    const [a,b,d,e]=res().sort((x,y)=>x.id-y.id);
+    c=scr(S,[1,3,4,2,2]);hk.afterMove(S,"evil");
+    chk(!a.alive&&!a.reserve&&S.events.some(e2=>e2.e==='casualty'&&e2.id===a.id),'RULE-FF-18c','1: accidente en el viaje, baja');
+    chk(b.reserve&&!b.alive,'RULE-FF-18d','2-3: sigue esperando');
+    chk(d.alive&&!d.reserve&&e.reserve,'RULE-FF-18e','4+: entra');
+    const arr=S.events.filter(e2=>e2.e==='arrive'&&e2.side==='evil');chk(arr.length===1&&(arr[0].edge==='N'||arr[0].edge==='S')&&arr[0].at.x+d.r<=36+1e-6,'RULE-FF-18f','por el borde norte o sur, nunca en el Bruinen ni al este');
+    chk(d.noCharge===true,'RULE-FF-18g','Refuerzos: no puede cargar ese turno');
+    chk(S.events.some(e2=>e2.e==='horseRoll'&&e2.id===d.id),'RULE-FF-18h','tambi\u00e9n mueve D6+4"') }
+  // Victoria
+  { const S=mk(),fr=nm(S,/^Frodo/),ws=naz(S);chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'turnEnd')===null,'OBJ-FF-0','al empezar no termina');
+    for(const w of ws.filter(m=>m.alive))w.alive=false;chk(FX.evaluate(S,'turnEnd')===null,'OBJ-FF-1','los que a\u00fan no han llegado no cuentan como abatidos');
+    for(const w of ws)if(w.reserve){w.reserve=false;w.alive=false}chk(FX.evaluate(S,'immediate')===null&&FX.evaluate(S,'turnEnd').winner==='good','OBJ-FF-2','los nueve abatidos: gana el Bien (al final del turno)');
+    fr.alive=false;chk(FX.evaluate(S,'turnEnd').winner==='draw','OBJ-FF-3','ambos objetivos en el mismo turno: empate');
+    const S2=mk();nm(S2,/^Frodo/).alive=false;chk(FX.evaluate(S2,'immediate')===null&&FX.evaluate(S2,'turnEnd').winner==='evil','OBJ-FF-4','Frodo abatido: gana el Mal');
+    chk(FX.evaluate(mk(),'final').winner==='draw','OBJ-FF-5','l\u00edmite: empate (asunci\u00f3n)') }
+  // Partidas completas
+  for(const seed of [1,2]){const r=SP.playScenario(id,seed),S=r.S;
+    chk(S.events.filter(e=>e.e==='arrive'&&e.side==='good').length===4,'RULE-FF-19-'+seed,'partida completa: los cuatro Buenos entran una vez');
+    const hr=S.events.filter(e=>e.e==='horseRoll');chk(hr.every(e=>{const m=S.models.find(x=>x.id===e.id);return m&&m.side==='evil'&&e.dice>=1&&e.dice<=6}),'RULE-FF-20-'+seed,'solo los caballos de los Espectros tiran D6+4');
+    chk(S.events.filter(e=>e.e==='reinforceRoll').every(e=>e.turn>=2),'RULE-FF-21-'+seed,'tiradas de llegada solo desde el turno 2') }
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17e"))batch17e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17f"))batch17f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17h"))batch17h();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}
