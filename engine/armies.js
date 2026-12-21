@@ -67,6 +67,7 @@ function convPowers(list){const out=[],seen=new Set();for(const p of (list||[]))
   return out}
 function profile(name){const e=find(name);if(!e)throw new Error('Perfil desconocido: '+name);return e}
 const armKindFromText=w=>/heavy dwarf armou?r/i.test(w)?'heavydwarf':/heavy armou?r|mithril/i.test(w)?'heavy':/dwarf (armou?r|mail)/i.test(w)?'dwarf':/\barmou?r\b|\bmail\b/i.test(w)?'armour':null;
+const normMissile=w=>{const MS=require('./tables').MISSILE;return Object.keys(MS).find(x=>x.toLowerCase()===String(w).toLowerCase())||w};   // el nombre del arma de las opciones («bow») se normaliza al de la tabla de proyectiles («Bow»)
 function build(E,id,side,name,x,y,o={}){const e=profile(name);
   const sr=srMap(e.sr);const optN=(e.options||[]).map(o=>norm(o.name));
   // Una habilidad que es una opción comprada (Asfaloth, Armadura de Gondolin...) solo rige si se elige la opción
@@ -113,7 +114,7 @@ function applySwap(m,text,pending){const mt=/^(?:may\s+)?(?:swap|replace|cambiar
   const split=x=>x.split(/\s*(?:\+|,|&)\s*|\s+and\s+/i).map(t=>t.trim()).filter(Boolean);
   for(const src of split(mt[1])){if(norm(src)==='shield'&&m.weapon&&m.weapon.shield){m.weapon.shield=false;m.P.D-=1}}
   let ok=true;for(const dst of split(mt[2])){const k=classifyOption(dst.replace(/\s*\(.*$/,''));
-    switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=k.weapon;if(k.poisoned)m.poisonedMissile=true;break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
+    switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=normMissile(k.weapon);if(k.poisoned)m.poisonedMissile=true;break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
       case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
       m.weaponName=k.weapon;Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false},weaponFromText(k.weapon));break;case'shield':m.weapon.shield=true;m.P.D+=1;if(k.named)m.sr[k.named]=true;break;
       case'mount':{const mo=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount={kind:mo.kind,pony:mo.pony,P:mo.P,wounds:mo.P.W,name:mo.name};m.cav=m.cavalry=true;m.P.Mv=mo.P.Mv;m.P0.Mv=mo.P.Mv;m.moveAllow=mo.P.Mv;m.riderMv=mo.P.Mv;m.height=1.5;Object.assign(m.sr,mo.sr||{});break}
@@ -177,7 +178,7 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
         let have=m._armHave||m.armKind||null;if(!have){const w=Array.isArray(e.wargear)?e.wargear.join(' '):String(e.wargear||'');have=armKindFromText(w)}
         m.P.D+=W.armourBonus(kind,have);m._armHave=kind;m.armKind=(have==='heavydwarf'||kind==='heavydwarf')?'heavydwarf':kind==='armour'?(have||'armour'):kind;if(k.armour==='mithril')m.mithril=true;break}
       case'mount':{const mt=mount(k.mount);if(k.mount==='elk')m.thrElk=true;m.mount=Object.assign({kind:mt.kind,pony:mt.pony,P:mt.P,wounds:mt.P.W,name:mt.name});m.cav=m.cavalry=true;m.P.Mv=mt.P.Mv;m.P0.Mv=mt.P.Mv;m.moveAllow=mt.P.Mv;m.riderMv=mt.P.Mv;m.height=1.5;Object.assign(m.sr,mt.sr||{});break}
-      case'missile':case'thrown':m.missile=k.weapon;if(k.poisoned)m.poisonedMissile=true;break;
+      case'missile':case'thrown':m.missile=normMissile(k.weapon);if(k.poisoned)m.poisonedMissile=true;break;
       case'cloak':m.sr['Stalk Unseen']=true;break;                                        // [01-p90] Capa élfica
       case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'horn':m.horn=true;break;case'drum':m.drum=k.name;break;
       case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */

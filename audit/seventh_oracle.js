@@ -1212,6 +1212,71 @@ function batch15t(){const DP=require('../engine/deploy'),G=require('../engine/ge
   chk(C.miniOpts(win(4,'good'),'grishnakhEnd').merryPippinRedraw===true&&C.miniOpts(win(4,'evil'),'grishnakhEnd').grishRedraw===true&&!C.miniOpts(win(4,'evil'),'grishnakhEnd').merryPippinRedraw,'RULE-C15-4','Emboscada ganada: Merry y Pippin (Bien) o Grishnákh (Mal) pueden descartar una carta y robar otra [15-p57]');
 }
 
+function batch15u(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),AB=require('../engine/armybonus');
+  const mk=(id,seed)=>{const SS=E.createGame({seed:seed||3,models:R.roster(X.PART[id]),turnLimit:15,decider:(q,c,o)=>q==='selectMovingModel'?null:o[0]});SS.board=Object.assign({},X.SC[id].board);SS.scenario='book:'+id;SS.scenarioId=id;for(const m of SS.models)m.deployed=false;const miss=DP.deploy(id,SS);X.setup(id,SS);SS.turn=1;SS.__miss=miss;return SS};
+  const nm=(S,rx,sd)=>S.models.find(m=>rx.test(m.name)&&(!sd||m.side===sd));
+  const unit=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.sepMount&&!/^Khandish Chariot$/.test(m.name));
+  // ---- Field of Celebrant [15-p124-125]
+  { const S=mk('celebrant'),gd=unit(S,'good'),ev=unit(S,'evil');
+    chk(gd.length===38&&ev.length===35&&S.start.evil===35&&S.start.good===38,'PART-CE-1','Bien: Eorl, Cirion (Rey de Hombres), 12 Jinetes, 6 Hijos de Eorl, 12 Guerreros de MT y 6 Caballeros; Mal: Rey y Cabecilla en Carro, 3 Aurigas, 12 Jinetes y 18 Guerreros Khandish [15-p125]');
+    const ro=S.models.filter(m=>m.side==='good'&&/^(Eorl|Rider of Rohan|Sons? of Eorl)/.test(m.name)&&!m.isMount);chk(ro.length===19&&ro.every(m=>m.reserve&&!m.alive),'RULE-CE-1','los Rohirrim se mantienen aparte [15-p125]');
+    const gm=gd.filter(m=>!ro.includes(m));chk(S.__miss.length===0&&gm.length===19&&gm.every(m=>m.pos.x+m.r<=21+1e-6&&G.dist(m.pos,{x:24,y:24})-m.r<=6+1e-6),'RULE-CE-2','Gondor al oeste del Anduin y a ≤6" del centro del campo [15-p125]');
+    chk(ev.every(m=>m.pos.x-m.r>=36-1e-6),'RULE-CE-3','el Mal a ≤12" del borde este [15-p125]');
+    const wt=(S.terrain||[]).filter(f=>f.kind==='water');chk(wt.length===3&&wt.filter(f=>!f.deep).length===1&&wt.filter(f=>f.deep).length===2,'RULE-CE-4','el vado (≤3" del centro) es Agua Poco Profunda y el resto del Anduin Agua Profunda [15-p125]');
+    const sh=wt.find(f=>!f.deep);chk(Math.abs(sh.poly[0][1]-21)<1e-9&&Math.abs(sh.poly[2][1]-27)<1e-9&&Math.abs(sh.poly[0][0]-21)<1e-9&&Math.abs(sh.poly[1][0]-27)<1e-9,'RULE-CE-4b','el río mide 6" de ancho y el vado 6" de largo centrado');
+    S.turn=3;S.scenarioHooks.afterMove(S,'good');chk(ro.every(m=>!m.alive),'RULE-CE-5a','antes del cuarto Movimiento no entran');
+    S.turn=4;S.scenarioHooks.afterMove(S,'evil');chk(ro.every(m=>!m.alive),'RULE-CE-5b','el Mal no activa la llegada');
+    S.scenarioHooks.afterMove(S,'good');chk(ro.every(m=>m.alive&&!m.reserve&&m.pos.y+m.r>=48-2.1)&&new Set(ro.map(m=>m.pos.x.toFixed(2))).size===19,'RULE-CE-5c','al final del cuarto Movimiento del Bien entran por el borde norte [15-p125]');
+    const ci=nm(S,/^King of Men/,'good');ci.alive=false;chk(X.SC.celebrant.evaluate(S,'immediate').winner==='evil','RULE-CE-6a','el Mal gana al caer Cirion (inmediato) [15-p125]');ci.alive=true;
+    const e=unit(S,'evil');for(let i=0;i<e.length;i++)e[i].alive=i<9;chk(X.SC.celebrant.evaluate(S,'turnEnd')===null,'RULE-CE-6b','9 de 35 (más del 25%): sigue');
+    e[8].alive=false;chk(X.SC.celebrant.evaluate(S,'turnEnd').winner==='good','RULE-CE-6c','8 de 35 (≤25%): gana el Bien [15-p125]');
+    e.forEach(m=>m.alive=true);chk(X.SC.celebrant.evaluate(S,'final').winner==='draw','RULE-CE-6d','sin objetivo al límite de turnos: empate (asunción)'); }
+  // ---- Assault on Edoras [15-p126-127]
+  { const S=mk('assaultEdoras'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks;
+    chk(gd.length===27&&ev.length===33&&S.__miss.length===0,'PART-AE-1','Bien: 3 Capitanes, 12 Guardia Real, 12 Guerreros de Rohan; Mal: 3 Cabecillas, 12 Guerreros, 12 Hombres Salvajes y 6 Jinetes dunlendings [15-p127]');
+    chk(ev.every(m=>m.pos.y-m.r<=12+1e-6),'RULE-AE-1','el Mal a ≤12" del borde sur [15-p127]');
+    const near=m=>(m.pos.x>=19-3-m.r-1e-6&&m.pos.x<=29+3+m.r+1e-6&&m.pos.y>=18-3-m.r-1e-6&&m.pos.y<=30+3+m.r+1e-6)||[[7,40],[38,42]].some(q=>Math.max(Math.abs(m.pos.x-q[0]),Math.abs(m.pos.y-q[1]))<=3+3+m.r+1e-6);
+    chk(gd.every(near),'RULE-AE-2','el Bien en tres secciones iguales a ≤3" del Salón Dorado o de las casas [15-p127]');
+    chk(ev.filter(m=>(m.kw||[]).includes('Dunlending')).every(m=>m.sr&&Array.isArray(m.sr.Hatred)&&m.sr.Hatred.includes('Rohan')),'RULE-AE-3','Death to the Forgoil!: los Dunlendings tienen Odio (Rohan) [15-p127]');
+    const ch=ev.filter(m=>/Chieftain/.test(m.name));ch[0].pos={x:10,y:10};const near1=ev.find(m=>/Warrior/.test(m.name));near1.pos={x:15,y:10};const far=ev.find(m=>/Wild Man/.test(m.name));far.pos={x:30,y:10};S.turn=2;
+    S.decide=(k,c,o)=>k==='dunlWarCry'?true:o[0];h.fightStart(S);chk(near1.warCryTurn===2&&ch[0].warCryTurn===2&&far.warCryTurn!==2,'RULE-AE-4a','Grito de guerra: Dunlendings a ≤12" del Cabecilla +1 Herir este turno [15-p127]');
+    { const S3=mk('assaultEdoras'),e3=unit(S3,'evil'),c3=e3.find(m=>/Chieftain/.test(m.name)),a3=e3.find(m=>/Warrior/.test(m.name)),b3=e3.find(m=>/Wild Man/.test(m.name));S3.decide=(k,c,o)=>k==='dunlWarCry'?true:o[0];S3.turn=2;c3.pos={x:10,y:10};a3.pos={x:10+c3.r+a3.r+11.9,y:10};b3.pos={x:10+c3.r+b3.r+12.3,y:10};S3.scenarioHooks.fightStart(S3);chk(a3.warCryTurn===2&&b3.warCryTurn!==2,'RULE-AE-4d','límite exacto de 12" del Grito de guerra'); }
+    S.turn=3;h.fightStart(S);chk(near1.warCryTurn===2,'RULE-AE-4b','…una sola vez por partida');
+    S.turn=2;const wm=near1,tg=gd[0];chk(AB.legionPlus(S,wm,tg)>=1,'RULE-AE-4c','el bonus llega a la tirada de Herir'+'');
+    // Salón Dorado
+    const door={x:24,y:18};const hall=(S2,m)=>h.moveOptions(S2,m);
+    const dl=ev.filter(m=>(m.kw||[]).includes('Dunlending')&&!m.cav&&!m.hero);const hero=ch[1];
+    for(const m of S.models)if(m.side==='good')m.pos={x:2,y:46};
+    const put=(m,y)=>{m.pos={x:24,y:y};m.alive=true;m.prone=false};
+    put(dl[0],18-dl[0].r-0.5);chk(hall(S,dl[0]).length===1,'RULE-AE-5a','un Dunlending junto a la puerta puede entrar en el Salón Dorado [15-p127]');
+    dl[2].pos={x:24,y:18-dl[2].r-1.5};dl[2].alive=true;dl[2].prone=false;chk(hall(S,dl[2]).length===0,'RULE-AE-5k','a 1,5" de la puerta (más de 1") aún no puede entrar');
+    dl[1].pos={x:24,y:12};chk(hall(S,dl[1]).length===0,'RULE-AE-5b','lejos de la puerta no');
+    gd[0].alive=true;const gr=nm(S,/Rohan Royal Guard/,'good');gr.pos={x:24+dl[0].r+gr.r+0.01,y:dl[0].pos.y};chk(hall(S,dl[0]).length===0,'RULE-AE-5c','trabado en combate no puede entrar');gr.pos={x:2,y:46};
+    chk(hall(S,gd[0]).length===0,'RULE-AE-5d','los Buenos no entran');
+    for(let i=0;i<4;i++){put(dl[i],18-dl[i].r-0.3-i*0.01);dl[i].pos.x=23.2+i*0.5;hall(S,dl[i])[0].run(S,dl[i])}
+    chk(S.hallIn.length===4&&dl.slice(0,4).every(m=>!m.alive&&m.exited&&m.inHall),'RULE-AE-5e','los que entran salen del tablero sin contar como abatidos');
+    chk(X.SC.assaultEdoras.evaluate(S,'turnEnd')===null,'RULE-AE-5f','4 Dunlendings (sin Héroe): no basta');
+    hero.pos={x:24,y:18-hero.r-0.3};hall(S,hero)[0].run(S,hero);chk(S.hallIn.length===5&&X.SC.assaultEdoras.evaluate(S,'turnEnd').winner==='evil','RULE-AE-5g','5 Dunlendings con un Héroe dentro: gana el Mal [15-p127]');
+    const S2=mk('assaultEdoras'),e2=unit(S2,'evil');S2.hallIn=[1,2,3,4,5].map((_,i)=>({hero:i===0}));chk(X.SC.assaultEdoras.evaluate(S2,'turnEnd').winner==='evil','RULE-AE-5h','sin Héroe entre los cinco no vale: con él sí');
+    S2.hallIn=[{hero:true},1,2,3];chk(X.SC.assaultEdoras.evaluate(S2,'turnEnd')===null,'RULE-AE-5j','cuatro (con Héroe): no basta, hacen falta cinco');
+    S2.hallIn=[1,2,3,4,5].map(()=>({hero:false}));chk(X.SC.assaultEdoras.evaluate(S2,'turnEnd')===null,'RULE-AE-5i','cinco sin Héroe: no gana');
+    S2.hallIn=[{hero:true},1,2,3,4];e2.forEach((m,i)=>m.alive=i<8);chk(X.SC.assaultEdoras.evaluate(S2,'turnEnd').winner==='draw','RULE-AE-6a','ambos objetivos el mismo turno: empate [15-p127]');
+    S2.hallIn=[];chk(X.SC.assaultEdoras.evaluate(S2,'turnEnd').winner==='good','RULE-AE-6b','el Mal al 25% (8 de 33): gana el Bien');
+    e2[8].alive=true;chk(X.SC.assaultEdoras.evaluate(S2,'turnEnd')===null,'RULE-AE-6c','9 de 33: sigue (25% = 8,25)'); }
+  // ---- Birth of Helm's Deep [15-p128-129]
+  { const S=mk('birthHelms'),gd=unit(S,'good'),ev=unit(S,'evil'),h=S.scenarioHooks,he=nm(S,/^Helm Hammerhand/,'good');
+    chk(gd.length===27&&ev.length===39&&S.__miss.length===0,'PART-BH-1','Bien: Helm a caballo, 2 Capitanes, 12 Guardia Real a caballo, 12 Guerreros; Mal: 3 Cabecillas, 12 Guerreros, 12 Hombres Salvajes, 6 Huscarls y 6 Jinetes [15-p129]');
+    chk(gd.every(m=>m.pos.x+m.r<=12+1e-6&&Math.abs(m.pos.y-24)<=4.5+1e-6)&&he.pos.x===Math.max(...gd.map(m=>m.pos.x)),'RULE-BH-1','el Bien en la calzada (12" x 9") con Helm al frente [15-p129]');
+    chk(ev.every(m=>m.pos.x-m.r>=24-1e-6),'RULE-BH-2','el Mal en la mitad este [15-p129]');
+    chk(h.freeHeroicCombat(S,he)===true&&!h.freeHeroicCombat(S,nm(S,/Captain/,'good'))&&!h.freeHeroicCombat(S,ev[0]),'RULE-BH-3','The King of Rohan: Helm declara Combate Heroico sin gastar Poder cada turno [15-p129]');
+    he.alive=false;chk(X.SC.birthHelms.evaluate(S,'immediate').winner==='evil','RULE-BH-4a','el Mal gana si cae Helm [15-p129]');he.alive=true;
+    chk(ev.filter(m=>(m.kw||[]).includes('Dunlending')).every(m=>m.sr.Hatred&&m.sr.Hatred.includes('Rohan')),'RULE-BH-5','Death to the Forgoil!: Odio (Rohan)');
+    ev.forEach((m,i)=>m.alive=i<10);chk(X.SC.birthHelms.evaluate(S,'turnEnd')===null,'RULE-BH-6b','10 de 39: sigue');
+    ev.forEach((m,i)=>m.alive=i<9);chk(X.SC.birthHelms.evaluate(S,'turnEnd')&&X.SC.birthHelms.evaluate(S,'turnEnd').winner==='good','RULE-BH-6c','9 de 39 (≤9,75): gana el Bien [15-p129]');
+    S.turn=2;S.decide=(k,c,o)=>k==='dunlWarCry'?true:o[0];h.fightStart(S);chk(S.dunlCry===true,'RULE-BH-7','el Grito de guerra también existe aquí');
+    { const {playScenario}=require('./scen_play');if(!process.env.NOGAME15){for(const id of ['celebrant','birthHelms']){const r=playScenario(id,5);chk(!!r.res&&r.S.turn>=1,'RULE-AP-'+id,'la partida IA vs IA termina y se evalúa')}}} }
+}
+
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15a"))batch15a();
 
 function batch15b(){const DP=require('../engine/deploy'),G=require('../engine/geom'),TRN=require('../engine/terrain');
@@ -2017,6 +2082,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15q"))batch15q();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15r"))batch15r();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15s"))batch15s();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15t"))batch15t();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch15u"))batch15u();
 
 module.exports={V,viol,chk};
 if(require.main===module){console.log('comprobaciones',N,'violaciones',V.length);for(const v of V)console.log(' ',v)}

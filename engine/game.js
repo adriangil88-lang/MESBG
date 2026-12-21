@@ -1652,6 +1652,7 @@ function nudgeApart(S,m,from){const dx=m.pos.x-from.pos.x,dy=m.pos.y-from.pos.y;
 function fightPhase(S){S.phase='fight';syncPass(S);ruleThroughFear(S);for(const m of S.models){m.mbActive=false;m.mbTarget=null}ABL.combatSynergy(S);ABL.purseStart(S);toArmsApply(S);ltAurasStart(S);try{return fightPhaseX(S)}finally{ABL.purseEnd(S);toArmsEnd(S);ltAurasEnd(S)}}
 function fightPhaseX(S){SG.startFight(S);
   ABL.phaseStart(S);
+  if(S.scenarioHooks&&S.scenarioHooks.fightStart)S.scenarioHooks.fightStart(S);
   AB.legionFightStart(S);   // poderes de legión de un solo uso declarados al inicio de la Lucha (Death!, For Frodo!, War Cry) [14-16]
   const decl=heroicDeclare(S,'fight');
   for(const d of decl){const h=d.hero;if(!h.alive)continue;

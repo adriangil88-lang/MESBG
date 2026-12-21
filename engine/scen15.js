@@ -5,6 +5,8 @@ const G=require('./geom');
 const C15=()=>require('./campaign15');
 const cfx=(S,k)=>!!(S&&S.campFx15&&S.campFx15.includes(k));   // efectos de la campaña War in Rohan [15-p56-59] activos en este escenario
 const cfxId=(S,id,k)=>!!(S&&S.campaign&&S.campaign.kind==='rohan'&&C15().fxFor(S.campaign,id).includes(k));   // igual, pero antes de la preparación (despliegue)
+const isRohanCel=m=>m.side==='good'&&!m.isMount&&/^(Eorl|Rider of Rohan|Sons? of Eorl)/i.test(m.name||'');
+const AE=48,AE_HALL={x0:19,x1:29,y0:18,y1:30},AE_DOOR=[23,25],AE_HOUSES=[[7,40],[38,42],[8,26],[38,27]],AE_HR=3,AE_TURNS=15;   // Salón Dorado 10"x12" con puerta de 2" al sur; 4 casas de 6"x6": ASUNCIONES (el mapa no da cotas)   // Salón Dorado 10"x12" con puerta de 2" al sur; 4 casas de 6"x6": ASUNCIONES (el mapa no da cotas)
 // 1. Burning of the Westfold [15-p10-11]: 7 casas de Rohan (1 en el centro, 3 en cada mitad); radio 2" (asunción)
 const WF_HOUSES=[[24,24],[8,8],[8,24],[8,40],[40,8],[40,24],[40,40]];
 const WF_R=2;
@@ -494,6 +496,67 @@ HOOK.druadanWar={
   cannotMove(S,m){return m.side==='evil'&&S.turn===1},   // ¡Emboscada!: el Mal no se mueve en el primer turno [15-p54]
   exitEdges(S,m){return isRohanDW(m)?['S']:null}};   // solo los Rohirrim salen, por el borde sur
 
+// 17. Apéndice del libro 15 [15-p122-131]: Field of Celebrant, Assault on Edoras y Birth of Helm's Deep (los mapas no dan medidas: ver las ASUNCIONES)
+PART.celebrant={good:['Eorl the Young','King of Men with heavy armour, shield and horse','12 Riders of Rohan: 4 with throwing spears, 8 with no additional equipment','6 Sons of Eorl','12 Warriors of Minas Tirith: 4 with shield, 4 with spear & shield, 4 with bow','6 Knights of Minas Tirith with shield'],
+  evil:['Khandish King on Chariot','Khandish Chieftain on Chariot','3 Khandish Charioteers','12 Khandish Horsemen','18 Khandish Warriors: 6 with swapbow, 12 with no additional wargear']};
+const CEL_TURNS=15,CEL_W=48;   // tablero 48"x48" y 15 turnos: ASUNCIONES (el libro no da medidas ni límite de turnos)
+const isCirion=m=>m.side==='good'&&/^King of Men/i.test(m.name||'');
+const unitCount=(S,sd)=>S.models.filter(m=>m.side===sd&&!m.isMount&&!m.inert&&!m.sepMount&&!/^Khandish Chariot$/i.test(m.name||'')&&(m.alive||m.inHall)).length;
+const ratio25=(S,when)=>{if(when==='immediate')return null;const st=S.start||{good:1,evil:1};const g=unitCount(S,'good')<=st.good*0.25+1e-9,e=unitCount(S,'evil')<=st.evil*0.25+1e-9;return{g,e}};
+SC.celebrant={name:'El Campo de Celebrant',board:{w:CEL_W,h:CEL_W},turns:CEL_TURNS,
+  evaluate(S,when){const ci=S.models.find(isCirion);if(ci&&!ci.alive&&!ci.exited)return{winner:'evil',why:'Cirion ha caído [15-p125]'};
+    if(when==='immediate')return null;const r=ratio25(S,when);if(r.e)return{winner:'good',why:'el Mal quedó al 25% o menos ('+unitCount(S,'evil')+' de '+S.start.evil+') [15-p125]'};
+    return when==='final'?{winner:'draw',why:'sin objetivo cumplido al llegar al límite de turnos'}:null}};
+HOOK.celebrant={
+  setup(S){const W=CEL_W,x0=W/2-3,x1=W/2+3,f0=W/2-3,f1=W/2+3;
+    const mk=(y0,y1,deep)=>({type:'difficult',kind:'water',deep,poly:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],c:{x:W/2,y:(y0+y1)/2},r:Math.hypot(3,(y1-y0)/2)});
+    S.terrain=(S.terrain||[]).concat([mk(0,f0,true),mk(f0,f1,false),mk(f1,W,true)]);   // Fast-flowing River: el vado (≤3" del centro) es Agua Poco Profunda y el resto del Anduin, Agua Profunda
+    S.start={good:0,evil:unitCount(S,'evil')};
+    S.celAside=[];for(const m of S.models.filter(isRohanCel)){m.alive=false;m.deployed=false;m.reserve=true;S.celAside.push(m)}
+    S.start.good=S.models.filter(m=>m.side==='good'&&!m.isMount&&!m.sepMount).length},   // los Rohirrim apartados cuentan en la fuerza inicial
+  afterMove(S,sd){if(sd!=='good'||S.turn!==4||S.celIn)return;S.celIn=true;   // Eorl the Young: al final del cuarto Movimiento del Bien, los Rohirrim entran por el borde norte (Refuerzos)
+    const used=[];for(const m of S.celAside.slice()){const pts=[];for(let x=1.5;x<CEL_W;x+=2.1)if(!used.some(u=>Math.abs(u-x)<2.0))pts.push(x);if(!pts.length)break;
+      const pt=S.decide('reinfEntry',{model:m,S},pts);used.push(pt);enterM(S,m,'N',pt);S.emit({e:'arrive',side:'good',id:m.id,edge:'N',why:'Eorl the Young'},'15-p125')}}};
+
+// Death to the Forgoil! / Dunlending War Cry [15-p127,129]: comunes a Assault on Edoras y Birth of Helm's Deep
+const dunlSetup=S=>{for(const m of S.models.filter(x=>x.side==='evil'&&(x.kw||[]).includes('Dunlending'))){m.sr=m.sr||{};const h=m.sr.Hatred;m.sr.Hatred=Array.isArray(h)?(h.includes('Rohan')?h:h.concat(['Rohan'])):['Rohan']}};
+const dunlWarCry=S=>{if(S.dunlCry)return;const ch=S.models.find(m=>m.side==='evil'&&m.alive&&/^Dunlending Chieftain/i.test(m.name||''));if(!ch)return;
+  if(!S.decide('dunlWarCry',{model:ch,side:'evil',S},[false,true]))return;S.dunlCry=true;S.emit({e:'dunlWarCry',id:ch.id},'15-p127');
+  for(const m of S.models.filter(x=>x.alive&&x.side==='evil'&&(x.kw||[]).includes('Dunlending')&&(x===ch||G.dist(ch.pos,x.pos)-ch.r-x.r<=12+1e-9)))m.warCryTurn=S.turn};   // +1 para Herir con Golpes hasta el final del turno (armybonus.legionPlus)
+PART.assaultEdoras={good:['3 Captains of Rohan with shield','12 Rohan Royal Guard: 12 with throwing spear','12 Warriors of Rohan: 4 with shield, 4 with throwing spear & shield, 4 with bow'],
+  evil:['3 Dunlending Chieftains','12 Dunlending Warriors: 4 with shield, 4 with two-handed axe, 4 with bow','12 Wild Man of Dunland','6 Dunlending Horsemen']};
+const aeWalls=()=>{const h=AE_HALL,d=AE_DOOR,w=(a,b)=>({type:'obstacle',kind:'wall',scalable:false,h:4,a,b,elevated:false});
+  const out=[w({x:h.x0,y:h.y0},{x:d[0],y:h.y0}),w({x:d[1],y:h.y0},{x:h.x1,y:h.y0}),w({x:h.x1,y:h.y0},{x:h.x1,y:h.y1}),w({x:h.x1,y:h.y1},{x:h.x0,y:h.y1}),w({x:h.x0,y:h.y1},{x:h.x0,y:h.y0})];
+  return out};   // las casas solo sirven de referencia de despliegue (sin muros: con ellos el cálculo de rutas del motor se hace inviable); el Salón Dorado sí bloquea
+const aeDoorPt={x:(AE_DOOR[0]+AE_DOOR[1])/2,y:AE_HALL.y0};
+const aeEval=(S,when,limit)=>{if(when==='immediate')return null;const st=S.start||{good:1,evil:1};const hall=S.hallIn||[];
+  const goodWin=unitCount(S,'evil')<=st.evil*0.25+1e-9,evilWin=hall.length>=5&&hall.some(m=>m.hero);
+  if(goodWin&&evilWin)return{winner:'draw',why:'ambos objetivos en el mismo turno [15-p127]'};
+  if(goodWin)return{winner:'good',why:'el Mal quedó al 25% o menos ('+unitCount(S,'evil')+' de '+st.evil+') [15-p127]'};
+  if(evilWin)return{winner:'evil',why:hall.length+' Dunlendings (con un Héroe) en el Salón Dorado [15-p127]'};
+  return when==='final'?{winner:'draw',why:'sin objetivo cumplido al llegar al límite de turnos'}:null};
+SC.assaultEdoras={name:'El asalto a Edoras',board:{w:AE,h:AE},turns:AE_TURNS,evaluate(S,when){return aeEval(S,when)}};
+HOOK.assaultEdoras={
+  fightStart(S){dunlWarCry(S)},
+  setup(S){dunlSetup(S);S.terrain=(S.terrain||[]).concat(aeWalls());S.hallIn=[];S.start={good:S.models.filter(m=>m.side==='good'&&!m.isMount&&!m.sepMount).length,evil:S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.sepMount).length};
+    S.objectives=[{x:aeDoorPt.x,y:aeDoorPt.y-1,owner:null}]},   // guía de movimiento para la IA: la puerta del Salón Dorado
+  exitEdges(S,m){return null},
+  moveOptions(S,m){if(m.side!=='evil'||!(m.kw||[]).includes('Dunlending')||m.inHall||m.prone||require('./game').isEngaged(S,m))return[];
+    if(G.dist(m.pos,aeDoorPt)-m.r>1+1e-9||m.pos.y<aeDoorPt.y-1.5-m.r)return[];
+    return[{kind:'scenarioAct',label:'Entrar en el Salón Dorado',run(S2,mm){mm.inHall=true;S2.hallIn.push(mm);H.exitModel(S2,mm,'hall');S2.emit({e:'enterHall',id:mm.id},'15-p127')}}]}};   // The Golden Hall: entra por la puerta; no cuenta como abatido y no puede salir
+
+PART.birthHelms={good:['Helm Hammerhand on horse','2 Captains of Rohan with shield','12 Rohan Royal Guard: 12 with throwing spear & horse','12 Warriors of Rohan: 4 with shield, 4 with throwing spear & shield, 4 with bow'],
+  evil:['3 Dunlending Chieftains','12 Dunlending Warriors: 4 with shield, 4 with two-handed axe, 4 with bow','12 Wild Man of Dunland','6 Dunlending Huscarls','6 Dunlending Horsemen']};
+const BH_W=48,BH_TURNS=15;   // 48"x48" y 15 turnos: ASUNCIONES; calzada de 12"x9" desde el borde oeste, centrada
+SC.birthHelms={name:'El nacimiento de Helm\'s Deep',board:{w:BH_W,h:BH_W},turns:BH_TURNS,
+  evaluate(S,when){const he=S.models.find(m=>m.side==='good'&&/^Helm Hammerhand/i.test(m.name||''));if(he&&!he.alive&&!he.exited)return{winner:'evil',why:'Helm Hammerhand ha caído [15-p129]'};
+    if(when==='immediate')return null;const st=S.start||{good:1,evil:1};if(unitCount(S,'evil')<=st.evil*0.25+1e-9)return{winner:'good',why:'el Mal quedó al 25% o menos ('+unitCount(S,'evil')+' de '+st.evil+') [15-p129]'};
+    return when==='final'?{winner:'draw',why:'sin objetivo cumplido al llegar al límite de turnos'}:null}};
+HOOK.birthHelms={
+  fightStart(S){dunlWarCry(S)},
+  freeHeroicCombat(S,h){return h.side==='good'&&/^Helm Hammerhand/i.test(h.name||'')},   // The King of Rohan: Combate Heroico cada turno sin gastar Poder
+  setup(S){dunlSetup(S);S.start={good:S.models.filter(m=>m.side==='good'&&!m.isMount&&!m.sepMount).length,evil:S.models.filter(m=>m.side==='evil'&&!m.isMount&&!m.sepMount).length}}};
+
 return PART};
 module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
 
@@ -575,4 +638,16 @@ module.exports.deploy=function(DEPLOY,D){const {E,within,any,G}=D;
     const halfA=new Set([capt[0].id,...war.filter((m,i)=>i%2===0).map(m=>m.id)]);
     return[{side:'good',match:m=>halfA.has(m.id),zone:(S2,m)=>({test:p=>p.x<=W/2&&touchHouse(p,m)&&clear(p,m)})},{side:'good',match:any,zone:(S2,m)=>({test:p=>p.x>=W/2&&touchHouse(p,m)&&clear(p,m)})},
       {side:'evil',match:m=>/^(The Wild Man Oathmaker|Wild Man of Dunland)/i.test(m.name),zone:(S2,m)=>({test:p=>p.y<=6||p.y>=H-6})},{side:'evil',match:any,zone:{test:p=>true}}]};   // el resto del Mal (reserva) se coloca en cualquier sitio y se aparta en el setup
+  DEPLOY.celebrant=(S,W,H)=>{const c={x:W/2,y:H/2};
+    return[{side:'good',match:m=>!isRohanCel(m),zone:(S2,m)=>({test:p=>p.x+m.r<=W/2-3+1e-6&&G.dist(p,c)-m.r<=6+1e-6})},   // al oeste del Anduin y a ≤6" del centro del campo de batalla
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W-12-1e-6})}]};   // a ≤12" del borde este
+  DEPLOY.assaultEdoras=(S,W,H)=>{const gd=S.models.filter(m=>m.side==='good').sort((a,b)=>a.id-b.id);const third=Math.ceil(gd.length/3);const sec=new Map();gd.forEach((m,i)=>sec.set(m.id,Math.min(2,Math.floor(i/third))));
+    const near=[(p,m)=>p.x>=AE_HALL.x0-3-m.r&&p.x<=AE_HALL.x1+3+m.r&&p.y>=AE_HALL.y0-3-m.r&&p.y<=AE_HALL.y1+3+m.r,(p,m)=>Math.max(Math.abs(p.x-AE_HOUSES[0][0]),Math.abs(p.y-AE_HOUSES[0][1]))<=AE_HR+3+m.r,(p,m)=>Math.max(Math.abs(p.x-AE_HOUSES[1][0]),Math.abs(p.y-AE_HOUSES[1][1]))<=AE_HR+3+m.r];
+    const free=(p,m)=>Math.max(Math.abs(p.x-AE_HOUSES[0][0]),Math.abs(p.y-AE_HOUSES[0][1]))>AE_HR+m.r&&Math.max(Math.abs(p.x-AE_HOUSES[1][0]),Math.abs(p.y-AE_HOUSES[1][1]))>AE_HR+m.r&&!(p.x>AE_HALL.x0-m.r&&p.x<AE_HALL.x1+m.r&&p.y>AE_HALL.y0-m.r&&p.y<AE_HALL.y1+m.r);
+    return[0,1,2].map(k=>({side:'good',match:m=>sec.get(m.id)===k,zone:(S2,m)=>({test:p=>near[k](p,m)&&free(p,m)})})).concat([{side:'evil',match:any,zone:(S2,m)=>({test:p=>p.y-m.r<=12+1e-6})}])};   // 3 secciones iguales: Salón Dorado y las dos casas más al norte (asunción); el Mal a ≤12" del borde sur
+  DEPLOY.birthHelms=(S,W,H)=>{const he=()=>S.models.find(m=>m.side==='good'&&/^Helm Hammerhand/i.test(m.name||''));
+    return[{side:'good',match:m=>/^Helm Hammerhand/i.test(m.name||''),zone:(S2,m)=>({test:p=>p.x>=11-m.r-1e-6&&p.x<=12-1e-6&&Math.abs(p.y-H/2)<=4.5-m.r+1e-6})},   // en el frente de la calzada (12" desde el borde oeste, 9" de ancho)
+      {side:'good',match:any,zone:(S2,m)=>({test:p=>p.x+m.r<=12+1e-6&&Math.abs(p.y-H/2)<=4.5-m.r+1e-6})},
+      {side:'evil',match:any,zone:(S2,m)=>({test:p=>p.x-m.r>=W/2-1e-6})}]};   // en cualquier punto de la mitad este
+
 };
