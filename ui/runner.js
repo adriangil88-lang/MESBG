@@ -71,7 +71,32 @@ function adaptMap(S,models){const B=S.board||{w:48,h:48},lim=Math.min(B.w,B.h)/2
   for(const ob of S.objectives||[]){let best=null;if(!blockedAt(S,ob,1.2))continue;const o={x:ob.x,y:ob.y};
     for(let R=.5;R<=14&&!best;R+=.5)for(let k=0;k<24;k++){const a=k/24*6.2832,p={x:clamp(o.x+Math.cos(a)*R),y:clamp(o.y+Math.sin(a)*R)};if(!blockedAt(S,p,1.2)){best=p;break}}
     if(best){ob.x=best.x;ob.y=best.y}}}
+// ---- Escenarios del libro y campañas: cfg.book={id, campaign|null} ----
+// Los participantes salen de la lista impresa del escenario (y de los bonus/penalizaciones de la campa\u00f1a); el despliegue y las reglas especiales son los del escenario.
+function campaignMod(C){const k=C&&C.kind;return k==='journey'?require('../engine/campaign17'):k==='north'?require('../engine/campaign16'):k==='rohan'?null:k==='fantasy'?null:C?require('../engine/campaign14'):null}
+function buildBook(rt,cfg){const bk=cfg.book,X=require('../engine/scenarios'),Rr=require('../engine/scenroster'),Dp=require('../engine/deploy');
+  const sc=X.SC[bk.id];if(!sc)throw new Error('Escenario desconocido: '+bk.id);const C=bk.campaign||null;
+  let part=X.PART[bk.id];const cm=campaignMod(C);if(cm&&cm.partFor)part=cm.partFor(bk.id,X.PART,C);
+  if(C&&C.kind==='fantasy')part=require('../engine/fantasy').partFor?require('../engine/fantasy').partFor(C,bk.id,X.PART):part;
+  const models=Rr.roster(part);
+  const level=cfg.level||'medio',Policy=rt.Policy,lv=rt.levels[level],W=rt.weights[lv.weights];
+  const hs=cfg.human||null;const decs={};
+  for(const side of['good','evil']){if(side===hs)continue;const p=new Policy(JSON.parse(JSON.stringify(W)));p.temp=lv.temp;p.rng=mulberry(cfg.seed*977+(side==='good'?1:2));decs[side]=p.decider(side,null)}
+  let S,hi=0;const log=cfg.log||[];
+  const decider=(kind,ctx,o)=>{const side=sideOf(S,kind,ctx);
+    if(hs&&side===hs&&o.length>1){const i=hi++;if(i<log.length)return o[Math.min(log[i],o.length-1)];throw new Pending({kind,ctx,options:o,side,index:i})}
+    if(o.length===1)return o[0];const d=decs[side]||decs[hs==='good'?'evil':'good'];return d(kind,Object.assign({S},ctx),o)};
+  S=rt.E.createGame({seed:cfg.seed,models,turnLimit:sc.turns||12,decider,log:cfg.onEvent});
+  if(hs&&cfg.avisos!==false){const AN=require('./announce');S.announce=ev=>{if(!AN.wants(ev))return;const i=hi++;if(i<log.length)return;throw new Pending({kind:'ack',ctx:{ev},options:[true],side:hs,index:i})}}
+  S.board=Object.assign({},sc.board);S.scenario='book:'+bk.id;S.scenarioId=bk.id;if(C)S.campaign=C;
+  for(const m of S.models)m.deployed=false;
+  const FF=C&&C.kind==='fantasy'?require('../engine/fantasy'):null,undo=FF?FF.withOriginalNames(S,C,bk.id):null;
+  const miss=Dp.deploy(bk.id,S);if(undo)undo();X.setup(bk.id,S);if(!S.start)S.start={good:S.models.filter(m=>m.side==='good').length,evil:S.models.filter(m=>m.side==='evil').length};
+  S.__book=bk;S.__miss=miss;return S}
+// Resultado del escenario del libro tras acabar la partida: {winner:'good'|'evil'|'draw', ...}
+function bookResult(S){const X=require('../engine/scenarios'),id=S.scenarioId,sc=X.SC[id];return require('../engine/campaign16').fixDraw(S,id,sc.evaluate(S,'final'))}
 function build(rt,cfg){
+  if(cfg.book)return buildBook(rt,cfg);
   const forces={};for(const side of['good','evil']){const sp=cfg[side];
     const f=R.assemble(rt,side,sp.army,sp.warbands);if(!f)throw new Error('Ejército no válido: '+sp.army);forces[side]=f;
     for(const m of f.models)if(side==='evil')m.id+=1000;layout(side,f.models,cfg.front||9)}
@@ -82,7 +107,7 @@ function build(rt,cfg){
   for(const side of['good','evil']){if(side===hs)continue;const p=new Policy(JSON.parse(JSON.stringify(W)));p.temp=lv.temp;p.rng=mulberry(cfg.seed*977+(side==='good'?1:2));decs[side]=p.decider(side,null)}
   let S,hi=0;const log=cfg.log||[];
   const decider=(kind,ctx,o)=>{const side=sideOf(S,kind,ctx);
-    if(side===hs&&o.length>1){const i=hi++;if(i<log.length)return o[Math.min(log[i],o.length-1)];throw new Pending({kind,ctx,options:o,side,index:i})}
+    if(hs&&side===hs&&o.length>1){const i=hi++;if(i<log.length)return o[Math.min(log[i],o.length-1)];throw new Pending({kind,ctx,options:o,side,index:i})}
     if(o.length===1)return o[0];const d=decs[side]||decs[hs==='good'?'evil':'good'];return d(kind,Object.assign({S},ctx),o)};
   S=rt.E.createGame({seed:cfg.seed,models,turnLimit:cfg.turns||8,decider,log:cfg.onEvent});
   if(hs&&cfg.avisos!==false){const AN=require('./announce');S.announce=ev=>{if(!AN.wants(ev))return;const i=hi++;if(i<log.length)return;throw new Pending({kind:'ack',ctx:{ev},options:[true],side:hs,index:i})}}   // aviso con OK (acción automática) o tirada con tabla
@@ -99,4 +124,4 @@ function build(rt,cfg){
 function run(rt,cfg){const S=build(rt,cfg);
   try{const w=rt.E.playGame(S);return{S,pending:null,winner:w}}
   catch(e){if(e&&e.pending)return{S,pending:e,winner:null};throw e}}
-module.exports={run,build,Pending,sideOf,SCN,OBJ,reachGrid};
+module.exports={run,build,buildBook,bookResult,Pending,sideOf,SCN,OBJ,reachGrid};

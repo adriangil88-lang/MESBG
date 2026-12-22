@@ -301,7 +301,7 @@ function handle(){const S=cur.S;fit0();draw();
   end()}
 let fitted=false;function fit0(){if(!fitted){fit();fitted=true}}
 function spec(ev,last){showReport(ev,`Turno ${specTurn}`);if(!last){const b=popup({title:'Modo espectador',body:'<div class="sub">La IA juega ambos bandos.</div>',foot:[{t:'Siguiente turno',cls:'btn',fn:()=>{closeAllPops();specTurn++;advance()}}],pos:'bottom'})}else end()}
-function end(){const S=cur.S;let w=cur.winner,txt='';let vp='';try{if(S.scenario){const r=RT.M.winner(S);if(r){vp=r.vp?`Puntos de victoria: Buenos ${r.vp.good||0} – Malvados ${r.vp.evil||0}`:'';if(w==='draw'&&r.side&&r.side!=='draw')w=r.side}}}catch(e){}
+function end(){if(cfg&&cfg.book)return bookEnd();const S=cur.S;let w=cur.winner,txt='';let vp='';try{if(S.scenario){const r=RT.M.winner(S);if(r){vp=r.vp?`Puntos de victoria: Buenos ${r.vp.good||0} – Malvados ${r.vp.evil||0}`:'';if(w==='draw'&&r.side&&r.side!=='draw')w=r.side}}}catch(e){}
   txt=w==='good'?'¡Ganan los Buenos!':w==='evil'?'¡Ganan los Malvados!':'Empate';
   const cas=S.casualties||{};LS('mesbg_save',null);
   let p;p=popup({title:'Fin de la partida',body:`<div style="font-size:1.3rem;font-weight:700;margin-bottom:6px">${txt}</div><div class="sub">${vp}</div><div>Bajas: Buenos ${cas.good||0} · Malvados ${cas.evil||0}</div>`,foot:[{t:'Informe',fn:()=>showReport(S.events,'Informe completo')},{t:'Menú',cls:'btn',fn:()=>{p.close();toMenu()}}],pos:'top'})}
@@ -315,6 +315,120 @@ function menu(){let p;p=popup({title:'Menú',body:'',foot:[],pos:'top'});const b
   const f=document.createElement('div');f.className='sub';f.textContent='Versión '+BUILD;bd.appendChild(f);const g=document.createElement('div');g.className='sub';g.textContent='Miniaturas 3D: '+(typeof MINI==='undefined'?'—':MINI.ready?'cargadas ('+MINI.tpl.size+' modelos en uso)':MINI.fail?'ERROR '+(MINI.err||''):'cargando…')+(MINI&&MINI.err&&MINI.ready?' · aviso: '+MINI.err:'');bd.appendChild(g)}
 $('bUndo').onclick=undo;$('bMenu').onclick=menu;$('bLog').onclick=()=>showReport(cur?cur.S.events:[],'Informe completo');
 resize();
+// ====== Escenarios del libro y campañas (libros 14-17 + Fantasy Fellowship) ======
+const CAMPS=[
+  {k:'free',t:'Escenario suelto',sub:'Cualquiera de los 130 escenarios impresos'},
+  {k:'gondor',t:'Gondor at War',sub:'25 escenarios · libro 14',mod:'/engine/campaign14',mk:()=>({results:{}})},
+  {k:'rohan',t:'War in Rohan',sub:'18 escenarios · libro 15',mod:'/engine/campaign15',mk:()=>({kind:'rohan',results:{}})},
+  {k:'north',t:'Defence of the North',sub:'18 escenarios · libro 16',mod:'/engine/campaign16',mk:()=>({kind:'north',results:{}})},
+  {k:'journey',t:'Journey of the Ringbearer',sub:'27 escenarios · libro 17',mod:'/engine/campaign17',mk:()=>({kind:'journey',results:{}})},
+  {k:'fantasy',t:'Fantasy Fellowship',sub:'Tu propia Comunidad (750 pts) · 23 escenarios · libro 17'}];
+let BK=null;
+const campSave=(k,C)=>LS('mesbg_camp_'+k,C?JSON.stringify(C):null);
+const campLoad=k=>{try{const v=LS('mesbg_camp_'+k);return v?JSON.parse(v):null}catch(e){return null}};
+const scnName=id=>{try{const sc=rt0().require('/engine/scenarios').SC[id];return sc?sc.name:hum(id)}catch(e){return hum(id)}};
+const fanMod=()=>rt0().require('/engine/fantasy');
+const miniMod=()=>rt0().require('/engine/miniauto');
+const campOrder=k=>{const c=CAMPS.find(x=>x.k===k);if(k==='fantasy')return fanMod().CAMPAIGN.map(e=>({id:e.id,n:e.n,rest:e.rest}));return rt0().require(c.mod).ORDER.map(e=>({id:e.id,n:e.n,name:e.name,rest:e.rest,mini:!!miniMod().IDS[e.id]}))};
+const resTxt=r=>r==='good'?'Ganaron los Buenos':r==='evil'?'Ganaron los Malvados':r==='draw'?'Empate':'';
+function bookInit(){if(BK)return;BK={tab:'free',side:'good',level:'medio',scn:'celebrant',seed:(Math.random()*1e6)|0};for(const c of CAMPS)if(c.k!=='free'&&c.k!=='fantasy'){BK[c.k]=campLoad(c.k)}BK.fantasy=campLoad('fantasy');BK.fsel=null}
+function bookRender(){bookInit();const el=$('bookIn'),B=BK,tab=CAMPS.find(c=>c.k===B.tab);
+  const seg=(id,vals,cur)=>`<div class="seg" id="${id}">${vals.map(([v,t])=>`<button data-v="${v}" class="${cur===v?'on':''}">${t}</button>`).join('')}</div>`;
+  let h=`<div style="display:flex;align-items:center;gap:10px"><button class="btn ghost" id="bBookBack">‹ Portada</button><h2 style="color:var(--gold);margin:6px 0;flex:1">Escenarios y campañas</h2></div>
+  <div class="card"><div class="tabsx">${CAMPS.map(c=>`<button class="opt ${B.tab===c.k?'on':''}" data-tab="${c.k}" style="display:block;width:100%;text-align:left;margin:4px 0;${B.tab===c.k?'background:var(--gold);color:var(--ink)':''}"><b>${esc(c.t)}</b><br><small>${esc(c.sub)}${c.k!=='free'&&B[c.k]&&c.k!=='fantasy'?' · '+Object.keys(B[c.k].results||{}).length+' jugados':''}</small></button>`).join('')}</div></div>
+  <div class="card"><h3>Tu bando</h3>${seg('bkSide',[['good','Buenos'],['evil','Malvados'],['watch','Espectador']],B.side)}
+  <h3 style="margin-top:10px">Dificultad de la IA</h3>${seg('bkLevel',[['facil','Fácil'],['medio','Medio'],['dificil','Difícil']],B.level)}</div>`;
+  if(B.tab==='free'){const X=rt0().require('/engine/scenarios'),ids=Object.keys(X.SC).filter(id=>X.PART[id]).sort((a,b)=>X.SC[a].name.localeCompare(X.SC[b].name));
+    h+=`<div class="card"><h3>Escenario</h3><select id="bkScn">${ids.map(id=>`<option value="${id}" ${B.scn===id?'selected':''}>${esc(X.SC[id].name)}</option>`).join('')}</select>
+    <div class="sub" style="margin-top:6px">Participantes, despliegue y reglas especiales: los impresos en el libro.</div></div>
+    <div class="sticky"><button class="btn big" id="bkGo">Jugar escenario</button></div>`}
+  else if(B.tab==='fantasy')h+=fanRender();
+  else h+=campRender(B.tab);
+  el.innerHTML=h;bookWire()}
+function campRender(k){const B=BK,C=B[k];const ord=campOrder(k);
+  if(!C)return `<div class="card"><h3>${esc(CAMPS.find(c=>c.k===k).t)}</h3><div class="sub">El resultado de cada escenario da un bonus o una penalización en los siguientes. Tu progreso se guarda en este dispositivo.</div><div style="margin-top:10px"><button class="btn big" id="bkNew">Empezar campaña</button></div></div>`;
+  const done=id=>C.results&&C.results[id];const next=ord.find(o=>!done(o.id));
+  return `<div class="card"><h3>${esc(CAMPS.find(c=>c.k===k).t)}</h3><div class="sub">${next?'Siguiente: <b>'+esc(next.name||scnName(next.id))+'</b>':'Campaña terminada'}</div>
+    ${ord.map(o=>{const r=done(o.id),nm=o.name||scnName(o.id);return `<div class="unit" style="align-items:center"><span class="n" style="flex:1">${o.n}. ${esc(nm)}${o.mini?' <small style="color:var(--mut)">· minijuego (lo resuelve la IA)</small>':''}${r?`<br><small style="color:var(--gold)">${resTxt(r)}</small>`:''}</span><button class="btn ${next&&next.id===o.id?'':'ghost'}" data-play="${o.id}">${r?'Repetir':next&&next.id===o.id?'Jugar':'Jugar'}</button></div>`}).join('')}
+    <div style="margin-top:10px"><button class="btn ghost" id="bkReset">Reiniciar campaña</button></div></div>`}
+// ---- Fantasy Fellowship ----
+const HERO_CACHE={};
+function fanHeroes(){if(HERO_CACHE.l)return HERO_CACHE.l;const F=fanMod(),AR=rt0().AR,set=new Set();
+  for(const l of rt0().armyLists()){if(alignOf(l.army)!=='good')continue;for(const u of RS().unitsOf(rt0(),l.army))if(u.hero)set.add(u.name)}
+  const out=[...set].filter(n=>{try{const p=AR.find(n);return p&&(p.kw||[]).includes('Infantry')&&F.sideOf(n)==='good'&&!F.BANNED.some(b=>b.toLowerCase()===n.toLowerCase())}catch(e){return false}}).sort((a,b)=>a.localeCompare(b));
+  return HERO_CACHE.l=out}
+function fanSel(){const B=BK;if(!B.fsel)B.fsel={ringbearer:{name:'Frodo Baggins',gear:[]},companion:{name:'Hamfast Gaffer Gamgee',gear:[]},members:[3,4,5,6,7,8,9].map(s=>({slot:s,name:''}))};return B.fsel}
+const SUGG={ringbearer:{name:'Bilbo Baggins (The Shire)',gear:[]},companion:{name:'Hamfast Gaffer Gamgee',gear:[]},members:[{slot:3,name:'Barliman Butterbur'},{slot:4,name:'Paladin Took'},{slot:5,name:'Gandalf the Grey'},{slot:6,name:'Aragorn - Strider',gear:['Bow']},{slot:7,name:'Elladan & Elrohir',gear:['Elf bows']},{slot:9,name:'Halbarad',gear:['Banner of Arwen Evenstar']}]};
+function fanRender(){const B=BK,F=fanMod(),C=B.fantasy;
+  if(C){const ord=F.CAMPAIGN,e=ord[C.idx];const hs=[...new Set(Object.values(C.heroes))];
+    return `<div class="card"><h3>Fantasy Fellowship</h3><div class="sub">${C.ended?(C.ended==='good'?'¡Campaña ganada por los Buenos!':'La campaña ha terminado: ganan los Malvados'):'Escenario '+(C.idx+1)+' de '+ord.length+': <b>'+esc(scnName(e.id))+'</b>'+(e.rest?' · descanso: '+esc(e.rest.name):'')}</div>
+      <div style="margin:8px 0">${hs.map(h=>`<div class="unit"><span class="n" style="flex:1">${esc(h.name)}${h.dead?' ☠':h.absent?' (ausente)':''}<br><small style="color:var(--mut)">Poder ${h.might}/${h.maxMight} · Voluntad ${h.will}/${h.maxWill} · Destino ${h.fate}/${h.maxFate} · Heridas ${h.wounds}/${h.maxWounds}</small></span></div>`).join('')}</div>
+      ${ord.map((x,i)=>`<div class="unit" style="align-items:center"><span class="n" style="flex:1">${i+1}. ${esc(scnName(x.id))}${C.results[x.id]?`<br><small style="color:var(--gold)">${resTxt(C.results[x.id])}</small>`:''}</span>${!C.ended&&i===C.idx?'<button class="btn" data-play="'+x.id+'">Jugar</button>':''}</div>`).join('')}
+      <div style="margin-top:10px"><button class="btn ghost" id="bkReset">Abandonar y crear otra Comunidad</button></div></div>`}
+  const sel=fanSel(),all=fanHeroes(),v=F.validate({ringbearer:sel.ringbearer,companion:sel.companion,members:sel.members.filter(m=>m.name).map(m=>m.gear&&m.gear.length?m:{slot:m.slot,name:m.name})});const optsOf=n=>{try{return((rt0().AR.find(String(n).split('&')[0].trim())||{}).options||[])}catch(e){return[]}};
+  const heroSel=(id,cur,list,blank)=>`<select data-fh="${id}">${blank?'<option value="">— vacío —</option>':''}${list.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+  const gear=(id,o)=>{const op=optsOf(o.name);return op.length?`<details><summary>Equipo</summary>${op.map(x=>`<label style="display:block"><input type="checkbox" data-fg="${id}" value="${esc(x.name)}" ${(o.gear||[]).includes(x.name)?'checked':''}> ${esc(x.name)} <small>(${x.pts||0} pts)</small></label>`).join('')}</details>`:''};
+  const names={3:'Merry (plaza 3)',4:'Pippin (plaza 4)',5:'Gandalf (plaza 5)',6:'Aragorn (plaza 6)',7:'Legolas (plaza 7)',8:'Gimli (plaza 8)',9:'Boromir (plaza 9)'};
+  return `<div class="card"><h3>Tu Comunidad Fantástica</h3><div class="sub">Máximo 750 puntos. Elige al Portador del Anillo, su compañero y los demás miembros; los Viajeros (Frodo, Sam, Merry, Pippin) pueden reservarse para ellos.</div>
+    <div style="margin:8px 0"><button class="btn ghost" id="fanSugg">Usar la Comunidad de ejemplo del libro</button></div>
+    <div class="unit" style="flex-direction:column;align-items:stretch"><b>Portador del Anillo</b>${heroSel('rb',sel.ringbearer.name,F.RINGBEARERS)}</div>
+    <div class="unit" style="flex-direction:column;align-items:stretch"><b>Compañero del Portador</b>${heroSel('cp',sel.companion.name,all)}${gear('cp',sel.companion)}</div>
+    ${sel.members.filter(m=>!(m.slot===8&&sel.members.find(x=>x.slot===7&&x.name&&F.isPair(x.name)))).map(m=>`<div class="unit" style="flex-direction:column;align-items:stretch"><b>${names[m.slot]||'Plaza '+m.slot}</b>${heroSel('m'+m.slot,m.name,m.slot===5?F.WIZARDS:all,true)}${m.name?gear('m'+m.slot,m):''}</div>`).join('')}
+    <div style="margin:8px 0"><b>${v.points} / 750 pts</b></div>${v.errors.length?`<div class="err">${v.errors.map(esc).join('<br>')}</div>`:'<div class="sub" style="color:var(--gold)">Comunidad válida</div>'}</div>
+    <div class="sticky"><button class="btn big" id="fanStart" ${v.ok?'':'style="opacity:.5"'}>Empezar campaña</button></div>`}
+function fanFromUi(el){const sel=fanSel(),F=fanMod();
+  el.querySelectorAll('[data-fh]').forEach(s=>s.onchange=()=>{const id=s.dataset.fh,n=s.value;if(id==='rb'){sel.ringbearer={name:n,gear:[]}}else if(id==='cp'){sel.companion={name:n,gear:[]}}else{const sl=+id.slice(1);const m=sel.members.find(x=>x.slot===sl);m.name=n;m.gear=[];if(sl===7&&n&&F.isPair(n)){const m8=sel.members.find(x=>x.slot===8);if(m8){m8.name='';m8.gear=[]}}}bookRender()});
+  el.querySelectorAll('[data-fg]').forEach(c=>c.onchange=()=>{const id=c.dataset.fg,tgt=id==='cp'?sel.companion:sel.members.find(x=>x.slot===+id.slice(1));const g=new Set(tgt.gear||[]);if(c.checked)g.add(c.value);else g.delete(c.value);tgt.gear=[...g];bookRender()})}
+function fanStart(){const F=fanMod(),sel=fanSel();const m2=sel.members.filter(m=>m.name).map(m=>m.gear&&m.gear.length?m:{slot:m.slot,name:m.name});
+  const full={ringbearer:sel.ringbearer,companion:sel.companion,members:m2};const v=F.validate(full);if(!v.ok){toast('Corrige la Comunidad (avisos en rojo)');return}
+  BK.fantasy=F.newCampaign(full);campSave('fantasy',BK.fantasy);bookRender()}
+function bookWire(){const el=$('bookIn'),B=BK;
+  $('bBookBack').onclick=()=>show('cover');
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{B.tab=b.dataset.tab;bookRender()});
+  el.querySelectorAll('#bkSide button').forEach(b=>b.onclick=()=>{B.side=b.dataset.v;bookRender()});
+  el.querySelectorAll('#bkLevel button').forEach(b=>b.onclick=()=>{B.level=b.dataset.v;bookRender()});
+  const sc=$('bkScn');if(sc)sc.onchange=e=>{B.scn=e.target.value};
+  const go=$('bkGo');if(go)go.onclick=()=>bookPlay(B.scn,null,null);
+  const nw=$('bkNew');if(nw)nw.onclick=()=>{const c=CAMPS.find(x=>x.k===B.tab);B[B.tab]=c.mk();campSave(B.tab,B[B.tab]);bookRender()};
+  const rs=$('bkReset');if(rs)rs.onclick=()=>{if(B.tab==='fantasy'){B.fantasy=null;campSave('fantasy',null)}else{B[B.tab]=null;campSave(B.tab,null)}bookRender()};
+  el.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>bookPlay(b.dataset.play,B.tab,B.tab==='fantasy'?B.fantasy:B[B.tab]));
+  if(B.tab==='fantasy'){fanFromUi(el);const sg=$('fanSugg');if(sg)sg.onclick=()=>{BK.fsel=JSON.parse(JSON.stringify(Object.assign({},SUGG,{members:[3,4,5,6,7,8,9].map(s=>SUGG.members.find(m=>m.slot===s)||{slot:s,name:''})})));bookRender()};const fs=$('fanStart');if(fs)fs.onclick=fanStart}}
+// Jugar un escenario (suelto o de campaña). Los minijuegos de campaña los resuelve la IA con aviso.
+function bookPlay(id,ck,C){const B=BK,mini=ck&&miniMod().IDS[id];
+  if(mini){const w=miniMod().resolve(id,C,(Math.random()*1e6)|0);const p=popup({title:'Minijuego: '+miniMod().IDS[id].name,body:`<div class="sub">Este minijuego de la campaña lo juega la IA por los dos bandos.</div><div style="font-size:1.2rem;font-weight:700;margin:8px 0">${w==='good'?'Ganan los Buenos':w==='evil'?'Ganan los Malvados':'Empate'}</div>`,foot:[{t:'Aceptar',cls:'btn',fn:()=>{p.close();C.results[id]=w;campSave(ck,C);bookRender()}}],pos:'top'});return}
+  cfg={v:2,seed:B.seed=(Math.random()*1e6)|0,human:B.side==='watch'?null:B.side,level:B.level,book:{id,ck:ck||null,campaign:C||null},turns:12,log:[]};startGame(false)}
+// Fin de partida de un escenario del libro: resultado, registro en la campaña y (Fantasy) heridas y recuperación
+function bookEnd(){const S=cur.S,rn=RT.require('/ui/runner');let r;try{r=rn.bookResult(S)}catch(e){r={winner:cur.winner||'draw'}}
+  const w=r&&r.winner||'draw';const bk=cfg.book,ck=bk.ck,C=bk.campaign;LS('mesbg_save',null);
+  const txt=w==='good'?'¡Ganan los Buenos!':w==='evil'?'¡Ganan los Malvados!':'Empate',cas=S.casualties||{};
+  const detail=r&&r.vp?`Puntos de victoria: Buenos ${r.vp.good||0} – Malvados ${r.vp.evil||0}`:'';
+  const back=()=>{closeAllPops();D=null;cur=null;bookInit();BK.tab=ck||'free';bookRender();show('book')};
+  const fin=(extra)=>{const p=popup({title:'Fin del escenario',body:`<div style="font-size:1.3rem;font-weight:700;margin-bottom:6px">${txt}</div><div class="sub">${esc(scnName(bk.id))}</div><div class="sub">${detail}</div><div>Bajas: Buenos ${cas.good||0} · Malvados ${cas.evil||0}</div>${extra||''}`,foot:[{t:'Informe',fn:()=>showReport(S.events,'Informe completo')},{t:ck?'A la campaña':'Escenarios',cls:'btn',fn:()=>{p.close();back()}}],pos:'top'})};
+  if(!ck||!C){fin();return}
+  if(ck!=='fantasy'){C.results[bk.id]=w;campSave(ck,C);BK[ck]=C;fin('<div class="sub" style="margin-top:6px">Resultado guardado en la campaña.</div>');return}
+  fanEnd(S,w,C,fin)}
+function fanEnd(S,w,C0,fin){const F=fanMod();const heroes=[...new Set(Object.values(C0.heroes))].filter(h=>!h.dead&&!h.absent);
+  const bySlot={};for(const m of S.models)if(m.fantasySlot)bySlot[m.fantasySlot]=m;
+  const fallen=[],state={};for(const [sl,m] of Object.entries(bySlot)){if(!m.alive)fallen.push(+sl);state[sl]={might:m.might,will:m.will,fate:m.fate,wounds:Math.max(0,m.wounds)}}
+  const survivors=heroes.filter(h=>h.slots.some(s=>bySlot[s]&&bySlot[s].alive));
+  const ask=(done)=>{if(!survivors.length)return done(null,null);
+    const opt=`<option value="">Ninguno</option>`+survivors.map(h=>`<option value="${h.slot}">${esc(h.name)}</option>`).join('');
+    const p=popup({title:'Fin del escenario: honores',body:`<div class="sub">Si algún Compañero destacó, elige quién fue el Valiente Compañero y el Tonto de Took (opcional).</div><label style="display:block;margin:8px 0">Valiente Compañero<select id="fnBr">${opt}</select></label><label style="display:block;margin:8px 0">Tonto de Took<select id="fnFool">${opt}</select></label>`,foot:[{t:'Continuar',cls:'btn',fn:()=>{const b=p.el.querySelector('#fnBr').value,f=p.el.querySelector('#fnFool').value;p.close();done(b?+b:null,f?+f:null)}}],pos:'top'})};
+  ask((bravest,fool)=>{const ans=[];const seed=(cfg.seed*7919+C0.idx)|0;
+    const attempt=()=>{const C=JSON.parse(JSON.stringify(C0));const rng=mulberry2(seed);let i=0;
+      const decide=(k,c,o)=>{if(i<ans.length)return o[ans[i++]];throw{ask:{k,c,o}}};
+      try{const rep=F.afterGame(C,{goodWon:w==='good',fallen,state,bravest,fool,survivors:survivors.map(h=>h.slot)},rng,decide);return{C,rep}}catch(e){if(e&&e.ask)return{q:e.ask};throw e}};
+    const step=()=>{const a=attempt();if(a.q){const q=a.q,lbl={injuryMight:'Tabla de heridas: ¿gastar 1 de Poder para mejorar la tirada?',recoverReroll:'Recuperación: ¿repetir la tirada?',recoverPoints:'Recuperación: puntos a repartir'}[q.k]||q.k;
+        const hn=q.c&&q.c.hero?(q.c.hero.name||q.c.hero):'';const extra=q.k==='recoverPoints'?` en ${({wounds:'Heridas',might:'Poder',will:'Voluntad',fate:'Destino'})[q.c.key]||q.c.key} (quedan ${q.c.left}, hueco ${q.c.gap})`:q.c&&q.c.roll!=null?` (tirada ${q.c.roll})`:'';
+        const p=popup({title:'Fantasy Fellowship',body:`<div style="font-weight:700">${esc(lbl)}</div><div class="sub">${esc(hn)}${esc(extra)}</div>`,foot:[],pos:'top'});const ft=p.el.querySelector('.ft');ft.style.display='flex';
+        q.o.forEach((o,idx)=>{const b=document.createElement('button');b.className='btn';b.textContent=typeof o==='boolean'?(o?'Sí':'No'):String(o);b.onclick=()=>{p.close();ans.push(idx);step()};ft.appendChild(b)});return}
+      BK.fantasy=a.C;campSave('fantasy',a.C);const rep=a.rep;
+      const ln=[];for(const [s,r] of Object.entries(rep.injuries||{}))ln.push(`${esc(a.C.heroes[s].name)}: ${esc(r.result)}`);
+      if(rep.boromirDoomed)ln.push('Boromir muere tras Amon Hen');if(rep.gandalfFalls)ln.push('Gandalf cae en el Puente: ausente hasta Éomer\'s Return');if(rep.gandalfReturns)ln.push('Gandalf regresa restaurado');if(rep.rest)ln.push('Punto de descanso: '+esc(rep.rest));if(rep.ended)ln.push(rep.ended==='good'?'¡Campaña completada!':'La campaña termina: ganan los Malvados');
+      fin(ln.length?'<div style="margin-top:8px">'+ln.join('<br>')+'</div>':'')};
+    step()})}
+const mulberry2=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+$('bBook').onclick=()=>{bookRender();show('book')};
 // ====== Actualización automática (GitHub Pages + service worker) ======
 try{if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').then(reg=>{
   const ask=w=>{$('upd').style.display='flex';$('updBtn').onclick=()=>{w.postMessage('skip');};};

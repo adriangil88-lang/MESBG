@@ -5162,6 +5162,28 @@ function batch17af(){const F=require('../engine/fantasy'),AR=require('../engine/
   // armadura de Helm's Deep tambi\u00e9n en la 8\u00aa plaza (sin armadura previa)
   { const sel=base();sel.members=sel.members.filter(m=>m.slot!==7);sel.members.push({slot:7,name:'Legolas Greenleaf'},{slot:8,name:'Rosie Cotton'});sel.members=sel.members.filter(m=>m.slot!==9||true);const v=F.validate(sel);
     if(v.ok){const C=F.newCampaign(sel);const S=mkS(C,'deepingWall');const r=S.models.find(m=>m.fantasySlot===8),r0=AR.build(E,1,'good','Rosie Cotton',0,0,{});chk(r&&r.P.D===r0.P.D+1,'FF-HD-3','la plaza de Gimli sin armadura tambi\u00e9n la recibe en Helm\u2019s Deep')}else chk(true,'FF-HD-3','('+v.errors[0]+')') }
+  // --- Capitanes sustituidos [17-p113]: un H\u00e9roe nombrado por el escenario que est\u00e1 en tu Comunidad se representa con un Capit\u00e1n adecuado, anunciado antes ---
+  { const C=F.newCampaign(base()),id=['buckleberryFerry','fogBarrow','weathertop','wargsNight','balinTomb','dwarrowdelf','bridgeKhazad','ambushAmonHen','deepingWall','rideOut'].find(x=>!F.participants(C,x).some(p=>p.slot===9));
+    const names=F.participants(C,id).flatMap(p=>String(F.profileFor(C,p.slot,id)).split(/\s*&\s*/)).concat(['Halbarad']);const ms=names.map((n,i)=>AR.build(E,i+1,'good',n,5+i*3,5,{}));ms.forEach(m=>{m.deployed=true;m.alive=true});
+    const hb=ms[ms.length-1];hb.cav=false;
+    const S=E.createGame({seed:3,models:ms,turnLimit:12,decider:(k,c,o)=>o[0]});S.campaign=C;S.scenarioId=id;S.board={w:48,h:48};const evs=[];const em=S.emit;S.emit=function(e,r){evs.push(e);return em&&em.call(S,e,r)};F.install(S,id);
+    const nm=S.models.find(m=>m.id===hb.id);
+    chk(!!id,'FF-CAPS-0','existe un escenario sin Halbarad como participante para la prueba');
+    chk(nm&&nm.captainOf==='Halbarad'&&/Captain of Arnor/i.test(nm.name)&&!nm.fantasySlot&&nm.hero,'FF-CAPS-1','Halbarad (de tu Comunidad) lo representa un Capit\u00e1n de su ej\u00e9rcito ['+(nm&&nm.name)+'] [17-p113]');
+    chk(nm&&nm.pos.x===hb.pos.x&&nm.pos.y===hb.pos.y&&nm.id===hb.id&&nm.side==='good','FF-CAPS-2','el Capit\u00e1n ocupa la plaza del H\u00e9roe sustituido (misma posici\u00f3n e id)');
+    chk(evs.some(e=>e.e==='captainSubstitution'&&e.replaces==='Halbarad'&&e.announce===true),'FF-CAPS-3','se anuncia la sustituci\u00f3n con evento (popup) [17-p113]');
+    { const mh=AR.build(E,50,'good','Eomer, Marshal of the Riddermark',9,9,{});mh.deployed=true;mh.alive=true;mh.cav=true;mh.mount={kind:'horse',P:{Mv:10,D:4,W:1},wounds:1,name:'Horse'};const C9=F.newCampaign(Object.assign(base(),{members:base().members.map(m=>m.slot===9?{slot:9,name:'Eomer, Marshal of the Riddermark'}:m)}));
+      const S9=E.createGame({seed:3,models:[mh],turnLimit:12,decider:(k,c,o)=>o[0]});S9.models.forEach(m=>{m.deployed=true;m.alive=true});S9.campaign=C9;S9.scenarioId=id;S9.board={w:48,h:48};F.install(S9,id);const n9=S9.models[0];
+      chk(n9.captainOf&&/Captain of Rohan/.test(n9.name)&&n9.cav===true&&n9.mount&&n9.P.Mv>=8,'FF-CAPS-8','un H\u00e9roe a caballo se sustituye por un Capit\u00e1n de Rohan a caballo (equipo adecuado) ['+n9.name+']') }
+    chk(!S.models.some(m=>m.name===hb.name&&m!==nm),'FF-CAPS-4','el H\u00e9roe original ya no est\u00e1 en la mesa');
+    // un Hu\u00e9sped muerto o ausente no se sustituye; un H\u00e9roe ajeno a la Comunidad tampoco
+    const C2=F.newCampaign(base());C2.heroes[9].dead=true;const S2=E.createGame({seed:3,models:[AR.build(E,1,'good','Halbarad',5,5,{})],turnLimit:12,decider:(k,c,o)=>o[0]});S2.models.forEach(m=>{m.deployed=true;m.alive=true});S2.campaign=C2;S2.scenarioId=id;S2.board={w:48,h:48};F.install(S2,id);
+    chk(!S2.models[0].captainOf,'FF-CAPS-5','un H\u00e9roe de la Comunidad que ha muerto no se sustituye');
+    const S3=E.createGame({seed:3,models:[AR.build(E,1,'good','Elrond, Master of Rivendell',5,5,{})],turnLimit:12,decider:(k,c,o)=>o[0]});S3.models.forEach(m=>{m.deployed=true;m.alive=true});S3.campaign=F.newCampaign(base());S3.scenarioId=id;S3.board={w:48,h:48};F.install(S3,id);
+    chk(!S3.models[0].captainOf,'FF-CAPS-6','un H\u00e9roe que no est\u00e1 en la Comunidad no se sustituye');
+    // mapa de Capitanes: todos los perfiles existen
+    const ok=Object.entries({rohan:'Captain of Rohan','minas tirith':'Captain of Minas Tirith','the fiefdoms':'Captain of Dol Amroth',rivendell:'High Elf Captain',lothlorien:'Galadhrim Captain','the shire':'Captain of Minas Tirith',arnor:'Captain of Arnor',numenor:'Captain of Numenor'});
+    let allp=true;for(const [,n] of ok){try{AR.build(E,1,'good',n,0,0,{})}catch(e){allp=false}}chk(allp,'FF-CAPS-7','todos los Capitanes de sustituci\u00f3n tienen perfil') }
 }
 function batch17ag(){const GM=require('../engine/game');
   // Libros 18-20 (Drawn Combat, tablas de probabilidades): se recalculan en exacto, de forma independiente, y se comparan con el motor enumerando TODOS los resultados de dados.
@@ -5670,6 +5692,30 @@ function batch17i(){const M=require('../engine/minigame27'),RN=require('../engin
       chk(S.winner==='good'?S.members.filter(m=>m.state==='exited').length>=5:S.winner==='evil'?S.members.filter(m=>m.state==='dead').length>=5:S.turn>=40,'MINI27-W'+seed,'el ganador cumple su objetivo') }
     chk(g>0,'MINI27-H','con una pol\u00edtica que marcha al este el Bien puede ganar ('+g+'/'+e+'/'+d+')');let ev=0;for(let seed=1;seed<=80;seed++)if(M.play(seed).winner==='evil')ev++;chk(ev>0,'MINI27-H2','con movimientos al azar el Mal tambi\u00e9n puede ganar ('+ev+'/80)') }
 }
+function batch17ah(){const X=require('../engine/scenarios'),MA=require('../engine/miniauto'),F=require('../engine/fantasy'),RN=require('../ui/runner'),rtf=require('./rt.js'),fs=require('fs'),P=require('path');
+  // [17-p113][14-17] Cada escenario de las campa\u00f1as 14-17 y de la Fantasy Fellowship es jugable desde el men\u00fa: tiene PART (o es un minijuego resuelto por miniauto)
+  for(const [k,m] of Object.entries({gondor:'campaign14',rohan:'campaign15',north:'campaign16',journey:'campaign17'})){const O=require('../engine/'+m).ORDER;
+    const miss=O.filter(o=>!(X.PART[o.id]||MA.IDS[o.id])).map(o=>o.id);chk(miss.length===0,'UI-ORD-'+k,'todo escenario de la campa\u00f1a '+k+' tiene participantes impresos o es minijuego: faltan '+miss.join(','))}
+  { const miss=F.CAMPAIGN.filter(o=>!(X.PART[o.id]||MA.IDS[o.id])).map(o=>o.id);chk(miss.length===0,'UI-FAN-ORD','todo escenario de la Fantasy Fellowship es jugable: faltan '+miss.join(','))}
+  // La Muralla del Abismo [02-p229]: 4 H\u00e9roes buenos + 12 Galadhrim + 12 Rohan; 3 Capitanes + 8 Berserkers + 20 Guerreros Uruk-hai
+  { const S=RN.build(rtf(),{seed:3,human:null,level:'facil',book:{id:'deepingWall',campaign:null},log:[]});const g=S.models.filter(m=>m.side==='good').length,e=S.models.filter(m=>m.side==='evil').length;
+    chk(g===28&&e===31,'UI-DW-1','Muralla del Abismo: 28 Buenos y 31 Malos seg\u00fan el PARTICIPANTS impreso ('+g+'/'+e+')');
+    chk(S.models.filter(m=>m.side==='evil'&&/Captain/.test(m.name)).length===3&&S.models.filter(m=>m.side==='evil'&&/Berserker/.test(m.name)).length===8,'UI-DW-2','3 Capitanes y 8 Berserkers') }
+  // todos los escenarios con PART se construyen y despliegan desde el men\u00fa (humano nulo: la IA decide las elecciones de preparaci\u00f3n, no un Pending)
+  { const bad=[];for(const id of Object.keys(X.PART)){try{const S=RN.build(rtf(),{seed:3,human:null,level:'facil',book:{id,campaign:null},log:[]});if(!S.models.length||S.models.some(m=>m.deployed&&m.alive!==false&&!m.pos))bad.push(id)}catch(e){bad.push(id+':'+String((e&&e.message)||e).slice(0,40))}}
+    chk(bad.length===0,'UI-BUILD','los '+Object.keys(X.PART).length+' escenarios se construyen: '+bad.join(' '))}
+  // Minijuegos de campa\u00f1a resueltos por la IA: resultado v\u00e1lido y determinista por semilla
+  { let okv=true,det=true;for(const id of Object.keys(MA.IDS)){const a=MA.resolve(id,{results:{}},5),b=MA.resolve(id,{results:{}},5);if(!['good','evil','draw'].includes(a))okv=false;if(a!==b)det=false}
+    chk(okv,'UI-MINI-1','cada minijuego devuelve good/evil/draw');chk(det,'UI-MINI-2','el resultado es determinista para la misma semilla')}
+  // partFor de la Fantasy Fellowship devuelve lista para todos sus escenarios
+  { const C=F.newCampaign({ringbearer:{name:'Bilbo Baggins'},companion:{name:'Hamfast Gaffer Gamgee'},members:[{slot:3,name:'Barliman Butterbur'},{slot:4,name:'Paladin Took'},{slot:5,name:'Gandalf the Grey'},{slot:6,name:'Aragorn - Strider',gear:['Bow']},{slot:7,name:'Elladan & Elrohir',gear:['Elf bows']},{slot:9,name:'Halbarad',gear:['Banner of Arwen Evenstar']}]});
+    const bad=F.CAMPAIGN.filter(o=>X.PART[o.id]).filter(o=>{const q=F.partFor(C,o.id,X.PART);return !q||!q.good||!q.evil}).map(o=>o.id);chk(bad.length===0,'UI-FAN-PART','Fantasy partFor v\u00e1lido en cada escenario: '+bad.join(','))}
+  // Cableado de la interfaz: pantalla, bot\u00f3n de portada y cierre de escenario
+  { const rd=f=>fs.readFileSync(P.join(__dirname,'..',f),'utf8'),a=rd('ui/app.js'),h=rd('ui/shell.html'),r=rd('ui/runner.js');
+    chk(/id="bBook"/.test(h)&&/id="book"/.test(h)&&/\$\('bBook'\)\.onclick/.test(a),'UI-WIRE-1','bot\u00f3n Escenarios y campa\u00f1as en portada y pantalla #book');
+    chk(/if\(cfg&&cfg\.book\)return bookEnd\(\)/.test(a)&&/filter\(id=>X\.PART\[id\]\)/.test(a),'UI-WIRE-2','al acabar se llama a bookEnd y la lista libre solo ofrece escenarios con PART');
+    chk(/hs&&side===hs&&o\.length>1/.test(r),'UI-WIRE-3','sin humano nunca se lanza un Pending (side nulo \u2260 humano)')}
+}
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17e"))batch17e();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17f"))batch17f();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17g"))batch17g();
@@ -5680,7 +5726,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();batch17ag();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();batch17ag();batch17ah();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

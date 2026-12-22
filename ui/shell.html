@@ -25,8 +25,9 @@ button:active{transform:scale(.97)}
 @keyframes spin{to{transform:rotateY(360deg)}}
 .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 /* ajustes */
-#setup{background:var(--bg);overflow:auto}
-#setup .in{width:min(100%,640px);margin:0 auto;padding:16px 16px 120px}
+#setup,#book{background:var(--bg);overflow:auto}
+#setup .in,#book .in{width:min(100%,640px);margin:0 auto;padding:16px 16px 120px}
+#book{overflow-y:auto}
 .card{background:var(--bg2);border-radius:var(--r);padding:14px;margin:12px 0}
 .card h3{margin:0 0 8px;color:var(--gold);font-size:1rem;letter-spacing:.04em}
 select,input[type=number],input[type=text]{width:100%;font:inherit;padding:11px;border-radius:12px;border:1px solid #ffffff22;background:#00000033;color:var(--paper)}
@@ -77,8 +78,10 @@ details>summary{cursor:pointer;color:var(--mut);padding:6px 0}
   <h1>Tierra Media<br>Batalla Digital</h1>
   <p>Reglas exactas · IA que aprende · 3 niveles</p>
   <div class="row"><button class="btn big" id="bPlay">Jugar</button></div>
+  <div class="row"><button class="btn" id="bBook">Escenarios y campañas</button></div>
   <div class="row"><button class="btn ghost" id="bCont" style="display:none">Continuar partida</button></div>
 </div>
+<div id="book" class="screen"><div class="in" id="bookIn"></div></div>
 <div id="setup" class="screen"><div class="in" id="setupIn"></div><div class="sticky"><button class="btn big" id="bStart">Empezar batalla</button></div></div>
 <div id="game" class="screen">
   <div id="top"><span class="grow" id="tInfo"></span><span id="tVp"></span></div>

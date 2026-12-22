@@ -123,18 +123,44 @@ function bonuses(C,id){const e=byId(id),n=e.n,out=[];const H=C.heroes;
 // Héroes que participan en un escenario (sustitutos de la Comunidad)
 function participants(C,id){const e=byId(id),seen=new Set();return e.slots.filter(s=>{const h=C.heroes[s];if(!h||h.dead||h.absent||seen.has(h))return false;seen.add(h);return true}).map(s=>({slot:s,orig:SLOTS[s-1].orig,name:C.heroes[s].name,hero:C.heroes[s]}))}
 // Si el escenario nombra a un Héroe que está en tu Comunidad (aparte de los sustituidos), lo representa un Capitán adecuado [17-p113]
-const CAPT={'rohan':'Captain of Rohan','minas tirith':'Captain of Minas Tirith','the fiefdoms':'Captain of Minas Tirith','rivendell':'High Elf Captain','lothlorien':'Galadhrim Captain','the shire':'Hobbit Militia Captain','arnor':'Captain of Arnor','numenor':'Numenorean Captain'};
+const CAPT={'rohan':'Captain of Rohan','minas tirith':'Captain of Minas Tirith','the fiefdoms':'Captain of Dol Amroth','rivendell':'High Elf Captain','lothlorien':'Galadhrim Captain','the shire':'Captain of Minas Tirith','arnor':'Captain of Arnor','numenor':'Captain of Numenor','the rangers':'Captain of Arnor','wanderers in the wild':'Captain of Minas Tirith','the fellowship':'Captain of Minas Tirith'};   // La Comarca no tiene Capit\u00e1n gen\u00e9rico: se usa el Capit\u00e1n de Minas Tirith, el Hombre Bueno m\u00e1s com\u00fan
 function captainFor(C,scenarioHeroName){const h=Object.values(C.heroes).find(x=>same(x.name,scenarioHeroName));if(!h)return null;
   const A=require('./armies');const k=norm(h.name);const l=A.LISTS.find(x=>(x.composition||[]).some(n=>norm(n).replace(/ profile.*$/,'')===k||norm(n).startsWith(k)));
-  const cap=l&&CAPT[norm(l.army)];return cap?{replaces:h.name,captain:cap}:{replaces:h.name,captain:null}}
+  let cap=l&&CAPT[norm(l.army)];
+  if(!cap){const AR2=A;let kw=[];try{kw=(AR2.find(h.name)||{}).kw||[]}catch(e){}   // sin lista propia: por la palabra clave de su perfil, y si no, un Capit\u00e1n de Minas Tirith (Hombre Bueno gen\u00e9rico)
+    cap=kw.includes('Rohan')?CAPT.rohan:kw.includes('Rivendell')?CAPT.rivendell:kw.includes('Lothlorien')||kw.includes('Lothl\u00f3rien')?CAPT.lothlorien:kw.includes('Elf')?CAPT.rivendell:kw.includes('Gondor')?CAPT['minas tirith']:CAPT['minas tirith']}
+  return {replaces:h.name,captain:cap}}
 // ---- Aplicar al motor ----
 function hasArmour(m){return !!(m.armKind||m._armHave||m.mithril)}
 function giveArmour(m){if(hasArmour(m))return false;const W=require('./wargear');m.P.D+=W.armourBonus('armour',null);m._armHave='armour';m.armKind='armour';return true}
 function install(S,id){const C=S.campaign;if(!C||C.kind!=='fantasy')return;const e=byId(id);if(!e)return;
+  const _sub=()=>substituteCaptains(S,C,id);try{
   const bn=bonuses(C,id),by=s=>bn.filter(b=>b.slot===s).map(b=>b.fx);
   for(const p of participants(C,id)){const h=p.hero,parts=String(profileFor(C,p.slot,id)).split(/\s*&\s*/).map(norm),ms=S.models.filter(x=>x.side==='good'&&x.hero&&parts.some(q=>norm(x.name)===q||norm(x.name).startsWith(q+' ')));
     for(const m of ms){const k=Math.max(0,parts.findIndex(q=>norm(m.name)===q||norm(m.name).startsWith(q+' '))),sl=h.slots[Math.min(k,h.slots.length-1)];   // en una pareja, cada modelo representa a una plaza
-      applyTo(S,C,Object.assign({},p,{slot:sl}),h,m,by(sl),id)}}}
+      applyTo(S,C,Object.assign({},p,{slot:sl}),h,m,by(sl),id)}}}finally{_sub()}}
+// Participantes de un escenario con la Fantasy Fellowship: se quitan los Héroes de la Comunidad original que sustituyes y entran los tuyos [17-p113]
+function partFor(C,id,PART){const p=PART[id];if(!p)return p;const e=byId(id);if(!e)return p;
+  const drop=e.slots.map(s=>norm(SLOTS[s-1].orig));
+  const keep=p.good.filter(n=>{const k=norm(n);return!drop.some(d=>k===d||k.startsWith(d+' ')||d.startsWith(k+' '))});
+  const mine=participants(C,id).flatMap(q=>String(profileFor(C,q.slot,id)).split(/\s*&\s*/));
+  return{good:keep.concat(mine),evil:p.evil.slice()}}
+// El despliegue del escenario reconoce a los Héroes por su nombre impreso: durante el despliegue cada sustituto lleva el nombre de la plaza que ocupa
+function withOriginalNames(S,C,id){const rest=[];
+  for(const q of participants(C,id)){const parts=String(profileFor(C,q.slot,id)).split(/\s*&\s*/);
+    parts.forEach((pn,k)=>{const m=S.models.find(x=>x.side==='good'&&x.hero&&!x._ren&&(norm(x.name)===norm(pn)||norm(x.name).startsWith(norm(pn)+' ')));
+      if(m){const sl=q.hero.slots[Math.min(k,q.hero.slots.length-1)];rest.push([m,m.name]);m._ren=1;m.name=SLOTS[sl-1].orig}})}
+  return()=>rest.forEach(([m,n])=>{m.name=n;delete m._ren})}
+// Un H\u00e9roe del escenario que tienes en tu Comunidad (aparte de los sustituidos) lo representa un Capit\u00e1n con el equipo adecuado [17-p113]: se anuncia antes
+function substituteCaptains(S,C,id){const AR=require('./armies'),G=require('./game'),out=[];
+  for(const m of S.models.slice()){if(m.side!=='good'||!m.hero||m.fantasySlot||m.captainOf)continue;
+    const h=Object.values(C.heroes).find(x=>same(x.name,m.name));if(!h||h.dead||h.absent)continue;const cp=captainFor(C,m.name);if(!cp||!cp.captain)continue;
+    S.emit({e:'captainSubstitution',id:m.id,replaces:m.name,captain:cp.captain,announce:true},'17-p113');
+    const nm=AR.build({mkModel:G.mkModel},m.id,m.side,cp.captain,m.pos.x,m.pos.y,{army:m.army,warband:m.warband});
+    for(const k of ['deployed','reserve','exited','facing','alive','fought','moved','moveAllow'])if(k in m)nm[k]=m[k];   // misma plaza en el tablero
+    if(m.cav&&!nm.cav){const mo=AR.mount(/rohan|armou?red/i.test(m.mount&&m.mount.kind||'')?'armouredhorse':'horse');nm.mount={kind:mo.kind,pony:!!mo.pony,P:mo.P,wounds:mo.P.W,name:mo.name};nm.cav=nm.cavalry=true;nm.riderMv=nm.P.Mv;nm.P.Mv=mo.P.Mv;nm.P0.Mv=mo.P.Mv;nm.moveAllow=mo.P.Mv;nm.height=1.5}   // equipo adecuado: monta si el H\u00e9roe original iba montado
+    nm.captainOf=m.name;nm.fantasySubstitute=true;S.models[S.models.indexOf(m)]=nm;out.push({from:m.name,to:cp.captain})}
+  return out}
 function applyTo(S,C,p,h,m,fx,id){{
     m.fantasySlot=p.slot;
     const cap={might:m.P0.M,will:m.P0.Wi,fate:m.P0.Fa,wounds:m.P0.W};
@@ -204,5 +230,5 @@ function profileFor(C,slot,id){const h=C.heroes[slot];if(!h)return null;const e=
   if(slot===6&&e.n===23&&/^Aragorn/i.test(h.name))return 'Aragorn, King Elessar';
   if(slot===5&&e.n>=13&&/^Gandalf the Grey$/i.test(h.name))return 'Gandalf the White';
   if(slot===5&&e.n>=13&&/^Galadriel/i.test(h.name)&&!/Lady of Light/i.test(h.name))return 'Galadriel, Lady of Light';
-  return h.name}
-module.exports={SLOTS,RINGBEARERS,TRAVELLERS,WIZARDS,BANNED,MAX_PTS,CAMPAIGN,byId,validate,newCampaign,bonuses,participants,captainFor,install,afterGame,profileFor,sideOf,isPair};
+  return h.name.replace(/\s*\(The Shire\)$/i,'')}   // el Bilbo de La Comarca es el perfil «Bilbo Baggins» (p25)
+module.exports={partFor,withOriginalNames,substituteCaptains,SLOTS,RINGBEARERS,TRAVELLERS,WIZARDS,BANNED,MAX_PTS,CAMPAIGN,byId,validate,newCampaign,bonuses,participants,captainFor,install,afterGame,profileFor,sideOf,isPair};
