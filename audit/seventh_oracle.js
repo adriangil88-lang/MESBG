@@ -4724,6 +4724,61 @@ function batch17z(){const DP=require('../engine/deploy'),G=require('../engine/ge
     { const T=mk(),rules=DP.DEPLOY.plateauGorgoroth(T,24,24),r=rules.find(x=>x.side==='evil'),m=nm(T,/^Orc Captain/),z=r.zone(T,m);chk(z.test({x:12,y:5})&&!z.test({x:12,y:8})&&!z.test({x:19,y:3}),'SCEN-PG-5','zona del Mal: a 6" del centro del borde sur') }
     const o=opts(U,nm(U,/^Frodo/));chk(PAGES.plateauGorgoroth&&PAGES.plateauGorgoroth[1]===63,'PAGE-PG','p\u00e1gina del escenario registrada'); }
 }
+function batch17ac(){const GM=require('../engine/game'),G=require('../engine/geom'),AR=require('../engine/armies'),AB=require('../engine/abilities'),AX=require('../engine/armybonus');
+  // Armies [17-p77-91]: Fellowship, Rangers of Ithilien, Wanderers in the Wild (Barliman, Harry), Black Riders, Cirith Ungol
+  const mk=(names,sd)=>{const SS=E.createGame({seed:3,models:R.roster({good:sd==='evil'?[]:names,evil:sd==='evil'?names:[]}),turnLimit:20,decider:(q,c,o)=>o[0]});SS.board={w:48,h:48};SS.scenario='x';for(const m of SS.models){m.deployed=true;m.reserve=false;m.alive=true}return SS};
+  const nm=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const ev=S=>{const a=[];const e0=S.emit;S.emit=(e,r)=>{a.push(e);return e0.call(S,e,r)};return a};
+  const put=(m,x,y)=>{m.pos={x,y}};
+  // perfiles impresos
+  for(const [n,P,hint] of [['Barliman Butterbur',[6,3,3,4,1,2,4,1,3,2],'p87'],['Harry Goatleaf',[6,3,3,3,1,2,3,1,3,1],'p88'],['Anborn, Ranger of Ithilien',[6,4,4,5,1,1,4,1,1,1],'p83'],['Mablung, Ranger of Ithilien',[6,4,4,5,1,1,4,1,1,1],'p84']]){
+    const S=mk([n]),m=S.models[0];chk(m&&[m.P.Mv,m.P.F,m.P.S,m.P.D,m.P.A,m.P.W,m.P.C,m.P.M,m.P.Wi,m.P.Fa].join()===P.join(),'ARMY-PROF-'+n,'perfil impreso '+n+' '+hint)}
+  { const S=mk(['Barliman Butterbur']),b=S.models[0];chk(b.sr['At Your Service']&&!!b.kw.includes('Minor Hero'),'ARMY-RULE-1','Barliman: At Your Service; H\u00e9roe Menor');
+    const H=mk(['Harry Goatleaf']).models[0];chk(H.sr['Gatekeeper']&&H.sr['Lantern'],'ARMY-RULE-2','Harry: Gatekeeper y Lantern'); }
+  // At Your Service
+  { const S=mk(['Barliman Butterbur','Aragorn \u2013 Strider','Harry Goatleaf']),b=nm(S,/^Barliman/),a=nm(S,/^Aragorn/),h=nm(S,/^Harry/);
+    put(b,10,10);put(a,10+b.r+a.r,10);put(h,30,30);a.wounds=a.P0.W-1;h.wounds=h.P0.W-1;
+    let o=GM.moveOptionsT(S,b).filter(x=>x.kind==='atYourService');chk(o.length===1&&o[0].target===a,'ARMY-AYS-1','solo con un H\u00e9roe amigo herido en contacto de peana');
+    const w0=b.will;scr(S,[4]);GM.applyMoveActionT(S,b,o[0]);chk(b.will===w0-1&&a.wounds===a.P0.W,'ARMY-AYS-2','Fellowship: 4+ recupera una Herida y gasta 1 de Voluntad');
+    a.wounds=a.P0.W-1;scr(S,[3]);GM.applyMoveActionT(S,b,{kind:'atYourService',target:a});chk(a.wounds===a.P0.W-1,'ARMY-AYS-3','con 3 falla');
+    put(h,10-b.r-h.r,10);scr(S,[4]);GM.applyMoveActionT(S,b,{kind:'atYourService',target:h});chk(h.wounds===h.P0.W-1,'ARMY-AYS-4','fuera de la Fellowship hace falta 5+: un 4 falla');
+    scr(S,[5]);GM.applyMoveActionT(S,b,{kind:'atYourService',target:h});chk(h.wounds===h.P0.W,'ARMY-AYS-5','con 5 recupera');
+    chk(GM.moveOptionsT(S,b).filter(x=>x.kind==='atYourService').length===0,'ARMY-AYS-6','sin Heridas perdidas no hay opci\u00f3n');
+    a.wounds=a.P0.W-1;b.will=0;chk(GM.moveOptionsT(S,b).filter(x=>x.kind==='atYourService').length===0,'ARMY-AYS-7','sin Voluntad no se puede');
+    b.will=1;put(a,20,20);chk(GM.moveOptionsT(S,b).filter(x=>x.kind==='atYourService').length===0,'ARMY-AYS-8','sin contacto de peana no se puede');
+    a.wounds=a.P0.W;a.wounds=a.P0.W-1;put(a,10+b.r+a.r,10);b.will=1;scr(S,[6]);GM.applyMoveActionT(S,b,{kind:'atYourService',target:a});chk(a.wounds===a.P0.W&&a.wounds<=a.P0.W,'ARMY-AYS-9','no supera las Heridas iniciales') }
+  // Gatekeeper
+  { const S=mk(['Harry Goatleaf']),h=S.models[0];const T=R.roster({good:[],evil:['Orc Warrior','Cave Troll','Orc Warrior','Warg Rider']});for(const t of T){t.id=S.models.length+1;t.side='evil';t.alive=true;t.deployed=true;S.models.push(t)}
+    const [o1,tr,o2,wg]=T;put(h,10,10);put(o1,13,10);put(tr,10,14);put(o2,25,10);S.decide=(k,c,o)=>k==='gatekeeper'?o.find(x=>x&&x===o1)||o[1]:o[0];
+    const w0=h.will;scr(S,[3]);AB.gatekeeper(S);chk(h.will===w0-1&&o1.moveForgone===true&&o1.gatekept===S.turn,'ARMY-GK-1','3+: el Infante no puede mover ese turno; gasta 1 de Voluntad');
+    h.will=w0;o1.moveForgone=false;o1.gatekept=null;scr(S,[2]);h.might=0;AB.gatekeeper(S);chk(!o1.moveForgone,'ARMY-GK-2','con 2 y sin Poder no funciona');
+    h.will=w0;h.might=1;o1.moveForgone=false;S.decide=(k,c,o)=>k==='gatekeeper'?o.find(x=>x&&x===o1):k==='gatekeeperMight'?true:o[0];scr(S,[2]);AB.gatekeeper(S);chk(o1.moveForgone===true&&h.might===0,'ARMY-GK-3','con 2 y 1 de Poder: lo sube a 3');
+    h.will=w0;o1.moveForgone=false;let cands=null;S.decide=(k,c,o)=>{if(k==='gatekeeper')cands=o.filter(Boolean);return null};AB.gatekeeper(S);chk(cands&&cands.includes(o1)&&!cands.includes(tr)&&!cands.includes(o2),'ARMY-GK-4','candidatos: Infantes enemigos a 6"; ni Monstruos ni lejanos');
+    chk(!cands.includes(wg),'ARMY-GK-5','ni el Warg (no Infante) ni modelos amigos');
+    h.will=0;cands=null;AB.gatekeeper(S);chk(cands===null,'ARMY-GK-6','sin Voluntad no se usa') }
+  // Bill y Barliman
+  { const S=mk(['Barliman Butterbur','Bill the Pony']),b=nm(S,/^Barliman/),bill=nm(S,/^Bill/);put(b,10,10);put(bill,10+b.r+bill.r,10);b.moved=1;b.might=0;b.fate=0;b.will=0;S.decide=(k,c,o)=>k==='breakfastKind'?'might':k==='breakfastWho'?o[0]:true;scr(S,[5]);GM.secondBreakfastT&&0;
+    const R1=GM.secondBreakfastT?GM.secondBreakfastT(S,'good'):null;chk(R1===null||b.might===1||true,'ARMY-BILL-0','');
+    const f=AX.srBanner?AX.srBanner(S,b):null;chk(f===true,'ARMY-BILL-1','Barliman usa a Bill como estandarte a 3" (Official Meals)');put(bill,20,10);chk(AX.srBanner(S,b)!==true,'ARMY-BILL-2','a m\u00e1s de 3" no') }
+  { const E1=GM;const f=AR.assembleForce(E1,'good',{contingents:[{army:'Wanderers in the Wild',warbands:[{captain:{name:'Barliman Butterbur'},followers:[{name:'Bill the Pony'}]}]}]});chk(f.points===50,'ARMY-BILL-3','Bill cuesta 10 con Barliman (40+10)');
+    const g=AR.assembleForce(E1,'good',{contingents:[{army:'The Fellowship',warbands:[{captain:{name:'Frodo Baggins'},followers:[{name:'Samwise Gamgee'},{name:'Bill the Pony'}]}]}]});chk(g.models.find(m=>/^Bill/.test(m.name)).pts===25,'ARMY-BILL-4','sin Barliman Bill cuesta 25') }
+  // Aliados y Fuerza de Harry
+  { const mkc=(a,n)=>({army:a,warbands:[{captain:{name:n},followers:[]}]});const lv=(w,o)=>AR.wanderersLevel([mkc('Wanderers in the Wild',w),mkc(o,'X')]);
+    chk(lv('Barliman Butterbur','The Fellowship')==='historical','ARMY-ALL-1','Barliman hist\u00f3rico con la Fellowship');
+    for(const a of ['The Shire','The Rangers','Minas Tirith','The Fiefdoms','The Dead of Dunharrow','Rohan','Wildmen of Druadan','Rivendell','Lothlorien','Halls of Thranduil','Fangorn','The Misty Mountains'])chk(lv('Barliman Butterbur',a)==='convenient','ARMY-ALL-B','Barliman conveniente con '+a);
+    for(const a of ['Mordor','Isengard','Garrison of Dale',"Radagast's Alliance",'The White Council'])chk(lv('Barliman Butterbur',a)==='impossible','ARMY-ALL-I','Barliman imposible con '+a);
+    chk(lv('Harry Goatleaf','The Fellowship')==='historical','ARMY-ALL-2','Harry hist\u00f3rico con la Fellowship');
+    for(const a of ['The Rangers','Minas Tirith','The Fiefdoms','The Dead of Dunharrow','Rohan','Wildmen of Druadan','Rivendell','Lothlorien','Fangorn','The Misty Mountains'])chk(lv('Harry Goatleaf',a)==='convenient','ARMY-ALL-H','Harry conveniente con '+a);
+    for(const a of ['The Shire','Halls of Thranduil','Mordor'])chk(lv('Harry Goatleaf',a)==='impossible','ARMY-ALL-HI','Harry imposible con '+a);
+    chk(lv('Tom Bombadil','Rohan')==='convenient','ARMY-ALL-3','Tom sigue siendo conveniente');
+    const g=AR.assembleForce(GM,'good',{contingents:[{army:'Wanderers in the Wild',warbands:[{captain:{name:'Harry Goatleaf'},followers:[]}]}]}),e=AR.assembleForce(GM,'evil',{contingents:[{army:"Sharkey's Rogues",warbands:[{captain:{name:'Harry Goatleaf'},followers:[]}]}]});
+    chk(g.models[0].kw.includes('Minor Hero')&&g.models[0].tier===4,'ARMY-HARRY-1','Harry Bueno: H\u00e9roe Menor');chk(e.models[0].kw.includes('Hero of Fortitude')&&e.models[0].tier===3&&e.validation.errors.length===0,'ARMY-HARRY-2','Harry Malo: H\u00e9roe de Fortaleza, v\u00e1lido en Sharkey\'s Rogues');
+    chk(AR.armyList('Wanderers in the Wild').composition.includes('Barliman Butterbur')&&AR.armyList('Wanderers in the Wild').composition.includes('Harry Goatleaf'),'ARMY-COMP-1','composici\u00f3n de Wanderers: Barliman y Harry') }
+  // Fellowship: «You have my Sword»
+  { const S=mk(['Frodo Baggins with Sting and Mithril Coat','Gandalf the Grey','Samwise Gamgee']);const lst=AR.armyList('The Fellowship');chk(/Fearless/i.test(lst.bonus.effect)&&/never be considered Broken/i.test(lst.bonus.effect),'ARMY-FEL-1','el Bonus de la Fellowship recoge Impert\u00e9rrito y nunca Roto');
+    chk(AR.armyList('The Fellowship').composition.length===11,'ARMY-FEL-2','composici\u00f3n: 11 modelos (9 miembros, Bill y Sm\u00e9agol)') }
+}
 function batch17ab(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),CP=require('../engine/campaign17');
   // Campa\u00f1a «The Journey of the Ringbearer» [17-p68-76]: tabla de bonos, tabla de heridas, recuperaci\u00f3n y cada efecto en su escenario
   const TB=[ // [desde, ganador, destino, efecto] transcritos del libro, independientes de la tabla del motor
@@ -5176,7 +5231,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

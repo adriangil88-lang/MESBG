@@ -55,7 +55,7 @@ const gap=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-a.r-b.r;
 function srBanner(S,f){return haldirNear(S,f)||(((f.kw||[]).includes('Warrior'))&&S.models.some(x=>x.alive&&x.side===f.side&&x.rtfTurn===S.turn&&gap(x,f)<=6+1e-9))||S.models.some(x=>x.alive&&x.side===f.side&&x!==f&&!x.prone&&x.sr&&(
   (x.sr['Stand Men of the West!']&&gap(x,f)<=6+1e-9)||
   (x.sr['Home is the Hero']&&kwOf(f,'Hobbit')&&gap(x,f)<=6+1e-9)||
-  (x.sr['Official Meals']&&kwOf(f,'Hobbit')&&gap(x,f)<=3+1e-9)||
+  (x.sr['Official Meals']&&(kwOf(f,'Hobbit')||/^Barliman/i.test(f.name||''))&&gap(x,f)<=3+1e-9)||
   (/^Prince Imrahil/i.test(x.name||'')&&/^(Captain|Knight|Man-at-Arms)s? of Dol Amroth/i.test(f.name||'')&&gap(x,f)<=12+1e-9)||
   (x.sr['Herald of Victory']&&kwOf(f,'Easterling')&&gap(x,f)<=3+1e-9)||
   (x.sr['Commanding Presence']&&kwOf(f,'Khandish')&&gap(x,f)<=6+1e-9)||(x.sr['Commanding Bellow']&&kwOf(f,'Corsair')&&gap(x,f)<=3+1e-9)||

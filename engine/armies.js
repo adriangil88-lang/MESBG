@@ -259,9 +259,15 @@ function wanderersLevel(contingents){const rank={historical:3,convenient:2,impos
   const wc=contingents.filter(c=>norm(c.army)===WW),oth=contingents.filter(c=>norm(c.army)!==WW);if(!wc.length||!oth.length)return null;
   const wn=names(wc),tom=wn.some(n=>/^(Tom Bombadil|Goldberry)/i.test(n)),md=wn.some(n=>/^M[uú]rin|^Dr[aá]r/i.test(n));const cirion=names(oth).some(n=>/^Cirion/i.test(n));
   const lw=l=>{if(rank[l]<rank[low])low=l};
-  for(const o of oth){const k=norm(o.army);let l='impossible';
-    if(tom&&!md)l='convenient';
-    else{let lm=MD_CONV.includes(k)?'convenient':'impossible';if(k===norm('Minas Tirith')&&cirion)lm='historical';if(tom){lm=rank[lm]>2?'convenient':lm;l=rank[lm]<2?lm:'convenient'}else l=lm}
+  const barl=wn.some(n=>/^Barliman/i.test(n)),harry=wn.some(n=>/^Harry Goatleaf/i.test(n));   // [17-p87-88]
+  const BARL_CONV=['The Shire','The Rangers','Minas Tirith','The Fiefdoms','The Dead of Dunharrow','Rohan','Wildmen of Druadan','Rivendell','Lothlorien','Halls of Thranduil','Fangorn','The Misty Mountains'].map(norm);   // Barliman: Hist. Fellowship; Conv. estos; Imposible el resto
+  const HARRY_CONV=['The Rangers','Minas Tirith','The Fiefdoms','The Dead of Dunharrow','Rohan','Wildmen of Druadan','Rivendell','Lothlorien','Fangorn','The Misty Mountains'].map(norm);   // Harry (Bueno): Hist. Fellowship; Conv. estos; Imposible el resto
+  const lvlBH=(k,conv)=>k===norm('The Fellowship')?'historical':conv.includes(k)?'convenient':'impossible';
+  const lowOf=(a,b)=>rank[a]<=rank[b]?a:b;
+  for(const o of oth){const k=norm(o.army);let l='historical';
+    if(tom||md){if(tom&&!md)l='convenient';
+      else{let lm=MD_CONV.includes(k)?'convenient':'impossible';if(k===norm('Minas Tirith')&&cirion)lm='historical';if(tom){lm=rank[lm]>2?'convenient':lm;l=rank[lm]<2?lm:'convenient'}else l=lm}}
+    if(barl)l=lowOf(l,lvlBH(k,BARL_CONV));if(harry)l=lowOf(l,lvlBH(k,HARRY_CONV));
     lw(l)}
   const others=oth.map(o=>o.army);if(new Set(others.map(norm)).size>1){const l2=forceLevel(others);if(l2===null)return null;lw(l2==='same'?'historical':l2)}
   return low}
@@ -418,6 +424,7 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
     m.warBeast={chariot:'ih',hits:3,str:6,crew,bolt:crew[champ?1:crew.length-1]};   // Dwalin maneja siempre la ballesta de repetición
     m.pts=pts;points+=pts;m.captainOf=undefined;models.push(m);return m};
   const mkOne=(army,wi,u,asCaptain)=>{const e=profile(u.name);const m=build(E,id++,side,u.name,0,0,{army,warband:wi});
+    if(/^Harry Goatleaf/i.test(u.name||'')){const kw=(m.kw||[]).filter(k=>k!=='Minor Hero'&&k!=='Hero of Fortitude');kw.push(side==='good'?'Minor Hero':'Hero of Fortitude');m.kw=kw;m.tier=side==='good'?4:3}   // Harry: H\u00e9roe Menor como Bueno; H\u00e9roe de Fortaleza como Malo [17-p88]
     if(e.chariotUnit)return mkChariot(army,wi,u,e,m);
     if(e.siegeUnit)return mkSiege(army,wi,u,e,m);
     // Bestias de Guerra en lista [02-p150,p198,p206][01-p81]: Comandante (conductor) + Bestia + tripulación dentro del Howdah
@@ -466,6 +473,7 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
         w.followers=[{name:"Farmer Maggot's Dogs (Grip, Fang, Wolf)",count:3},...(w.followers||[])]}
       const cap=mkOne(c.army,wi,w.captain,true);capRef.cap=cap;const fol=[];
       for(const f of w.followers||[])for(let i=0;i<(f.count||1);i++)fol.push(mkOne(c.army,wi,f,false));
+      {const ws=[cap,...fol];if(ws.some(x=>/^Barliman/i.test(x.name||''))){for(const b of ws.filter(x=>/^Bill the Pony/i.test(x.name||''))){const d=(b.pts||0)-10;if(d>0){b.pts=10;points-=d}}}}   // Barliman: Bill cuesta 10 en lugar de 25 [17-p87]
       warbands.push({captain:cap,followers:fol});cm.push(cap,...fol)}
     conts.push({army:c.army,warbands,models:cm})}
   const armies=conts.map(c=>c.army);const v=validateForce(conts,M);for(const e of upErr)v.errors.push(e);
@@ -485,7 +493,7 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
 // reserveAmbush(S,side,ambush,keep): saca del tablero las bandas elegidas (keep(wb)->true las deja en reserva; por defecto todas) y las guarda en S.ambush[side]
 function reserveAmbush(S,side,ambush,keep){S.ambush=S.ambush||{};S.ambush[side]=S.ambush[side]||[];
   for(const wb of ambush||[]){if(keep&&!keep(wb))continue;S.models=S.models.filter(m=>!wb.models.includes(m));S.ambush[side].push(wb)}}
-module.exports={missileFromText,weaponFromText,applyNamed,reserveAmbush,registerCat,registerArmy,UPGRADES,assembleForce,applySwap,BONUS,applyArmyBonus,alignmentOf,validateForce,classifyOption,applyOptions,MOUNTS,mount,CAT,find,srMap,profile,build,armyList,allianceLevel,forceLevel,keepsBonus,impossibleAllies,LISTS};
+module.exports={wanderersLevel,missileFromText,weaponFromText,applyNamed,reserveAmbush,registerCat,registerArmy,UPGRADES,assembleForce,applySwap,BONUS,applyArmyBonus,alignmentOf,validateForce,classifyOption,applyOptions,MOUNTS,mount,CAT,find,srMap,profile,build,armyList,allianceLevel,forceLevel,keepsBonus,impossibleAllies,LISTS};
 
 // ---- Perfiles de los libros de El Hobbit en el catálogo [docs 10-17] ----
 // Se registran solo los que no chocan por nombre con un perfil LotR ya existente. Puntos no transcritos de forma fiable (pts:0).

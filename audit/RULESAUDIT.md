@@ -723,3 +723,10 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Asunciones: el bloque de bonus est\u00e1 bajo el escenario origen; un empate no da bonus; Amon Hen sustituye a Aragorn's Stand + Boromir's Redemption + Breaking of the Fellowship; la carta enterrada de Caradhras no sale de la mano y marca la columna oeste como enterrada; el Poder restante de un Héroe abatido sube/baja la tirada de heridas 1 por punto (el libro dice solo «alter the result»); Heroic Move del Bien prohibido = solo el Movimiento Heroico.
 - Pendiente: men\u00fa de campa\u00f1a en la interfaz (ninguna de las campa\u00f1as 14-17 tiene todav\u00eda), arrastre de H\u00e9roes entre partidas en la UI.
 - Completo: 4404 comprobaciones / 0 violaciones.
+
+## Fase 106 — Libro 17 «Armies» (p.76-91): Wanderers in the Wild, Fellowship
+- Barliman Butterbur: At Your Service (contacto de peana con Héroe amigo herido, gasta 1 Voluntad, 4+ Fellowship / 5+ resto, recupera 1 Herida sin superar las iniciales), Second Breakfast y Official Meals (estandarte a 3"), Bill the Pony a 10 pts en su banda (25 en otro caso).
+- Harry Goatleaf: Gatekeeper (Voluntad, Infante enemigo a 6" con LOS, 3+ con Poder opcional, no mueve ese turno), Lantern sin consumidor (sin mecánica de noche); Héroe Menor como Bueno, Héroe de Fortaleza como Malo (Sharkey's Rogues).
+- wanderersLevel: aliados históricos/convenientes/imposibles por perfil (Barliman, Harry, Tom, Goldberry, Múrin).
+- Batch17ac: 2084 comprobaciones del batch + completo 4468 / 0 violaciones.
+- Pendiente: mutaciones de 17ac; Legendary Legions (92-105), Fantasy Fellowship, Weathertop, libro 18.

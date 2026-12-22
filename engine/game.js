@@ -509,7 +509,7 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
   for(const side of order){
     syncPass(S);for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&p.riding&&!p.cavRide&&!p.inert&&S.decide('mpDismount',{model:p,carrier:t,S},[false,true]))dismountPass(S,t,p,false);   // «Should they dismount...» [02-p95]
     if(S.scenarioHooks&&S.scenarioHooks.moveStart)S.scenarioHooks.moveStart(S,side);if(S.traps&&S.traps.length)for(const x of S.models)if(x.alive&&x.side===side&&x.inPit)require('./traps').pitEscape(S,x);sentryPhase(S,side);wbStampedePhase(S,side);
-    const pending=alive(S,side).filter(m=>!(S.scenarioHooks&&S.scenarioHooks.cannotMove&&S.scenarioHooks.cannotMove(S,m))&&!m.moveForgone&&!m.inert&&!m.inHowdah&&!m.siege&&!m.charge);   // [01-p81] la tripulación se mueve con la Bestia
+    const pending=alive(S,side).filter(m=>!(S.scenarioHooks&&S.scenarioHooks.cannotMove&&S.scenarioHooks.cannotMove(S,m))&&!m.moveForgone&&m.gatekept!==S.turn&&!m.inert&&!m.inHowdah&&!m.siege&&!m.charge);   // [01-p81] la tripulación se mueve con la Bestia
     // Fuerza rota: cada modelo prueba Valor al inicio de su movimiento [01-p55]
     brokenTests(S,side);swimPhase(S,side);
     ABL.mercenaryAmbush(S,side);   // [doc10-p97]
@@ -647,7 +647,7 @@ function songPhase(S,m){
   t.moved=t.moveAllow;t.madrigal=S.turn;S.emit({e:'madrigalMoved',id:t.id},'doc10-p77')}
 // Bill the Pony – Second Breakfast [02-p18]: cada turno un miembro de la Fellowship que acabe su movimiento en contacto de peana con Bill puede recuperar un punto de Might, Will o Fate gastado (D6: 5+)
 function secondBreakfast(S,side){const bills=S.models.filter(b=>b.alive&&b.side===side&&b.sr&&b.sr['Second Breakfast']&&!b.inert);if(!bills.length)return;
-  const fel=/^(Frodo|Samwise|Meriadoc|Peregrin|Gandalf the Grey|Aragorn|Legolas|Gimli|Boromir)/i;
+  const fel=/^(Frodo|Samwise|Meriadoc|Peregrin|Gandalf the Grey|Aragorn|Legolas|Gimli|Boromir|Barliman)/i;   // Barliman se beneficia de Second Breakfast de Bill [17-p87]
   for(const b of bills){if(b.breakfastTurn===S.turn)continue;
     const c=S.models.filter(x=>x.alive&&x.side===side&&x!==b&&x.hero&&fel.test(x.name||'')&&x.moved>1e-9&&Math.hypot(x.pos.x-b.pos.x,x.pos.y-b.pos.y)-x.r-b.r<=1e-3&&(x.might<x.P0.M||x.will<x.P0.Wi||x.fate<x.P0.Fa));
     if(!c.length)continue;const who=c.length>1?S.decide('breakfastWho',{bill:b,S},c):c[0];if(!who)continue;
@@ -668,6 +668,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
   if(a.kind==='pushLadder'){const l=a.ladder;FT.pushDown(S,m,l,S.models.filter(x=>x.alive&&x!==m&&x.side===m.side&&!isEngaged(S,x)&&G.dist(x.pos,l.top)<=x.r+0.6),FTD);return}
   if(a.kind==='scenarioAct'){a.run(S,m);return}
   if(a.kind==='heal'){ABL.applyHeal(S,m,a.target);return}
+  if(a.kind==='atYourService'){ABL.applyAtYourService(S,m,a.target);return}
   if(a.kind==='raiseSpirits'){ABL.applyRaise(S,m,a.target);return}
   if(a.kind==='dropObj'){OB.drop(S,m,m.carrying);return}if(a.kind==='passObj'){OB.pass(S,m,a.to,m.carrying);return}if(a.kind==='exitBoard'){OB.applyExit(S,m,a);return}
   if(a.kind==='dismount'){dismount(S,m);const o=moveOptions(S,m).filter(x=>x.kind!=='dismount');const b=S.decide('moveAction',{model:m,S,afterDismount:true},o);if(b&&b.kind!=='dismount')applyMoveAction(S,m,b);return}

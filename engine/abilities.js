@@ -148,7 +148,7 @@ function placeOk(S,m,pos){
   for(const x of S.models){if(!x.alive||x===m)continue;const d=Math.hypot(pos.x-x.pos.x,pos.y-x.pos.y)-m.r-x.r;if(d<-0.01)return false;if(x.side!==m.side&&d<=0.05)return false}
   const b=S.board;if(b&&b.w&&(Math.abs(pos.x)>b.w/2||Math.abs(pos.y)>(b.h||b.w)/2))return false;return true}
 // Unnatural Speed (Lingering Shadow) [doc10-p111] y Spiritual Displacement (Abyssal Knight) [doc10-p111]: tras tirar Prioridad; no cuentan como mover
-function afterPriority(S){
+function afterPriority(S){gatekeeper(S);
   // Resurrección Impía [doc10-p110]: tras la Prioridad, D6 por marcador: 3+ vuelve con 1 Herida a ≤6" del marcador (sin contacto enemigo); 1-2 desterrado; -1 si lo hirió un Poder Mágico/arma élfica; +1 con el Nigromante vivo
   for(const m of (S.ur||[]).filter(x=>!x.alive&&!x.banished&&x.urMarker)){
     const master=S.models.some(o=>o.alive&&o.side===m.side&&o.sr&&o.sr['Master of the Nazgul']);
@@ -243,7 +243,18 @@ function moveOptions(S,m){const o=[];
   if(sr(m,'Healing Herbs')&&m.moved<=1e-9&&m.healedTurn!==S.turn)for(const x of S.models)if(x.alive&&x!==m&&x.side===m.side&&x.wounds<x.P0.W&&G.touching(m,x))o.push({kind:'heal',target:x});
   // Raising Spirits (Bombur) [doc10]: una vez por turno, en su Fase de Movimiento, amigo en contacto; D6 4+ recupera 1 Voluntad gastada
   if(sr(m,'Raising Spirits')&&m.spiritsTurn!==S.turn)for(const x of S.models)if(x.alive&&x!==m&&x.side===m.side&&G.touching(m,x)&&x.hero&&x.will<(x.P0.Wi!==undefined?x.P0.Wi:x.willMax||0))o.push({kind:'raiseSpirits',target:x});
+  // At Your Service (Barliman Butterbur) [17-p87]: en su Fase de Movimiento, en contacto con un H\u00e9roe amigo, gasta 1 de Voluntad: D6 5+ (4+ si es de la Fellowship) y recupera una Herida perdida
+  if(sr(m,'At Your Service')&&m.will>0)for(const x of S.models)if(x.alive&&x!==m&&x.side===m.side&&x.hero&&x.wounds<x.P0.W&&G.touching(m,x))o.push({kind:'atYourService',target:x});
   return o}
+const FELLOW17=/^(Frodo|Samwise|Meriadoc|Peregrin|Gandalf the Grey|Aragorn . Strider|Legolas|Gimli|Boromir of Gondor|Bill the Pony|Sm.agol)/i;
+function applyAtYourService(S,m,t){m.will--;const r=S.rng.d6(),need=FELLOW17.test(t.name||'')?4:5,ok=r>=need;if(ok)t.wounds=Math.min(t.P0.W,t.wounds+1);S.emit({e:'atYourService',id:m.id,target:t.id,dice:r,need,ok},'17-p87')}
+// Gatekeeper (Harry Goatleaf) [17-p88]: tras tirar la Prioridad, 1 de Voluntad: un Infante enemigo a 6" y con L\u00ednea de Visi\u00f3n; D6 3+ (Harry puede usar Poder) y no puede mover ese turno; los Monstruos no se ven afectados
+function gatekeeper(S){const LOS=require('./los');
+  for(const h of S.models.filter(x=>x.alive&&x.sr&&x.sr['Gatekeeper']&&x.will>0&&!x.inert)){
+    const c=S.models.filter(e=>e.alive&&e.side!==h.side&&!e.reserve&&e.pos&&(e.kw||[]).includes('Infantry')&&!(e.kw||[]).includes('Monster')&&G.gap(h,e)<=6+1e-9&&LOS.los(S,h,e));if(!c.length)continue;
+    const t=S.decide('gatekeeper',{model:h,S,side:h.side},[null,...c]);if(!t)continue;h.will--;
+    let r=S.rng.d6();if(r<3&&h.might>0){const k=Math.min(h.might,3-r);if(k>0&&S.decide('gatekeeperMight',{model:h,r,S,side:h.side},[true,false])){h.might-=k;r+=k}}
+    const ok=r>=3;if(ok){t.gatekept=S.turn;t.moveForgone=true}S.emit({e:'gatekeeper',id:h.id,target:t.id,dice:r,ok},'17-p88')}}
 function applyRaise(S,m,t){m.spiritsTurn=S.turn;const r=S.rng.d6();const ok=r>=4;if(ok)t.will++;S.emit({e:'raisingSpirits',id:m.id,target:t.id,dice:r,ok},'doc10-bombur')}
 function applyHeal(S,m,t){m.healedTurn=S.turn;const r=S.rng.d6();const w=r===6?t.P0.W-t.wounds:r>=4?1:0;t.wounds=Math.min(t.P0.W,t.wounds+w);S.emit({e:'heal',id:m.id,target:t.id,dice:r,healed:w},'doc10-p43')}
 // Skin-changer (Beorn / Grimbeorn) [doc10-p80/81, doc16-p68/69]: al inicio de su Movimiento, D6 4+ (Poder puede modificar) cambia de hombre a oso y viceversa.
@@ -321,4 +332,4 @@ function mercenaryAmbush(S,side){
     wb.models.forEach((m,i)=>{m.pos=placed[i];m.moved=m.moveAllow=m.P.Mv;m.noCharge=true;m.alive=true;if(!S.models.includes(m))S.models.push(m)});
     S.ambush[side]=S.ambush[side].filter(x=>x!==wb);S.emit({e:'ambushArrive',side,n:wb.models.length},'doc10-p97')}}
 
-module.exports={forceBear,serpentSelect,serpentFight,watcher,watcherN,inWater,draggedToDepths,livingLore,loremaster,loremasterEnd,mercenaryAmbush,afterPriority,placeOk,combatSynergy,dubiousCounsel,purseStart,purseEnd,goodSortLend,applyRaise,longbeard,freeJoin,joinOptions,masterOfReserves,lookToSunStart,lookToSunMod,stoicStart,stoicDuel,altPayer,payAlt,prognostication,chronicler,skinChange,moveOptions,applyHeal,coolHeaded,redirectWound,onDeath,phaseStart,readiedStance,onSurvive,woundPlus,rr1,rrAll,shootHitRr,shootWoundRr,shootItwRr,noMovePenalty,fightStart,fightEnd,onSlay};
+module.exports={applyAtYourService,gatekeeper,forceBear,serpentSelect,serpentFight,watcher,watcherN,inWater,draggedToDepths,livingLore,loremaster,loremasterEnd,mercenaryAmbush,afterPriority,placeOk,combatSynergy,dubiousCounsel,purseStart,purseEnd,goodSortLend,applyRaise,longbeard,freeJoin,joinOptions,masterOfReserves,lookToSunStart,lookToSunMod,stoicStart,stoicDuel,altPayer,payAlt,prognostication,chronicler,skinChange,moveOptions,applyHeal,coolHeaded,redirectWound,onDeath,phaseStart,readiedStance,onSurvive,woundPlus,rr1,rrAll,shootHitRr,shootWoundRr,shootItwRr,noMovePenalty,fightStart,fightEnd,onSlay};
