@@ -758,3 +758,7 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Linterna de Harry [17-p88]: verificada en el oráculo (`LL-LAN-1..3`): su pasiva no anula reglas que impiden ver (Stalk Unseen en Bree, Niebla); no existe otro escenario con visibilidad limitada por oscuridad que la use, así que no hay consumidor adicional que implementar.
 - Mutaciones: umbral de Valor 10→9 y eliminación de la comprobación de Gorbag, ambas detectadas.
 - Sin verificar: Captain sustituido dentro de escenarios de otros libros; menú de interfaz de campañas 14-17 y Fantasy Fellowship.
+
+## Fase 110 — Hechizos Canalizados [01-p98-101] dentro del oráculo (sixth_oracle)
+- Releído el texto de Protection of the Valar (todos los amigos a 3"), Panic Steed (también los Jinetes enemigos a 3" del objetivo), Chill Soul (+6" de alcance), Instill Fear (3D6 descartando el más alto), Sorcerous Blast (F6 al objetivo, F4 a los demás), Nature's Wrath (impacto F2 tras caer Tumbado) y Fortify Spirit (+1 al dado más alto): el motor coincide con el texto.
+- Mutaciones que sobrevivían (F6/F4 del Sorcerous Blast Canalizado y la frontera de 3" de Panic Steed) cerradas con sondas nuevas `POW-BLAST-S6`, `POW-BLAST-S4` y `POW-PANIC-EDGE` (a ±0.05" del límite). Las 4 mutaciones se detectan; Chill Soul +6" y Protection 3" ya se detectaban.

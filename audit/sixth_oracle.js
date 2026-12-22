@@ -408,6 +408,14 @@ function powersMore(){
     const S=mkw([C,T,U,V],(k,c,o)=>{if(k==='castPower')return o.find(z=>z&&z.pw&&z.target===T)||o[0];return o[0]});S.dice=[6,6,6,6];
     E.MG.castPhase(S,C);cnt('panic');const thrown=x=>!x.cav;const nres=S.ev.filter(e=>e.e==='resist').length;
     chk(thrown(T)&&thrown(U)===ch&&!thrown(V),'POW-PANIC','Panic Steed '+(ch?'Canalizado':'normal')+': lanzados T '+thrown(T)+' U(a 3") '+thrown(U)+' V(lejos) '+thrown(V)+' [p100]')}
+  // --- Frontera exacta de 3" de Panic Steed Canalizado y fuerzas del Sorcerous Blast Canalizado (F6 al objetivo, F4 al resto) [p100, p101]
+  for(const ch of [false,true])for(const off of [-0.05,0.05]){const C=caster({name:'Panic Steed'},ch),T=cavOf(2,6,0),U=cavOf(3,6,0);U.pos={x:6,y:T.r+U.r+3+off};
+    const S=mkw([C,T,U],(k,c,o)=>{if(k==='castPower')return o.find(z=>z&&z.pw&&z.target===T)||o[0];return o[0]});S.dice=[6,6,6,6];E.MG.castPhase(S,C);cnt('panic_edge');
+    chk((!U.cav)===(ch&&off<0),'POW-PANIC-EDGE','Panic Steed '+(ch?'Canalizado':'normal')+' con otro Jinete a 3"'+(off<0?' - 0.05':' + 0.05')+': lanzado '+(!U.cav)+' [p100]')}
+  for(const ch of [false,true]){const C=caster({name:'Sorcerous Blast'},ch),T=W6(2,'evil',5,0,{D:6}),O=W6(3,'evil',5+T.r+0.49+2,0,{S:5,D:4});
+    const S=mkw([C,T,O]);S.dice=[6,6,4,4,1,1,1,1,1,1];E.MG.castPhase(S,C);cnt("blast_str");
+    chk((T.wounds<6)===ch,'POW-BLAST-S6','Sorcerous Blast '+(ch?'Canalizado':'normal')+': impacto al objetivo F'+(ch?6:5)+' con D6 y dado 4 '+(ch?'hiere':'no hiere')+' [p101]');
+    chk(O.prone&&(O.wounds<6)===ch,'POW-BLAST-S4','Sorcerous Blast '+(ch?'Canalizado':'normal')+': impacto a los demás F'+(ch?4:3)+' con D4 y dado 4 '+(ch?'hiere':'no hiere')+' [p101]')}
   // --- Chill Soul: alcance 12" (18" Canalizado) [p98]
   for(const ch of [false,true])for(const dist of [11.5,13,17.5,19]){const C=caster({name:'Chill Soul'},ch),T=W6(2,'evil',dist+C.r+0.5,0);const S=mkw([C,T]);
     const offered=E.MG.castOptions(S,C).some(o=>o&&o.target===T);const want=dist<=(ch?18:12);cnt('chill');
