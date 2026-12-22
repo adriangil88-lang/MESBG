@@ -35,7 +35,7 @@ function eixD(){const rt=rtf();const E=rt.E,L=require('../engine/legions');let o
       const r=L.resolve(u.name);const book=r&&(r.p.P||r.p);const mods=(out.models||[]).filter(m=>norm(m.name).includes(norm(u.name.replace(/,.*$/,'').replace(/\s+(with|on)\s+.*$/i,'')).split(' ').slice(0,2).join(' ')));
       if(!mods.length){viol('LEG-MISSING',lg.id+' / '+u.name+': no aparece ningún modelo tras ensamblar');bad++;continue}
       const m=mods[mods.length-1],F=String(book.F||book.fight||'').split('/')[0];
-      for(const [k,bk] of [['Mv','Mv'],['S','S'],['A','A'],['W','W'],['C','C']]){if(typeof book[bk]==='number'&&m.P0&&typeof m.P0[k]==='number'&&book[bk]!==m.P0[k]&&!/\*/.test(String(book[bk]))&&!(k==='Mv'&&(m.mount||m.cav||/^(Ugluk|Uruk-hai Scout Captain|Uruk-hai Drummer)/i.test(m.name)&&lg.id==='uglugs-scouts')))viol('LEG-STAT-'+k,lg.id+' / '+u.name+': libro '+book[bk]+' motor '+m.P0[k])}
+      for(const [k,bk] of [['Mv','Mv'],['S','S'],['A','A'],['W','W'],['C','C']]){if(typeof book[bk]==='number'&&m.P0&&typeof m.P0[k]==='number'&&book[bk]!==m.P0[k]&&!/\*/.test(String(book[bk]))&&!(k==='Mv'&&(m.mount||m.cav||/^(Ugluk|Uruk-hai Scout Captain|Uruk-hai Drummer)/i.test(m.name)&&lg.id==='uglugs-scouts'||/^(Lurtz|Ugluk|Uruk-hai Scout Captain|Uruk-hai Drummer)/i.test(m.name)&&lg.id==='lurtzs-scouts')))viol('LEG-STAT-'+k,lg.id+' / '+u.name+': libro '+book[bk]+' motor '+m.P0[k])}
       if(/^\d+$/.test(F)&&m.P0&&m.P0.F!==+F)viol('LEG-STAT-F',lg.id+' / '+u.name+': libro '+F+' motor '+m.P0.F);ok++}}
   console.log('D) unidades de Legión ensambladas y comparadas:',ok,'| con fallo:',bad)}
 // ========================= B) COBERTURA =========================

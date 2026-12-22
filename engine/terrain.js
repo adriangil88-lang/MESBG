@@ -54,6 +54,7 @@ function obstacleKind(m,f){const H=m.height||1;
 // Resolución de una prueba de movimiento especial. Devuelve {res,roll}
 const exports_={might:null};
 function moveTest(S,m,kind){let r=S.rng.d6();let res;const sr=m.sr||{};
+  if(sr['Elven Rope'])r=6;   // Sam, Elven Rope [17-p96]: cuenta como 6 en Saltar, Trepar y Brincar
   if(sr['Venerable']&&kind!==undefined){const r2=S.rng.d6();S.emit({e:'venerable',id:m.id,dice:[r,r2]},'doc16-p60');r=Math.min(r,r2)}   // Dain: Jump/Leap/Climb, dos dados y el menor
   if(sr['Lumbering']&&(kind==='jump'||kind==='climb')&&r===6){S.emit({e:'lumbering',id:m.id},'doc10-bombur');r=S.rng.d6()}   // Bombur: repite 6 en Jump/Climb
   const plus=(sr['Cave Dweller']?1:0)+(sr['Supreme Agility']?2:0);   // Supreme Agility (Acolyte) +2 [doc16]                                         // [01-p105] Habitante de Cuevas +1 (el dado nunca pasa de 6 [01-p9])

@@ -284,6 +284,7 @@ function validateOpts(c,solo,lvl){const k=norm(c.army),o={};if(!(solo||lvl==='sa
   if(k===norm('Wildmen of Druadan'))o.captainless=w=>n(w)>=9&&n(w)<=12;          // entre 9 y 12
   if(k===norm("Sharkey's Rogues")&&solo)o.captainless=w=>n(w)>=10&&n(w)<=12&&/Ruffian/i.test(w.captain.name)&&w.followers.every(f=>/Ruffian/i.test(f.name)); // fuerza solo Sharkey; 10-12 Rufianes
   if(k===norm("Azog's Hunters"))o.bowFrac=0.5;   // «They strike in the wee small hours…»: 50% de arcos en vez de 33% [doc10-p104]
+  if(k===norm('Breaking of the Fellowship'))o.multiHero=w=>true;   // una sola banda con Aragorn de capitán [17-p96]
   if(k===norm("Thorin's Company"))o.heroWarband=w=>true;   // [doc10-p8]
   if(k===norm('Goblin-town'))o.maxFollowers=w=>w.captain&&w.captain.hero?({1:18,2:15,3:12,4:6}[w.captain.tier==null?3:w.captain.tier]||0)+6:0;   // «Down down down in Goblin-town» [doc10-p118]: cada Héroe Goblin +6 al tamaño máximo de su banda
   if(k===norm("Assault upon Helm's Deep"))o.maxFollowers=w=>w.captain&&w.captain.tier<5?({1:18,2:15,3:12,4:6}[w.captain.tier==null?3:w.captain.tier]+6):0;   // The Isengard Hordes: +6 seguidores [15]
@@ -297,7 +298,7 @@ function validateOpts(c,solo,lvl){const k=norm(c.army),o={};if(!(solo||lvl==='sa
     for(const x of ring)if(wbs.some(w=>w.captain===x.m&&(w.followers||[]).some(f=>!f.hero&&!ring.some(y=>y.m===f))))errs.push('Frodo, Sam y Smeagol no pueden liderar Guerreros [doc14]');
     if(ring.length>1&&new Set(ring.map(x=>x.w)).size>1)errs.push('Captured by Gondor: Frodo, Sam y Smeagol deben desplegarse juntos en una banda o formar parte de la banda de Faramir [doc14]');
     return errs};
-  if(k===norm('Rangers of Ithilien'))o.bowExemptWb=(w,m)=>/^(?:.*::)?Rangers? of Gondor/i.test(m.name)&&w.captain&&/^(?:.*::)?(Faramir|Madril|Damrod)/i.test(w.captain.name);   // Faramir's Rangers [doc14]
+  if(k===norm('Rangers of Ithilien'))o.bowExemptWb=(w,m)=>/^(?:.*::)?Rangers? of Gondor/i.test(m.name)&&w.captain&&/^(?:.*::)?(Faramir|Madril|Damrod|Anborn|Mablung)/i.test(w.captain.name);   // Faramir's Rangers [doc14]
   if(k===norm('Paths of the Druadan'))o.bowExempt=m=>/^Rider of Rohan/i.test(m.name);   // Paths of the Druadan: los Jinetes de Rohan no cuentan para el Límite de Arcos
   if(k===norm('The Serpent Horde'))o.bowFrac=0.5;
   if(k===norm('Barad-dur'))o.maxFollowers=w=>/^Sauron/i.test(w.captain.name)?24:0;   // ASUNCIÓN: 'tamaño de warband 24' = 24 seguidores del capitán (igual que la tabla de Tiers [01-p133] cuenta seguidores)
@@ -461,9 +462,9 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
       if((u.options||[]).some(o=>/^Khandish Chariot/i.test(o))){m.pts+=0}models.push(ch)}
     if(m.merryPippinOpt){   // Merry & Pippin sobre Treebeard [02-p95]: Pasajeros; no son objetivo de disparos ni ataques; Lanzar Piedras con su F y alcance sin -1; pueden desmontar y volver a montar
       m.passengers=[];for(const nm of ['Meriadoc Brandybuck','Peregrin Took']){const h=build(E,id++,side,nm,0,0,{army:'Fangorn',warband:wi});h.pts=0;h.passenger=true;h.riding=true;h.inHowdah=true;h.beastId=m.id;h.pos={x:0,y:0};m.passengers.push(h);models.push(h)}}
-    if(/Drummers \(75 pts/i.test(u.name||'')){   // Tambores de Moria [02-p165/p166]: 2 Tamborileros + Tambor (Objeto Pesado que lleva el segundo modelo)
+    if(/Drummers \(75 pts|::Moria Goblin Drum$|::Moria Blackshield Drummers$/i.test(u.name||'')){   // Tambores de Moria [02-p165/p166]: 2 Tamborileros + Tambor (Objeto Pesado que lleva el segundo modelo)
       const bs=/Blackshield/i.test(u.name),d2=build(E,id++,side,u.name,0,0,{army,warband:wi});d2.pts=0;d2.hero=false;
-      const dr={id:'drum'+m.id,heavy:true,drum:true,kind:bs?'blackshield':'goblin',range:bs?12:18,wounds:3,def:10,destroyed:false,holder:d2,side,startPlay:false};
+      const dr={id:'drum'+m.id,heavy:true,drum:true,kind:bs?'blackshield':'goblin',range:/^Depths of Moria$/i.test(army||'')?1e9:(bs?12:18),legionDrum:/^Depths of Moria$/i.test(army||''),wounds:3,def:10,destroyed:false,holder:d2,side,startPlay:false};
       d2.carrying=dr;d2.role=bs?'drumBearer':'drummer';m.role='drummer';m.drumMate=d2;d2.drumMate=m;models.push(d2)}
     return m};
   let wi=0;

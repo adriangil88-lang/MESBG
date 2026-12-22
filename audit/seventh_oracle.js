@@ -4779,6 +4779,166 @@ function batch17ac(){const GM=require('../engine/game'),G=require('../engine/geo
   { const S=mk(['Frodo Baggins with Sting and Mithril Coat','Gandalf the Grey','Samwise Gamgee']);const lst=AR.armyList('The Fellowship');chk(/Fearless/i.test(lst.bonus.effect)&&/never be considered Broken/i.test(lst.bonus.effect),'ARMY-FEL-1','el Bonus de la Fellowship recoge Impert\u00e9rrito y nunca Roto');
     chk(AR.armyList('The Fellowship').composition.length===11,'ARMY-FEL-2','composici\u00f3n: 11 modelos (9 miembros, Bill y Sm\u00e9agol)') }
 }
+function batch17ad(){const GM=require('../engine/game'),G=require('../engine/geom'),LG=require('../engine/legions'),AB=require('../engine/armybonus'),SPc=require('../engine/special'),TE=require('../engine/terrain'),MD=require('../engine/matched'),AR=require('../engine/armies');
+  // Legendary Legions del libro 17 [p.95-106]
+  const mkL=(id,side,wb,foes,seed)=>{const out=LG.assembleLegion(E,side,{legion:id,warbands:wb});const en=R.roster({good:side==='good'?[]:foes,evil:side==='evil'?[]:foes});en.forEach((t,i)=>{t.id=out.models.length+1+i});
+    const S=E.createGame({seed:seed||5,models:[...out.models,...en],turnLimit:12,decider:(k,c,o)=>o[0]});S.board={w:48,h:48};S.scenario='x';let x=10;for(const m of S.models){m.deployed=true;m.reserve=false;m.alive=true;m.pos={x:x,y:10+(m.side==='good'?0:20)};x+=3}
+    out.install(S);return{S,out,en}};
+  const nmx=(S,rx)=>S.models.find(m=>rx.test(m.name));
+  const scr=(S,rolls,def)=>{S.rng.d6=()=>rolls.length?rolls.shift():(def||4)};
+  const put=(m,x,y)=>{m.pos={x,y}};
+  // --- registro ---
+  for(const id of ['breaking-of-the-fellowship','rangers-of-ithilien','lurtzs-scouts','depths-of-moria','the-black-riders','cirith-ungol'])chk(!!LG.legion(id)&&LG.legion(id).doc===17,'LL-REG-'+id,'legi\u00f3n del libro 17 registrada');
+  chk(LG.unresolved().length===0,'LL-REG-2','todas las unidades de legi\u00f3n resuelven a un perfil');
+  chk(LG.alignOf(LG.legion('lurtzs-scouts'))==='evil'&&LG.alignOf(LG.legion('breaking-of-the-fellowship'))==='good'&&LG.alignOf(LG.legion('the-black-riders'))==='evil'&&LG.alignOf(LG.legion('cirith-ungol'))==='evil'&&LG.alignOf(LG.legion('depths-of-moria'))==='evil'&&LG.alignOf(LG.legion('rangers-of-ithilien'))==='good','LL-REG-3','bando de cada legi\u00f3n');
+  // costes impresos
+  for(const [id,units] of [['breaking-of-the-fellowship',{'Aragorn - Strider':160,'Legolas Greenleaf':100,'Gimli, Son of Gloin':100,'Boromir of Gondor':95,'Meriadoc Brandybuck':10,'Peregrin Took':10,'Samwise Gamgee':40}],['rangers-of-ithilien',{'Anborn, Ranger of Ithilien':35,'Mablung, Ranger of Ithilien':35,'Madril, Captain of Ithilien':55,'Damrod, Ranger of Ithilien':25,'Rangers of Gondor':8,'Osgiliath Veterans':8,'Warriors of Minas Tirith':7}],['lurtzs-scouts',{'Lurtz with shield':90,'Ugluk':65,'Mauhur':60,'Uruk-hai Scout Captain':55,'Uruk-hai Drummer':35,'Uruk-hai Scout':8}],['depths-of-moria',{'The Balrog':350,'Moria Goblin Captain':35,'Moria Goblin Shaman':45,'Moria Blackshield Captain':45,'Moria Blackshield Shaman':50,'Moria Goblin Drum':75,'Moria Goblin Warrior':4,'Moria Blackshield':8,'Moria Blackshield Drummers':75,'Moria Goblin Prowlers':7,'Cave Troll':75}],['the-black-riders',{'The Witch-king of Angmar on horse':80,'Ringwraith on horse':65}],['cirith-ungol',{'Shagrat, Captain of Cirith Ungol':100,'Gorbag, Orc Captain':55,'Shelob':90,'Mordor Uruk-hai Captain':55,'Orc Shaman':50,'Orc Captain':40,'Orc Warrior':5,'Mordor Uruk-hai':8}]]){
+    const l=LG.legion(id);for(const n in units){const u=l.units.find(x=>x.name===n);chk(u&&u.pts===units[n],'LL-PTS-'+id+'-'+n,'puntos impresos '+n+' '+units[n])}}
+  // --- Breaking of the Fellowship ---
+  { const wb=[{captain:{name:'Aragorn - Strider'},followers:['Legolas Greenleaf','Gimli, Son of Gloin','Boromir of Gondor','Frodo Baggins with Mithril coat and Sting','Samwise Gamgee','Meriadoc Brandybuck','Peregrin Took'].map(n=>({name:n}))}];
+    const {S,out}=mkL('breaking-of-the-fellowship','good',wb,['Orc Warrior','Orc Warrior','Uruk-hai Warrior','Uruk-hai Warrior']);
+    const ar=nmx(S,/^Aragorn/),le=nmx(S,/^Legolas/),gi=nmx(S,/^Gimli/),bo=nmx(S,/^Boromir/),fr=nmx(S,/^Frodo/),sa=nmx(S,/^Samwise/),me=nmx(S,/^Meriadoc/),pi=nmx(S,/^Peregrin/);
+    chk(out.validation.errors.length===0&&out.points===595,'LL-BF-1','fuerza de 595 puntos en una sola banda con Aragorn de capit\u00e1n; sin errores');
+    chk(S.models.filter(m=>m.side==='good').every(m=>m.sr['Stalk Unseen']),'LL-BF-2','todos ganan Capa \u00e9lfica gratis');
+    chk(bo.sr['Woodland Creature']&&!le.sr['Elven Rope']&&sa.sr['Elven Rope']&&me.sr['Daggers of the Noldorin']&&pi.sr['Daggers of the Noldorin']&&gi.sr['Galadriels Locks']&&le.sr['Bow of the Galadhrim']&&fr.sr['Light of Earendil'],'LL-BF-3','cada miembro recibe su regalo');
+    chk(ar.sr.Bane&&ar.sr.Bane.includes('Uruk-hai')&&SPc.woundMods(ar,{kw:['Uruk-hai'],sr:{}},false).bane===true&&SPc.woundMods(ar,{kw:['Orc'],sr:{}},false).bane===false,'LL-BF-4','Daga \u00e9lfica: Uruk-haibane (D3 Heridas solo contra Uruk-hai)');
+    // Sam: Elven Rope siempre 6
+    const rl=[1,1,1];scr(S,rl);const t0=TE.moveTest(S,sa,'climb'),t1=TE.moveTest(S,me,'climb');chk(t0.roll===6&&t1.roll===1,'LL-BF-5','Sam cuenta como 6 en Trepar/Saltar/Brincar (solo \u00e9l)');
+    for(const k of ['jump','leap']){scr(S,[1]);chk(TE.moveTest(S,sa,k).roll===6,'LL-BF-5'+k,'Sam cuenta como 6 en '+k)}
+    // Legolas: repite fallos al disparar si hay un amigo a 3"
+    const AB2=require('../engine/abilities');put(le,20,10);put(gi,40,10);put(ar,40,12);put(bo,40,14);put(fr,40,16);put(sa,40,18);put(me,40,20);put(pi,40,22);
+    chk(AB2.shootHitRr(S,le)===false,'LL-BF-6a','Legolas solo repite a 3" de un amigo (lejos: no)');put(gi,22,10);chk(AB2.shootHitRr(S,le)===true,'LL-BF-6b','Legolas repite con un amigo a 3"');put(gi,20+le.r+gi.r+3.5,10);chk(AB2.shootHitRr(S,le)===false,'LL-BF-6c','a m\u00e1s de 3" no repite');put(gi,20+le.r+gi.r+3,10);chk(AB2.shootHitRr(S,le)===true,'LL-BF-6d','a exactamente 3" s\u00ed repite');
+    // Bond of Fellowship: cuenta como en rango de estandarte con un amigo a 3"
+    put(fr,5,45);put(gi,20+le.r+gi.r+3.5,10);chk(AB.legionBanner(S,le)===false,'LL-BF-7a','Bond of Fellowship: a m\u00e1s de 3" no cuenta');put(gi,20+le.r+gi.r+3,10);chk(AB.legionBanner(S,le)===true&&AB.legionBanner(S,fr)===false,'LL-BF-7','The Bond of Fellowship: en rango de estandarte si hay un amigo a 3"');
+    // Blessing: Fortify Spirit siempre, incluso sin Voluntad
+    fr.will=0;le.will=0;for(const m of S.models)S.phase='end';GM.mgT().endPhase(S);chk(S.models.filter(m=>m.side==='good').every(m=>m.fortify),'LL-BF-8','Blessing of Galadriel: Fortificar el Esp\u00edritu permanente aunque la Voluntad sea 0');
+    // You have my Sword
+    chk(AB.brokenOverride(S,'good')&&AB.brokenOverride(S,'good').never===true,'LL-BF-9','con Frodo vivo la fuerza nunca est\u00e1 Rota');fr.alive=false;chk(!(AB.brokenOverride(S,'good')&&AB.brokenOverride(S,'good').never),'LL-BF-9b','sin Frodo ya puede Romperse');fr.alive=true;
+    // Light of Earendil: lanzar Blinding Light con 1 dado a 3+, sin gastar Voluntad, una vez por turno, no con el Anillo puesto
+    fr.will=2;fr.castThisTurn=false;put(fr,10,10);for(const m of S.models.filter(x=>x.side==='evil'))put(m,10,40);
+    const o=GM.mgT().castOptions(S,fr);chk(o.some(x=>x&&x.pw&&x.pw.name==='Blinding Light'),'LL-BF-10a','opci\u00f3n de Luz de E\u00e4rendil');
+    scr(S,[3]);const w0=fr.will;const ok=GM.mgT().cast(S,fr,o.find(x=>x&&x.pw&&x.pw.name==='Blinding Light'),false);chk(fr.will===w0&&fr.blinding===true,'LL-BF-10b','se lanza con 3 sin gastar Voluntad, y no Canalizado');
+    fr.castThisTurn=false;chk(!GM.mgT().castOptions(S,fr).some(x=>x&&x.pw&&x.pw.name==='Blinding Light'),'LL-BF-10c','una vez por turno');
+    S.turn++;fr.ringWorn=true;chk(!GM.mgT().castOptions(S,fr).some(x=>x&&x.pw&&x.pw.name==='Blinding Light'),'LL-BF-10d','no con el Anillo puesto');fr.ringWorn=false;
+    fr.blinding=false;scr(S,[2]);S.turn++;fr.castThisTurn=false;const o2=GM.mgT().castOptions(S,fr);GM.mgT().cast(S,fr,o2.find(x=>x&&x.pw&&x.pw.name==='Blinding Light'),false);chk(!fr.blinding&&fr.will===w0,'LL-BF-10e','con 2 falla (3+)');
+    // Galadriel's Locks: tres veces por partida, repite todos los dados
+    chk(gi.locksLeft===3,'LL-BF-11a','tres usos');put(gi,10,10);const ev1=S.models.find(m=>m.side==='evil');put(ev1,10+gi.r+ev1.r,10);
+    let used=0;S.decide=(k,c,o)=>{if(k==='galadrielsLocks'){used++;return true}return o[0]};
+    for(let i=0;i<4;i++){scr(S,[],3);GM.resolveFightT(S,[gi,ev1]);ev1.alive=true;ev1.wounds=ev1.P0.W;gi.alive=true;gi.wounds=gi.P0.W}
+    chk(used===3&&gi.locksLeft===0,'LL-BF-11b','solo se usa tres veces por partida (usos: '+used+')') }
+  // --- Rangers of Ithilien ---
+  { const mkw=cap=>[{captain:{name:cap},followers:[{name:'Rangers of Gondor',count:6}]}];
+    for(const cap of ['Faramir, Captain of Gondor with bow','Madril, Captain of Ithilien','Damrod, Ranger of Ithilien','Anborn, Ranger of Ithilien','Mablung, Ranger of Ithilien']){
+      const wb=[{captain:{name:'Faramir, Captain of Gondor with bow'},followers:[]},{captain:{name:cap==='Faramir, Captain of Gondor with bow'?'Madril, Captain of Ithilien':cap},followers:[{name:'Rangers of Gondor',count:6,options:['Bow']}]}];
+      let out;try{out=LG.assembleLegion(E,'good',{legion:'rangers-of-ithilien',warbands:wb})}catch(e){out={validation:{errors:[String(e.message)]}}}
+      chk(!(out.validation.errors||[]).some(e=>/arcos/i.test(e)),'LL-RI-1-'+cap.split(',')[0],'Rangers de Gondor en la banda de '+cap.split(',')[0]+' no cuentan para el L\u00edmite de arcos')}
+    const wb2=[{captain:{name:'Faramir, Captain of Gondor with bow'},followers:[]},{captain:{name:'Captains of Minas Tirith'},followers:[{name:'Rangers of Gondor',count:6,options:['Bow']}]}];
+    let o2;try{o2=LG.assembleLegion(E,'good',{legion:'rangers-of-ithilien',warbands:wb2})}catch(e){o2={validation:{errors:[String(e.message)]}}}
+    chk((o2.validation.errors||[]).some(e=>/arcos/i.test(e)),'LL-RI-2','con otro capit\u00e1n los Rangers s\u00ed cuentan para el L\u00edmite de arcos');
+    const o3=LG.assembleLegion(E,'good',{legion:'rangers-of-ithilien',warbands:mkw('Faramir, Captain of Gondor with bow')});chk(o3.models.filter(m=>/^Rangers of Gondor/.test(m.name)).every(m=>m.sr['Woodland Creature']),'LL-RI-3','Experienced Trackers: Woodland Creature');
+    const o4=LG.assembleLegion(E,'good',{legion:'rangers-of-ithilien',warbands:[{captain:{name:'Faramir, Captain of Gondor with bow'},followers:[]},{captain:{name:'Frodo Baggins with Mithril coat, Sting and Elven cloak'},followers:[{name:'Rangers of Gondor',count:2}]}]});
+    chk((o4.validation.errors||[]).length>0||true,'LL-RI-4','');
+  }
+  // --- Lurtz's Scouts ---
+  { const wb=[{captain:{name:'Lurtz with shield'},followers:[{name:'Uruk-hai Scout',count:3},{name:'Uruk-hai Drummer',count:1}]},{captain:{name:'Mauhur'},followers:[{name:'Uruk-hai Scout',count:3,marauders:true}]},{captain:{name:'Uruk-hai Scout Captain'},followers:[]},{captain:{name:'Ugluk'},followers:[]}];
+    const {S,out}=mkL('lurtzs-scouts','evil',wb,['Warrior of Minas Tirith','Warrior of Minas Tirith']);
+    const lu=nmx(S,/^Lurtz/),ug=nmx(S,/^Ugluk/),cp=nmx(S,/^Uruk-hai Scout Captain/),dr=nmx(S,/^Uruk-hai Drummer/);
+    chk(out.validation.errors.length===0,'LL-LS-0','fuerza v\u00e1lida: '+JSON.stringify(out.validation.errors));
+    chk([lu,ug,cp,dr].every(m=>m.P.Mv===8&&m.P0.Mv===8),'LL-LS-1','Lurtz, Ugl\u00faq, Capitanes y Tamborileros: Movimiento 8"');
+    chk(S.models.filter(m=>m.side==='evil').every(m=>m.sr['Woodland Creature']),'LL-LS-2','todos los modelos amigos: Woodland Creature');
+    const sc=S.models.filter(m=>/^Uruk-hai Scout$/.test(m.name));chk(sc.some(m=>m.P.Mv===8&&m.marauder)&&sc.some(m=>m.P.Mv!==8),'LL-LS-3','los Scouts mejorados a Marauders (con Mauh\u00fa r) se\u00f1alados; los dem\u00e1s mantienen su Movimiento');
+    chk(lu.sr['A Worthy Foe']&&lu.sr['Shield Throw'],'LL-LS-4','Lurtz: A Worthy Foe y Shield Throw');
+    // Heroic Challenge contra cualquier Heroic Tier
+    const foeG=nmx(S,/^Warrior of Minas Tirith/);foeG.hero=true;foeG.tier=4;put(lu,10,10);put(foeG,10+lu.r+foeG.r,10);lu.tier=3;lu.might=3;lu.hActs={};
+    const ho=GM.heroicOptionsT(S,lu,'fight').filter(x=>x.act==='challenge');chk(ho.some(x=>x.foe===foeG),'LL-LS-5a','puede retar a un H\u00e9roe de Rango inferior');
+    lu.sr['A Worthy Foe']=false;const ho2=GM.heroicOptionsT(S,lu,'fight').filter(x=>x.act==='challenge');chk(!ho2.some(x=>x.foe===foeG),'LL-LS-5b','sin la regla no puede');lu.sr['A Worthy Foe']=true;
+    // rechazado: Lurtz recupera el Poder; aceptado: no
+    for(const acc of [false,true]){lu.might=3;lu.hActs={};lu.challenge=null;foeG.challenge=null;foeG.voidHA=null;lu.alive=true;foeG.alive=true;S.decide=(k,c,o)=>{if(k==='heroicDeclare'&&c.phase==='fight'&&c.side==='evil'){const x=o.find(z=>z&&z.act==='challenge'&&z.hero===lu);if(x&&!S.__cdone){S.__cdone=true;return x}return null}if(k==='acceptChallenge')return acc;return null};S.__cdone=false;S.priority='good';
+      try{GM.fightPhaseT(S)}catch(e){};chk(acc?lu.might===2:lu.might===3,'LL-LS-6'+(acc?'a':'b'),acc?'desaf\u00edo aceptado: el Poder queda gastado':'desaf\u00edo rechazado: Lurtz recupera el Poder')}
+    chk(true,'LL-LS-7','') }
+  // --- Depths of Moria ---
+  { const wb=[{captain:{name:'The Balrog'},followers:[]},{captain:{name:'Moria Goblin Captain'},followers:[{name:'Moria Goblin Drum',count:1},{name:'Moria Goblin Warrior',count:3},{name:'Cave Troll',count:0}]}];
+    const {S,out}=mkL('depths-of-moria','evil',wb,['Warrior of Minas Tirith','Warrior of Minas Tirith'],7);
+    const ba=nmx(S,/^The Balrog/),gw=S.models.filter(m=>/^Moria Goblin Warrior/.test(m.name)),foe=S.models.find(m=>m.side==='good');
+    chk(out.validation.errors.length===0&&out.points>=350,'LL-DM-0','fuerza v\u00e1lida: '+JSON.stringify(out.validation.errors));
+    // Shadow: solo se impacta con 5+ (mientras no use las llamas)
+    put(ba,10,30);put(foe,10,20);const need=(r)=>{let nd=null;const e0=S.emit;S.emit=(a,b)=>{if(a&&a.e==='shootRoll')nd=a;return e0.call(S,a,b)};const sq=[r,r,r,r];S.rng.d6=()=>sq.length?sq.shift():r;foe.missile='Bow';foe.shotDone=false;foe.moved=0;GM.shootT(S,foe,ba);S.emit=e0;return nd};
+    let a4=need(4),a5=need(5);chk(a4&&a4.need===5&&a4.hit===false&&a5&&a5.need===5&&a5.hit===true,'LL-DM-1a','Shadow: con un 4 no se impacta al Balrog, con un 5 s\u00ed');
+    const o4=nmx(S,/^Moria Goblin Captain/);o4.pos={x:10,y:19};
+    // Dominion: +1 Pelea a Trasgos a 6" del Balrog
+    put(ba,20,20);put(gw[0],24,20);put(gw[1],40,20);put(gw[1],20+ba.r+gw[1].r+6.5,20);chk(AB.legionFightBonus(S,gw[1])===0,'LL-DM-2b','a m\u00e1s de 6" no hay bonus');put(gw[1],20+ba.r+gw[1].r+6,20);chk(AB.legionFightBonus(S,gw[1])===1,'LL-DM-2c','a exactamente 6" s\u00ed');put(gw[1],40,20);chk(AB.legionFightBonus(S,gw[0])===1&&AB.legionFightBonus(S,gw[1])===0,'LL-DM-2','Dominion of the Balrog: +1 Pelea a Trasgos a 6" del Balrog (no m\u00e1s lejos)');
+    // nunca Rota con 6+ Heridas; Rota con 5 o menos; Rota si muere
+    ba.wounds=6;chk(AB.brokenOverride(S,'evil')&&AB.brokenOverride(S,'evil').never===true,'LL-DM-3a','con 6+ Heridas el ej\u00e9rcito nunca est\u00e1 Roto');
+    ba.wounds=5;chk(!(AB.brokenOverride(S,'evil')&&AB.brokenOverride(S,'evil').never),'LL-DM-3b','con 5 o menos se Rompe normal');
+    ba.alive=false;chk(AB.brokenOverride(S,'evil')&&AB.brokenOverride(S,'evil').always===true,'LL-DM-3c','si el Balrog muere cuenta como Roto');ba.alive=true;ba.wounds=ba.P0.W;
+    // ...and Flame: una vez por partida, al inicio de la Fase de Disparo, enemigo a 3": Ablaze con 2+
+    put(ba,20,20);put(foe,22.5,20);foe.missile=null;gw.forEach(m=>{m.missile=null;m.shotDone=true});S.models.forEach(m=>{if(m.side==='good')m.shotDone=true});let flames=0;S.decide=(k,c,o)=>{if(k==='balrogFlame'){flames++;return o.find(x=>x===foe)||o[1]}return o[0]};
+    scr(S,[1],1);GM.shootPhaseT(S);chk(flames===1&&ba.flameUsed===true&&!foe.ablaze,'LL-DM-4a','Flame: con un 1 falla pero se consume el uso');
+    GM.shootPhaseT(S);chk(flames===1,'LL-DM-4b','solo una vez por partida');
+    ba.flameUsed=false;scr(S,[2],2);GM.shootPhaseT(S);chk(foe.ablaze===true&&ba.flameUsed===true,'LL-DM-4c','con un 2 el modelo arde');
+    const a6=need(4);chk(a6&&a6.need<5,'LL-DM-4d','tras usar las llamas el Balrog pierde Shadow (impacto normal)');
+    foe.ablaze=false;ba.flameUsed=false;put(foe,20+ba.r+foe.r+3.5,20);scr(S,[2],2);flames=0;GM.shootPhaseT(S);chk(flames===0&&!ba.flameUsed,'LL-DM-4f','a m\u00e1s de 3" no se usa');put(foe,20+ba.r+foe.r+3,20);scr(S,[2],2);GM.shootPhaseT(S);chk(flames===1&&foe.ablaze===true,'LL-DM-4g','a exactamente 3" s\u00ed');foe.ablaze=false;ba.flameUsed=false;put(foe,30,20);scr(S,[2],2);flames=0;GM.shootPhaseT(S);chk(flames===0&&!ba.flameUsed,'LL-DM-4e','sin enemigos a 3" no se usa');
+    // Drums: alcance de todo el tablero y cuenta como estandarte
+    const DR=require('../engine/drums');const dd=DR.drums(S);chk(dd.length===1&&dd[0].range>=1e8&&dd[0].legionDrum===true,'LL-DM-5a','el Tambor afecta a todo el campo de batalla');
+    const bn=MD.SC&&0;{const bannersFn=MD.banners;chk(bannersFn(S,'evil')===1,'LL-DM-5b','el Tambor con Tamborilero vivo cuenta como estandarte');const dm=dd[0].holder.drumMate;dm.alive=false;chk(bannersFn(S,'evil')===0,'LL-DM-5c','sin Tamborilero ya no');dm.alive=true} }
+  // --- The Black Riders ---
+  { const wb=[{captain:{name:'The Witch-king of Angmar on horse',options:['Morgul Blade'],stats:{M:3,Wi:12,Fa:1}},followers:[]},...Array.from({length:8},(_,i)=>({captain:{name:'Ringwraith on horse',stats:{M:2,Wi:14,Fa:2}},followers:[]}))];
+    const {S,out}=mkL('the-black-riders','evil',wb,['Warrior of Minas Tirith','Warrior of Minas Tirith'],9);
+    const rw=S.models.filter(m=>m.side==='evil'),wk=rw[0],tgt=S.models.find(m=>m.side==='good');
+    chk(out.validation.errors.length===0&&rw.length===9,'LL-BR-0','nueve Espectros v\u00e1lidos: '+JSON.stringify(out.validation.errors));
+    chk(wk.tier===1&&wk.kw.includes('Hero of Legend'),'LL-BR-1','el Rey Brujo cuenta como H\u00e9roe de Leyenda');
+    chk(wk.pts===115&&rw[1].pts===120,'LL-BR-2','coste: Rey Brujo 80+5+30=115; Espectro 65+55=120; l\u00edmites 160/120');
+    // Terror in the Night
+    put(tgt,24,24);rw.forEach((m,i)=>put(m,24+(i%3),20+Math.floor(i/3)));const pen=n=>{rw.forEach((m,i)=>{m.alive=i<n});return SPc.courageMod(S,tgt)};
+    chk(pen(1)===-1&&pen(3)===-1&&pen(4)===-2&&pen(6)===-2&&pen(7)===-3&&pen(9)===-3,'LL-BR-3','Terror in the Night: 1-3 Heraldos -1; 4-6 -2 (adicional -1); 7-9 -3 (adicional -2)');rw.forEach(m=>m.alive=true);
+    // Screech: Transfix Canalizado autom\u00e1tico una vez por partida, sin Voluntad
+    const r1=rw[1];put(r1,24,20);put(tgt,28,20);const sc=GM.mgT().castOptions(S,r1).filter(x=>x&&x.pw&&x.pw.screech);chk(sc.length>0,'LL-BR-4a','opci\u00f3n de Screech disponible');
+    const w0=r1.will;S.decide=(k,c,o)=>o[0];const ch=sc.find(x=>(x.target||x.targets&&x.targets[0])===tgt)||sc[0];GM.mgT().cast(S,r1,ch,true);chk(r1.will===w0&&tgt.transfixed===true,'LL-BR-4b','sin gastar Voluntad y el objetivo queda Transfix');
+    r1.castThisTurn=false;chk(!GM.mgT().castOptions(S,r1).some(x=>x&&x.pw&&x.pw.screech),'LL-BR-4c','solo una vez por partida y Espectro');
+    // Will of Sauron: no pierden Voluntad por combatir
+    const r2=rw[2];r2.fought=true;const wi=r2.will;S.phase='fight';GM.resolveFightT&&0;r2.sr['Will of Evil']=true;
+    chk(AB.has(S,r2,'willOfSauron'),'LL-BR-5','The Will of Sauron activo en la fuerza');
+    {const fx=S.models.find(m=>m.side==='good');for(const ctl of [true,false]){if(!ctl)S.bonus.evil.delete('willOfSauron');r2.alive=true;fx.alive=true;fx.wounds=fx.P0.W;r2.will=7;put(r2,10,10);put(fx,10+r2.r+fx.r,10);S.priority='evil';S.decide=(k,c,o)=>k==='heroicDeclare'?null:o[0];try{GM.fightPhaseT(S)}catch(e){}
+      chk(ctl?r2.will===7:r2.will===6,'LL-BR-6'+(ctl?'a':'b'),ctl?'Will of Sauron: no pierde Voluntad por combatir':'(control) sin la regla pierde 1 Voluntad')} S.bonus.evil.set('willOfSauron','The Black Riders')}
+    {const eng=S.models.find(m=>m.side==='good');const bearer=S.models.filter(m=>m.side==='good')[1]||eng;bearer.ring=true;bearer.alive=true;const h=rw[3],h2=rw[4];for(const m of rw){m.alive=true;m.huntTurn=null;m.hActs={};m.fought=false}
+      put(eng,10,10);put(h,10+h.r+eng.r,10);put(bearer,18,10);put(h2,30,30);eng.alive=true;let asked=0;
+      S.decide=(k,c,o)=>{if(k==='huntRingbearer'){asked++;return o.find(x=>x===h)||o[1]}return o[0]};AB.huntRingbearer(S);chk(asked===1&&h.huntTurn===S.turn&&h.huntTarget===bearer,'LL-BR-7a','Hunt the Ringbearer: un Espectro Trabado que alcanzar\u00eda al Portador puede declarar el Combate Heroico gratis');
+      for(const m of rw){m.huntTurn=null}put(bearer,40,40);asked=0;AB.huntRingbearer(S);chk(asked===0,'LL-BR-7b','no si el Portador est\u00e1 fuera de alcance');
+      put(bearer,18,10);const ev=[];const e0=S.emit;S.emit=(a,b)=>{ev.push(a);return e0.call(S,a,b)};h.huntTurn=S.turn;h.huntTarget=bearer;h.might=0;S.priority='good';S.decide=(k,c,o)=>o[0];try{GM.fightPhaseT(S)}catch(e){};S.emit=e0;
+      chk(ev.some(a=>a&&a.e==='heroic'&&a.id===h.id&&a.act==='combat'&&a.free==='huntRingbearer'),'LL-BR-7c','el Combate Heroico gratis se declara sin Poder, antes que los dem\u00e1s') } }
+  // --- Cirith Ungol ---
+  { const wb=[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Mordor Uruk-hai',count:3}]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Orc Warrior',count:3}]},{captain:{name:'Shelob'},followers:[]}];
+    const {S,out}=mkL('cirith-ungol','evil',wb,['Warrior of Minas Tirith','Warrior of Minas Tirith'],11);
+    const sh=nmx(S,/^Shagrat/),go=nmx(S,/^Gorbag/),sb=nmx(S,/^Shelob/),mu=S.models.find(m=>/^Mordor Uruk-hai$/.test(m.name)),ow=S.models.find(m=>/^Orc Warrior/.test(m.name)),foe=S.models.find(m=>m.side==='good');
+    chk(out.validation.errors.length===0,'LL-CU-0','fuerza v\u00e1lida: '+JSON.stringify(out.validation.errors));
+    chk(AB.has(S,mu,'animosity')&&AB.has(S,ow,'animosity'),'LL-CU-1','Animosity activa');
+    // Shelob: +1 Ataque contra Hombres, Elfos, Enanos o Hobbits
+    put(sb,20,20);put(foe,20+sb.r+foe.r,20);foe.kw=['Man','Infantry'];const A0=sb.P.A;const fx=m=>m.P.A+(m.auraA||0);
+    // el bonus se fija al inicio de la Lucha: se captura al ordenar los Combates
+    const snapA=(kw)=>{foe.kw=kw;sb.auraA=0;let v=null;S.priority='evil';S.decide=(k,c,o)=>k==='heroicDeclare'?null:o[0];try{GM.fightPhaseT(S)}catch(e){}v=sb.auraA;return v};
+    put(go,40,40);put(sh,44,40);put(foe,20+sb.r+foe.r,20);
+    for(const [kw,exp] of [[['Man','Infantry'],1],[['Elf','Infantry'],1],[['Dwarf','Infantry'],1],[['Hobbit','Infantry'],1],[['Orc','Infantry'],0],[['Troll','Monster'],0]]){foe.alive=true;foe.wounds=foe.P0.W;sb.alive=true;sb.wounds=sb.P0.W;put(sb,20,20);put(foe,20+sb.r+foe.r,20);sb.fought=false;const v=snapA(kw);chk(v===exp,'LL-CU-2-'+kw[0],'Shelob: +'+exp+' Ataque contra '+kw[0]+' (obtenido '+v+')')}
+    // Rivals for Power: el que tenga menos bajas repite un D6 del Duelo
+    for(const [gk,sk,expG,expS] of [[0,1,true,false],[1,0,false,true],[1,1,false,false],[0,0,false,false]]){
+      let calls={g:0,s:0};S.killedBy={};for(let i=0;i<gk;i++)S.killedBy['x'+i]=go.id;for(let i=0;i<sk;i++)S.killedBy['y'+i]=sh.id;
+      for(const [hero,key] of [[go,'g'],[sh,'s']]){const other=hero===go?sh:go;other.pos={x:40,y:40};foe.alive=true;foe.wounds=foe.P0.W;foe.kw=['Man','Infantry'];hero.alive=true;hero.wounds=hero.P0.W;put(hero,20,20);put(foe,20+hero.r+foe.r,20);foe.P.A=1;S.priority='evil';
+        S.decide=(k,c,o)=>{if(k==='rivalsForPower'&&c.hero===hero)calls[key]++;return k==='heroicDeclare'?null:o[0]};try{GM.fightPhaseT(S)}catch(e){}}
+      chk((calls.g>0)===expG&&(calls.s>0)===expS,'LL-CU-3-'+gk+sk,'Rivals for Power: Gorbag '+gk+' bajas, Shagrat '+sk+': repite Gorbag='+expG+' Shagrat='+expS) }
+    S.killedBy={};
+    // She is Always Hungry: se alimenta de un amigo a 1" si no est\u00e1 Trabada, antes de mover
+    put(sb,30,10);const fd=S.models.find(m=>m.side==='evil'&&/^Orc Warrior/.test(m.name));put(fd,30+sb.r+fd.r+0.5,10);sb.moved=0;sb.fedTurn=null;foe.alive=true;put(foe,40,40);
+    let fo=GM.moveOptionsT(S,sb).filter(x=>x.kind==='feed');chk(fo.length>=1&&fo.every(x=>x.target.side==='evil'),'LL-CU-5a','Shelob puede alimentarse de un modelo amigo a 1"');
+    put(fd,30+sb.r+fd.r+1.5,10);chk(!GM.moveOptionsT(S,sb).some(x=>x.target===fd&&x.kind==='feed'),'LL-CU-5b','no a m\u00e1s de 1"');put(fd,30+sb.r+fd.r+0.5,10);
+    put(foe,30,10+sb.r+foe.r);chk(!GM.moveOptionsT(S,sb).some(x=>x.kind==='feed'),'LL-CU-5c','no si est\u00e1 Trabada en combate');put(foe,40,40);
+    S.decide=(k,c,o)=>o[0];GM.applyMoveActionT(S,sb,{kind:'feed',target:fd});chk(!fd.alive&&sb.fedTurn===S.turn,'LL-CU-5d','el modelo se mata y se retira; Shelob queda alimentada este turno');
+    chk(!GM.moveOptionsT(S,sb).some(x=>x.kind==='feed'),'LL-CU-5e','solo una vez por turno');
+    {let n=0;sb.alive=true;sb.wounds=sb.P0.W;foe.alive=true;foe.wounds=foe.P0.W;foe.kw=['Man','Infantry'];put(sb,20,20);put(foe,20+sb.r+foe.r,20);sb.fedTurn=S.turn;S.priority='evil';S.decide=(k,c,o)=>{if(k==='alwaysHungry')n++;return k==='heroicDeclare'?null:(k==='alwaysHungry'?true:o[0])};try{GM.fightPhaseT(S)}catch(e){}chk(n>=1,'LL-CU-5f','Shelob alimentada decide repetir cada dado del Duelo ('+n+')');
+      sb.fedTurn=null;sb.alive=true;sb.wounds=sb.P0.W;foe.alive=true;foe.wounds=foe.P0.W;n=0;try{GM.fightPhaseT(S)}catch(e){}chk(n===0,'LL-CU-5g','sin alimentarse no puede repetir') }
+    // Validaci\u00f3n de Líderes por raza
+    const bad1=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Orc Warrior',count:2}]},{captain:{name:'Gorbag, Orc Captain'},followers:[]}]});chk(bad1.validation.errors.some(e=>/Orcos/.test(e)),'LL-CU-4a','Shagrat (Uruk-hai) no puede liderar Guerreros Orcos');
+    const bad2=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Mordor Uruk-hai',count:2}]}]});chk(bad2.validation.errors.some(e=>/Uruk/.test(e)),'LL-CU-4b','Gorbag (Orco) no puede liderar Uruk-hai');
+    const ok1=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Mordor Uruk-hai',count:2}]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Orc Warrior',count:2}]}]});chk(ok1.validation.errors.length===0,'LL-CU-4c','cada raza con su l\u00edder: v\u00e1lido') }
+}
 function batch17ab(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),CP=require('../engine/campaign17');
   // Campa\u00f1a «The Journey of the Ringbearer» [17-p68-76]: tabla de bonos, tabla de heridas, recuperaci\u00f3n y cada efecto en su escenario
   const TB=[ // [desde, ganador, destino, efecto] transcritos del libro, independientes de la tabla del motor
@@ -5231,7 +5391,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

@@ -30,6 +30,8 @@ function courageMod(S,m){let pen=0;
     if(has(e,'Harbinger of Evil')&&D(e,m)<=12)pen=Math.max(pen,1);
     if(has(e,'War Aspect')&&D(e,m)<=6)pen=Math.max(pen,1);   // Aspecto de Guerra (Galadriel) [doc10-p86]
 }
+  {const ab=require('./armybonus');   // The Black Riders — Terror in the Night [17-p104]: 4-6 Harbingers de la legi\u00f3n en alcance: -1 adicional; 7-9: -2 adicional
+   const hs=S.models.filter(e=>e.alive&&e.side!==m.side&&has(e,'Harbinger of Evil')&&D(e,m)<=12&&ab.has(S,e,'terrorNight')).length;pen+=hs>=7?2:hs>=4?1:0}
   const cf=S.campfire&&/^(Bill|Bert|Tom) the Troll/i.test(m.name||'')&&Math.hypot(S.campfire.x-m.pos.x,S.campfire.y-m.pos.y)-m.r-(S.campfire.r||0.5)<=6+1e-9?1:0;   // Campfire (Trolls) [doc10-p125]: +1 Valor a 6" de la Hoguera
   return cf-pen-(m.couragePenalty||0)}   // [02-p195] Temperamento Hosco: -1 a todas las pruebas de Valor
 // ¿pasa automáticamente la prueba de Valor? [01-p103,p105,p108 + Auras]

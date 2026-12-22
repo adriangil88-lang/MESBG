@@ -16,8 +16,8 @@ function validate(warbands,opts){opts=opts||{};const err=[];
       if((w.captain.tier==null?9:w.captain.tier)>best)err.push('Thorin\'s Company: el capitán debe ser el Héroe de mayor Rango [doc10-p8]');
       if(warbands.length>1)err.push('Thorin\'s Company: siempre es una única banda [doc10-p8]');
       all.push(...ms);continue}
-    const max=(opts.maxFollowers&&opts.maxFollowers(w))||FOLLOWERS[w.captain.tier==null?3:w.captain.tier];if(w.followers.length>max)err.push(`${w.captain.name}: máximo ${max} seguidores por su Tier [01-p133]`);
-    for(const f of w.followers){if(f.hero&&!(w.captain.tier<5&&f.tier===5)&&!w.pair&&!pairOf(w.captain.name,f.name))err.push(`${f.name}: solo un Héroe por banda (capitán), salvo Independientes [01-p131/133]`)}
+    const max=(opts.maxFollowers&&opts.maxFollowers(w))||(opts.multiHero&&opts.multiHero(w)?20:0)||FOLLOWERS[w.captain.tier==null?3:w.captain.tier];if(w.followers.length>max)err.push(`${w.captain.name}: máximo ${max} seguidores por su Tier [01-p133]`);
+    for(const f of w.followers){if(f.hero&&!(w.captain.tier<5&&f.tier===5)&&!w.pair&&!(opts.multiHero&&opts.multiHero(w))&&!pairOf(w.captain.name,f.name))err.push(`${f.name}: solo un Héroe por banda (capitán), salvo Independientes [01-p131/133]`)}
     all.push(w.captain,...w.followers)}
   for(const pr of PAIRS){const wbs=warbands.filter(w=>[w.captain,...(w.followers||[])].filter(Boolean).some(m=>pr.includes(m.name)));
     for(const w of wbs){const ns=[w.captain,...(w.followers||[])].filter(Boolean).map(m=>m.name);if(!pr.every(n=>ns.includes(n)))err.push(`${pr[0]} y ${pr[1]} se compran juntos en la misma banda: uno es el capitán y el otro su seguidor [01-p131]`)}}
@@ -43,7 +43,7 @@ const reserveN=(S,side)=>((S.reserve||{})[side]||[]).reduce((n,w)=>n+w.models.le
 const quarter=(S,side)=>{const alive=S.models.filter(m=>(m.alive||m.exited)&&m.side===side).length+reserveN(S,side);   // [06-p3] los que han salido del tablero cuentan como presentes
   return alive<=S.start[side]*0.25};
 const leaderOf=(S,side)=>S.models.find(m=>m.side===side&&m.leader);
-const banners=(S,side)=>S.models.filter(m=>m.alive&&m.side===side&&m.banner).length;
+const banners=(S,side)=>S.models.filter(m=>m.alive&&m.side===side&&m.banner).length+require('./drums').drums(S).filter(d=>d.legionDrum&&d.holder.side===side&&d.holder.drumMate&&d.holder.drumMate.alive).length;   // Depths of Moria — Drums in the Deep: el Tambor con un Tamborilero vivo cuenta como estandarte [17-p102]
 // ---- Escenarios ----
 const SC={};
 const OBJ_R=0.4921;   // [01-p17][01-p130] marcadores de Objetivo de 25 mm: se mide al borde más cercano del marcador

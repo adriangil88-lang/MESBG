@@ -18,7 +18,7 @@ function resolve0(name){const hb=H.load();try{return {src:'armies',p:A.profile(n
 function unresolved(){const out=[];for(const l of LEG)for(const u of l.units)if(!resolve(u.name))out.push(l.id+': '+u.name);return out}
 
 // Bando de cada legión (por su contenido)
-const EVIL=new Set(['army-of-gothmog','wolves-of-isengard','uglugs-scouts','assault-upon-helms-deep','army-of-dunland','host-of-the-dragon-emperor','fell-beings-of-mirkwood','assault-on-lothlorien']);
+const EVIL=new Set(['army-of-gothmog','wolves-of-isengard','uglugs-scouts','assault-upon-helms-deep','army-of-dunland','host-of-the-dragon-emperor','fell-beings-of-mirkwood','assault-on-lothlorien','lurtzs-scouts','depths-of-moria','the-black-riders','cirith-ungol']);
 const alignOf=l=>EVIL.has(l.id)?'evil':'good';
 // Mejoras gratuitas por regla de legión
 const FREE_OPT={'grey-company':{who:/^Aragorn/i,opt:'Anduril, Flame of the West'},'return-of-the-king':{who:/^Aragorn/i,opt:'Anduril, Flame of the West'}};
@@ -58,6 +58,7 @@ function assembleLegion(E,side,spec,M){const l=legion(spec.legion);if(!l)throw n
   if(teamName)spec=Object.assign({},spec,{warbands:spec.warbands.map(w=>Object.assign({},w,{followers:(w.followers||[]).flatMap(f=>f.name!==teamName?[f]:Array.from({length:f.count||1}).flatMap(()=>[{name:'Uruk-hai Warrior',count:2,team:'warrior'},{name:'Uruk-hai Berserker',count:1,team:'brand'},{name:'__charge',count:1,team:'charge'}]))}))});
   const m=n=>{if(!keys[n.name]||keys[n.name]==='__team')throw new Error(`${l.name}: unidad no disponible: ${n.name}`);const o=Object.assign({},n,{name:keys[n.name]});
     if(fo&&fo.who.test(n.name)&&!(o.options||[]).includes(fo.opt))o.options=[...(o.options||[]),fo.opt];
+    if(l.id==='the-black-riders'&&!(o.options||[]).includes('Horse'))o.options=[...(o.options||[]),'Horse'];   // siempre montados [17-p104]
     const ce=A.CAT[keys[n.name]];if(ce&&ce.baseGear&&ce.baseGear.length)o.options=[...ce.baseGear.filter(g=>!(o.options||[]).includes(g)),...(o.options||[])];return o};
   const sp={contingents:[{army:l.name,warbands:spec.warbands.map(w=>({captain:m(w.captain),followers:(w.followers||[]).map(m)}))}]};
   const out=A.assembleForce(E,side,sp,M);for(const x of out.models)x.name=String(x.name).split('::').pop();
@@ -73,19 +74,29 @@ function assembleLegion(E,side,spec,M){const l=legion(spec.legion);if(!l)throw n
   if(l.id==='assault-on-lothlorien'){   // Venom-back Spiders [02-p158 + doc16-p98]: con Ashrak, las Arañas Gigantes mejoran gratis a Venom-back (regla Venom)
     const ash=ent.some(x=>/^Ashrak/i.test(x.e.name));
     ent.forEach((x,i)=>{const mo=out.models[i];if(!ash||!mo||x.cap||!/^Giant Spider/i.test(x.e.name)||!(x.e.options||[]).some(o=>/Venom-back/i.test(o)))return;mo.sr=mo.sr||{};mo.sr.Venom=true;mo.venomBack=true})}
-  if(l.id==='uglugs-scouts'){   // Their Pace has Quickened
+  if(l.id==='uglugs-scouts'||l.id==='lurtzs-scouts'){   // Their Pace has Quickened / Relentless March [17-p100]
     const hasM=out.models.some(x=>/^Mauhur/i.test(x.name));
-    out.models.forEach((mo,i)=>{if(/^(Ugluk|Uruk-hai Scout Captain|Uruk-hai Drummer)/i.test(mo.name)){mo.P.Mv=8;mo.P0.Mv=8;mo.moveAllow=8}
+    out.models.forEach((mo,i)=>{if(/^(Ugluk|Uruk-hai Scout Captain|Uruk-hai Drummer)/i.test(mo.name)||(l.id==='lurtzs-scouts'&&/^Lurtz/i.test(mo.name))){mo.P.Mv=8;mo.P0.Mv=8;mo.moveAllow=8}
       const x=ent[i];if(hasM&&x&&!x.cap&&x.e.marauders&&/^Uruk-hai Scout$/i.test(mo.name)){mo.P.Mv=8;mo.P0.Mv=8;mo.moveAllow=8;mo.marauder=true}})}
+  if(l.id==='breaking-of-the-fellowship'){for(const mo of out.models){mo.sr=mo.sr||{};mo.sr['Stalk Unseen']=true;mo.blessingGaladriel=true;mo.fortify=true}   // todos ganan Capa élfica gratis [17-p96]
+    for(const mo of out.models){const g=GIFTS[(mo.name.match(/^(Frodo|Samwise|Meriadoc|Peregrin|Aragorn|Legolas|Gimli|Boromir)/)||[])[1]];if(g)g(mo)}}
+  if(l.id==='the-black-riders'){for(const mo of out.models){if(/^The Witch-king/i.test(mo.name)){mo.tier=1;mo.kw=(mo.kw||[]).filter(k=>k!=='Hero of Fortitude'&&k!=='Hero of Valour'&&k!=='Hero of Legend');mo.kw.push('Hero of Legend')}   // Rey Brujo: Héroe de Leyenda [17-p104]
+      if((mo.kw||[]).includes('Ringwraith'))mo.powers=(mo.powers||[]).concat([{name:'Immobilise/Transfix',cast:3,range:12,free:true,screech:true}])}   // Screech of the Nazg\u00fbl: Transfix Canalizado autom\u00e1tico (6) una vez por partida [17-p104]   // The Will of Sauron: sin pérdida de Voluntad en combate
+    if(out.models.length>9)out.validation.errors.push('Máximo nueve modelos [17-p104]')}
+  if(l.id==='cirith-ungol'){const heroes=out.models.filter(x=>x.hero);out.validation=out.validation||{errors:[]};
+    for(const w of (out.contingents[0].warbands||[])){const c=w.captain;if(!c||!c.hero)continue;for(const f of w.followers||[]){const orcW=/^Orc Warrior/i.test(f.name),urW=/^Mordor Uruk-hai$/i.test(f.name);if(orcW&&!(/Orc/i.test(c.name)&&!/Uruk/i.test(c.name)&&!/Shagrat/i.test(c.name)))out.validation.errors.push('Solo los Héroes Orcos pueden liderar Guerreros Orcos [17-p106]');if(urW&&!/Shagrat|Uruk-hai Captain/i.test(c.name))out.validation.errors.push('Solo los Héroes Uruk-hai pueden liderar Uruk-hai [17-p106]')}}}
   const hk=LEGION_HOOKS[l.id]||[];const base=out.install;const AB=require('./armybonus');
   out.install=S=>{base(S);if(l.id==='assault-on-lothlorien')S.darkNight=true;if(hk.length)AB.activate(S,side,l.name,hk,true)};out.hooks=hk;return out}
 
 // Reglas de legión que conceden reglas especiales o cambian el perfil (aplicadas al montar). Las condicionales en partida quedan como ganchos pendientes (HOOKS_PENDING).
 const kw=(m,k)=>(m.kw||[]).some(x=>norm(x)===norm(k));
 const nm=(m,re)=>re.test(m.name||'');
+const GIFTS={Frodo:m=>{m.sr['Light of Earendil']=true;m.powers=(m.powers||[]).concat([{name:'Blinding Light',cast:3,range:12,freeWill:true}])},Samwise:m=>{m.sr['Elven Rope']=true},Meriadoc:m=>{m.sr['Daggers of the Noldorin']=true},Peregrin:m=>{m.sr['Daggers of the Noldorin']=true},
+ Aragorn:m=>{m.sr['Elven Dagger']=true;const b=m.sr.Bane;m.sr.Bane=[].concat(Array.isArray(b)?b:(typeof b==='string'?[b]:[]),['Uruk-hai'])},Legolas:m=>{m.sr['Bow of the Galadhrim']=true},Gimli:m=>{m.sr['Galadriels Locks']=true;m.locksLeft=3},Boromir:m=>{m.sr['Woodland Creature']=true}};   // [17-p96] Gifts of Galadriel
 const GRANTS={
  'rangers-of-ithilien':[{sel:m=>nm(m,/Rangers of Gondor/i),sr:{'Woodland Creature':true}}],
  'grey-company':[{sel:()=>true,sr:{'Woodland Creature':true}}],
+ 'lurtzs-scouts':[{sel:()=>true,sr:{'Woodland Creature':true}},{sel:m=>/^Lurtz/i.test(m.name),sr:{'A Worthy Foe':true,'Shield Throw':true}}],
  'return-of-the-king':[{sel:m=>nm(m,/King of the Dead/i),sr:{'Harbinger of Evil':true}}],
  'theodreds-guard':[{sel:()=>true,sr:{'Sworn Protector':'Theodred'}}],
  'uglugs-scouts':[{sel:()=>true,sr:{'Woodland Creature':true}}],
@@ -97,7 +108,7 @@ const GRANTS={
  'helms-guard':[{sel:m=>/^Helm/i.test(m.name),sr:{'Mighty Hero':true}}],
 };
 // Reglas de legión que reutilizan un gancho ya existente del motor (armybonus.js)
-const LEGION_HOOKS={'riders-of-theoden':['rohanChargeStrength','deathPower'],'army-of-dunland':['dunlendingPride','dunlendingWarCry'],'the-beornings':['greatResilience','chargeOfBear','fuelledByFury'],'fell-beings-of-mirkwood':['warLeader'],'army-of-gothmog':['tyrannicalRule','destructionOfMen'],'riders-of-eomer':['toTheKing','lookToSun'],'return-of-the-king':['fightForUs'],'wolves-of-isengard':['leaderOfPack','ambush','scouts'],'men-of-the-west':['thisDayWeFight','forFrodo'],'assault-on-lothlorien':['ruthlessSavagery','darkMagics'],'uglugs-scouts':['animosity'],'paths-of-the-druadan':['killOrcFolk','knowAllPaths','waypoints'],'defenders-of-erebor':['longStandingAlliance','royalBloodlines','bondForged','heirsKingdoms'],'defenders-of-helms-deep':['helmsDeepVolley','fallBackKeep','spearOrThrow'],'theodreds-guard':['spearOrThrow','riderTheodred'],'helms-guard':['spearOrThrow','kingOfRohan'],'assault-upon-helms-deep':['isengardBroken66','commanderUruk','breakWalls'],'host-of-the-dragon-emperor':['easterlingBrokenCourage','easterlingRerollEnd','easterlingHeroesDuel']};
+const LEGION_HOOKS={'riders-of-theoden':['rohanChargeStrength','deathPower'],'army-of-dunland':['dunlendingPride','dunlendingWarCry'],'the-beornings':['greatResilience','chargeOfBear','fuelledByFury'],'fell-beings-of-mirkwood':['warLeader'],'army-of-gothmog':['tyrannicalRule','destructionOfMen'],'riders-of-eomer':['toTheKing','lookToSun'],'return-of-the-king':['fightForUs'],'cirith-ungol':['animosity','rivalsForPower','shelobSweeter','shelobHungry'],'breaking-of-the-fellowship':['fellowshipFearlessFrodo','fellowshipNeverBroken','bondOfFellowship'],'depths-of-moria':['dominionBalrog','balrogShadow'],'the-black-riders':['terrorNight','willOfSauron','huntRingbearer'],'wolves-of-isengard':['leaderOfPack','ambush','scouts'],'men-of-the-west':['thisDayWeFight','forFrodo'],'assault-on-lothlorien':['ruthlessSavagery','darkMagics'],'uglugs-scouts':['animosity'],'paths-of-the-druadan':['killOrcFolk','knowAllPaths','waypoints'],'defenders-of-erebor':['longStandingAlliance','royalBloodlines','bondForged','heirsKingdoms'],'defenders-of-helms-deep':['helmsDeepVolley','fallBackKeep','spearOrThrow'],'theodreds-guard':['spearOrThrow','riderTheodred'],'helms-guard':['spearOrThrow','kingOfRohan'],'assault-upon-helms-deep':['isengardBroken66','commanderUruk','breakWalls'],'host-of-the-dragon-emperor':['easterlingBrokenCourage','easterlingRerollEnd','easterlingHeroesDuel']};
 function grants(l,models){const out=[];for(const r of GRANTS[l.id]||[])for(const m of models){if(!r.sel(m))continue;
   if(r.sr)Object.assign(m.sr,r.sr);if(r.stat)for(const k in r.stat){m.P[k]=r.stat[k];m.P0[k]=r.stat[k]}out.push({id:m.id,legion:l.id})}return out}
 // Reglas especiales de legión aún sin motor (condicionales en partida): nombre -> legión

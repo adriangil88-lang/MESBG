@@ -46,6 +46,7 @@ function legionBanner(S,m){
   if(has(S,m,'royalBloodlines')&&alive(S,m.side).some(k=>/^(Dain Ironfoot, King|Thorin III|Brand, King|Bard II)/i.test(k.name)&&X.gap(m,k)<=3+1e-9))return true;
   if(has(S,m,'fightForUs')&&kwHas(m,'Spirit')&&alive(S,m.side).some(k=>/^Aragorn/i.test(k.name)&&X.gap(m,k)<=6+1e-9))return true;
   if(kwHas(m,'Angmar')&&(kwHas(m,'Orc')||kwHas(m,'Troll'))&&alive(S,m.side).some(k=>k.sr&&k.sr['Lead by Example']&&k.leadTurn===S.turn&&X.gap(m,k)<=6+1e-9))return true;   // Buhrdûr [02-p131]
+  if(has(S,m,'bondOfFellowship')&&alive(S,m.side).some(k=>k!==m&&X.gap(m,k)<=3+1e-9))return true;   // The Bond of Fellowship [17-p96]
   if(m.sr&&m.sr['Followers of the Bear']&&alive(S,m.side).some(k=>k!==m&&kwHas(k,'Bear')&&X.gap(m,k)<=6+1e-9))return true;
   return false}
 // «Hold his toes over the fire, make him squeal» (The Trolls) [doc10-p125]: la Hoguera es gratis y cuenta como estandarte para los tres Trolls
@@ -82,6 +83,11 @@ S.powerUsed=S.powerUsed||{};
       const src=alive(S,side).find(k=>P.who.test(norm(k.name))&&has(S,k,P.hook));if(!src)continue;
       const go=S.decide('legionPower',{side,power:P.key,source:src,S},[false,true]);if(!go)continue;
       S.powerUsed[side+P.key]=true;P.apply(S,side,src);S.emit({e:'legionPower',side,power:P.key,source:src.id},'legion-'+P.hook)}}}
+// The Black Riders — Hunt the Ringbearer [17-p104]: al inicio de la Fase de Lucha, un Espectro que pudiera Cargar al modelo con el Anillo tras un Combate Heroico exitoso declara un Combate Heroico gratis (solo uno por turno)
+function huntRingbearer(S){for(const side of ['good','evil']){const b=S.bonus&&S.bonus[side];if(!b||!b.has('huntRingbearer'))continue;
+  const bearer=S.models.find(x=>x.alive&&x.side!==side&&x.ring&&!x.exited&&!x.reserve);if(!bearer)continue;
+  const c=alive(S,side).filter(r=>has(S,r,'huntRingbearer')&&kwHas(r,'Ringwraith')&&r.hero&&X.engaged(S,r)&&!(r.hActs&&r.hActs.fight)&&X.gap(r,bearer)<=(r.cav&&r.mount?Math.max(r.P.Mv,r.mount.P.Mv):r.P.Mv)+1e-9);
+  if(!c.length)continue;const h=S.decide('huntRingbearer',{side,S},[null,...c]);if(!h)continue;h.huntTurn=S.turn;h.huntTarget=bearer;S.emit({e:'huntRingbearer',id:h.id,target:bearer.id},'17-p104')}}
 function legionEndTurn(S){for(const h of S.legionTemp||[]){h.freeHA=false;h.freeStrike=false}S.legionTemp=[]}
 // Waypoints (Paths of the Druadan) [doc15]: 3 marcadores de 25 mm puestos al inicio; los modelos de Rohan amigos a 6" no sufren penalizacion por terreno dificil al mover/cargar
 function placeWaypoints(S){S.waypoints=S.waypoints||{};
@@ -102,7 +108,7 @@ function knowAllPaths(S,side){return S.models.some(m=>m.alive&&m.side===side&&ha
 function ariseRiders(S,m){if(!m.cav||!m.charged||!/^(Captain of Rohan|Warrior of Rohan|Rider of Rohan|Rohan Royal Guard)/i.test(m.name))return false;
   const king=has(S,m,'riderTheodred')?/^theod(en|red)/:/^theoden/;
   return alive(S,m.side).some(k=>k!==m&&king.test(norm(k.name))&&X.gap(m,k)<=12+1e-9)}
-const legionFightBonus=(S,m)=>(m.legionFightTurn!==undefined&&m.legionFightTurn===S.turn?1:0)
+const legionFightBonus=(S,m)=>(has(S,m,'dominionBalrog')&&kwHas(m,'Goblin')&&alive(S,m.side).some(k=>/^The Balrog/i.test(k.name||'')&&X.gap(m,k)<=6+1e-9)?1:0)+(m.legionFightTurn!==undefined&&m.legionFightTurn===S.turn?1:0)
   +(ariseRiders(S,m)?1:0)
   +((m.supporter&&m.sr&&m.sr['Favour of the War Chief']&&alive(S,m.side).some(k=>k.hero&&kwHas(k,'Dunlending')&&X.gap(m,k)<=3+1e-9))?1:0)   // Huscarl [doc15]
   +((kwHas(m,'Rohan')&&kwHas(m,'Warrior')&&alive(S,m.side).some(k=>k!==m&&k.sr&&k.sr['Inspiring Presence']&&X.gap(m,k)<=6+1e-9))?1:0)   // Helm Hammerhand: Inspiring Presence [doc15]
@@ -122,6 +128,7 @@ function rivendellReroll(S,m){return has(S,m,'rivendellRerollShots')&&!(m.moved>
 function brokenOverride(S,side){if(S.scenarioHooks&&S.scenarioHooks.alwaysBroken&&S.scenarioHooks.alwaysBroken(S,side))return{always:true};   // «La fuerza cuenta como Rota» por regla de escenario [16-p23]
   const b=S.bonus&&S.bonus[side];if(!b||!b.solo)return null;const ms=alive(S,side);
   if(b.has('isengardBroken66'))return{fraction:0.66};
+  if(b.has('dominionBalrog')){const bal=S.models.find(k=>k.side===side&&/^The Balrog/i.test(k.name||'')&&k.army&&norm(k.army)===norm(b.get('dominionBalrog')));if(bal){if(!bal.alive)return{always:true};return bal.wounds>=6?{never:true}:null}return null}   // Dominion of the Balrog [17-p102]
   if(b.has('fellowshipNeverBroken')){if(ms.some(k=>/^Frodo/i.test(k.name)))return{never:true};return null}
   if(b.has('baradDurNeverBroken')){const s=S.models.find(k=>k.side===side&&/Sauron/i.test(k.name)&&k.army&&/barad/i.test(norm(k.army)));if(s){if(!s.alive)return{always:true};return s.wounds>=3?{never:true}:null}return null}
   return null}
@@ -205,4 +212,4 @@ const fiefBanner=(S,m)=>auraBanner(S,m)||throrBanner(S,m)||fief(S,m,'banner')||(
 const fiefRr1=(S,m)=>fief(S,m,'rr1'),fiefFearless=(S,m)=>fief(S,m,'fearless'),fiefShootRr1=(S,m)=>!m.moved&&fief(S,m,'shoot1');
 // Azog's Legion [doc10-p92]: si Azog o Bolg es el líder de la fuerza, tiene Maestro de Batalla
 const azogMoB=(S,m)=>!!(has(S,m,'azogLegionMoB')&&m.leader&&/^(Azog|Bolg)/i.test(m.name||''));
-module.exports={birdNear,srBanner,auraFearless,trollCampfireBanner,azogMoB,ambushPriority,placeWaypoints,onWaypoint,knowAllPaths,ariseRiders,legionBanner,throwAsSpear,legionFightStart,legionEndTurn,legionFightBonus,legionLeader,easterlingDuelReroll,bannerRange,bearIgnoreWound,legionCastReroll,legionAutoCourage,legionCourageReroll,legionPlus,legionRr1,volleyRange,fiefBanner,fiefRr1,fiefFearless,fiefShootRr1,moriaFight,heroicBenefit,easterlingEndReroll,standFast,setImpossible,entImmune,entBlastHitOnly,ignoresStalk,angmarTerror,mordorActive,courageBonus,bind,arnorPass,mahudPass,rivendellReroll,brokenOverride,activate,has,chargeStr,rr1Wound};
+module.exports={huntRingbearer,birdNear,srBanner,auraFearless,trollCampfireBanner,azogMoB,ambushPriority,placeWaypoints,onWaypoint,knowAllPaths,ariseRiders,legionBanner,throwAsSpear,legionFightStart,legionEndTurn,legionFightBonus,legionLeader,easterlingDuelReroll,bannerRange,bearIgnoreWound,legionCastReroll,legionAutoCourage,legionCourageReroll,legionPlus,legionRr1,volleyRange,fiefBanner,fiefRr1,fiefFearless,fiefShootRr1,moriaFight,heroicBenefit,easterlingEndReroll,standFast,setImpossible,entImmune,entBlastHitOnly,ignoresStalk,angmarTerror,mordorActive,courageBonus,bind,arnorPass,mahudPass,rivendellReroll,brokenOverride,activate,has,chargeStr,rr1Wound};

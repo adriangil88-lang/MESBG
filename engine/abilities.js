@@ -51,7 +51,7 @@ const thrownSpear=m=>/^Throwing spear/i.test(m.missile||'');
 const bow=m=>/bow/i.test(m.missile||'');
 // Lucky Shot (Aldor, con su arco) [doc15-p64]: repite impactar y herir fallidos
 // Pinpoint Accuracy (Elfhelm, con lanza arrojadiza) [doc14-p85]: repite impactar, herir y En Medio; sin -1 por mover y disparar
-const shootHitRr=(S,m)=>(sr(m,'Lucky Shot')&&bow(m))||(sr(m,'Pinpoint Accuracy')&&thrownSpear(m));
+const shootHitRr=(S,m)=>(sr(m,'Lucky Shot')&&bow(m))||(sr(m,'Pinpoint Accuracy')&&thrownSpear(m))||(sr(m,'Bow of the Galadhrim')&&S.models.some(x=>x.alive&&x!==m&&x.side===m.side&&G.gap(m,x)<=3+1e-9));   // Legolas [17-p96]
 const shootWoundRr=(S,m)=>!!((sr(m,'Lucky Shot')&&bow(m))||(sr(m,'Pinpoint Accuracy')&&thrownSpear(m)));
 const shootItwRr=(S,m)=>sr(m,'Pinpoint Accuracy')&&thrownSpear(m);
 const noMovePenalty=(S,m)=>sr(m,'Pinpoint Accuracy')&&thrownSpear(m);
@@ -245,6 +245,7 @@ function moveOptions(S,m){const o=[];
   if(sr(m,'Raising Spirits')&&m.spiritsTurn!==S.turn)for(const x of S.models)if(x.alive&&x!==m&&x.side===m.side&&G.touching(m,x)&&x.hero&&x.will<(x.P0.Wi!==undefined?x.P0.Wi:x.willMax||0))o.push({kind:'raiseSpirits',target:x});
   // At Your Service (Barliman Butterbur) [17-p87]: en su Fase de Movimiento, en contacto con un H\u00e9roe amigo, gasta 1 de Voluntad: D6 5+ (4+ si es de la Fellowship) y recupera una Herida perdida
   if(sr(m,'At Your Service')&&m.will>0)for(const x of S.models)if(x.alive&&x!==m&&x.side===m.side&&x.hero&&x.wounds<x.P0.W&&G.touching(m,x))o.push({kind:'atYourService',target:x});
+  if(/^Shelob/i.test(m.name||'')&&require('./armybonus').has(S,m,'shelobHungry')&&m.fedTurn!==S.turn&&!(m.moved>1e-9)&&!S.models.some(f=>f.alive&&f.side!==m.side&&!f.exited&&G.touching(m,f)))for(const x of S.models)if(x.alive&&x!==m&&x.side===m.side&&!x.reserve&&G.gap(m,x)<=1+1e-9)o.push({kind:'feed',target:x});   // She is Always Hungry [17-p106]
   return o}
 const FELLOW17=/^(Frodo|Samwise|Meriadoc|Peregrin|Gandalf the Grey|Aragorn . Strider|Legolas|Gimli|Boromir of Gondor|Bill the Pony|Sm.agol)/i;
 function applyAtYourService(S,m,t){m.will--;const r=S.rng.d6(),need=FELLOW17.test(t.name||'')?4:5,ok=r>=need;if(ok)t.wounds=Math.min(t.P0.W,t.wounds+1);S.emit({e:'atYourService',id:m.id,target:t.id,dice:r,need,ok},'17-p87')}

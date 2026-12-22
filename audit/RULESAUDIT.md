@@ -730,3 +730,11 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - wanderersLevel: aliados históricos/convenientes/imposibles por perfil (Barliman, Harry, Tom, Goldberry, Múrin).
 - Batch17ac: 2084 comprobaciones del batch + completo 4468 / 0 violaciones.
 - Pendiente: mutaciones de 17ac; Legendary Legions (92-105), Fantasy Fellowship, Weathertop, libro 18.
+
+## Fase 107 — Libro 17 Legendary Legions (Breaking of the Fellowship, Rangers of Ithilien, Lurtz's Scouts, Depths of Moria, The Black Riders, Cirith Ungol)
+- Datos: `data/legions.jsonl` pasa a 26 legiones (Rangers sustituida por la versión del libro 17, con Anborn y Mablung; 5 nuevas).
+- Motor: Dones de Galadriel (Breaking), Vínculo de la Comunidad, Lurtz (Mv 8, A Worthy Foe, Shield Throw), Balrog (Dominion, sombra, llama), tambores de Moria, Black Riders (Terror in the Night, Will of Sauron, Hunt for the Ringbearer, Inmovilizar/Transfix canalizado), Cirith Ungol (Animosity, Rivals for Power, Shelob Sweeter/Always Hungry/feed).
+- Oráculo: batch17ad (~2227 comprobaciones, 0 violaciones), con sondas de frontera a 3" y 6".
+- Mutación: 26/26 detectadas (4 supervivientes iniciales cerrados con sondas de frontera).
+- Excepción documentada en third_oracle: Mv 8 de Lurtz's Scouts. test/legions.test.js ajustado a 26 legiones.
+- Sin verificar: inclusión obligatoria (Shagrat+Gorbag) y la Linterna de Harry sin consumidor.

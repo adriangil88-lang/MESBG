@@ -1,6 +1,6 @@
 const L=require('../engine/legions');const assert=require('assert');
-assert.strictEqual(L.LEG.length,21);
-for(const l of L.LEG){assert(l.units.length>=3,l.id);assert(l.special&&l.special.length,l.id+' sin reglas especiales');for(const u of l.units)assert(u.pts>=0,l.id+u.name)}
+assert.strictEqual(L.LEG.length,26);
+for(const l of L.LEG){assert(l.units.length>=2,l.id);assert(l.special&&l.special.length,l.id+' sin reglas especiales');for(const u of l.units)assert(u.pts>=0,l.id+u.name)}
 const un=L.unresolved();
 // pendientes conocidos (perfil no transcrito): Haleth, Windlance
 const known=/NONE_PENDING/;
