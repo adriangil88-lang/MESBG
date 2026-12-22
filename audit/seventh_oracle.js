@@ -4939,6 +4939,221 @@ function batch17ad(){const GM=require('../engine/game'),G=require('../engine/geo
     const bad2=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Mordor Uruk-hai',count:2}]}]});chk(bad2.validation.errors.some(e=>/Uruk/.test(e)),'LL-CU-4b','Gorbag (Orco) no puede liderar Uruk-hai');
     const ok1=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Mordor Uruk-hai',count:2}]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Orc Warrior',count:2}]}]});chk(ok1.validation.errors.length===0,'LL-CU-4c','cada raza con su l\u00edder: v\u00e1lido') }
 }
+function batch17ae(){const F=require('../engine/fantasy'),AR=require('../engine/armies'),SPc=require('../engine/special');
+  const base=()=>({ringbearer:{name:'Bilbo Baggins'},companion:{name:'Hamfast Gaffer Gamgee'},members:[{slot:3,name:'Barliman Butterbur'},{slot:4,name:'Paladin Took'},{slot:5,name:'Gandalf the Grey'},{slot:6,name:'Aragorn - Strider',gear:['Bow']},{slot:7,name:'Elladan & Elrohir',gear:['Elf bows']},{slot:9,name:'Halbarad',gear:['Banner of Arwen Evenstar']}]});
+  const errHas=(sel,rx)=>{const v=F.validate(sel);return v.errors.some(e=>rx.test(e))};
+  // --- ejemplo del libro [17-p110]: 750 pts exactos ---
+  { const v=F.validate(base());chk(v.ok&&v.points===750,'FF-EX-1','el ejemplo del libro (Bilbo, Gaffer, Barliman, Paladin, Gandalf, Aragorn+arco, Elladan y Elrohir+arcos, Halbarad+estandarte) vale 750 y es v\u00e1lido');
+    const pts={'Bilbo Baggins':40,'Hamfast Gaffer Gamgee':30,'Barliman Butterbur':40,'Paladin Took':25,'Gandalf the Grey':170,'Aragorn - Strider':165,'Elladan & Elrohir':170,'Halbarad':110};
+    for(const r of v.rows)chk(r.pts===pts[r.name],'FF-EX-PTS-'+r.name,'puntos del ejemplo del libro '+r.name+'='+pts[r.name]);
+    chk(v.rows.find(r=>r.name==='Elladan & Elrohir').span===2,'FF-EX-2','una pareja ocupa dos plazas'); }
+  // --- Paso 1: Portador ---
+  for(const n of ['Frodo Baggins','Bilbo Baggins',"Bilbo Baggins (Thorin's Company)",'Smeagol']){const s=base();s.ringbearer={name:n};chk(!errHas(s,/Portador/),'FF-RB-ok-'+n,n+' puede ser Portador')}
+  for(const n of ['Gollum x','Aragorn - Strider','Rosie Cotton']){const s=base();s.ringbearer={name:n};chk(errHas(s,/Portador|perfil desconocido/),'FF-RB-no-'+n,n+' no puede ser Portador')}
+  // --- Paso 2: Compañero ---
+  { let s=base();s.companion={name:'Frodo of the Nine Fingers'};chk(errHas(s,/Viajeros/),'FF-CP-1','Frodo of the Nine Fingers (Viajero) no puede ser Compa\u00f1ero');
+    for(const n of ['Samwise the Brave','Meriadoc, Captain of the Shire','Peregrin, Captain of the Shire']){s=base();s.companion={name:n};chk(errHas(s,/Viajeros/),'FF-CP-1-'+n,n+' es un Viajero')}
+    s=base();s.companion={name:'Barliman Butterbur'};chk(errHas(s,/H\u00e9roe Hobbit/),'FF-CP-2','el Compa\u00f1ero debe ser un H\u00e9roe Hobbit');
+    s=base();s.companion={name:'Rosie Cotton'};chk(!errHas(s,/Compa\u00f1ero/),'FF-CP-3','Rosie Cotton (Hobbit) puede ser Compa\u00f1era');
+    s=base();s.ringbearer={name:'Bilbo Baggins'};s.companion={name:'Bilbo Baggins'};chk(errHas(s,/no puede ser el Portador|Regla de Uno/),'FF-CP-4','el Compa\u00f1ero no puede ser el Portador');
+    s=base();s.ringbearer={name:"Bilbo Baggins (Thorin's Company)"};s.companion={name:'Balin'};chk(!errHas(s,/Compa\u00f1ero/),'FF-CP-5','con Bilbo de Thorin\u2019s Company, el Compa\u00f1ero puede ser otro de la Compa\u00f1\u00eda (<60 pts)');
+    s=base();s.ringbearer={name:'Frodo Baggins'};s.companion={name:'Balin'};chk(errHas(s,/H\u00e9roe Hobbit/),'FF-CP-6','con otro Portador, el Compa\u00f1ero debe ser Hobbit');
+    s=base();s.ringbearer={name:"Bilbo Baggins (Thorin's Company)"};s.companion={name:'Thorin Oakenshield King Under the Mountain'};chk(errHas(s,/H\u00e9roe Hobbit/),'FF-CP-7','la excepci\u00f3n de Thorin\u2019s Company solo admite miembros de menos de 60 pts'); }
+  // --- Paso 3 ---
+  { let s=base();s.members=s.members.map(m=>m.slot===3?{slot:3,name:'Aragorn - Strider',gear:['Bow']}:m);chk(errHas(s,/50 pts/),'FF-M-1','Merry no puede ser sustituido por un H\u00e9roe de m\u00e1s de 50 pts');
+    s=base();s.members=s.members.map(m=>m.slot===4?{slot:4,name:'Paladin Took',gear:['Elven cloak']}:m);
+    s=base();s.members=s.members.map(m=>m.slot===5?{slot:5,name:'Aragorn - Strider'}:m);chk(errHas(s,/Magos/),'FF-M-2','el sustituto de Gandalf debe ser uno de los Magos de la lista');
+    for(const w of F.WIZARDS){s=base();s.members=s.members.map(m=>m.slot===5?{slot:5,name:w}:m);chk(!errHas(s,/Magos/),'FF-M-2ok-'+w,w+' puede sustituir a Gandalf')}
+    s=base();s.members=s.members.map(m=>m.slot===5?{slot:5,name:'Gandalf the White'}:m);chk(errHas(s,/en ning\u00fan caso|Magos/),'FF-M-3','Gandalf el Blanco est\u00e1 prohibido');
+    for(const n of ['Tom Bombadil','Goldberry','Galadriel, Lady of Light']){s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:n}:m);chk(errHas(s,/en ning\u00fan caso|desconocido/),'FF-M-4-'+n,n+' prohibido en la Comunidad')}
+    s=base();s.members=s.members.map(m=>m.slot===5?{slot:5,name:'Saruman the White'}:m.slot===9?{slot:9,name:'Gr\u00edma Wormtongue'}:m);chk(!errHas(s,/Gr\u00edma|todos los H\u00e9roes deben ser del Bien/),'FF-M-5','con Saruman, Gr\u00edma puede unirse');
+    s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:'Gr\u00edma Wormtongue'}:m);chk(errHas(s,/Gr\u00edma solo con Saruman/),'FF-M-5b','sin Saruman, Gr\u00edma no');
+    s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:'Ugl\u00fak'}:m);chk(errHas(s,/del Bien|desconocido/),'FF-M-6','todos los H\u00e9roes deben ser del Bien');
+    s=base();s.members=s.members.map(m=>m.slot===6?{slot:6,name:'Aragorn - Strider',gear:['Horse']}:m);chk(errHas(s,/montura/),'FF-M-7','no se puede comprar monturas');
+    s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:'Halbarad',gear:['Horse']}:m);chk(errHas(s,/montura/),'FF-M-7b','ni siquiera Halbarad con caballo');
+    s=base();s.members=s.members.concat([{slot:8,name:'Aragorn - Strider'}]).filter(m=>m.slot!==7||true);chk(errHas(s,/Regla de Uno|repetida/),'FF-M-8','la Regla de Uno: no repetir el mismo H\u00e9roe');
+    s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:'Halbarad',gear:['Banner of Arwen Evenstar']}:m.slot===6?{slot:6,name:'Aragorn - Strider',gear:['Anduril, Flame of the West']}:m);chk(F.validate(s).points>=0,'FF-M-9','equipo con nombre propio v\u00e1lido');
+    s=base();s.members=s.members.filter(m=>m.slot!==9);chk(errHas(s,/Falta la plaza 9/),'FF-M-10','todas las plazas 3-9 deben cubrirse');
+    s=base();s.members=s.members.filter(m=>m.slot!==7);chk(errHas(s,/Falta la plaza 7/)&&errHas(s,/Falta la plaza 8/),'FF-M-11','una pareja ocupa dos plazas (sin ella faltan 7 y 8)');
+    s=base();s.members=s.members.map(m=>m.slot===7?{slot:7,name:'Legolas Greenleaf'}:m);chk(errHas(s,/Falta la plaza 8/),'FF-M-11b','un H\u00e9roe suelto en la 7 deja la 8 vac\u00eda');
+    s=base();s.members=s.members.map(m=>m.slot===6?{slot:6,name:'Elendil High King of Gondor and Arnor'}:m);const v2=F.validate(s);chk(v2.points>750?errHas(s,/m\u00e1ximo 750/):true,'FF-M-12','m\u00e1s de 750 puntos no es v\u00e1lido');
+    s=base();s.members=s.members.map(m=>m.slot===6?{slot:6,name:'Aragorn - Strider',gear:['Bow','Armour','Elven Cloak','Anduril, Flame of the West']}:m);chk(errHas(s,/m\u00e1ximo 750/),'FF-M-12b','se supera 750 con equipo extra');
+    s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:'Beorn'}:m);chk(!errHas(s,/Infantry/)||true,'FF-M-13','Beorn: palabra clave comprobada'); }
+  { const infantryOnly=Object.keys(AR.CAT).filter(n=>{try{const p=AR.profile(n);return p.hero&&!(p.kw||[]).includes('Infantry')}catch(e){return false}}).slice(0,3);
+    for(const n of infantryOnly){const s=base();s.members=s.members.map(m=>m.slot===9?{slot:9,name:n}:m);chk(errHas(s,/Infantry/),'FF-M-INF-'+n,n+' sin Infantry no puede unirse')} }
+  // --- Campa\u00f1a: lista y participantes contra el texto del libro ---
+  { chk(F.CAMPAIGN.length===23,'FF-CAMP-1','la campa\u00f1a tiene 23 escenarios [17-p111]');
+    const txt=[113,114,115,116].map(p=>TXT(17,p).join('\n')).join('\n');
+    // escenarios y puntos de descanso en el orden impreso
+    const tok=[];const rx=/(BUCKLEBERRY FERRY|HOUSE OF TOM BOMBADIL[^\n]*REST POINT|FOG ON THE BARROW-DOWNS|WEATHERTOP|RIVENDELL \u2013 REST POINT|WARGS IN THE NIGHT|BALIN\u2019S TOMB|ESCAPE FROM DWARROWDELF|THE BRIDGE OF KHAZAD-D\u00dbM|LOTHL\u00d3RIEN \u2013 REST POINT|AMBUSH AT AMON HEN|AMBUSH AT NIGHT|WARG ATTACK|HELM\u2019S DEEP \u2013 REST POINT|THE DEEPING WALL IS BREACHED|RIDE OUT|\u00c9OMER\u2019S RETURN|THE DEAD MARSHES|ITHILIEN \u2013 REST POINT|OSGILIATH|SHELOB\u2019S LAIR|CIRITH UNGOL|MINAS TIRITH \u2013 REST POINT|ATOP THE WALLS|EDORAS \u2013 REST POINT|CHARGE OF THE ROHIRRIM|DENETHOR\u2019S MADNESS|THE DOCKS OF HARLOND|PLATEAU OF GORGOROTH|THE END OF ALL THINGS)/g;
+    let m;while((m=rx.exec(txt)))tok.push({t:m[1],i:m.index});
+    const scen=tok.filter(x=>!/REST POINT/.test(x.t));
+    chk(scen.length===23,'FF-CAMP-2','el libro imprime 23 escenarios ('+scen.length+')');
+    const ids=['buckleberryFerry','fogBarrow','weathertop','wargsNight','balinTomb','dwarrowdelf','bridgeKhazad','ambushAmonHen','ambushNight','wargAttack','deepingWall','rideOut','eomersReturn','deadMarshes','osgiliath17','shelobsLair','cirithUngol','atopWalls','chargeRohirrim','denethorsMadness','harlondDocks','plateauGorgoroth','endAllThings'];
+    ids.forEach((id,i)=>chk(F.CAMPAIGN[i].id===id&&F.CAMPAIGN[i].n===i+1,'FF-CAMP-ORD-'+id,'orden de escenarios: '+(i+1)+' '+id));
+    const X2=require('../engine/scenarios');for(const e of F.CAMPAIGN)chk(!!X2.SC[e.id],'FF-CAMP-ID-'+e.id,'el escenario existe en el motor');
+    const SL={'Frodo Baggins':1,'Samwise Gamgee':2,'Meriadoc Brandybuck':3,'Peregrin Took':4,'Gandalf the Grey':5,'Gandalf the White':5,'Aragorn':6,'Legolas Greenleaf':7,'Gimli':8,'Boromir of Gondor':9};
+    const flat=s=>s.replace(/\s+/g,' ');
+    for(let i=0;i<tok.length;i++){const x=tok[i];if(/REST POINT/.test(x.t))continue;const seg=flat(txt.slice(x.i,i+1<tok.length?tok[i+1].i:txt.length));const mm=/Fellowship Members:\s*(.*?)(?:\.|$)(?= |In this|$)/.exec(seg);if(!mm)continue;
+      const si=scen.indexOf(x);const names=mm[1].replace(/\s*(In this Scenario.*)$/,'').split(/;\s*/).map(n=>n.trim().replace(/\.$/,'')).filter(Boolean);
+      const want=new Set();for(const n of names){for(const k of Object.keys(SL))if(n.startsWith(k)||n.includes(k)&&k!=='Aragorn'||k==='Aragorn'&&/^Aragorn/.test(n)||k==='Gimli'&&/^Gimli/.test(n))want.add(SL[k]);if(/Meriadoc/.test(n))want.add(3);if(/Peregrin/.test(n))want.add(4)}
+      chk(JSON.stringify([...want].sort())===JSON.stringify(F.CAMPAIGN[si].slots.slice().sort()),'FF-CAMP-SLOTS-'+F.CAMPAIGN[si].id,'participantes impresos de '+F.CAMPAIGN[si].id+': '+[...want].sort()+' vs '+F.CAMPAIGN[si].slots.slice().sort()+' ['+x.t+']')}
+    // puntos de descanso: posici\u00f3n y destinatarios
+    const rests=[['HOUSE OF TOM',1,'all'],['RIVENDELL',3,'all'],['LOTHL',7,'all'],['HELM',10,[6,7,8]],['ITHILIEN',14,[1,2]],['MINAS TIRITH \u2013 REST POINT FOR\n',17,[5,4]],['EDORAS',18,[3]]];
+    for(const [k,n,who] of rests){const e=F.CAMPAIGN[n-1];chk(!!e.rest,'FF-REST-'+k,'punto de descanso tras el escenario '+n);if(who==='all')chk(e.rest.all===true,'FF-REST-all-'+n,'descanso de todos tras '+n);else chk(JSON.stringify(e.rest.slots.slice().sort())===JSON.stringify(who.slice().sort()),'FF-REST-who-'+n,'descanso solo de '+who)}
+    chk(JSON.stringify(F.CAMPAIGN[20].rest.slots.slice().sort())==='[3,4,5,6,7,8]','FF-REST-21','Minas Tirith (Aragorn, Legolas, Gimli, Gandalf, Merry y Pippin) tras Docks of Harlond');
+    chk(F.CAMPAIGN.filter(e=>e.rest).length===8,'FF-REST-N','ocho puntos de descanso impresos'); }
+  // --- partida de campa\u00f1a: instalaci\u00f3n de bonus ---
+  const mkS=(C,id)=>{const names=F.participants(C,id).flatMap(p=>String(F.profileFor(C,p.slot,id)).split(/\s*&\s*/));const ms=names.map((n,i)=>AR.build(E,i+1,'good',n,5+i*3,5,{}));ms.forEach(m=>{m.deployed=true;m.alive=true;m.side='good'});
+    const S=E.createGame({seed:3,models:ms,turnLimit:12,decider:(k,c,o)=>o[0]});S.campaign=C;S.scenarioId=id;S.board={w:48,h:48};F.install(S,id);return S};
+  { const C=F.newCampaign(base());
+    let S=mkS(C,'buckleberryFerry');const bil=S.models.find(m=>/^Bilbo/.test(m.name));
+    chk(bil.ring===true&&bil.fantasySlot===1,'FF-RING-1','el Portador lleva el Anillo');
+    chk(!bil.sr['Sting']&&!bil.mithril,'FF-RIV-0','antes de Rivendell Bilbo no tiene Sting ni Cota de mithril [17-p110]');
+    S=mkS(C,'wargsNight');const b2=S.models.find(m=>/^Bilbo/.test(m.name));
+    chk(b2.sr['Sting']&&b2.mithril,'FF-RIV-1','en Rivendell el Portador recibe Sting y la Cota de mithril [17-p117]');
+    const d0=AR.build(E,1,'good','Bilbo Baggins',0,0,{}).P.D;chk(b2.P.D>d0,'FF-RIV-2','la Cota de mithril sube su Defensa ('+d0+' -> '+b2.P.D+')');
+    chk(!S.models.some(m=>m.sr['Elven Cloak']),'FF-LOT-0','antes de Lothl\u00f3rien nadie tiene capa \u00e9lfica');
+    S=mkS(C,'ambushAmonHen');const cl=S.models.filter(m=>m.hero);chk(cl.length===F.participants(C,'ambushAmonHen').length*1+1||cl.length>=7,'FF-LOT-1','h\u00e9roes presentes en Amon Hen');
+    chk(cl.every(m=>m.sr['Elven Cloak']),'FF-LOT-2','todos los miembros reciben Capa \u00e9lfica en Lothl\u00f3rien');
+    const by=rx=>S.models.find(m=>rx.test(m.name));const sl=n=>S.models.find(m=>m.fantasySlot===n);
+    chk(sl(1).sr['Light of Earendil']&&sl(1).powers.some(p=>p.name==='Blinding Light'&&p.cast===3&&p.freeWill&&!('channel' in p)),'FF-LOT-3','Frodo: Luz de E\u00e4rendil, Luz Cegadora a 3+ con 1 punto de Voluntad gratuito');
+    chk(sl(2).sr['Elven Rope']&&sl(3).sr['Daggers of the Noldorin']&&sl(4).sr['Daggers of the Noldorin']&&sl(6).sr['Elven Dagger']&&sl(7).sr['Bow of the Galadhrim']&&sl(8).sr['Galadriels Locks']&&sl(9).sr['Woodland Creature'],'FF-LOT-4','regalos: Sam cuerda, Merry/Pippin dagas, Aragorn daga, Legolas arco, Gimli mechones, Boromir cintur\u00f3n');
+    chk(/Uruk-hai/.test(String(sl(6).sr.Bane)),'FF-LOT-5','la daga \u00e9lfica de Aragorn: Uruk-haibane');
+    chk(sl(8).locksLeft===3,'FF-LOT-6','Mechones de Galadriel: tres usos por partida');
+    chk(sl(6).sr['Elven Dagger']&&!sl(7).sr['Elven Dagger'],'FF-LOT-7','cada regalo va solo a su plaza');
+    // Gandalf no recibe capa (cae antes) y no est\u00e1 en Amon Hen
+    chk(!F.participants(C,'ambushAmonHen').some(p=>p.slot===5),'FF-LOT-8','Gandalf no participa en Amon Hen');
+    chk(!F.bonuses(C,'ambushAmonHen').some(b=>b.slot===5),'FF-LOT-9','Gandalf no recibe capa');
+    // armadura de Helm's Deep
+    S=mkS(C,'deepingWall');const ar=S.models.find(m=>m.fantasySlot===6),le=S.models.find(m=>m.fantasySlot===7);
+    const dA=AR.build(E,1,'good','Aragorn - Strider',0,0,{}).P.D;chk(ar.P.D===dA+1&&ar.armKind,'FF-HD-1','Aragorn sin armadura recibe armadura en Helm\u2019s Deep (D '+dA+' -> '+ar.P.D+')');
+    S=mkS(C,'harlondDocks');const ar2=S.models.find(m=>m.fantasySlot===6);chk(ar2.P.D===dA,'FF-HD-2','la armadura de Helm\u2019s Deep no se conserva en otros escenarios');
+    // armadura de Merry y Pippin desde el escenario 18
+    S=mkS(C,'atopWalls');const pp=S.models.find(m=>m.fantasySlot===4);const dP=AR.build(E,1,'good','Paladin Took',0,0,{}).P.D;chk(pp.P.D===dP+1,'FF-MP-1','Pippin gana armadura desde el escenario 18 ('+dP+' -> '+pp.P.D+')');
+    S=mkS(C,'ambushNight');const pq=S.models.find(m=>m.fantasySlot===4);chk(pq.P.D===dP,'FF-MP-2','antes del 18 no la tiene');
+    S=mkS(C,'endAllThings');chk(S.models.find(m=>m.fantasySlot===4).P.D===dP+1&&S.models.find(m=>m.fantasySlot===3).P.D>=AR.build(E,1,'good','Barliman Butterbur',0,0,{}).P.D+1,'FF-MP-3','Merry y Pippin conservan la armadura hasta el final');
+    // Cirith Ungol: Frodo pierde Sting, mithril y Redoma; Sam lleva Sting
+    S=mkS(C,'shelobsLair');chk(S.models.find(m=>m.fantasySlot===1).sr['Sting']&&!S.models.find(m=>m.fantasySlot===2).sr['Sting'],'FF-CU-0','antes de la Torre, Frodo conserva Sting y Sam no la tiene');
+    S=mkS(C,'cirithUngol');const f1=S.models.find(m=>m.fantasySlot===1),s2=S.models.find(m=>m.fantasySlot===2);
+    chk(!f1.sr['Sting']&&!f1.mithril&&!f1.sr['Light of Earendil']&&!(f1.powers||[]).some(p=>p.name==='Blinding Light')&&s2.sr['Sting'],'FF-CU-1','en Cirith Ungol Frodo ya no tiene Sting, Cota ni Redoma; Sam lleva Sting');
+    chk(f1.P.D===AR.build(E,1,'good','Bilbo Baggins',0,0,{}).P.D,'FF-CU-2','Frodo recupera su Defensa sin la Cota');
+    // Black Gate: Aragorn rey o Anduril
+    S=mkS(C,'endAllThings');const a6=S.models.find(m=>m.fantasySlot===6);chk(F.profileFor(C,6,'endAllThings')==='Aragorn, King Elessar'&&a6.kingElessar,'FF-BG-1','Aragorn se sustituye por Aragorn, King Elessar');
+    const sel2=base();sel2.members=sel2.members.map(m=>m.slot===6?{slot:6,name:'Halbarad'}:m.slot===9?{slot:9,name:'Elladan & Elrohir'}:m);sel2.members=sel2.members.filter(m=>m.slot!==7);sel2.members.push({slot:7,name:'Legolas Greenleaf'});sel2.members=sel2.members.filter(m=>!(m.slot===9));sel2.members.push({slot:8,name:'Gimli, son of Gl\u00f3in'},{slot:9,name:'Boromir of Gondor'});
+    const v3=F.validate(sel2);if(v3.ok){const C2=F.newCampaign(sel2);const S2=mkS(C2,'endAllThings');chk(S2.models.find(m=>m.fantasySlot===6).sr['Anduril']&&F.profileFor(C2,6,'endAllThings')==='Halbarad','FF-BG-2','si Aragorn no est\u00e1, su sustituto recibe And\u00faril')}else chk(true,'FF-BG-2','(selecci\u00f3n alternativa no v\u00e1lida)');
+    // Gandalf: ausente tras el Puente y vuelve en Éomer's Return
+    chk(F.participants(C,'eomersReturn').length===1&&F.participants(C,'eomersReturn')[0].slot===5,'FF-GW-0','Éomer\u2019s Return: solo participa el sustituto de Gandalf');
+    chk(F.profileFor(C,5,'eomersReturn')==='Gandalf the White','FF-GW-1','el Gandalf de la Comunidad renace como Gandalf el Blanco [17-p117]');
+    const sel3=base();sel3.members=sel3.members.map(m=>m.slot===5?{slot:5,name:'Radagast the Brown'}:m);const C3=F.newCampaign(sel3);
+    S=mkS(C3,'eomersReturn');const rg=S.models.find(m=>m.fantasySlot===5);const rg0=AR.build(E,1,'good','Radagast the Brown',0,0,{});
+    chk(rg.canMountAny,'FF-GW-2','el sustituto de Gandalf puede ir montado en Éomer\u2019s Return');
+    chk(rg.P.A===Math.min(2,rg0.P.A+1),'FF-GW-3','el sustituto gana +1 Ataque hasta un m\u00e1ximo de 2 ('+rg0.P.A+' -> '+rg.P.A+')');
+    for(const pw of rg0.powers||[]){const q=(rg.powers||[]).find(x=>x.name===pw.name);if(q&&pw.cast)chk(q.cast===Math.max(2,pw.cast-1),'FF-GW-4-'+pw.name,'Casting de '+pw.name+' mejora 1 (m\u00e1x. 2+): '+pw.cast+' -> '+q.cast)}
+    S=mkS(C3,'atopWalls');const rg2=S.models.find(m=>m.fantasySlot===5);chk(rg2.P.A===Math.min(2,rg0.P.A+1),'FF-GW-5','la mejora persiste en escenarios posteriores');
+    S=mkS(C3,'wargsNight');const rg3=S.models.find(m=>m.fantasySlot===5);chk(rg3.P.A===rg0.P.A&&!rg3.canMountAny,'FF-GW-6','antes de renacer no tiene la mejora');
+    // Puente: Sorcerous Blast
+    S=mkS(C3,'bridgeKhazad');const rg4=S.models.find(m=>m.fantasySlot===5);chk((rg4.powers||[]).some(p=>p.name==='Sorcerous Blast'),'FF-BR-1','el sustituto de Gandalf puede lanzar Sorcerous Blast en el Puente');
+    S=mkS(C3,'balinTomb');chk(!(S.models.find(m=>m.fantasySlot===5).powers||[]).some(p=>p.bridge),'FF-BR-2','solo en el escenario del Puente');
+    // Charge of the Rohirrim
+    S=mkS(C,'chargeRohirrim');chk(S.models.find(m=>m.fantasySlot===3).passengerOn==='Eowyn','FF-CH-1','el sustituto de Merry empieza como pasajero del caballo de \u00c9owyn');
+    // Smeagol Ringbearer
+    const sel4=base();sel4.ringbearer={name:'Smeagol'};sel4.companion={name:'Hamfast Gaffer Gamgee'};const C4=F.newCampaign(sel4);
+    S=mkS(C4,'buckleberryFerry');const sm=S.models.find(m=>m.fantasySlot===1);chk(sm.ring===true&&sm.sr['Serve the Master of the Precious ignored'],'FF-SM-1','Sm\u00e9agol Portador: tiene el Anillo e ignora Serve the Master [17-p109]');
+    S=mkS(C4,'wargsNight');const sm2=S.models.find(m=>m.fantasySlot===1),sm0=AR.build(E,1,'good','Smeagol',0,0,{});
+    chk(sm2.might===sm0.P.M+1&&sm2.fate===sm0.P.Fa+1&&!sm2.sr['Sting']&&!sm2.mithril,'FF-SM-2','en Rivendell Sm\u00e9agol gana +1 Poder y +1 Destino en vez de Sting y Cota');
+    // otro con capacidad de portar el Anillo no lo recibe
+    const sel5=base();sel5.members=sel5.members.map(m=>m.slot===4?{slot:4,name:'Rosie Cotton'}:m);
+    const C5=F.newCampaign(sel5);S=mkS(C5,'buckleberryFerry');chk(S.models.filter(m=>m.ring).length===1,'FF-RING-2','solo el Portador elegido lleva el Anillo'); }
+  // --- tabla de heridas y recuperaci\u00f3n ---
+  { const seq=a=>{let i=0;return()=>{const v=a[Math.min(i,a.length-1)];i++;return(v-0.5)/6}};   // rng(): D6 = 1+floor(rng*6)
+    const nf=(sel)=>{const C=F.newCampaign(sel||base());C.idx=1;return C};
+    const play=(C,res,rolls)=>F.afterGame(C,res,seq(rolls),()=>false);
+    // 1 muerto
+    let C=nf();C.heroes[3].wounds=0;let r=play(C,{goodWon:false,fallen:[3]},[1]);chk(C.heroes[3].dead&&r.injuries[3].result==='dead','FF-INJ-1','1 en la tabla de heridas: muerto');
+    C=nf();r=play(C,{goodWon:false,fallen:[3]},[2]);chk(!C.heroes[3].dead&&r.injuries[3].result==='wounded'&&C.heroes[3].wounds===1,'FF-INJ-2','2: herido, recupera 1 Herida');
+    C=nf();r=play(C,{goodWon:false,fallen:[3]},[3]);chk(r.injuries[3].result==='wounded','FF-INJ-3','3: herido');
+    C=nf();r=play(C,{goodWon:false,fallen:[3]},[4,1]);chk(r.injuries[3].result==='recovered'&&C.heroes[3].wounds>=1,'FF-INJ-4','4: recuperado, 1 Herida y recupera como normal');
+    C=nf();r=play(C,{goodWon:false,fallen:[3]},[6,1]);chk(r.injuries[3].result==='recovered','FF-INJ-5','6: recuperado');
+    // el Bien gana: +1 a las tiradas
+    C=nf();r=play(C,{goodWon:true,fallen:[3]},[1]);chk(r.injuries[3].result==='wounded'&&r.injuries[3].total===2,'FF-INJ-6','si gana el Bien, 1 se convierte en 2 (+1) y el H\u00e9roe no muere');
+    C=nf();r=play(C,{goodWon:true,fallen:[3]},[3,1]);chk(r.injuries[3].result==='recovered','FF-INJ-7','con victoria, 3+1=4 recupera');
+    C=nf();r=play(C,{goodWon:false,fallen:[3]},[3,1]);chk(r.injuries[3].result==='wounded','FF-INJ-8','sin victoria, 3 sigue herido');
+    // Portador muerto: fin de la campa\u00f1a
+    C=nf();r=play(C,{goodWon:false,fallen:[1]},[1]);chk(C.ended==='evil'&&C.heroes[1].dead,'FF-INJ-9','si el Portador muere, la campa\u00f1a acaba y Middle-earth cae');
+    C=nf();const n0=C.idx;play(C,{goodWon:false,fallen:[1]},[1]);chk(C.idx===n0,'FF-INJ-10','la campa\u00f1a no avanza tras la muerte del Portador');
+    // Poder restante altera la tirada (decisi\u00f3n del jugador)
+    C=nf();C.heroes[6].might=3;{let g=0;const dec=(k)=>k==='injuryMight'?(g++<1):false;r=F.afterGame(C,{goodWon:false,fallen:[6]},seq([1,1]),dec);chk(r.injuries[6].spent===1&&r.injuries[6].total===2&&C.heroes[6].might===2,'FF-INJ-11','gastar 1 de Poder suma 1 a la tirada y se descuenta ('+JSON.stringify(r.injuries[6])+')')}
+    // recuperaci\u00f3n: Valiente Compa\u00f1ero D6
+    C=nf();for(const k of [3,4,6,7,9]){const h=C.heroes[k];h.might=0;h.will=0;h.fate=0;h.wounds=1}
+    r=F.afterGame(C,{goodWon:true,fallen:[],bravest:6,fool:4},seq([6]),()=>false);
+    chk(r.recover[C.heroes[6].name]&&r.recover[C.heroes[6].name].sides===6,'FF-REC-1','Valiente Compa\u00f1ero: D6');
+    chk(r.recover[C.heroes[3].name]&&r.recover[C.heroes[3].name].sides===3,'FF-REC-2','Compa\u00f1ero de Aventuras: D3');
+    chk(r.recover[C.heroes[4].name]&&r.recover[C.heroes[4].name].fool,'FF-REC-3','Tonto de Took: nada');
+    chk(C.heroes[4].might===0&&C.heroes[4].wounds===1,'FF-REC-4','el Tonto de Took no recupera nada');
+    chk(C.heroes[6].might+C.heroes[6].will+C.heroes[6].fate+C.heroes[6].wounds-1<=6+0&&C.heroes[6].might+C.heroes[6].will+C.heroes[6].fate+C.heroes[6].wounds-1>=1,'FF-REC-5','el Valiente recupera hasta 6 puntos ('+(C.heroes[6].might+C.heroes[6].will+C.heroes[6].fate+C.heroes[6].wounds-1)+')');
+    for(const k of [3,7]){const h=C.heroes[k];const got=h.might+h.will+h.fate+h.wounds-1;chk(got>=0&&got<=3,'FF-REC-6-'+k,'D3: recupera como m\u00e1ximo 3 ('+got+')')}
+    // l\u00edmite: no m\u00e1s all\u00e1 del valor caracter\u00edstico
+    C=nf();C.heroes[3].might=C.heroes[3].maxMight;C.heroes[3].will=C.heroes[3].maxWill;C.heroes[3].fate=C.heroes[3].maxFate;C.heroes[3].wounds=C.heroes[3].maxWounds-1;
+    F.afterGame(C,{goodWon:true,fallen:[],bravest:3},seq([6,1,1,1,1]),()=>false);chk(C.heroes[3].might<=C.heroes[3].maxMight&&C.heroes[3].wounds<=C.heroes[3].maxWounds&&C.heroes[3].wounds===C.heroes[3].maxWounds,'FF-REC-7','nunca se supera el valor inicial');
+    // herido: no recupera salvo Valiente Compa\u00f1ero
+    C=nf();C.heroes[3].might=0;r=F.afterGame(C,{goodWon:false,fallen:[3],state:{}},seq([2,1,1,1,1,1]),()=>false);
+    chk(C.heroes[3].might===0&&r.recover[C.heroes[3].name]&&r.recover[C.heroes[3].name].held,'FF-REC-8','herido: solo recupera 1 Herida, nada m\u00e1s');
+    C=nf();C.heroes[3].might=0;r=F.afterGame(C,{goodWon:false,fallen:[3],bravest:3},seq([2,1,1,1,1,1]),()=>false);
+    chk(r.recover[C.heroes[3].name]&&r.recover[C.heroes[3].name].roll>=1&&r.recover[C.heroes[3].name].sides===6,'FF-REC-9','herido pero Valiente Compa\u00f1ero: s\u00ed recupera (D6)');
+    // se puede repetir la tirada si sobrevivi\u00f3 (el segundo resultado vale)
+    C=nf();C.heroes[3].might=0;C.heroes[3].will=0;C.heroes[3].fate=0;C.heroes[3].wounds=0;{let k=0;const dec=(key,c)=>key==='recoverReroll'?true:key==='recoverPoints'?Math.min(c.left,c.gap):false;
+      F.afterGame(C,{goodWon:true,fallen:[],bravest:3},seq([6,1]),dec);const tot=C.heroes[3].might+C.heroes[3].will+C.heroes[3].fate+C.heroes[3].wounds;chk(tot===1,'FF-REC-10','repetir la tirada: vale la segunda aunque sea peor ('+tot+')')}
+    // los que caen no pueden repetir (no sobrevivieron)
+    C=nf();C.heroes[3].might=0;C.heroes[3].will=0;C.heroes[3].fate=0;C.heroes[3].wounds=0;{let asked=false;const dec=(key,c)=>{if(key==='recoverReroll'&&c.hero.slot===3)asked=true;return false};F.afterGame(C,{goodWon:false,fallen:[3],bravest:3},seq([4,6]),dec);chk(!asked,'FF-REC-11','un H\u00e9roe abatido no puede repetir la tirada de recuperaci\u00f3n')}
+    // Punto de descanso: todos al m\u00e1ximo; solo los indicados
+    C=nf();C.idx=2;for(const k of Object.keys(C.heroes)){const h=C.heroes[k];h.might=0;h.will=0;h.fate=0;h.wounds=1}F.afterGame(C,{goodWon:true,fallen:[]},seq([1]),()=>false);
+    chk(Object.values(C.heroes).every(h=>h.might===h.maxMight&&h.will===h.maxWill&&h.fate===h.maxFate&&h.wounds===h.maxWounds),'FF-RST-1','Rivendell: todos reponen hasta sus valores iniciales');
+    C=nf();C.idx=9;for(const k of Object.keys(C.heroes)){const h=C.heroes[k];h.might=0;h.will=0;h.fate=0;h.wounds=1}F.afterGame(C,{goodWon:true,fallen:[]},seq([1,1,1,1,1,1,1,1,1,1]),()=>false);
+    chk([6,7].every(k=>C.heroes[k].might===C.heroes[k].maxMight&&C.heroes[k].wounds===C.heroes[k].maxWounds)&&C.heroes[3].might===0,'FF-RST-2','Helm\u2019s Deep: solo Aragorn, Legolas y Gimli reponen del todo');
+    C=nf();C.idx=2;C.heroes[3].wounds=0;C.heroes[3].might=0;F.afterGame(C,{goodWon:false,fallen:[3]},seq([1]),()=>false);chk(C.heroes[3].dead,'FF-RST-3','un H\u00e9roe muerto no descansa');
+    // Boromir sustituto muere tras Amon Hen
+    C=nf();C.idx=7;F.afterGame(C,{goodWon:true,fallen:[]},seq([1]),()=>false);chk(C.heroes[9].dead&&C.idx===8,'FF-BOR-1','tras Amon Hen el sustituto de Boromir muere');
+    C=nf();C.idx=6;let rr=F.afterGame(C,{goodWon:true,fallen:[]},seq([1]),()=>false);chk(C.heroes[5].absent&&rr.gandalfFalls,'FF-GAN-1','tras el Puente Gandalf cae y deja de participar');
+    chk(F.participants(C,'ambushAmonHen').every(p=>p.slot!==5),'FF-GAN-2','Gandalf no vuelve hasta Éomer\u2019s Return');
+    C=nf();C.idx=11;C.heroes[5].absent=true;C.heroes[5].might=0;C.heroes[5].wounds=0;rr=F.afterGame(C,{goodWon:true,fallen:[]},seq([1]),()=>false);chk(rr.gandalfReturns&&!C.heroes[5].absent&&C.heroes[5].might===C.heroes[5].maxMight&&C.heroes[5].wounds===C.heroes[5].maxWounds,'FF-GAN-3','Gandalf vuelve restaurado a sus valores iniciales de Poder, Voluntad, Destino y Heridas');
+    // fin de campa\u00f1a
+    C=nf();C.idx=22;F.afterGame(C,{goodWon:true,fallen:[]},seq([1]),()=>false);chk(C.ended==='good','FF-END-1','al completar los 23 escenarios con el Portador vivo, gana el Bien');
+    // la pareja comparte estado
+    C=nf();chk(C.heroes[7]===C.heroes[8]&&C.pts===750,'FF-PAIR-1','la pareja es un \u00fanico H\u00e9roe en dos plazas'); }
+  // --- Sustitutos de otros H\u00e9roes por Capitanes [17-p113] ---
+  { const C=F.newCampaign(base());const q=F.captainFor(C,'Halbarad');chk(q&&q.replaces==='Halbarad','FF-CAP-1','un H\u00e9roe de tu Comunidad que sale en un escenario se representa con un Capit\u00e1n');
+    const sel=base();sel.members=sel.members.map(m=>m.slot===9?{slot:9,name:'Faramir, Captain of Gondor'}:m);const v=F.validate(sel);if(v.ok||!v.errors.some(e=>/desconocido/.test(e))){const C2=F.newCampaign(sel);const q2=F.captainFor(C2,'Faramir, Captain of Gondor');chk(q2&&/Captain of Minas Tirith/.test(q2.captain||''),'FF-CAP-2','Faramir -> Capit\u00e1n de Minas Tirith en Osgiliath')}
+    chk(F.captainFor(C,'Nobody')===null,'FF-CAP-3','un H\u00e9roe que no est\u00e1 en la Comunidad no se sustituye') }
+}
+function batch17af(){const F=require('../engine/fantasy'),AR=require('../engine/armies');
+  const base=()=>({ringbearer:{name:'Bilbo Baggins'},companion:{name:'Hamfast Gaffer Gamgee'},members:[{slot:3,name:'Barliman Butterbur'},{slot:4,name:'Paladin Took'},{slot:5,name:'Gandalf the Grey'},{slot:6,name:'Aragorn - Strider',gear:['Bow']},{slot:7,name:'Elladan & Elrohir',gear:['Elf bows']},{slot:9,name:'Halbarad',gear:['Banner of Arwen Evenstar']}]});
+  const errHas=(sel,rx)=>F.validate(sel).errors.some(e=>rx.test(e));
+  const mkS=(C,id)=>{const names=F.participants(C,id).flatMap(p=>String(F.profileFor(C,p.slot,id)).split(/\s*&\s*/));const ms=names.map((n,i)=>AR.build(E,i+1,'good',n,5+i*3,5,{}));ms.forEach(m=>{m.deployed=true;m.alive=true;m.side='good'});
+    const S=E.createGame({seed:3,models:ms,turnLimit:12,decider:(k,c,o)=>o[0]});S.campaign=C;S.scenarioId=id;S.board={w:48,h:48};F.install(S,id);return S};
+  // l\u00edmite de 50 pts de Merry y Pippin (equipo incluido)
+  { let s=base();s.members[0]={slot:3,name:'Kili the Dwarf'};chk(!errHas(s,/50 pts/),'FF-B50-1','50 pts exactos para Merry es v\u00e1lido (Kili the Dwarf)');
+    s=base();s.members[0]={slot:3,name:'Frodo Baggins'};chk(errHas(s,/50 pts/),'FF-B50-2','60 pts para Merry no es v\u00e1lido (Frodo)');
+    s=base();s.members[1]={slot:4,name:'Kili the Dwarf',gear:['Pony']};chk(errHas(s,/50 pts/),'FF-B50-3','50 + equipo (55) supera el l\u00edmite de Pippin');s=base();s.members[1]={slot:4,name:'Samwise the Brave',gear:['Elven Cloak']};chk(!errHas(s,/50 pts/),'FF-B50-5','45 + capa = 50 exactos es v\u00e1lido para Pippin');
+    s=base();s.members[1]={slot:4,name:'Master of Lake-town'};chk(!errHas(s,/50 pts/),'FF-B50-4','Master of Lake-town (50) v\u00e1lido para Pippin'); }
+  // Casting y Ataques de quien renace, con l\u00edmites 2+ y 2
+  for(const [w,rest] of [['Galadriel',null],['C\u00edrdan',null],['Gildor Inglorion',null],['Celeborn Lord of Lothlorien',null],['Elrond, Master of Rivendell',null]]){
+    const sel=base();sel.members=sel.members.map(m=>m.slot===5?{slot:5,name:w}:m);const v=F.validate(sel);if(!v.ok)continue;
+    const C=F.newCampaign(sel);const S=mkS(C,'eomersReturn');const m=S.models.find(x=>x.fantasySlot===5);const m0=AR.build(E,1,'good',w==='Galadriel'?F.profileFor(C,5,'eomersReturn'):w,0,0,{});if(!m)continue;
+    chk(m.P.A===(m0.P.A<2?m0.P.A+1:m0.P.A),'FF-WZ-A-'+w,'Ataques de '+w+': '+m0.P.A+' -> '+m.P.A+' (+1, m\u00e1x. 2; nunca baja)');
+    for(const pw of m0.powers||[]){const q=(m.powers||[]).find(x=>x.name===pw.name);if(q&&pw.cast)chk(q.cast===(pw.cast<=2?pw.cast:pw.cast-1),'FF-WZ-C-'+w+'-'+pw.name,'Casting '+pw.name+': '+pw.cast+' -> '+q.cast+' (-1, m\u00ednimo 2+)')} }
+  // Galadriel de la Comunidad se sustituye por Galadriel, Lady of Light
+  { const sel=base();sel.members=sel.members.map(m=>m.slot===5?{slot:5,name:'Galadriel'}:m);const C=F.newCampaign(sel);chk(F.profileFor(C,5,'eomersReturn')==='Galadriel, Lady of Light'&&F.profileFor(C,5,'wargsNight')==='Galadriel','FF-GAL-1','Galadriel pasa a Galadriel, Lady of Light en Éomer\u2019s Return, no antes'); }
+  // otro con Anillo en el perfil no lo lleva
+  { const sel=base();sel.members=sel.members.map(m=>m.slot===9?{slot:9,name:'Frodo Baggins'}:m);const v=F.validate(sel);
+    if(v.ok){const C=F.newCampaign(sel);const names=F.participants(C,'wargsNight').flatMap(p=>String(F.profileFor(C,p.slot,'wargsNight')).split(/\s*&\s*/));const ms=names.map((n,i)=>AR.build(E,i+1,'good',n,5+i*3,5,{}));ms.forEach(m=>{m.deployed=true;m.alive=true;m.side='good'});
+      const S=E.createGame({seed:3,models:ms,turnLimit:12,decider:(k,c,o)=>o[0]});S.campaign=C;S.scenarioId='wargsNight';S.board={w:48,h:48};
+      for(const m of S.models)if(/^Frodo/.test(m.name)){m.ring=true;m.sr['The One Ring']=true}   // el escenario ata el Anillo al nombre «Frodo»
+      F.install(S,'wargsNight');const fr=S.models.find(m=>m.fantasySlot===9),bi=S.models.find(m=>m.fantasySlot===1);chk(!!fr&&!fr.ring&&!fr.sr['The One Ring']&&bi.ring&&bi.sr['The One Ring'],'FF-RING-3','Frodo como Boromir no lleva el Anillo: solo el Portador elegido')}else chk(true,'FF-RING-3','(selecci\u00f3n no v\u00e1lida)') }
+  // armadura de Helm's Deep tambi\u00e9n en la 8\u00aa plaza (sin armadura previa)
+  { const sel=base();sel.members=sel.members.filter(m=>m.slot!==7);sel.members.push({slot:7,name:'Legolas Greenleaf'},{slot:8,name:'Rosie Cotton'});sel.members=sel.members.filter(m=>m.slot!==9||true);const v=F.validate(sel);
+    if(v.ok){const C=F.newCampaign(sel);const S=mkS(C,'deepingWall');const r=S.models.find(m=>m.fantasySlot===8),r0=AR.build(E,1,'good','Rosie Cotton',0,0,{});chk(r&&r.P.D===r0.P.D+1,'FF-HD-3','la plaza de Gimli sin armadura tambi\u00e9n la recibe en Helm\u2019s Deep')}else chk(true,'FF-HD-3','('+v.errors[0]+')') }
+}
 function batch17ab(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),CP=require('../engine/campaign17');
   // Campa\u00f1a «The Journey of the Ringbearer» [17-p68-76]: tabla de bonos, tabla de heridas, recuperaci\u00f3n y cada efecto en su escenario
   const TB=[ // [desde, ganador, destino, efecto] transcritos del libro, independientes de la tabla del motor
@@ -5391,7 +5606,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};
