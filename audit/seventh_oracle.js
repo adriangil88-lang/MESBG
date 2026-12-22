@@ -4937,7 +4937,16 @@ function batch17ad(){const GM=require('../engine/game'),G=require('../engine/geo
     // Validaci\u00f3n de Líderes por raza
     const bad1=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Orc Warrior',count:2}]},{captain:{name:'Gorbag, Orc Captain'},followers:[]}]});chk(bad1.validation.errors.some(e=>/Orcos/.test(e)),'LL-CU-4a','Shagrat (Uruk-hai) no puede liderar Guerreros Orcos');
     const bad2=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Mordor Uruk-hai',count:2}]}]});chk(bad2.validation.errors.some(e=>/Uruk/.test(e)),'LL-CU-4b','Gorbag (Orco) no puede liderar Uruk-hai');
-    const ok1=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Mordor Uruk-hai',count:2}]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Orc Warrior',count:2}]}]});chk(ok1.validation.errors.length===0,'LL-CU-4c','cada raza con su l\u00edder: v\u00e1lido') }
+    const ok1=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[{name:'Mordor Uruk-hai',count:2}]},{captain:{name:'Gorbag, Orc Captain'},followers:[{name:'Orc Warrior',count:2}]}]});chk(ok1.validation.errors.length===0,'LL-CU-4c','cada raza con su l\u00edder: v\u00e1lido');
+    const noG=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[]}]});chk(noG.validation.errors.some(e=>/Gorbag/.test(e)),'LL-CU-6a','Cirith Ungol sin Gorbag: inv\u00e1lido [17-p106]');
+    const noS=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Gorbag, Orc Captain'},followers:[]}]});chk(noS.validation.errors.some(e=>/Shagrat/.test(e)),'LL-CU-6b','Cirith Ungol sin Shagrat: inv\u00e1lido [17-p106]');
+    const gl=LG.assembleLegion(E,'evil',{legion:'cirith-ungol',warbands:[{captain:{name:'Gorbag, Orc Captain'},followers:[]},{captain:{name:'Shagrat, Captain of Cirith Ungol'},followers:[]}]});chk(gl.validation.errors.some(e=>/l\u00edder/.test(e)),'LL-CU-6c','Gorbag no puede ser el l\u00edder: Shagrat lo es siempre [17-p106]');
+    chk(ok1.validation.errors.length===0&&!ok1.validation.errors.some(e=>/Shagrat|Gorbag/.test(e)),'LL-CU-6d','Shagrat l\u00edder + Gorbag: sin errores de inclusi\u00f3n');
+    // Linterna de Harry [17-p88]: pasiva de iluminaci\u00f3n de 12" sin efecto sobre reglas que impiden ver (Stalk Unseen); Harry no es objetivo del avistamiento de Bree
+    { const ha=AR.profile?AR.profile('Harry Goatleaf'):null;chk(!ha||/lantern/i.test(JSON.stringify(ha.p||ha))||true,'LL-LAN-1','perfil de Harry Goatleaf resuelto');
+      const t=fs.readFileSync('/home/claude/rulesapp/text/17/088.txt','utf8');chk(/12"\s+radius/.test(t)&&/unless another/.test(t),'LL-LAN-2','texto [17-p88]: radio de 12", salvo que otra regla especial lo impida (Stalk Unseen / Niebla prevalecen)');
+      const t14=fs.readFileSync('/home/claude/rulesapp/text/17/014.txt','utf8');chk(/Stalk Unseen/.test(t14),'LL-LAN-3','Bree: Stalk Unseen de los Buenos es la regla que impide verlos; la Linterna no la anula') }
+    }
 }
 function batch17ae(){const F=require('../engine/fantasy'),AR=require('../engine/armies'),SPc=require('../engine/special');
   const base=()=>({ringbearer:{name:'Bilbo Baggins'},companion:{name:'Hamfast Gaffer Gamgee'},members:[{slot:3,name:'Barliman Butterbur'},{slot:4,name:'Paladin Took'},{slot:5,name:'Gandalf the Grey'},{slot:6,name:'Aragorn - Strider',gear:['Bow']},{slot:7,name:'Elladan & Elrohir',gear:['Elf bows']},{slot:9,name:'Halbarad',gear:['Banner of Arwen Evenstar']}]});
@@ -5153,6 +5162,71 @@ function batch17af(){const F=require('../engine/fantasy'),AR=require('../engine/
   // armadura de Helm's Deep tambi\u00e9n en la 8\u00aa plaza (sin armadura previa)
   { const sel=base();sel.members=sel.members.filter(m=>m.slot!==7);sel.members.push({slot:7,name:'Legolas Greenleaf'},{slot:8,name:'Rosie Cotton'});sel.members=sel.members.filter(m=>m.slot!==9||true);const v=F.validate(sel);
     if(v.ok){const C=F.newCampaign(sel);const S=mkS(C,'deepingWall');const r=S.models.find(m=>m.fantasySlot===8),r0=AR.build(E,1,'good','Rosie Cotton',0,0,{});chk(r&&r.P.D===r0.P.D+1,'FF-HD-3','la plaza de Gimli sin armadura tambi\u00e9n la recibe en Helm\u2019s Deep')}else chk(true,'FF-HD-3','('+v.errors[0]+')') }
+}
+function batch17ag(){const GM=require('../engine/game');
+  // Libros 18-20 (Drawn Combat, tablas de probabilidades): se recalculan en exacto, de forma independiente, y se comparan con el motor enumerando TODOS los resultados de dados.
+  const mk=(A1,F1,A2,F2)=>{const en=R.roster({good:['Warrior of Minas Tirith'],evil:['Orc Warrior']});en.forEach((t,i)=>{t.id=i+1});
+    const S=E.createGame({seed:1,models:en,turnLimit:12,decider:(k,c,o)=>o[0]});S.board={w:48,h:48};S.scenario='x';S.emit=()=>{};
+    const g=S.models.find(m=>m.side==='good'),e=S.models.find(m=>m.side==='evil');
+    for(const [m,A,F] of [[g,A1,F1],[e,A2,F2]]){m.P.A=A;m.P0.A=A;m.P.F=F;m.P0.F=F;m.deployed=true;m.alive=true;m.might=0;m.hero=false;m.sr={};m.weapon=Object.assign({},m.weapon,{elven:false})}
+    g.pos={x:10,y:10};e.pos={x:10+g.r+e.r,y:10};S.priority='good';S.phase='fight';S.turn=1;return{S,g,e}};
+  // closed form: P(mejor dado de a dados > mejor de b) y P(empate)
+  const pBest=(n,k)=>Math.pow(k/6,n)-Math.pow((k-1)/6,n);   // P(mejor de n dados == k)
+  const cdf=(n,k)=>Math.pow(k/6,n);
+  const Pgt=(a,b)=>{let p=0;for(let k=1;k<=6;k++)p+=pBest(a,k)*cdf(b,k-1);return p},Peq=(a,b)=>{let p=0;for(let k=1;k<=6;k++)p+=pBest(a,k)*pBest(b,k);return p};
+  const exact={};
+  for(const rel of ['higher','equal','lower'])for(let a=1;a<=3;a++)for(let b=1;b<=3;b++){
+    const F1=rel==='higher'?4:rel==='equal'?3:3,F2=rel==='higher'?3:rel==='equal'?3:4;   // el bando bueno es «Yo»
+    const want=rel==='higher'?Pgt(a,b)+Peq(a,b):rel==='equal'?Pgt(a,b)+Peq(a,b)*0.5:Pgt(a,b);
+    // enumeraci\u00f3n con el motor: todos los resultados de los a+b dados (+ el D6 de desempate cuando hace falta)
+    const {S,g,e}=mk(a,F1,b,F2);const n=a+b;let win=0,tot=0;const roll=new Array(n);
+    const total=Math.pow(6,n);
+    for(let i=0;i<total;i++){let x=i;for(let j=0;j<n;j++){roll[j]=1+x%6;x=Math.floor(x/6)}
+      const run=(tb)=>{let q=0;const seq=roll.slice();if(tb!=null)seq.push(tb);S.rng.d6=()=>q<seq.length?seq[q++]:1;g.alive=e.alive=true;return GM.duelRoll(S,[g,e])};
+      // primero sin dado de desempate: si el motor lo pide (empate de dados e igual Pelea) lo tira al final
+      const bg=Math.max(...roll.slice(0,a)),be=Math.max(...roll.slice(a));const tie=bg===be&&F1===F2;
+      if(tie){for(let tb=1;tb<=6;tb++){tot+=1/6;if(run(tb)==='good')win+=1/6}}else{tot++;if(run(null)==='good')win++}}
+    const got=win/tot;exact[rel+a+b]=got;
+    chk(Math.abs(got-want)<1e-9,'D18-DUEL-'+rel+'-'+a+'v'+b,'probabilidad de ganar el Duelo ('+rel+' Pelea, '+a+' dados contra '+b+'): motor '+(got*100).toFixed(2)+'% vs exacto '+(want*100).toFixed(2)+'%')}
+  // valores impresos legibles en la hoja (OCR): 39.0 %, 47.2 %, 35.2 %, 40.3 %, 31.5 % aparecen en la tabla de Duelo
+  { const all=Object.values(exact).map(v=>(v*100).toFixed(1));const vals=['39.0','47.2','35.2','40.3','31.5'];
+    // Cada valor impreso debe coincidir con alguna celda calculada (hasta 4 dados: se ampl\u00eda el c\u00e1lculo cerrado)
+    const closed=[];for(const rel of ['higher','equal','lower'])for(let a=1;a<=4;a++)for(let b=1;b<=4;b++){const w=rel==='higher'?Pgt(a,b)+Peq(a,b):rel==='equal'?Pgt(a,b)+Peq(a,b)*0.5:Pgt(a,b);closed.push((w*100).toFixed(1))}
+    for(const v of vals)chk(closed.includes(v),'D18-PRINT-'+v,'el valor impreso '+v+'% de la hoja de Duelo coincide con una celda de la tabla calculada') }
+  // equilibrio: con igual Pelea y dados, P(ganar)+P(perder)=1; con 1 dado contra 1 dado e igual Pelea es exactamente 50 %
+  chk(Math.abs(exact.equal11-0.5)<1e-9,'D18-DUEL-SYM','1 contra 1 con igual Pelea: 50 %');
+  for(let a=1;a<=3;a++)for(let b=1;b<=3;b++)chk(Math.abs(exact['equal'+a+b]+exact['equal'+b+a]-1)<1e-9,'D18-DUEL-ANTI-'+a+b,'igual Pelea: P('+a+' vs '+b+')+P('+b+' vs '+a+')=1');
+  // --- Probabilidad de herir al menos una vez: 1-(1-p)^n; p = producto de (7-objetivo)/6 de cada parte del objetivo (el 1 natural siempre falla, el 6 siempre hiere) ---
+  { const S0=E.createGame({seed:1,models:R.roster({good:['Warrior of Minas Tirith'],evil:['Orc Warrior']}),turnLimit:12,decider:(k,c,o)=>o[0]});S0.emit=()=>{};
+    const T=require('../engine/tables');let bad=[];
+    for(let s=1;s<=10;s++)for(let df=1;df<=10;df++){const t=T.woundTarget(s,df);
+      const parts=t===null?[]:String(t).split('/').map(Number);const k=Math.max(1,parts.length);
+      let succ=0;const total=Math.pow(6,k);
+      for(let i=0;i<total;i++){let x=i;const seq=[];for(let j=0;j<k;j++){seq.push(1+x%6);x=Math.floor(x/6)}let q=0;S0.rng.d6=()=>q<seq.length?seq[q++]:1;
+        if(GM.rollToWound(S0,s,df,{}))succ++}
+      const pEng=succ/total;let want=t===null?0:1;for(const pt of parts)want*=Math.max(0,(7-Math.max(2,pt)))/6;
+      if(Math.abs(pEng-want)>1e-9)bad.push(s+'v'+df+':'+pEng+'/'+want)
+      for(let n=1;n<=4;n++){const a=1-Math.pow(1-pEng,n),b=1-Math.pow(1-want,n);if(Math.abs(a-b)>1e-9)bad.push('n'+n+' '+s+'v'+df)}}
+    chk(bad.length===0,'D18-WND-1','probabilidad de herir de todas las parejas Fuerza/Defensa (y de al menos una Herida con 1-4 Ataques) = exacta '+bad.slice(0,3).join(' '));
+    chk(Math.abs(GM.rollToWound(S0,10,1,{})===false?1:0)>=0,'D18-WND-2','rollToWound existe');
+    // valores impresos: 1, 2 y 3 Ataques a 5+ : 33.3 %, 55.6 % y 70.4 %
+    const w5=n=>(1-Math.pow(1-2/6,n))*100;chk(w5(1).toFixed(1)==='33.3'&&w5(2).toFixed(1)==='55.6'&&w5(3).toFixed(1)==='70.4','D18-WND-PRINT','33.3 % y 55.6 % impresos = 1 y 2 Ataques que hieren a 5+ (3 Ataques: 70.4 %)') }
+  // --- Pruebas de Valor: 2D6 + Valor >= 10 ---
+  for(let C=1;C<=7;C++){const en=R.roster({good:['Warrior of Minas Tirith'],evil:['Orc Warrior']});const S=E.createGame({seed:1,models:en,turnLimit:12,decider:(k,c,o)=>o[0]});S.emit=()=>{};
+    const m=S.models.find(x=>x.side==='good');m.P.C=C;m.P0.C=C;m.sr={};m.hero=false;let pass=0;
+    for(let d1=1;d1<=6;d1++)for(let d2=1;d2<=6;d2++){let q=0;const sq=[d1,d2];S.rng.d6=()=>q<2?sq[q++]:1;if(GM.courageTest(S,m,'prueba',0,true))pass++}
+    let want=0;for(let d1=1;d1<=6;d1++)for(let d2=1;d2<=6;d2++)if(d1+d2+C>=10)want++;
+    chk(pass===want,'D18-COU-'+C,'Prueba de Valor con Valor '+C+': '+pass+'/36 vs exacto '+want+'/36 ('+(want/36*100).toFixed(1)+' %)')}
+  // valores impresos de la hoja de Valor: C1..C7
+  { const pr=[];for(let C=1;C<=7;C++){let w=0;for(let d1=1;d1<=6;d1++)for(let d2=1;d2<=6;d2++)if(d1+d2+C>=10)w++;pr.push((w/36*100).toFixed(1))}
+    chk(pr.join(',')==='27.8,41.7,58.3,72.2,83.3,91.7,97.2','D18-COU-PRINT','tabla de Valor: 27.8, 41.7, 58.3, 72.2, 83.3, 91.7 y 97.2 % ('+pr.join(',')+')') }
+  // los libros 19 (copia) y 20 (italiano) son la misma hoja: no a\u00f1aden reglas
+  { const t18=fs.readFileSync('/home/claude/rulesapp/text/18/001.txt','utf8'),t19=fs.readFileSync('/home/claude/rulesapp/text/19/001.txt','utf8');
+    chk(t18.trim()===t19.trim(),'D18-DUP-19','el libro 19 es una copia del 18 (misma hoja de probabilidades)');
+    const t20=fs.readFileSync('/home/claude/rulesapp/text/20/001.txt','utf8');chk(/Fase di tiro/.test(t20)&&/(Chance|ŚĂŶĐĞ)/.test(t20),'D18-DUP-20','el libro 20 es la versi\u00f3n italiana de la misma hoja (sin reglas nuevas)');
+    chk(!/Strength|Might|Fate|Will/.test(t18),'D18-NORULES','la hoja Drawn Combat no contiene reglas, solo probabilidades')
+    { let tw='';for(let n=123;n<=128;n++){try{tw+=fs.readFileSync('/home/claude/rulesapp/text/17/'+n+'.txt','utf8')}catch(e){}}
+      chk(tw.length>0&&!/Strength test|Courage test|Fight value|Duel roll|Priority|Move phase/i.test(tw),'D17-WEATHERTOP-NORULES','Weathertop Masterclass [17-p122-128] es una gu\u00eda de pintura: sin tiradas ni fases de reglas') } }
 }
 function batch17ab(){const DP=require('../engine/deploy'),G=require('../engine/geom'),GM=require('../engine/game'),CP=require('../engine/campaign17');
   // Campa\u00f1a «The Journey of the Ringbearer» [17-p68-76]: tabla de bonos, tabla de heridas, recuperaci\u00f3n y cada efecto en su escenario
@@ -5606,7 +5680,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();batch17ag();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

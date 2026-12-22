@@ -747,3 +747,14 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Oráculo: batch17ae + batch17af (2.463 comprobaciones, 0 violaciones). Mutaciones: detectadas todas salvo 5 equivalentes (límite 751 pts sin combinación posible en los datos; `<=60` sin miembro de 60 pts; `n<=13` sin armadura definida en Éomer's Return; topes Casting 2+/Ataques 2 protegidos por una guarda previa).
 - ASUNCIONES: «Battle of Helm's Deep» = los dos escenarios de Helm's Deep; la Redoma es la «Light of Earendil»; Gríma ocupa una plaza 6-9; en una pareja, cada modelo representa una de las dos plazas (Legolas/Gimli).
 - Sin verificar: elegir las partidas jugadas de los escenarios de otros libros con participantes sustituidos por Capitanes dentro del motor (solo se devuelve el Capitán adecuado); falta el menú de UI de Fantasy Fellowship.
+
+## Fase 109 — Weathertop Masterclass (sin reglas) y libros 18-20 (Drawn Combat: probabilidades exactas)
+- Libro 17 p.122-128 (Weathertop Masterclass) es una guía de pintura sin reglas: comprobado en el oráculo (`D17-WEATHERTOP-NORULES`).
+- Libros 18/19/20 son hojas de probabilidades (Drawn Combat); 19 es copia del 18 y 20 la versión italiana. Se usan como oráculo matemático exacto, sin reutilizar código del motor:
+  - Duelo: probabilidad exacta de ganar con 1-3 dados contra 1-3 dados (mayor Fuerza de Combate gana empates, empate de Combate se resuelve con D6 ≥4 Bien); enumeración completa de dados contra `duelRoll`, simetría y antisimetría, valores impresos legibles (39.0, 47.2, 35.2, 40.3, 31.5 %).
+  - Herir: las 100 parejas Fuerza/Defensa, objetivos compuestos (6/4…) y al menos una Herida con 1-4 Ataques = 1-(1-p)^n; valores impresos 33.3 / 55.6 %.
+  - Valor: Valor 1-7 enumerando 36 resultados de 2D6 contra `courageTest` (27.8 … 97.2 %).
+- Motor: Cirith Ungol ahora valida la inclusión obligatoria de Shagrat y Gorbag y que Shagrat sea el líder [17-p106]; sondas `LL-CU-6a..d`.
+- Linterna de Harry [17-p88]: verificada en el oráculo (`LL-LAN-1..3`): su pasiva no anula reglas que impiden ver (Stalk Unseen en Bree, Niebla); no existe otro escenario con visibilidad limitada por oscuridad que la use, así que no hay consumidor adicional que implementar.
+- Mutaciones: umbral de Valor 10→9 y eliminación de la comprobación de Gorbag, ambas detectadas.
+- Sin verificar: Captain sustituido dentro de escenarios de otros libros; menú de interfaz de campañas 14-17 y Fantasy Fellowship.

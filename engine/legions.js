@@ -84,6 +84,10 @@ function assembleLegion(E,side,spec,M){const l=legion(spec.legion);if(!l)throw n
       if((mo.kw||[]).includes('Ringwraith'))mo.powers=(mo.powers||[]).concat([{name:'Immobilise/Transfix',cast:3,range:12,free:true,screech:true}])}   // Screech of the Nazg\u00fbl: Transfix Canalizado autom\u00e1tico (6) una vez por partida [17-p104]   // The Will of Sauron: sin pérdida de Voluntad en combate
     if(out.models.length>9)out.validation.errors.push('Máximo nueve modelos [17-p104]')}
   if(l.id==='cirith-ungol'){const heroes=out.models.filter(x=>x.hero);out.validation=out.validation||{errors:[]};
+    {const caps=(out.contingents[0].warbands||[]).map(w=>w.captain&&w.captain.name||'');const inc=(re)=>out.models.some(x=>re.test(x.name||''))||caps.some(c=>re.test(c));
+      if(!inc(/^Shagrat/i))out.validation.errors.push('Una fuerza de Cirith Ungol debe incluir siempre a Shagrat [17-p106]');
+      if(!inc(/^Gorbag/i))out.validation.errors.push('Una fuerza de Cirith Ungol debe incluir siempre a Gorbag [17-p106]');
+      const lead=(out.contingents[0].warbands||[])[0];if(lead&&lead.captain&&!/^Shagrat/i.test(lead.captain.name||''))out.validation.errors.push('Shagrat es siempre el l\u00edder del ej\u00e9rcito [17-p106]')}
     for(const w of (out.contingents[0].warbands||[])){const c=w.captain;if(!c||!c.hero)continue;for(const f of w.followers||[]){const orcW=/^Orc Warrior/i.test(f.name),urW=/^Mordor Uruk-hai$/i.test(f.name);if(orcW&&!(/Orc/i.test(c.name)&&!/Uruk/i.test(c.name)&&!/Shagrat/i.test(c.name)))out.validation.errors.push('Solo los Héroes Orcos pueden liderar Guerreros Orcos [17-p106]');if(urW&&!/Shagrat|Uruk-hai Captain/i.test(c.name))out.validation.errors.push('Solo los Héroes Uruk-hai pueden liderar Uruk-hai [17-p106]')}}}
   const hk=LEGION_HOOKS[l.id]||[];const base=out.install;const AB=require('./armybonus');
   out.install=S=>{base(S);if(l.id==='assault-on-lothlorien')S.darkNight=true;if(hk.length)AB.activate(S,side,l.name,hk,true)};out.hooks=hk;return out}
