@@ -81,9 +81,9 @@ const other=side=>side==='good'?'evil':'good';
 // ---- Estado de combate ----
 // [01-p26] un modelo trabado en combate = en contacto de peana con un enemigo
 const czPair=(m,n)=>!(m.noCZ||n.noCZ)||(m.czHunter&&n.czTarget)||(n.czHunter&&m.czTarget);   // Emboscada nocturna [15-p19]: los Hobbits no tienen Zona de Control salvo frente a Grishnákh
-const touchEng=(S,m)=>(m.inHowdah||m.siege||m.charge)?[]:enemies(S,m).filter(n=>!n.inHowdah&&!n.siege&&!n.charge&&G.touching(m,n)&&czPair(m,n));   // [01-p118] la Máquina no tiene ZC   // [01-p82][06-p42] los de un Howdah nunca forman parte de un combate
+const touchEng=(S,m)=>(m.inHowdah||m.siege||m.charge||m.objectModel)?[]:enemies(S,m).filter(n=>!n.inHowdah&&!n.siege&&!n.charge&&G.touching(m,n)&&czPair(m,n));   // [01-p118] la Máquina no tiene ZC   // [01-p82][06-p42] los de un Howdah nunca forman parte de un combate
 // [01-p50] un defensor trabado a través de una barrera sigue contando como Engaged con el atacante
-const barrierFoes=(S,m)=>(S.terrain&&S.terrain.some(BR.isBarrier)&&!m.inHowdah)?enemies(S,m).filter(n=>!n.inHowdah&&(BR.defends(S,m,n)||BR.defends(S,n,m))):[];
+const barrierFoes=(S,m)=>(S.terrain&&S.terrain.some(BR.isBarrier)&&!m.inHowdah&&!m.objectModel)?enemies(S,m).filter(n=>!n.inHowdah&&(BR.defends(S,m,n)||BR.defends(S,n,m))):[];
 const engagedWith=(S,m)=>{const a=touchEng(S,m),b=barrierFoes(S,m);return b.length?[...new Set([...a,...b])]:a};
 const isEngaged=(S,m)=>engagedWith(S,m).length>0;
 // [01-p25] Zona de Control: anillo de 1"; un modelo Tumbado no tiene ZC; un modelo trabado la anula
@@ -833,7 +833,7 @@ function placeApart(S,rider,mount){if(!rider||!mount||!rider.alive||!mount.alive
   const others=S.models.filter(o=>o.alive&&o!==rider&&o!==mount&&!o.riding&&!o.passenger&&!o.flying);let best=null;
   for(let k=0;k<48;k++){const a=ax+2*Math.PI*k/48*(k%2?-1:1)*(Math.ceil(k/2)*2/ k||1)/1;const ang=ax+(k%2?1:-1)*Math.ceil(k/2)*2*Math.PI/48;const p={x:mount.pos.x+Math.cos(ang)*need,y:mount.pos.y+Math.sin(ang)*need};
     let ov=0;for(const o of others){const g=Math.hypot(o.pos.x-p.x,o.pos.y-p.y)-o.r-rider.r;const lim=o.side!==rider.side?0.06:0.001;if(g<lim)ov+=lim-g}
-    if(Math.abs(p.x)>B.w/2-rider.r||Math.abs(p.y)>B.h/2-rider.r)ov+=1;
+    {const q=boardClamp(S,rider,p),ox=Math.hypot(q.x-p.x,q.y-p.y);if(ox>1e-6)ov+=1+ox}   // dentro del tablero con los mismos límites que el movimiento (tablero de escenario con origen en la esquina)
     if(!best||ov<best.ov-1e-9)best={p,ov};if(ov===0)break}
   if(best)rider.pos=best.p}
 // [01-p61] Desmontar: automático; el jinete conserva el movimiento restante; la montura queda separada

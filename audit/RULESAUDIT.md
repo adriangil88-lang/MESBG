@@ -786,3 +786,22 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 - Mutaciones: preguntar al bando contrario (56 violaciones), contar la reserva como abatida, quitar `scenold` (el oráculo cae) y quitar el popup del Capitán: todas detectadas.
 - **Límites registrados en el oráculo** (LIM-*): equipo dominante de los Héroes de Rohan en el Pelennor (la elección «puede llevar armadura y escudo» no es popup); en Grishnákh's End las decisiones del motor de batalla sin bando declarado las toma la IA; druadan y blackShips sin turno límite impreso (corte de la app en 12 turnos).
 - Observación: un fallo `backCands` de goblinTown apareció solo al encadenar partidas en un mismo proceso (no reproducible aislado); queda anotado.
+
+## Fase 114 — Octavo oráculo independiente (`audit/eighth_oracle.js`)
+
+Validador de trazas que no reutiliza código del motor: cada partida de escenario (semilla fija, un proceso hijo por partida) se vigila evento a evento y se recalcula desde el texto del libro.
+
+**Bloques verificados** (con cita): tabla de Herir [01-p41] (WND-TABLE/NEED/OK/IMP, Defensa Heroica [01-p73]); Duelo [01-p44-45] (mejor dado, desempate por Pelea, D6 de empate con evento obligatorio); Prioridad [01-p22] (+ Presciencia [doc10-p62]); Disparo [01-p37-40, p88-89] (alcance, bando, movimiento, penalización de mover, 6 natural, Tumbado); Movimiento (longitud, máximo, tablero, por fase); Carga (bando, contacto, Tumbado [01-p46]); Retroceso 1" [01-p45]; Valor 2D6+C≥10 [01-p54]; Destino 4+ y descuento [01-p76]; Poder [01-p67]; recursos sin subida salvo regla; todo Trabado lucha [01-p44]; estado final (Heridas, solapes, ganador).
+
+**Fallos reales del motor hallados y corregidos**
+1. La Locura de Denethor [14-p36]: Faramir inconsciente es un Objeto Pesado, pero luchaba y lanzaba Desafíos Heroicos. Ahora `touchEng`/`barrierFoes` ignoran a todo `objectModel` (también acarreados en escenarios de Hobbits).
+2. Refuerzos [01-p33-34]: varios modelos entraban apilados en el mismo punto (solapados). `enter` coloca en el hueco libre más próximo dentro del tablero.
+3. `placeApart` (jinete desmontado) usaba un tablero centrado en el origen: en escenarios (origen en la esquina) podía dejar al jinete fuera de la mesa. Ahora usa los mismos límites que el movimiento.
+
+**Falsos positivos del oráculo, cerrados con texto**: Volley Fire 36" y 6 a >18" [14-p22]; Estabilidad del Carro [02-p193]; retrocesos de escenario [17-p32, 17-p24]; reentrada de la Mano Blanca [02-p229]; Presciencia [doc10-p62]; Piedra del Arca/Nenya/Voluntad como Destino; lanzar al cargar sin penalización [01-p89]; tripulación de nave escapada fuera de la mesa [02-p234]. Los tests del 7.º oráculo que exigían la entrada exacta en el borde se relajaron a "cerca del borde" (los refuerzos se reparten sin solaparse).
+
+**Prueba de mutación (9/9 detectadas)**: Valor 9+ (COU-PASS), Destino 3+ (FATE-4), mover sin penalización al disparar (SHOOT-MOVEPEN), tabla de Herir S3/D4 (WND-TABLE/NEED/OK), empate de Duelo sin D6 (DUEL-TIE-D6), empate de Prioridad (PRIO-TIE), Orc bow 30" (SHOOT-RANGE), arco tras mover de más (SHOOT-MOVED), Destino que no se gasta (FATE-LEFT).
+
+**Límites (también impresos por el propio oráculo)**: solo escenarios con IA semillada (no partidas libres, Matched ni campaña); 19 escenarios grandes se cortan a 60 s y se auditan hasta ahí (ambushAmonHen, assaultEdoras, balinTomb, battleForDale, blackGate*, edoras, endAllThings, fiveArmies, helmsDeep, pelennorFields, plantCharges, raiseLadders, rideFiefdoms, siegeErebor, streetsMT, wallsHelms); `pelennor` omitido; no recalcula poderes mágicos ni reglas de ejército; los INFO (MOVE-OVER, RES-UP, SHOOT-NEED-DIFF) se cuentan, no se juzgan.
+
+Regresión: sexto oráculo 0, séptimo 5006 comprobaciones 0 violaciones.

@@ -97,8 +97,11 @@ SC.bywater={name:'La Batalla de Delagua',board:{w:24,h:24},
 // ---- Entrada de modelos por Refuerzos [01-p33 Reglas: se elige un punto del borde y el modelo entra desde él; puede mover con normalidad pero no cargar] ----
 function enter(S,m,edge,pt){const b=board(S),W=b.w,H=b.h;const t=pt==null?(edge==='W'||edge==='E'?H/2:W/2):pt;
   const pos=edge==='W'?{x:0,y:t}:edge==='E'?{x:W,y:t}:edge==='S'?{x:t,y:0}:{x:t,y:H};
-  const inx=edge==='W'?{x:1,y:0}:edge==='E'?{x:-1,y:0}:edge==='S'?{x:0,y:1}:{x:0,y:-1};
-  m.pos={x:pos.x+inx.x*m.r*0,y:pos.y+inx.y*m.r*0};m.alive=true;m.exited=false;m.noCharge=true;m.moved=0;m.moveAllow=m.P0.Mv;if(!S.models.includes(m))S.models.push(m);
+  m.pos={x:pos.x,y:pos.y};m.alive=true;m.exited=false;m.noCharge=true;m.moved=0;m.moveAllow=m.P0.Mv;if(!S.models.includes(m))S.models.push(m);
+  // [01-p33-34] el modelo entra moviéndose desde el punto elegido y no puede quedar encima de otro: si el punto está ocupado se coloca en el hueco libre más próximo dentro del tablero
+  {const free=p=>p.x>=m.r-1e-9&&p.x<=W-m.r+1e-9&&p.y>=m.r-1e-9&&p.y<=H-m.r+1e-9&&S.models.every(n=>n===m||!n.alive||!n.pos||n.riding||n.inHowdah||n.passenger||n.reserve||Math.hypot(n.pos.x-p.x,n.pos.y-p.y)>=n.r+m.r-0.02);
+   const e0={x:Math.min(W-m.r,Math.max(m.r,pos.x)),y:Math.min(H-m.r,Math.max(m.r,pos.y))};
+   if(!free(e0)){for(let k=1;k<=160;k++){const a=k*2.399963,rad=0.25*Math.sqrt(k)*m.r*2;const q={x:e0.x+Math.cos(a)*rad,y:e0.y+Math.sin(a)*rad};if(free(q)){m.pos=q;break}}}}
   S.emit({e:'arrive',side:m.side,id:m.id,at:pos,edge},'01-p33');
   require('./game').moveGroup(S,m.side,[m])}
 const D6=S=>S.rng.d6();

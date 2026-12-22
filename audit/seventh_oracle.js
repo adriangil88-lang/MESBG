@@ -1615,9 +1615,9 @@ function batch15f(){const DP=require('../engine/deploy'),G=require('../engine/ge
   S=mk();const dice=q=>{S.rng.d6=()=>q.length?q.shift():1};const H2=S.scenarioHooks;
   const rs=S.models.filter(m=>m.side==='good'&&m.reserve&&!m.alive&&!/^Gimli/.test(m.name));
   dice(rs.map(()=>2));H2.afterMove(S,'good');chk(rs.every(m=>!m.alive&&m.reserve),'RULE-WA-9a','un 2 no basta: el modelo no entra');
-  dice(rs.map(()=>3));H2.afterMove(S,'good');chk(rs.every(m=>m.alive&&!m.reserve&&Math.abs(m.pos.x-(48-m.r))<0.6),'RULE-WA-9b','un 3+ entra por el borde este (Bien)');
+  dice(rs.map(()=>3));H2.afterMove(S,'good');chk(rs.every(m=>m.alive&&!m.reserve&&Math.abs(m.pos.x-(48-m.r))<6),'RULE-WA-9b','un 3+ entra por el borde este (Bien)');
   const ev0=S.models.filter(m=>m.side==='evil'&&m.reserve&&!m.alive);dice(ev0.map(()=>3));H2.afterMove(S,'good');chk(ev0.every(m=>!m.alive),'RULE-WA-9c','el Mal no tira al final del Movimiento del Bien');
-  dice(ev0.map((m,i)=>i===0?2:3));H2.afterMove(S,'evil');chk(!ev0[0].alive&&ev0.slice(1).every(m=>m.alive&&m.pos.x<=m.r+0.6),'RULE-WA-9d','el Mal entra por el borde oeste con 3+ y el resto sigue fuera con un 2');
+  dice(ev0.map((m,i)=>i===0?2:3));H2.afterMove(S,'evil');chk(!ev0[0].alive&&ev0.slice(1).every(m=>m.alive&&m.pos.x<=m.r+6),'RULE-WA-9d','el Mal entra por el borde oeste con 3+ y el resto sigue fuera con un 2');
   const leg=nm(S,/^Legolas/),gim=nm(S,/^Gimli/);chk(gim.alive&&gim.riding&&gim.cavRide&&leg.passengers&&leg.passengers[0]===gim&&G.dist(gim.pos,leg.pos)<1e-6,'RULE-WA-10','Gimli entra como pasajero sobre el caballo de Legolas');
   S=mk();{const d=[];S.rng.d6=()=>{d.push(1);return 1};S.scenarioHooks.afterMove(S,'good');chk(d.length===S.models.filter(m=>m.side==='good'&&m.reserve&&!m.alive).length-1,'RULE-WA-11','Gimli no tira aparte: un dado por modelo fuera del tablero, menos Gimli')}
   // final
@@ -3975,7 +3975,7 @@ function batch17p(){const DP=require('../engine/deploy'),G=require('../engine/ge
     scr(S,[3],3);hk.afterMove(S,'evil');chk(!cap.alive&&!rs.some(m=>m.alive),'RULE-AS-17','un 3 no basta');
     const n1=e.filter(x=>x.e==='scoutRoll').length;chk(n1===13,'RULE-AS-18','una tirada por cada Uruk-hai fuera del tablero (12 Exploradores + Capit\u00e1n = 13; Lurtz est\u00e1 en juego)');
     scr(S,[4],4);hk.afterMove(S,'evil');chk(cap.alive&&rs.every(m=>m.alive),'RULE-AS-19','con un 4+ cada uno entra');
-    chk(rs.concat([cap]).every(m=>m.pos.y<=m.r+1.5),'RULE-AS-19b','por el borde elegido (sur)') }
+    chk(rs.concat([cap]).every(m=>m.pos.y<=m.r+6),'RULE-AS-19b','por el borde elegido (sur)') }
   { const S=mk(),hk=S.scenarioHooks;S.turn=2;const out=sc(S).filter(m=>m.alive);out.slice(0,3).forEach(m=>{m.alive=false;m.reserve=false;m.wounds=0;m.prone=true});const lu=nm(S,/^Lurtz/);lu.alive=false;lu.reserve=false;const cap=nm(S,/Scout Captain/);cap.alive=true;cap.reserve=false;cap.pos={x:5,y:5};
     S.decide=(k,c,o)=>k==='uhEnter'?true:k==='asEdge'?'W':k==='asPoint'?24:o[0];scr(S,[4],4);const e=ev(S);hk.afterMove(S,'evil');
     chk(out.slice(0,3).every(m=>m.alive&&m.wounds===m.P0.W&&!m.prone),'RULE-AS-20','los Exploradores abatidos pueden volver a entrar (con todas sus Heridas)');
