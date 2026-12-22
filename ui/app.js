@@ -228,7 +228,7 @@ function modelCard(m){const P=m.P||{};const st=['Mv','F','S','D','A','W','C'].fi
   const sr=m.sr?Object.keys(m.sr).slice(0,14).join(', '):'';let p;
   p=popup({title:m.name,body:`${tokSrc(m.name)?`<img src="${tokSrc(m.name)}" style="width:64px;float:right">`:''}<div class="statline">${st}<span>Heridas ${m.wounds}</span>${hs}</div><div class="sub">${SIDE[m.side]}${m.prone?' · Tumbado':''}${m.carrying?' · Lleva objeto pesado':''}</div>${sr?`<div style="font-size:.85rem">${esc(sr)}</div>`:''}`,foot:[{t:'Cerrar',fn:()=>p.close()}],pos:'bottom'})}
 // ====== Decisiones ======
-const KIND={looseOrder:'¡Disparad!: ¿dispara primero el Héroe? (Sí = el Héroe primero; No = primero sus amigos)',strikePassenger:'¿Golpear al pasajero en vez de al jinete?',useMountFate:'¿Gastar un punto de Destino de la montura contra la Herida?',mpDismount:'Merry y Pippin: ¿desmontan de Treebeard?',mpRemount:'Merry y Pippin: ¿vuelven a montar en Treebeard?',pallOfDarkness:'Pall of Darkness: ¿gastar 1 Voluntad?',selectMovingModel:'Elige qué modelo mover',moveAction:'¿Qué hace?',specialStrike:'Golpe especial',heroicDeclare:'Acción heroica',strikeTarget:'Elige objetivo del golpe',weaponMode:'Modo de arma',backAwayDir:'Retirada: elige hacia dónde',fightOrder:'Orden de los combates',castPower:'Lanzar un poder mágico',foresight:'Presagio',pairFights:'Emparejar combates',useMight:'¿Gastar Poder?',useFate:'¿Usar Destino?',shootTarget:'Elige objetivo del disparo',joinFight:'¿Unirse al combate?',cavPart:'Jinete o montura',siegeTarget:'Máquina de asedio: objetivo',attackGate:'¿Atacar la puerta?',attackLadder:'¿Atacar la escala?',lordWestDuel:'Duelo del Señor del Oeste',lordWestWound:'Herida del Señor del Oeste',makeWay:'Dejar paso',pickUp:'¿Recoger el objeto?',ambushReserve:'¿Emboscada?',rerollMove:'¿Repetir la prueba?'};
+const KIND={fantasyCaptain:'Elige el Capit\u00e1n que sustituye a este H\u00e9roe',looseOrder:'¡Disparad!: ¿dispara primero el Héroe? (Sí = el Héroe primero; No = primero sus amigos)',strikePassenger:'¿Golpear al pasajero en vez de al jinete?',useMountFate:'¿Gastar un punto de Destino de la montura contra la Herida?',mpDismount:'Merry y Pippin: ¿desmontan de Treebeard?',mpRemount:'Merry y Pippin: ¿vuelven a montar en Treebeard?',pallOfDarkness:'Pall of Darkness: ¿gastar 1 Voluntad?',selectMovingModel:'Elige qué modelo mover',moveAction:'¿Qué hace?',specialStrike:'Golpe especial',heroicDeclare:'Acción heroica',strikeTarget:'Elige objetivo del golpe',weaponMode:'Modo de arma',backAwayDir:'Retirada: elige hacia dónde',fightOrder:'Orden de los combates',castPower:'Lanzar un poder mágico',foresight:'Presagio',pairFights:'Emparejar combates',useMight:'¿Gastar Poder?',useFate:'¿Usar Destino?',shootTarget:'Elige objetivo del disparo',joinFight:'¿Unirse al combate?',cavPart:'Jinete o montura',siegeTarget:'Máquina de asedio: objetivo',attackGate:'¿Atacar la puerta?',attackLadder:'¿Atacar la escala?',lordWestDuel:'Duelo del Señor del Oeste',lordWestWound:'Herida del Señor del Oeste',makeWay:'Dejar paso',pickUp:'¿Recoger el objeto?',ambushReserve:'¿Emboscada?',rerollMove:'¿Repetir la prueba?'};
 const MV={passMount:'Subir como pasajero (prueba de Saltar)',passDismount:'Bajar al pasajero',stay:'Quedarse quieto',lieDown:'Tumbarse',dismount:'Desmontar',pushLadder:'Empujar la escala',climbLadder:'Trepar por la escala',dropObj:'Soltar el objeto',passObj:'Pasar el objeto',charge:'Cargar',move:'Mover',standUp:'Levantarse',pushLadder2:'Empujar'};
 function describe(o,kind){
   if(o===null||o===undefined)return {selectMovingModel:'Terminar movimiento',moveAction:'Nada',castPower:'No lanzar',heroicDeclare:'Ninguna',specialStrike:'Golpe normal'}[kind]||'Ninguno / no hacer nada';
@@ -350,6 +350,7 @@ function campRender(k){const B=BK,C=B[k];const ord=campOrder(k);
   const done=id=>C.results&&C.results[id];const next=ord.find(o=>!done(o.id));
   return `<div class="card"><h3>${esc(CAMPS.find(c=>c.k===k).t)}</h3><div class="sub">${next?'Siguiente: <b>'+esc(next.name||scnName(next.id))+'</b>':'Campaña terminada'}</div>
     ${ord.map(o=>{const r=done(o.id),nm=o.name||scnName(o.id);return `<div class="unit" style="align-items:center"><span class="n" style="flex:1">${o.n}. ${esc(nm)}${o.mini?' <small style="color:var(--mut)">· minijuego (lo resuelve la IA)</small>':''}${r?`<br><small style="color:var(--gold)">${resTxt(r)}</small>`:''}</span><button class="btn ${next&&next.id===o.id?'':'ghost'}" data-play="${o.id}">${r?'Repetir':next&&next.id===o.id?'Jugar':'Jugar'}</button></div>`}).join('')}
+    ${k==='journey'&&C.heroes&&Object.keys(C.heroes).length?`<div style="margin-top:10px"><b>Héroes de la Comunidad</b>${Object.values(C.heroes).map(h=>`<div class="unit"><span class="n" style="flex:1">${esc(h.name)}${h.state==='dead'?' ☠':h.state==='wounded'?' (herido)':''}<br><small style="color:var(--mut)">Poder ${h.might}/${h.maxMight} · Voluntad ${h.will}/${h.maxWill} · Destino ${h.fate}/${h.maxFate} · Heridas ${h.wounds}/${h.maxWounds}</small></span></div>`).join('')}</div>`:''}
     <div style="margin-top:10px"><button class="btn ghost" id="bkReset">Reiniciar campaña</button></div></div>`}
 // ---- Fantasy Fellowship ----
 const HERO_CACHE={};
@@ -395,8 +396,20 @@ function bookWire(){const el=$('bookIn'),B=BK;
   if(B.tab==='fantasy'){fanFromUi(el);const sg=$('fanSugg');if(sg)sg.onclick=()=>{BK.fsel=JSON.parse(JSON.stringify(Object.assign({},SUGG,{members:[3,4,5,6,7,8,9].map(s=>SUGG.members.find(m=>m.slot===s)||{slot:s,name:''})})));bookRender()};const fs=$('fanStart');if(fs)fs.onclick=fanStart}}
 // Jugar un escenario (suelto o de campaña). Los minijuegos de campaña los resuelve la IA con aviso.
 function bookPlay(id,ck,C){const B=BK,mini=ck&&miniMod().IDS[id];
-  if(mini){const w=miniMod().resolve(id,C,(Math.random()*1e6)|0);const p=popup({title:'Minijuego: '+miniMod().IDS[id].name,body:`<div class="sub">Este minijuego de la campaña lo juega la IA por los dos bandos.</div><div style="font-size:1.2rem;font-weight:700;margin:8px 0">${w==='good'?'Ganan los Buenos':w==='evil'?'Ganan los Malvados':'Empate'}</div>`,foot:[{t:'Aceptar',cls:'btn',fn:()=>{p.close();C.results[id]=w;campSave(ck,C);bookRender()}}],pos:'top'});return}
+  if(mini){if(B.side==='watch'||!B.side){const w=miniMod().resolve(id,C,(Math.random()*1e6)|0);miniEnd(id,ck,C,w,'Este minijuego de la campa\u00f1a lo juega la IA por los dos bandos.');return}
+    miniHuman(id,ck,C,B.side,(Math.random()*1e6)|0);return}
   cfg={v:2,seed:B.seed=(Math.random()*1e6)|0,human:B.side==='watch'?null:B.side,level:B.level,book:{id,ck:ck||null,campaign:C||null},turns:12,log:[]};startGame(false)}
+// Minijuegos de campaña con jugador humano: se reproduce desde el principio con las respuestas dadas; cada decisión del humano sale como popup con el estado y las tiradas nuevas
+function miniEnd(id,ck,C,w,intro,log){const lg=log&&log.length?`<div class="sub" style="max-height:30vh;overflow:auto;margin:6px 0">${log.map(esc).join('<br>')}</div>`:'';
+  const p=popup({title:'Minijuego: '+miniMod().IDS[id].name,body:`<div class="sub">${intro}</div>${lg}<div style="font-size:1.2rem;font-weight:700;margin:8px 0">${w==='good'?'Ganan los Buenos':w==='evil'?'Ganan los Malvados':'Empate'}</div>`,foot:[{t:'Aceptar',cls:'btn',fn:()=>{p.close();C.results[id]=w;campSave(ck,C);bookRender()}}],pos:'top'})}
+function miniHuman(id,ck,C,side,seed){const MH=rt0().require('/engine/minihuman'),ans={a:[],seen:0};
+  const step=()=>{let r;try{r=MH.run(id,JSON.parse(JSON.stringify(C)),seed,side,ans)}catch(e){console.error(e);const w=miniMod().resolve(id,C,seed);miniEnd(id,ck,C,w,'No se pudo abrir el minijuego interactivo; lo resuelve la IA.');return}
+    if(r.winner){miniEnd(id,ck,C,r.winner,'Fin del minijuego. '+esc(r.view||''),r.log);return}
+    const q=r.ask;const lg=q.log.length?`<div class="sub" style="max-height:26vh;overflow:auto;margin:6px 0;text-align:left">${q.log.map(esc).join('<br>')}</div>`:'';
+    const p=popup({title:'Minijuego: '+miniMod().IDS[id].name,body:`<div style="font-weight:700">${esc(q.title)}</div><div class="sub" style="margin:4px 0">${esc(q.view)}</div>${lg}`,foot:[],pos:'top'});
+    const ft=p.el.querySelector('.ft');ft.style.display='flex';ft.style.flexWrap='wrap';ft.style.maxHeight='34vh';ft.style.overflow='auto';
+    q.labels.forEach((t,idx)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=()=>{p.close();ans.a.push(idx);ans.seen=q.logLen;step()};ft.appendChild(b)})};
+  step()}
 // Fin de partida de un escenario del libro: resultado, registro en la campaña y (Fantasy) heridas y recuperación
 function bookEnd(){const S=cur.S,rn=RT.require('/ui/runner');let r;try{r=rn.bookResult(S)}catch(e){r={winner:cur.winner||'draw'}}
   const w=r&&r.winner||'draw';const bk=cfg.book,ck=bk.ck,C=bk.campaign;LS('mesbg_save',null);
@@ -405,6 +418,7 @@ function bookEnd(){const S=cur.S,rn=RT.require('/ui/runner');let r;try{r=rn.book
   const back=()=>{closeAllPops();D=null;cur=null;bookInit();BK.tab=ck||'free';bookRender();show('book')};
   const fin=(extra)=>{const p=popup({title:'Fin del escenario',body:`<div style="font-size:1.3rem;font-weight:700;margin-bottom:6px">${txt}</div><div class="sub">${esc(scnName(bk.id))}</div><div class="sub">${detail}</div><div>Bajas: Buenos ${cas.good||0} · Malvados ${cas.evil||0}</div>${extra||''}`,foot:[{t:'Informe',fn:()=>showReport(S.events,'Informe completo')},{t:ck?'A la campaña':'Escenarios',cls:'btn',fn:()=>{p.close();back()}}],pos:'top'})};
   if(!ck||!C){fin();return}
+  if(ck==='journey'){journeyEnd(S,w,C,fin);return}
   if(ck!=='fantasy'){C.results[bk.id]=w;campSave(ck,C);BK[ck]=C;fin('<div class="sub" style="margin-top:6px">Resultado guardado en la campaña.</div>');return}
   fanEnd(S,w,C,fin)}
 function fanEnd(S,w,C0,fin){const F=fanMod();const heroes=[...new Set(Object.values(C0.heroes))].filter(h=>!h.dead&&!h.absent);
@@ -426,6 +440,26 @@ function fanEnd(S,w,C0,fin){const F=fanMod();const heroes=[...new Set(Object.val
       const ln=[];for(const [s,r] of Object.entries(rep.injuries||{}))ln.push(`${esc(a.C.heroes[s].name)}: ${esc(r.result)}`);
       if(rep.boromirDoomed)ln.push('Boromir muere tras Amon Hen');if(rep.gandalfFalls)ln.push('Gandalf cae en el Puente: ausente hasta Éomer\'s Return');if(rep.gandalfReturns)ln.push('Gandalf regresa restaurado');if(rep.rest)ln.push('Punto de descanso: '+esc(rep.rest));if(rep.ended)ln.push(rep.ended==='good'?'¡Campaña completada!':'La campaña termina: ganan los Malvados');
       fin(ln.length?'<div style="margin-top:8px">'+ln.join('<br>')+'</div>':'')};
+    step()})}
+// Campa\u00f1a del Viaje [17-p69-70]: estado de los H\u00e9roes, Tabla de Heridas, Valiente Compa\u00f1ero, Tonto de Took y Puntos de Descanso (decisiones por popup; el resto se repite desde la semilla)
+function journeyEnd(S,w,C0,fin){const J=RT.require('/engine/campaign17');
+  const models=S.models.filter(m=>m.side==='good'&&m.hero&&!m.isMount&&!m.noCount).map(m=>({name:m.name,alive:!!m.alive,exited:!!m.exited,reserve:!!m.reserve&&!m.alive&&!m.exited,might:m.might,will:m.will,fate:m.fate,wounds:Math.max(0,m.wounds)}));
+  const survivors=models.filter(m=>(m.alive||m.exited)&&!m.reserve);
+  const ask=(done)=>{if(!survivors.length||J.NOHONOURS)return done(null,null);
+    const opt=`<option value="">Ninguno</option>`+survivors.map(m=>`<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
+    const p=popup({title:'Fin del escenario: honores',body:`<div class="sub">Si alg\u00fan Compa\u00f1ero destac\u00f3, elige al Valiente Compa\u00f1ero y al Tonto de Took (opcional).</div><label style="display:block;margin:8px 0">Valiente Compa\u00f1ero<select id="jnBr">${opt}</select></label><label style="display:block;margin:8px 0">Tonto de Took<select id="jnFool">${opt}</select></label>`,foot:[{t:'Continuar',cls:'btn',fn:()=>{const b=p.el.querySelector('#jnBr').value,f=p.el.querySelector('#jnFool').value;p.close();done(b||null,(f&&f!==b)?f:null)}}],pos:'top'})};
+  ask((bravest,fool)=>{const ans=[];const seed=(cfg.seed*7919+Object.keys(C0.results||{}).length)|0;
+    const attempt=()=>{const C=JSON.parse(JSON.stringify(C0));const rng=mulberry2(seed);let i=0;
+      const decide=(k,c,o)=>{if(i<ans.length)return o[ans[i++]];throw{ask:{k,c,o}}};
+      try{const rep=J.afterScenario(C,{id:cfg.book.id,goodWon:w==='good',draw:w==='draw',models,bravest,fool},rng,decide);return{C,rep}}catch(e){if(e&&e.ask)return{q:e.ask};throw e}};
+    const step=()=>{const a=attempt();if(a.q){const q=a.q,lbl={injuryMight:'Tabla de heridas: \u00bfgastar 1 de Poder para mejorar la tirada?',recoverReroll:'Recuperaci\u00f3n: \u00bfrepetir la tirada?',recoverPoints:'Recuperaci\u00f3n: puntos a repartir'}[q.k]||q.k;
+        const hn=q.c&&(q.c.name||(q.c.hero&&q.c.hero.name))||'';const extra=q.k==='recoverPoints'?` en ${({wounds:'Heridas',might:'Poder',will:'Voluntad',fate:'Destino'})[q.c.key]||q.c.key} (quedan ${q.c.left}, hueco ${q.c.gap})`:q.c&&q.c.roll!=null?` (tirada ${q.c.roll})`:'';
+        const p=popup({title:'Campa\u00f1a del Viaje',body:`<div style="font-weight:700">${esc(lbl)}</div><div class="sub">${esc(hn)}${esc(extra)}</div>`,foot:[],pos:'top'});const ft=p.el.querySelector('.ft');ft.style.display='flex';
+        q.o.forEach((o,idx)=>{const b=document.createElement('button');b.className='btn';b.textContent=typeof o==='boolean'?(o?'S\u00ed':'No'):String(o);b.onclick=()=>{p.close();ans.push(idx);step()};ft.appendChild(b)});return}
+      BK.journey=a.C;campSave('journey',a.C);const rep=a.rep;const ln=[];
+      for(const [n,r] of Object.entries(rep.injuries||{}))ln.push(`${esc(n)}: ${esc(({dead:'muere',wounded:'herido',recovered:'recuperado'})[r.result]||r.result)}`);
+      if(rep.rest)ln.push('Punto de descanso: '+esc(rep.rest));if(rep.ended)ln.push('Frodo ha ca\u00eddo: la campa\u00f1a termina y Tierra Media cae en la oscuridad');
+      fin(ln.length?'<div style="margin-top:8px">'+ln.join('<br>')+'</div>':'<div class="sub" style="margin-top:6px">Resultado y estado de los H\u00e9roes guardados en la campa\u00f1a.</div>')};
     step()})}
 const mulberry2=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 $('bBook').onclick=()=>{bookRender();show('book')};

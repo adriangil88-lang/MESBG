@@ -129,7 +129,7 @@ function captainFor(C,scenarioHeroName){const h=Object.values(C.heroes).find(x=>
   let cap=l&&CAPT[norm(l.army)];
   if(!cap){const AR2=A;let kw=[];try{kw=(AR2.find(h.name)||{}).kw||[]}catch(e){}   // sin lista propia: por la palabra clave de su perfil, y si no, un Capit\u00e1n de Minas Tirith (Hombre Bueno gen\u00e9rico)
     cap=kw.includes('Rohan')?CAPT.rohan:kw.includes('Rivendell')?CAPT.rivendell:kw.includes('Lothlorien')||kw.includes('Lothl\u00f3rien')?CAPT.lothlorien:kw.includes('Elf')?CAPT.rivendell:kw.includes('Gondor')?CAPT['minas tirith']:CAPT['minas tirith']}
-  return {replaces:h.name,captain:cap}}
+  return {replaces:h.name,captain:cap,generic:!(l&&CAPT[norm(l.army)])}}   // generic: ninguna lista de su ej\u00e9rcito tiene Capit\u00e1n propio (La Comarca, Dunedain, Comunidad\u2026): \u00abun Capit\u00e1n adecuado\u00bb lo elige el jugador
 // ---- Aplicar al motor ----
 function hasArmour(m){return !!(m.armKind||m._armHave||m.mithril)}
 function giveArmour(m){if(hasArmour(m))return false;const W=require('./wargear');m.P.D+=W.armourBonus('armour',null);m._armHave='armour';m.armKind='armour';return true}
@@ -155,6 +155,7 @@ function withOriginalNames(S,C,id){const rest=[];
 function substituteCaptains(S,C,id){const AR=require('./armies'),G=require('./game'),out=[];
   for(const m of S.models.slice()){if(m.side!=='good'||!m.hero||m.fantasySlot||m.captainOf)continue;
     const h=Object.values(C.heroes).find(x=>same(x.name,m.name));if(!h||h.dead||h.absent)continue;const cp=captainFor(C,m.name);if(!cp||!cp.captain)continue;
+    if(cp.generic){const opts=[cp.captain,...[...new Set(Object.values(CAPT))].filter(x=>x!==cp.captain)];const pick=S.decide('fantasyCaptain',{S,model:m,side:'good',hero:m.name},opts);if(pick&&opts.includes(pick))cp.captain=pick}   // [17-p113] sin Capit\u00e1n propio en su lista, el jugador elige el Capit\u00e1n adecuado
     S.emit({e:'captainSubstitution',id:m.id,replaces:m.name,captain:cp.captain,announce:true},'17-p113');
     const nm=AR.build({mkModel:G.mkModel},m.id,m.side,cp.captain,m.pos.x,m.pos.y,{army:m.army,warband:m.warband});
     for(const k of ['deployed','reserve','exited','facing','alive','fought','moved','moveAllow'])if(k in m)nm[k]=m[k];   // misma plaza en el tablero

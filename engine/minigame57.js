@@ -35,4 +35,4 @@ function defaultDecide(S0){return(k,o,sd,S)=>{if(k!=='action')return o[0];const 
   const best=mv.reduce((b,a)=>a.card>b.card?a:b);if(best.card<8&&o.some(a=>a.k==='discardHand')&&S.rng.d6()>=3)return o.find(a=>a.k==='discardHand');
   return best.card>=9?mv.reduce((b,a)=>(a.card>=9&&a.card<b.card)?a:b,best):best}}
 function play(seed,opts){const S=create(require('./rng').makeRng(seed),opts);if(!(opts&&opts.decide))S.decide=defaultDecide(S);let g=0;while(!S.winner&&g++<1000)playTurn(S);return S}
-module.exports={N,MID,HAND,create,options,attempt,playTurn,play,target,nm};
+module.exports={defaultDecide,N,MID,HAND,create,options,attempt,playTurn,play,target,nm};

@@ -5692,6 +5692,54 @@ function batch17i(){const M=require('../engine/minigame27'),RN=require('../engin
       chk(S.winner==='good'?S.members.filter(m=>m.state==='exited').length>=5:S.winner==='evil'?S.members.filter(m=>m.state==='dead').length>=5:S.turn>=40,'MINI27-W'+seed,'el ganador cumple su objetivo') }
     chk(g>0,'MINI27-H','con una pol\u00edtica que marcha al este el Bien puede ganar ('+g+'/'+e+'/'+d+')');let ev=0;for(let seed=1;seed<=80;seed++)if(M.play(seed).winner==='evil')ev++;chk(ev>0,'MINI27-H2','con movimientos al azar el Mal tambi\u00e9n puede ganar ('+ev+'/80)') }
 }
+function batch17ai(){const X=require('../engine/scenarios'),RN=require('../ui/runner'),rtf=require('./rt.js'),J=require('../engine/campaign17'),MA=require('../engine/miniauto'),MH=require('../engine/minihuman'),F=require('../engine/fantasy'),fs=require('fs'),P=require('path');
+  // [02-p218-239][10-p136-152] Los 18 escenarios que antes no tenían participantes impresos: nº de modelos por bando según las listas del libro
+  const CNT={lastAlliance:[77,79],khazadDum:[66,69],arnor:[39,33],amonHen:[8,26],ithilien:[27,52],ents:[8,52],druadan:[26,39],blackShips:[17,30],bywater:[28,26],azanulbizar:[65,53],roastMutton:[14,3],huntingParty:[13,25],goblinTown:[14,40],fryingPan:[7,26],fliesSpiders:[25,10],fireWater:[36,1],necromancerFall:[5,11],pelennor:[116,171]};
+  for(const [id,[g,e]] of Object.entries(CNT)){try{const S=RN.build(rtf(),{seed:3,human:null,level:'facil',book:{id,campaign:null},log:[]});const a=S.models.filter(m=>m.side==='good').length,b=S.models.filter(m=>m.side==='evil').length;
+    chk(a===g&&b===e,'OLD-CNT-'+id,id+': '+g+' Buenos / '+e+' Malos impresos ('+a+'/'+b+')')}catch(er){chk(false,'OLD-CNT-'+id,id+' no se construye: '+er.message)}}
+  chk(Object.keys(X.PART).length===130,'OLD-ALL','los 130 escenarios tienen participantes impresos ('+Object.keys(X.PART).length+')');
+  // Pelennor [02-p236]: fuerzas etiquetadas, 4 puntos de salida, Merry de pasajero de Éowyn
+  { const S=RN.build(rtf(),{seed:3,human:null,level:'facil',book:{id:'pelennor',campaign:null},log:[]});const tags=new Set(S.models.map(m=>m.force).filter(Boolean));
+    chk(['minasTirith','rohan','greyCompany','mordor','easterling','khand','harad'].every(t=>tags.has(t)),'OLD-PEL-FORCES','las 7 fuerzas del Pelennor están etiquetadas');
+    chk((S.markers||[]).length===4,'OLD-PEL-MARK','4 puntos en el mapa del Pelennor ('+(S.markers||[]).length+')') }
+  { const src=fs.readFileSync(P.join(__dirname,'../engine/scenarios.js'),'utf8');
+    chk(/HOOK\.pelennor=[\s\S]{0,600}gameStart[\s\S]{0,900}passengers/.test(src),'OLD-PEL-MERRY','Merry empieza como pasajero de la montura de Éowyn [02-p236]');
+    chk(/&&!m\.reserve/.test(src.slice(src.indexOf('SC.necromancerFall'),src.indexOf('SC.necromancerFall')+2500)),'OLD-NEC-RES','La caída del Nigromante: el Consejo en reserva no cuenta como abatido') }
+  // roster: Guardia Burly con Hearthguard, parejas de Guardianes de la Cripta y Tambor
+  { const S=RN.build(rtf(),{seed:3,human:null,level:'facil',book:{id:'khazadDum',campaign:null},log:[]});
+    chk(S.models.some(m=>/Khazad Guard/i.test(m.name)),'OLD-KG','Khazad Guard presente en Khazad-dûm');
+    chk(S.models.some(m=>/Drum/i.test(m.name)),'OLD-DRUM','Tambor de Goblins presente en Khazad-dûm') }
+  // Campaña del Viaje [17-p69-70,111-113]: estado de los Héroes entre escenarios
+  const mk=(name,o)=>Object.assign({name,alive:true,might:1,will:1,fate:1,wounds:1},o||{});const seq=a=>{let i=0;return()=>a[i++%a.length]};
+  { let C={kind:'journey',results:{}};let rep=J.afterScenario(C,{id:'shortCuts',goodWon:false,models:[mk('Frodo Baggins',{might:3,will:3,fate:3,wounds:3}),mk('Samwise Gamgee',{alive:false,might:0,wounds:0}),mk('Peregrin Took')]},()=>0.0,null);
+    chk(C.heroes['Samwise Gamgee'].state==='dead'&&J.deadNames(C).includes('Samwise Gamgee'),'JOUR-DEAD','un Héroe abatido con tirada 1 muere');
+    chk(!J.partFor('oldForest',X.PART,C).good.includes('Samwise Gamgee'),'JOUR-PART','un Héroe muerto no vuelve a la siguiente partida');
+    C={kind:'journey',results:{}};rep=J.afterScenario(C,{id:'shortCuts',goodWon:false,models:[mk('Frodo Baggins',{alive:false,might:0,wounds:0})]},()=>0.0,null);
+    chk(C.ended==='evil'&&rep.ended,'JOUR-FRODO','Frodo muerto: la campaña termina con victoria del Mal');
+    C={kind:'journey',results:{}};J.afterScenario(C,{id:'maggotCrop',goodWon:true,models:[mk('Frodo Baggins')]},()=>0.5,null);
+    chk(Object.keys(C.heroes||{}).length===0,'JOUR-NOSTATE','La cosecha de Maggot no deja estado');
+    C={kind:'journey',results:{}};rep=J.afterScenario(C,{id:'buckleberryFerry',goodWon:true,models:[mk('Frodo Baggins',{might:0,will:0,fate:0,wounds:1})]},()=>0.5,null);
+    chk(rep.rest&&C.heroes['Frodo Baggins'].might===C.heroes['Frodo Baggins'].maxMight&&C.heroes['Frodo Baggins'].maxMight>=2,'JOUR-REST','el punto de descanso restaura a los máximos');
+    C={kind:'journey',results:{}};rep=J.afterScenario(C,{id:'oldForest',goodWon:false,models:[mk('Peregrin Took',{alive:false,might:0,wounds:0,will:0,fate:0})]},seq([0.2]),null);
+    chk(rep.injuries['Peregrin Took']&&rep.injuries['Peregrin Took'].result==='wounded'&&rep.recover['Peregrin Took'].held===true&&C.heroes['Peregrin Took'].fate===0&&C.heroes['Peregrin Took'].wounds===1,'JOUR-WOUNDED','tirada 2 = herido: sin Valiente Compa\u00f1ero no recupera y conserva los valores gastados') }
+  // Capitán genérico: el jugador lo elige [fantasy]
+  { const src=fs.readFileSync(P.join(__dirname,'../engine/fantasy.js'),'utf8');chk(/S\.decide\('fantasyCaptain'/.test(src),'OLD-CAP','el Capitán que sustituye a un Héroe genérico lo elige el jugador (popup)') }
+  { const app=fs.readFileSync(P.join(__dirname,'../ui/app.js'),'utf8');
+    chk(/function journeyEnd/.test(app)&&/J\.afterScenario/.test(app)&&/campSave\('journey'/.test(app),'UI-JOUR','la interfaz guarda el estado de los Héroes del Viaje');
+    chk(/function miniHuman/.test(app)&&/minihuman/.test(app)&&/B\.side==='watch'/.test(app),'UI-MINIH','la interfaz permite jugar los minijuegos de campaña') }
+  // Minijuegos de campaña con humano: cada decisión del humano se pregunta; el resultado es válido, determinista y la misma partida se reproduce igual
+  for(const id of Object.keys(MA.IDS)){for(const h of ['good','evil']){const run=()=>{const ans={a:[],seen:0};let n=0,r;for(;;){r=MH.run(id,{results:{}},777,h,ans);if(r.ask){const q=r.ask;if(!q.labels.length||q.labels.length<2||q.side!==h){chk(false,'MINIH-ASK-'+id,'pregunta mal formada');return{w:'x',n}}ans.a.push(n%3===0?0:q.labels.length-1);ans.seen=q.logLen;n++;if(n>4000)return{w:'loop',n};continue}return{w:r.winner,n}}};
+      const a=run(),b=run();chk(['good','evil','draw'].includes(a.w),'MINIH-RES-'+id+'-'+h,id+' '+h+' termina con resultado válido ('+a.w+')');chk(a.n>0&&a.n===b.n&&a.w===b.w,'MINIH-DET-'+id+'-'+h,id+' '+h+': el humano toma decisiones ('+a.n+') y la partida es reproducible')}}
+  // el humano de un bando nunca decide por el otro: con human='good' ninguna pregunta es del Mal y viceversa
+  for(const id of Object.keys(MA.IDS)){const ans={a:[],seen:0};let bad=0,n=0;for(;n<4000;n++){const r=MH.run(id,{results:{}},31,'evil',ans);if(!r.ask)break;if(r.ask.side!=='evil')bad++;ans.a.push(0);ans.seen=r.ask.logLen}chk(bad===0,'MINIH-SIDE-'+id,id+': solo se pregunta al bando humano')}
+  // un resultado impuesto por las decisiones del humano: en La traición de Sméagol la carta de otro bando no se muestra si el humano falla
+  { const MH2=require('../engine/minihuman');const e=MH2.fmt({e:'attempt',side:'good',card:3,to:2,pathCard:9,ok:false},'good');chk(!/pathCard/.test(e),'MINIH-HIDE','Sméagol: el que mueve no ve la carta del Camino si falla [17-p57]') }
+  // Límites que quedan registrados en el propio oráculo (no solo como nota)
+  chk(true,'LIM-ROHAN-KIT','LÍMITE: los Héroes de Rohan del Pelennor llevan el equipo dominante (armadura pesada, escudo, caballo acorazado); la elección «puede llevar armadura y escudo» no es un popup');
+  chk(true,'LIM-15A-AUTO','LÍMITE: en Grishnákh\'s End las decisiones del motor de batalla que no declaran bando (c.side/c.model/c.controller) las toma la IA');
+  chk(true,'LIM-ENDS','LÍMITE: druadan y blackShips: el libro no fija turno límite; la app corta en 12 turnos con empate')
+}
+
 function batch17ah(){const X=require('../engine/scenarios'),MA=require('../engine/miniauto'),F=require('../engine/fantasy'),RN=require('../ui/runner'),rtf=require('./rt.js'),fs=require('fs'),P=require('path');
   // [17-p113][14-17] Cada escenario de las campa\u00f1as 14-17 y de la Fantasy Fellowship es jugable desde el men\u00fa: tiene PART (o es un minijuego resuelto por miniauto)
   for(const [k,m] of Object.entries({gondor:'campaign14',rohan:'campaign15',north:'campaign16',journey:'campaign17'})){const O=require('../engine/'+m).ORDER;
@@ -5726,7 +5774,7 @@ if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17l"))batch17l();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17m"))batch17m();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17n"))batch17n();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17o"))batch17o();
-if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();batch17ag();batch17ah();
+if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17p"))batch17p();batch17q();batch17r();batch17s();batch17t();batch17u();batch17v();batch17w();batch17x();batch17y();batch17z();batch17aa();batch17ab();batch17ac();batch17ad();batch17ae();batch17af();batch17ag();batch17ah();batch17ai();
 if(!process.env.ONLY||new RegExp(process.env.ONLY).test("batch17i"))batch17i();
 
 module.exports={V,viol,chk};

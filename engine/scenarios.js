@@ -76,7 +76,7 @@ SC.blackShips={name:'Las Naves Negras',board:{w:48,h:48},
 // 10. Batalla de los Campos del Pelennor [02-p236-237]: cinco objetivos al final de la partida
 SC.pelennor={name:'Batalla de los Campos del Pelennor',board:{w:96,h:72},
   objectives(S){const r=[];
-    const goodL=byName(S,/^(Aragorn|Theoden|Prince Imrahil|Angbor|Forlong|Eomer|Duinhir)/i),evilL=byName(S,/^(The Witch-king|Gothmog|Mahud Beastmaster|Suladan|The Golden King|Amdur|Khandish King)/i);
+    const goodL=byName(S,/^(Aragorn|Theoden|Prince Imrahil|Angbor|Forlong|Eomer|Duinhir)/i),evilL=byName(S,/^(The Witch-king|Gothmog|Mah[u\u00fb]d Beastmaster|Suladan|The Golden King|Amd[u\u00fb]r|Khandish King)/i);
     const cmp=(arr,win)=>{const a=arr.filter(m=>m.alive).length,d=arr.length-a;return a>d?win:d>a?(win==='good'?'evil':'good'):null};
     r.push(cmp(goodL,'good'));                                                              // 1. Líderes de los Hombres
     r.push(cmp(evilL,'evil'));                                                              // 2. Líderes del Señor Oscuro
@@ -193,7 +193,10 @@ HOOK.druadan={
   canEnter(S,m){return !(m.side==='evil'&&S.turn===1)}};                                                                                              // ¡Emboscada!: el Malvado no mueve el primer turno
 // 10. Campos del Pelennor [02-p236-237]
 HOOK.pelennor={
-  setup(S){for(const m of S.models){if(/Witch-king/i.test(m.name)||m.force==='minasTirith'||m.force==='harad'){m.alive=false;m.reserve=true}}},
+  gameStart(S){const e=S.models.find(m=>/^Eowyn/i.test(m.name)&&m.side==='good'),me=S.models.find(m=>/^Meriadoc/i.test(m.name)&&m.side==='good');   // Merry empieza de Pasajero a lomos del caballo de \u00c9owyn [02-p237]
+    if(e&&me&&e.cav&&e.mount&&e.alive){me.riding=true;me.inHowdah=true;me.cavRide=true;me.beastId=e.id;me.pos={x:e.pos.x,y:e.pos.y};me.deployed=true;e.passengers=[me];S.emit({e:'passengerMount',id:me.id,cav:e.id,res:'start'},'02-p237')}},
+  setup(S){const bd=board(S);S.markers=[{x:24,y:bd.h-48},{x:72,y:bd.h-48},{x:24,y:bd.h-24},{x:72,y:bd.h-24}];   // los cuatro marcadores en las esquinas del \u00e1rea de despliegue de Mordor (mapa [02-p236])
+    for(const m of S.models){if(/Witch-king/i.test(m.name)||m.force==='minasTirith'||m.force==='harad'){m.alive=false;m.reserve=true}}},
   afterMove(S,side){const W=board(S).w;
     const rel=(f,edge,pt)=>{for(const m of S.models.filter(x=>x.reserve&&x.force===f)){m.reserve=false;enter(S,m,edge,pt)}};
     if(side==='good'&&S.turn===1)rel('minasTirith','N',S.gate?S.gate.x:W/2);                      // Dol Amroth: por las Puertas de Minas Tirith
@@ -328,7 +331,7 @@ HOOK.fiveArmies={
 // Libro Hobbit: 9. La caída del Nigromante [doc10-p150-151]
 const councilRe=/^(Gandalf|Saruman|Radagast|Galadriel|Elrond)/i;
 SC.necromancerFall={name:'La caída del Nigromante',board:{w:24,h:24},
-  evaluate(S,when){const co=S.models.filter(m=>m.side==='good'&&councilRe.test(m.name)&&!m.isMount),dead=co.filter(m=>!m.alive&&!m.exited).length;
+  evaluate(S,when){const co=S.models.filter(m=>m.side==='good'&&councilRe.test(m.name)&&!m.isMount),dead=co.filter(m=>!m.alive&&!m.exited&&!m.reserve).length;
     const g=S.models.find(m=>m.side==='good'&&/^Gandalf/i.test(m.name)),n=S.models.find(m=>m.side==='evil'&&/^The Necromancer/i.test(m.name));
     if(dead>=3)return{winner:'evil',why:'Tres miembros del Consejo Blanco abatidos'};
     if(g&&g.exited&&n&&!n.alive&&!n.reserve)return{winner:'good',why:'Gandalf rescatado y el Nigromante desterrado'};
@@ -455,7 +458,7 @@ HOOK.deepingWall={
       const m=S.decide('legionPick',{S,pool},pool);if(!m)break;if(/Captain/i.test(m.name))m.entered=true;
       m.reserve=false;m.alive=true;m.wounds=m.P0.W;m.prone=false;m.fled=false;m.moved=0;m.pos={x:hole.x,y:hole.y};if(!S.models.includes(m))S.models.push(m);spreadFrom(S,m,hole)}}};
 function spreadFrom(S,m,c){for(let k=0;k<40;k++){const a=k*0.9,rad=k*0.2;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
-const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen15')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16app')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen17')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));
+const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen15')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16app')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen17')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scenold'));   // [02-p219-239][10-p138-152] listas impresas de los escenarios sueltos del libro base y de El Hobbit
 PART.deepingWall={good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Gl\u00f3in','Haldir with heavy armour and Elf bow','12 Galadhrim Warriors: 4 with no additional equipment, 4 with spear, 4 with Elf bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear & shield, 4 with bow'],
   evil:['3 Uruk-hai Captains with shield','8 Uruk-hai Berserkers','20 Uruk-hai Warriors: 10 with shield, 10 with pike']};   // [02-p229] PARTICIPANTS impresos (el Capit\u00e1n Uruk-hai ya lleva armadura pesada de serie: 'heavy armour & shield' = con escudo) (el libro de la campa\u00f1a de Rohan [15] y la Fantasy Fellowship lo reutilizan)
 function setup(id,S){const h=HOOK[id];S.scenarioHooks=h||null;S.scenarioId=S.scenarioId||id;if(h&&h.setup)h.setup(S);if(S.campaign){if(S.campaign.kind==='journey')require('./campaign17').install(S,id);else if(S.campaign.kind==='fantasy')require('./fantasy').install(S,id);else if(S.campaign.kind==='rohan')require('./campaign15').install(S,id);else if(S.campaign.kind==='north')require('./campaign16').install(S,id);else require('./campaign14').install(S,id)}const sc=SC[id];if(sc&&sc.turns)S.turnLimit=sc.turns}   // la campaña «Gondor at War» [14-p68-73] se aplica tras el setup propio del escenario

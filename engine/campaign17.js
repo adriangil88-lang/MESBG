@@ -44,7 +44,7 @@ const raw=(C,id)=>{const r=C&&C.results;if(!r)return null;const o=byKey(id),v=r[
 function fxFor(C,id){const out=[];for(const [from,win,to,fx] of T){if(to!==id)continue;if(raw(C,from)===win&&!out.includes(fx))out.push(fx)}return out}   // sin duplicados: Amon Hen o los tres escenarios que sustituye dan el mismo bonus
 const has=(S,k)=>!!(S&&S.campaign&&S.campaign.kind==='journey'&&fxFor(S.campaign,S.scenarioId).includes(k));
 // Composición: Boromir puede llevar escudo en «Boromir's Redemption» [17-p73]
-function partFor(id,PART,C){const p=PART[id];if(!p||!C)return p;const fx=fxFor(C,id);if(!fx.length)return p;const q={good:p.good.slice(),evil:p.evil.slice()};
+function partFor(id,PART,C){const p=PART[id];if(!p||!C)return p;const dead=deadNames(C).map(nrm);if(!dead.length&&!fxFor(C,id).length)return p;const q={good:p.good.filter(n=>!dead.some(d=>nrm(n)===d||nrm(n).startsWith(d+' '))),evil:p.evil.slice()};   // un H\u00e9roe muerto en la campa\u00f1a no vuelve a participar [17-p69]
   return q}
 function fixDraw(S,id,r){return r}
 function add(S,name,fn,mode){const H=S.scenarioHooks;const old=H[name];
@@ -104,5 +104,33 @@ function recover(heroes,opts,rng,decide){const out={};
     for(const k of ['wounds','might','will','fate']){const gap=cap[k]-h[k];if(gap<=0)continue;const pick=decide?decide('recoverPoints',{hero:h,key:k,left,gap},Array.from({length:Math.min(left,gap)+1},(_,i)=>i)):Math.min(left,gap);const x=Math.max(0,Math.min(pick,left,gap));h[k]+=x;left-=x}
     out[h.name]={roll:n,sides}}
   return out}
+// ===== Entre escenarios de la campa\u00f1a del Viaje [17-p69-70]: estado de los H\u00e9roes Buenos =====
+// Se anotan Poder, Voluntad, Destino y Heridas; un H\u00e9roe abatido tira en la Tabla de Heridas de campa\u00f1a; luego Valiente Compa\u00f1ero, Compa\u00f1ero de Aventuras, Tonto de Took y Puntos de Descanso.
+// El escenario 1 (Cosecha de Maggot) cambia las caracter\u00edsticas de los Hobbits por una regla propia y no deja estado [17-p12].
+const NOSTATE=new Set(['maggotCrop']);
+const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function deadNames(C){return Object.values(C&&C.heroes||{}).filter(h=>h.state==='dead').map(h=>h.name)}
+function afterScenario(C,res,rng,decide){const e=ORDER.find(x=>x.id===res.id),rep={id:res.id,injuries:{},recover:{},rest:null};
+  C.results=C.results||{};C.results[res.id]=res.goodWon?'good':res.draw?'draw':'evil';C.heroes=C.heroes||{};
+  if(NOSTATE.has(res.id))return rep;
+  const A=require('./armies');
+  for(const m of res.models||[]){let P={};try{P=A.find(m.name).P}catch(x){}
+    const h=C.heroes[m.name]||(C.heroes[m.name]={name:m.name,maxMight:P.M||0,maxWill:P.Wi||0,maxFate:P.Fa||0,maxWounds:P.W||1,might:P.M||0,will:P.Wi||0,fate:P.Fa||0,wounds:P.W||1,state:'alive'});
+    if(h.state==='dead')continue;
+    if(m.reserve)continue;   // no lleg\u00f3 a entrar: nada que anotar
+    for(const [k,v] of [['might',m.might],['will',m.will],['fate',m.fate],['wounds',m.wounds]])if(v!=null)h[k]=Math.max(0,Math.min(v,h['max'+k[0].toUpperCase()+k.slice(1)]));
+    h.survived=!!m.alive||!!m.exited;
+    if(!h.survived){const r=injury(null,{might:h.might},res.goodWon,()=>1+Math.floor(rng()*6),decide?(k,c,o)=>decide(k,Object.assign({name:h.name},c),o):null);
+      h.might=Math.max(0,h.might-r.spent);rep.injuries[h.name]=r;
+      if(r.result==='dead'){h.state='dead';if(/^Frodo/i.test(h.name)){C.ended='evil';rep.ended='evil'}}
+      else{h.wounds=Math.min(1,h.maxWounds);h.state=r.result==='wounded'?'wounded':'alive'}}}
+  if(C.ended)return rep;
+  const live=Object.values(C.heroes).filter(h=>h.state!=='dead'&&(res.models||[]).some(m=>m.name===h.name&&!m.reserve));
+  const rest=e&&e.rest;
+  if(rest){C17r(live,{rest:true},rng,decide);rep.rest=rest}
+  else rep.recover=recover(live,{bravest:res.bravest||null,fool:res.fool||null},()=>rng(),decide);
+  for(const h of live)h.state=h.state==='dead'?'dead':'alive';
+  return rep}
+function C17r(hs,opts,rng,decide){return recover(hs,opts,()=>rng(),decide)}
 const miniFx=(C,id)=>fxFor(C,id);
-module.exports={miniFx,ORDER,T,fxFor,has,partFor,fixDraw,install,byKey,injury,recover};
+module.exports={miniFx,ORDER,T,fxFor,has,partFor,fixDraw,install,byKey,injury,recover,afterScenario,deadNames};

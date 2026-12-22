@@ -15,7 +15,7 @@ function extra(S){const{G,W,P}=S.pos;const gw=G===W&&P!==G;const all=G===W&&P===
   if(gw&&!S.trig.gw){const n=Math.ceil(S.power.G/2);S.log.push({e:'halfG',n});lose(S,'G',n)}
   if(all&&!S.trig.all){const n=Math.ceil(S.power.W/2);S.log.push({e:'halfW',n});lose(S,'W',n)}
   S.trig.gw=gw;S.trig.all=all}
-function effect(S,who,v){const opp=other(who);  const dmg=(t,n)=>{if(t==='G'&&S.immune)return;lose(S,t,n)};const gain=(t,n)=>{S.power[t]+=n};
+function effect(S,who,v){S.mover=who;const opp=other(who);  const dmg=(t,n)=>{if(t==='G'&&S.immune)return;lose(S,t,n)};const gain=(t,n)=>{S.power[t]+=n};
   const d3=()=>Math.ceil(S.d6()/2);
   switch(v){
     case 1:gain(who,3);break;
