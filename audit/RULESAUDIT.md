@@ -805,3 +805,15 @@ Validador de trazas que no reutiliza código del motor: cada partida de escenari
 **Límites (también impresos por el propio oráculo)**: solo escenarios con IA semillada (no partidas libres, Matched ni campaña); 19 escenarios grandes se cortan a 60 s y se auditan hasta ahí (ambushAmonHen, assaultEdoras, balinTomb, battleForDale, blackGate*, edoras, endAllThings, fiveArmies, helmsDeep, pelennorFields, plantCharges, raiseLadders, rideFiefdoms, siegeErebor, streetsMT, wallsHelms); `pelennor` omitido; no recalcula poderes mágicos ni reglas de ejército; los INFO (MOVE-OVER, RES-UP, SHOOT-NEED-DIFF) se cuentan, no se juzgan.
 
 Regresión: sexto oráculo 0, séptimo 5006 comprobaciones 0 violaciones.
+
+## Fase 115 — Noveno oráculo independiente (`audit/ninth_oracle.js`)
+
+Validador de trazas con estado sombra propio (recuento de bajas, Terror, disparos) y bloques distintos de los oráculos 6º-8º. 129 partidas de escenario con IA semillada, 70 317 eventos, 15 535 comprobaciones, **0 violaciones**.
+
+**Bloques (con cita)**: Fuerza Rota [01-p55] (recuento propio de bajas, los Trabados no prueban, retirada tras fallar salvo Voluntad/Poder [01-p75]); Terror [01-p107] (cargas sin prueba previa contadas como INFO); Fuerza de proyectil [01-p89] (tabla completa); En medio [01-p38] (tirada ≥ número, dado 1-6); Saltar [01-p29] (1 falla, 2-5 éxito, 6 brinca, con +1 Habitante de Cuevas y +2 Agilidad Suprema); Golpes [01-p46-47] (solo el bando ganador, nunca contra amigos, cantidad en rango); Acciones Heroicas [01-p68-72] (solo Héroes, Poder restante coherente).
+
+**Resultado del triaje**: 16 avisos iniciales, todos falsos positivos del oráculo (Voluntad tras fallar Fuerza Rota; modificadores de Saltar; Poder restante en el evento). 0 fallos del motor: no hubo cambios de motor en esta fase.
+
+**Mutaciones (7/7 detectadas)**: Saltar 2 falla, Elf bow F2, En medio con `>`, Fuerza Rota sin retirada, Trabados que prueban (azanulbizar), más las del 8º oráculo. Archivos restaurados con `cmp`.
+
+**Límites (impresos por el oráculo)**: solo escenarios con IA semillada; 17 partidas grandes se cortan a 60 s; tideTurns (Malvados siempre Rotos [16-p23]) y bonos de disparo de escenario se cuentan como INFO; reparto exacto de Golpes y poderes mágicos no se recalculan aquí (los cubren oráculos anteriores).
