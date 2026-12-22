@@ -762,3 +762,7 @@ Pendiente: El fin de Grishnákh, Ataque de Wargos, Alzad las escalas y siguiente
 ## Fase 110 — Hechizos Canalizados [01-p98-101] dentro del oráculo (sixth_oracle)
 - Releído el texto de Protection of the Valar (todos los amigos a 3"), Panic Steed (también los Jinetes enemigos a 3" del objetivo), Chill Soul (+6" de alcance), Instill Fear (3D6 descartando el más alto), Sorcerous Blast (F6 al objetivo, F4 a los demás), Nature's Wrath (impacto F2 tras caer Tumbado) y Fortify Spirit (+1 al dado más alto): el motor coincide con el texto.
 - Mutaciones que sobrevivían (F6/F4 del Sorcerous Blast Canalizado y la frontera de 3" de Panic Steed) cerradas con sondas nuevas `POW-BLAST-S6`, `POW-BLAST-S4` y `POW-PANIC-EDGE` (a ±0.05" del límite). Las 4 mutaciones se detectan; Chill Soul +6" y Protection 3" ya se detectaban.
+
+## Fase 111 — Partidas completas IA vs IA de todos los escenarios de los libros 13-17
+- La pasada normal (`full2.sh`) usa `NOGAME15=1` y salta las partidas completas por tiempo. Se ejecutó el oráculo sin esa variable (`NOMUTGAME=1 node audit/seventh_oracle.js`, ~1 h): todas las partidas IA vs IA terminan y se evalúan; resultado «comprobaciones 4826 violaciones 0».
+- Aviso: una pasada con dos oráculos concurrentes dio una línea espuria `RULE-OF-8-3` (no se reproduce: 2 pasadas completas y 6 de batch17d limpias). No lanzar dos oráculos a la vez.
