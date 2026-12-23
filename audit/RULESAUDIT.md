@@ -837,3 +837,15 @@ Validador de trazas con estado sombra propio y bloques distintos de 6º-9º. 129
 **Regresión**: tests OK, sexto oráculo 0; séptimo oráculo 0 (RULE-WR-4 relajada a ≥W-3 porque los refuerzos ahora se reparten dentro de la mesa).
 
 **Límites (impresos por el oráculo)**: solo escenarios con IA semillada; 19 partidas grandes cortadas a 60 s; Movimiento máximo, Poder/Voluntad sobre el inicial y revivir sin `arrive` solo se cuentan como INFO; no verifica orden de movimiento entre bandos ni línea de visión.
+
+## Fase 117 — Oráculo 11 independiente (`audit/eleventh_oracle.js`)
+
+Validador de trazas con bloques nuevos (disparo, magia, Golpe Heroico, levantarse). 129 partidas de escenario con IA semillada, 62 360 eventos, 26 545 comprobaciones; los 8 avisos iniciales eran falsos positivos del oráculo y están cerrados. **0 fallos del motor, sin cambios de motor.**
+
+**Bloques (con cita)**: Disparo [01-p36-37] (dado 1-6, valor 2+..6+, acierta con ≥ valor, 1 falla / 6 acierta, Poder solo de Héroes, modelo Trabado no dispara); Lanzar [01-p94-95] (un D6 por Voluntad gastada, vale el mejor dado + Poder ≥ valor, solo en la fase de Movimiento); Resistir [01-p96] (mejor dado + Poder ≥ tirada de lanzamiento); Golpe Heroico [01-p73] (solo Héroes, +D6 a Pelea con tope 10); Tumbado/levantarse [01-p33-34].
+
+**Falsos positivos cerrados**: los Tentáculos del Watcher disparan aun Trabado [02-p163]; el estado Tumbado se pone a veces sin evento propio (se cuenta como INFO).
+
+**Mutaciones (4/4 detectadas)**: impactar con valor−1, lanzar con valor−1, Resistir con valor−1, Golpe Heroico sin tope 10; archivos restaurados con `cmp`.
+
+**Límites (impresos por el oráculo)**: solo escenarios con IA semillada; 17 partidas grandes cortadas a 60 s; no recalcula modificadores de dificultad del disparo ni el valor de lanzamiento de cada poder; Resistir con bonos y Pelea con bonos cuentan como INFO; disparos/lanzamientos repetidos en un turno cuentan como INFO.
