@@ -54,7 +54,7 @@ const DEPLOY={
     const gim=()=>S.models.find(m=>/Gimli/i.test(m.name));
     const cap=(re,n)=>{let c=0;return m=>re.test(m.name)&&c++<n};
     return[{side:'good',match:m=>/Galadhrim/i.test(m.name),zone:E.N(W,H,2)},
-      {side:'good',match:m=>/Haldir|Legolas|Warrior of Rohan/i.test(m.name),zone:wall,prone:true,onWall:true},
+      {side:'good',match:m=>/Haldir|Legolas|Warriors? of Rohan/i.test(m.name),zone:wall,prone:true,onWall:true},
       {side:'good',match:m=>/Aragorn/i.test(m.name),zone:within({x:W/2,y:H/2},0.5),prone:true},
       {side:'good',match:m=>/Gimli/i.test(m.name),zone:water,prone:true},
       {side:'evil',match:cap(/Uruk-hai Captain/i,1),zone:{test:(p,r)=>water.test(p,r)&&gim()&&G.dist(p,gim().pos)>=gim().r+r+1}},

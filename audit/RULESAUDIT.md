@@ -859,3 +859,24 @@ Validador de trazas con bloques nuevos (disparo, magia, Golpe Heroico, levantars
 **Resultado**: 129 partidas de escenario, 61 235 eventos, 0 violaciones tras la corrección. Mutaciones 6/6 detectadas: Embestida invertida (forzando Embestida), Aturdir 2+, Perforar D6 en vez de D3, Estocada también al ganador, Nadar hunde con 2, y despliegue con distancia 4" en vez de 10". Oráculos 9, 10 y 11 re-ejecutados en los 8 escenarios: 0 violaciones.
 
 **Límites (impresos por el oráculo)**: lo que el libro solo da en mapa (zona de Goblin-town, claro de Moscas y arañas, posición de Smaug, trono, árbol de Thorin: el texto dice oeste pero la disposición pone los árboles al este) se aproxima; la contabilidad de bajas propia difiere ±1 en parejas que se anulan (INFO, temporización); en Azanulbizar la IA sin entrenar no llega al combate en 12 turnos.
+
+## Fase 119 — Oráculo 13 independiente (`audit/thirteenth_oracle.js`)
+
+**Bloques (con cita)**: solapes de peanas [01-p20] (al cambiar de fase, sobre todo el tablero); despliegue de TODOS los escenarios (ningún modelo vivo sin desplegar, ninguno apilado en un punto); movimiento denegado «sin camino» [01-p24-25] (solo se acusa si el trayecto recto está libre, sin ZC, dentro de la mesa y del movimiento restante); fin de partida (ganador válido, límite de turnos, exterminio del perdedor); y La muerte de Lotho [13-p21] (Worm solo entra tras un marcador que carga a Lotho, 5+ lo revela, tres fallos revelan al último).
+
+**Fallos reales del motor corregidos (6)**:
+1. La Muralla del Abismo de Helm [02-p229]: los 12 Guerreros de Rohan no se desplegaban (regex `Warrior of Rohan` no casaba con «Warriors») y el resto de Uruk-hai quedaba vivo en (0,0); ahora esperan fuera y entran por el agujero (Legión de la Mano Blanca).
+2. Delagua [02-p238]: Worm quedaba vivo en (0,0) (solo Sharkey esperaba fuera); ahora Sharkey y Worm entran juntos con 5+.
+3. La muerte de Lotho [13-p21]: no existía la regla de Worm (modelo vivo en (0,0)). Implementados los 4 marcadores (uno en el centro de cada borde, 6", solo cargan a Lotho, D6 5+, tres fallos → el último es Worm), con tabla y popup en el motor de decisiones.
+4. Refuerzos por el borde [01-p33]: el modelo se quedaba encima de otro si el borde estaba saturado (la espiral de huecos se agotaba); ampliada la búsqueda.
+5. Trepar [01-p31]: una subida parcial dejaba la peana solapada con otro modelo tendido; ahora retrocede por el trayecto hasta un hueco libre.
+6. Legión de la Mano Blanca: los modelos que entran por el agujero podían apilarse; la búsqueda de hueco se amplía a toda la mesa.
+
+**Resultado**: 129 partidas, 65 824 eventos, 55 441 comprobaciones; tras las correcciones, 0 violaciones en las partidas afectadas y 0 en el resto salvo falsos positivos cerrados (Zona de Control a lo largo del trayecto, voladores como obstáculo, montas/carros/Mumakil apilados por diseño). Mutaciones 6/7 detectadas (solapes de entrada, despliegue ausente, «sin camino» falso, Worm vivo desde el inicio, …); la inversión del ganador por exterminio no se detecta porque casi ninguna partida termina así (límite impreso).
+
+**Límites (impresos por el oráculo)**: solapes medidos por fase; exenciones de montura/Volador; victorias por objetivos del libro solo contadas (END-BOOK-INFO); marcadores de Worm en 8 rumbos; la IA sin entrenar apenas carga con ellos.
+
+### Fase 119 — addendum
+- Fix 7: `enter()` (Refuerzos [01-p33]) desliza el punto de entrada por el borde y, si no cabe, deja al modelo en reserva (`arrivalBlocked`) en vez de apilarlo.
+- Battle of Dale: los Elfos entran por el único punto "centro del borde sur" [10-p156]; se ocupa el hueco libre más próximo dentro del Movimiento.
+- Resultado final: tests OK, 6.º oráculo 0 violaciones, 7.º oráculo 5007 comprobaciones / 0 violaciones.

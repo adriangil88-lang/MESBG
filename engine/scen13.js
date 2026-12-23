@@ -98,7 +98,32 @@ SC.deathLotho={name:'La muerte de Lotho',board:{w:48,h:48},
   evaluate(S,when){const l=get(S,/^Lotho/i),w=get(S,/^Worm/i);if(!l)return null;
     if(slain(l)){const by=l.slainBy;return by&&/^Worm/i.test(by)?{winner:'evil',why:'Worm abatió a Lotho'}:{winner:'draw',why:'Lotho abatido por otro'}}
     if(l.exited)return{winner:'good',why:'Lotho escapó del tablero'};return null}};
+function reveal(S,w,mk,lo,why){const b=board(S);S.objectives.forEach(o=>{if(o.wormMk)o.removed=true});
+  // Worm sustituye al marcador: en contacto con Lotho, en el hueco libre más cercano al marcador
+  let best=null,bd=1e9;for(let k=0;k<72;k++){const a=k*Math.PI/36,R=lo.r+w.r;const p={x:lo.pos.x+Math.cos(a)*R,y:lo.pos.y+Math.sin(a)*R};
+    if(p.x<w.r||p.y<w.r||p.x>b.w-w.r||p.y>b.h-w.r)continue;if(!S.models.every(o=>o===w||!o.alive||!o.pos||o.objectModel||G.dist(o.pos,p)>=o.r+w.r-0.02))continue;
+    const dd=G.dist(p,mk);if(dd<bd){bd=dd;best=p}}
+  w.wormHidden=false;w.reserve=false;w.alive=true;w.wounds=w.P0.W;w.pos=best||{x:lo.pos.x+lo.r+w.r,y:lo.pos.y};w.noCharge=true;w.moved=0;w.moveAllow=0;if(!S.models.includes(w))S.models.push(w);
+  S.emit({e:'wormReveal',id:w.id,why},'13-p21')}
 HOOK.deathLotho={
+  // [13-p21] «Worm no se despliega como de costumbre»: 4 marcadores de 25 mm, uno en el centro de cada borde. No se pueden Cargar ni disparar, no bloquean movimiento ni LdV,
+  // mueven 6", sin Zona de Control, atraviesan modelos y ZC. Solo pueden Cargar a Lotho: tirada D6, 1-4 no era Worm (se retira), 5+ es Worm (sustituye y se retiran los demás);
+  // si los tres primeros no lo eran, el último se sustituye por Worm.
+  setup(S){const w=get(S,/^Worm/i);if(w){w.alive=false;w.reserve=true;w.wormHidden=true}
+    const b=board(S),r=0.49,W=b.w,H=b.h;S.wormFails=0;S.objectives=[[W/2,r],[W/2,H-r],[r,H/2],[W-r,H/2]].map(([x,y],i)=>({x,y,label:'¿Worm? '+(i+1),wormMk:true,owner:'evil'}))},
+  afterMove(S,sd){if(sd!=='evil')return;const w=get(S,/^Worm/i);if(!w||!w.wormHidden)return;const lo=get(S,/^Lotho/i);const b=board(S),r=0.49;
+    for(const mk of S.objectives.filter(o=>o.wormMk&&!o.removed)){if(!w.wormHidden)break;if(!lo||!lo.alive||lo.exited)break;
+      const L=G.dist(mk,lo.pos),reach=lo.r+r;const dirs=[];
+      if(L-reach<=6+1e-9)dirs.push({kind:'cargar',objetivo:lo.name,dest:{x:lo.pos.x+(mk.x-lo.pos.x)/(L||1)*reach,y:lo.pos.y+(mk.y-lo.pos.y)/(L||1)*reach},charge:true});
+      else dirs.push({kind:'avanzar',acción:'hacia '+lo.name,dest:{x:mk.x+(lo.pos.x-mk.x)/L*6,y:mk.y+(lo.pos.y-mk.y)/L*6}});
+      for(let k=0;k<8;k++){const a=k*Math.PI/4;dirs.push({kind:'mover',rumbo:['E','NE','N','NO','O','SO','S','SE'][k],dest:{x:mk.x+Math.cos(a)*6,y:mk.y+Math.sin(a)*6}})}
+      dirs.push({kind:'quieto',dest:{x:mk.x,y:mk.y}});
+      for(const o of dirs)o.dest={x:Math.min(b.w-r,Math.max(r,o.dest.x)),y:Math.min(b.h-r,Math.max(r,o.dest.y))};
+      const act=S.decide('wormMarker',{S,marker:mk,lotho:lo},dirs);if(!act)continue;mk.x=act.dest.x;mk.y=act.dest.y;
+      if(!act.charge)continue;
+      const dice=D6(S);S.emit({e:'wormMarkerCharge',dice,need:5,marker:mk.label},'13-p21');
+      if(dice>=5){reveal(S,w,mk,lo,'sacó 5+')}
+      else{mk.removed=true;S.wormFails++;if(S.wormFails>=3){const last=S.objectives.find(o=>o.wormMk&&!o.removed);if(last){const L2=G.dist(last,lo.pos);reveal(S,w,last,lo,'los tres primeros no eran Worm: Lotho lo ha visto')}}}}},
   onDeath(S,m,by){if(/^Lotho/i.test(m.name))m.slainBy=by?by.name:'?'},
   mustCharge(S,m){return m.side==='good'&&/Hobbit Militia/i.test(m.name)}};   // Protect the Boss!
 

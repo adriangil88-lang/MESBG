@@ -97,12 +97,18 @@ SC.bywater={name:'La Batalla de Delagua',board:{w:24,h:24},
 // ---- Entrada de modelos por Refuerzos [01-p33 Reglas: se elige un punto del borde y el modelo entra desde él; puede mover con normalidad pero no cargar] ----
 function enter(S,m,edge,pt){const b=board(S),W=b.w,H=b.h;const t=pt==null?(edge==='W'||edge==='E'?H/2:W/2):pt;
   const pos=edge==='W'?{x:0,y:t}:edge==='E'?{x:W,y:t}:edge==='S'?{x:t,y:0}:{x:t,y:H};
-  m.pos={x:pos.x,y:pos.y};if(!(m.wounds>0)&&m.P0&&m.P0.W>0)m.wounds=m.P0.W;m.alive=true;m.exited=false;m.noCharge=true;m.moved=0;m.moveAllow=m.P0.Mv;if(!S.models.includes(m))S.models.push(m);
+  m.blockedEntry=false;m.pos={x:pos.x,y:pos.y};if(!(m.wounds>0)&&m.P0&&m.P0.W>0)m.wounds=m.P0.W;m.alive=true;m.exited=false;m.noCharge=true;m.moved=0;m.moveAllow=m.P0.Mv;if(!S.models.includes(m))S.models.push(m);
   // [01-p33-34] el modelo entra moviéndose desde el punto elegido y no puede quedar encima de otro: si el punto está ocupado se coloca en el hueco libre más próximo dentro del tablero
   {const free=p=>p.x>=m.r-1e-9&&p.x<=W-m.r+1e-9&&p.y>=m.r-1e-9&&p.y<=H-m.r+1e-9&&S.models.every(n=>n===m||!n.alive||!n.pos||n.riding||n.inHowdah||n.passenger||n.reserve||Math.hypot(n.pos.x-p.x,n.pos.y-p.y)>=n.r+m.r-0.02);
    const e0={x:Math.min(W-m.r,Math.max(m.r,pos.x)),y:Math.min(H-m.r,Math.max(m.r,pos.y))};
    m.pos={x:e0.x,y:e0.y};   // [01-p20] el punto de entrada queda dentro de la mesa (el escenario puede dar una x/y fuera)
-   if(!free(e0)){for(let k=1;k<=160;k++){const a=k*2.399963,rad=0.25*Math.sqrt(k)*m.r*2;const q={x:e0.x+Math.cos(a)*rad,y:e0.y+Math.sin(a)*rad};if(free(q)){m.pos=q;break}}}}
+   if(!free(e0)){const mv=(m.P0&&m.P0.Mv)||6;let ok=false;const horiz=edge==='N'||edge==='S',len=horiz?W:H;
+     // [01-p33] cada modelo elige su punto de entrada en el borde: si el elegido está saturado, entra por el punto libre más próximo del mismo borde, dentro de su Movimiento
+     for(let sh=0;sh<=len&&!ok;sh+=0.5)for(const sg of(sh?[1,-1]:[1])){const c={x:horiz?e0.x+sg*sh:e0.x,y:horiz?e0.y:e0.y+sg*sh};if(c.x<m.r||c.y<m.r||c.x>W-m.r||c.y>H-m.r)continue;
+       if(free(c)){m.pos=c;ok=true;break}
+       for(let k=1;k<=6000;k++){const a=k*2.399963,rad=0.2*Math.sqrt(k)*m.r;if(rad>mv+m.r)break;const q={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};if(free(q)){m.pos=q;ok=true;break}}
+       if(ok)break}
+     if(!ok){m.alive=false;m.reserve=true;m.blockedEntry=true;S.emit({e:'arrivalBlocked',id:m.id,edge},'01-p33');return false}}}
   S.emit({e:'arrive',side:m.side,id:m.id,at:pos,edge},'01-p33');
   require('./game').moveGroup(S,m.side,[m])}
 const D6=S=>S.rng.d6();
@@ -111,12 +117,12 @@ const HOOK={};
 // 11. Delagua: Sharkey desde el 4.º turno (5+), la turba de Rufianes (6) y Merry & Pippin con Combate Heroico gratis una vez [02-p238-239]
 HOOK.bywater={
   setup(S){for(const m of byName(S,/^(Meriadoc|Peregrin)/i))m.freeHA=true;
-    S.pending=S.pending||{};S.pending.sharkey=byName(S,/^Sharkey/i);               // Sharkey y Gusano esperan fuera del tablero
+    S.pending=S.pending||{};S.pending.sharkey=byName(S,/^(Sharkey|Worm)\b/i);               // Sharkey y Gusano esperan fuera del tablero
     for(const m of S.pending.sharkey){m.alive=false;m.exited=false;m.reserve=true}},
   afterMove(S,side){if(side!=='evil')return;
     const wait=(S.pending&&S.pending.sharkey||[]).filter(m=>m.reserve);
     if(S.turn>=4&&wait.length){const r=D6(S);S.emit({e:'reinforceRoll',why:'Sharkey',dice:r,need:5},'02-p238');if(r>=5){for(const m of wait){m.reserve=false;enter(S,m,'W')}}}
-    for(const m of S.models.filter(x=>x.side==='evil'&&/Ruffian/i.test(x.name)&&!x.alive&&!x.exited&&!x.reserve)){const r=D6(S);S.emit({e:'reinforceRoll',why:'Turba de Rufianes',id:m.id,dice:r,need:6},'02-p238');if(r===6){m.wounds=m.P0.W;m.prone=false;m.fled=false;enter(S,m,'W')}}}};
+    for(const m of S.models.filter(x=>x.side==='evil'&&/Ruffian/i.test(x.name)&&!x.alive&&!x.exited&&(!x.reserve||x.blockedEntry))){const r=D6(S);S.emit({e:'reinforceRoll',why:'Turba de Rufianes',id:m.id,dice:r,need:6},'02-p238');if(r===6){m.wounds=m.P0.W;m.prone=false;m.fled=false;enter(S,m,'W')}}}};
 
 // 4. Amon Hen: Hobbits noqueados (Objeto Pesado), reviven al contacto, captura por cualquier borde salvo el oeste, Legiones de Isengard [02-p224-225]
 const HOBBIT=/^(Frodo|Samwise|Meriadoc|Peregrin)/i;
@@ -297,7 +303,7 @@ HOOK.battleForDale={
     S.start={good:S.models.filter(m=>m.side==='good'&&!m.isMount).length,evil:S.models.filter(m=>m.side==='evil'&&!m.isMount).length};
     for(const m of S.models.filter(x=>!x.isMount&&x.side==='good'&&/Mirkwood (Elf|Elves|Captain)|^Thranduil/i.test(x.name))){m.alive=false;m.reserve=true}},   // The Elven Host: aparte para más tarde
   afterMove(S,side){if(side!=='good'||S.turn!==2)return;
-    for(const m of S.models.filter(x=>x.reserve&&x.side==='good')){m.reserve=false;m.alive=true;enter(S,m,'S',S.decide('daleGate',{S,model:m},[18,21,24,27,30]))}},   // por las puertas de Dale (centro del borde sur)
+    for(const m of S.models.filter(x=>x.reserve&&x.side==='good')){m.reserve=false;m.alive=true;enter(S,m,'S',24)}},   // [doc10-p156] «por las puertas de Dale»: el centro del borde sur (un único punto; se ocupa el hueco libre más próximo dentro del Movimiento)
   noDubious(S,m){return /^Alfrid/i.test(m.name)},   // You're not a Man, you're a Weasel
   castCheck(S,m){return /^Gandalf/i.test(m.name)}};   // Radagast's Staff
 // Libro Hobbit: 10. La Batalla de los Cinco Ejércitos [doc10-p152-153]
@@ -447,7 +453,8 @@ HOOK.huntingParty={priority(S){return S.turn<=2?'good':null}};   // Elven Assaul
 HOOK.deepingWall={
   cannotStand(S,m){return m.side==='good'&&!!m.campProne&&S.turn>1&&!!S.campFx15&&S.campFx15.includes('proneT1')},   // campaña War in Rohan [15-p58]: los Buenos que empiezan Tumbados solo pueden levantarse el primer turno
   standEndsMove(S,m){return m.side==='good'&&!!m.campProne&&!!S.campFx15&&S.campFx15.includes('proneT1')},   // ...y ese turno no pueden mover más
-  setup(S){for(const m of S.models.filter(x=>x.side==='good'&&x.hero))m.fate=0},     // Secuelas de la explosión
+  setup(S){for(const m of S.models.filter(x=>x.side==='good'&&x.hero))m.fate=0;     // Secuelas de la explosión
+    for(const m of S.models.filter(x=>x.side==='evil'&&x.alive&&x.deployed===false)){m.alive=false;m.reserve=true}},   // [02-p229] «El resto de los modelos Malignos estarán disponibles a medida que avance la partida»: esperan fuera, entran por el agujero (Legión de la Mano Blanca)
   moveOptions(S,m){if(!/Legolas/i.test(m.name)||S.legolasSlid||m.moved>1e-9||m.prone)return[];   // El Príncipe de Mirkwood: una vez por partida
     const st=(S.stairs||[]).find(t=>G.dist(m.pos,t.top)<=m.r+(t.r||1)+0.02);if(!st)return[];
     return[{kind:'scenarioAct',run(S,m){const g=require('./game');S.legolasSlid=true;S.emit({e:'legolasSlide'},'02-p229');
@@ -461,7 +468,7 @@ HOOK.deepingWall={
     for(let i=0;i<n;i++){const pool=S.models.filter(x=>x.side==='evil'&&!x.alive&&!x.exited&&!(x.hero&&/Captain/i.test(x.name)&&x.entered));if(!pool.length)break;   // incluso abatidos; cada Capitán Uruk-hai solo una vez
       const m=S.decide('legionPick',{S,pool},pool);if(!m)break;if(/Captain/i.test(m.name))m.entered=true;
       m.reserve=false;m.alive=true;m.wounds=m.P0.W;m.prone=false;m.fled=false;m.moved=0;m.pos={x:hole.x,y:hole.y};if(!S.models.includes(m))S.models.push(m);spreadFrom(S,m,hole)}}};
-function spreadFrom(S,m,c){for(let k=0;k<40;k++){const a=k*0.9,rad=k*0.2;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};const b=board(S);if(p.x<m.r||p.y<m.r||p.x>b.w-m.r||p.y>b.h-m.r)continue;if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
+function spreadFrom(S,m,c){for(let k=0;k<1500;k++){const a=k*0.9,rad=k*0.04;const p={x:c.x+Math.cos(a)*rad,y:c.y+Math.sin(a)*rad};const b=board(S);if(p.x<m.r||p.y<m.r||p.x>b.w-m.r||p.y>b.h-m.r)continue;if(S.models.every(o=>o===m||!o.alive||G.dist(o.pos,p)>=o.r+m.r)){m.pos=p;return}}}
 const PART=require('./scen13')(SC,HOOK,{byName,slain,side,board,exitModel,enter});Object.assign(PART,require('./scen14')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen15')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen16app')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scen17')(SC,HOOK,{byName,slain,side,board,exitModel,enter}));Object.assign(PART,require('./scenold'));   // [02-p219-239][10-p138-152] listas impresas de los escenarios sueltos del libro base y de El Hobbit
 PART.deepingWall={good:['Aragorn - Strider with armour','Legolas Greenleaf with armour','Gimli, son of Gl\u00f3in','Haldir with heavy armour and Elf bow','12 Galadhrim Warriors: 4 with no additional equipment, 4 with spear, 4 with Elf bow','12 Warriors of Rohan: 4 with shield, 4 with throwing spear & shield, 4 with bow'],
   evil:['3 Uruk-hai Captains with shield','8 Uruk-hai Berserkers','20 Uruk-hai Warriors: 10 with shield, 10 with pike']};   // [02-p229] PARTICIPANTS impresos (el Capit\u00e1n Uruk-hai ya lleva armadura pesada de serie: 'heavy armour & shield' = con escudo) (el libro de la campa\u00f1a de Rohan [15] y la Fantasy Fellowship lo reutilizan)

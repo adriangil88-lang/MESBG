@@ -295,7 +295,8 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
     let climbCost=0;
     if(kind==='climb'){   // [01-p31] trepar es terreno difícil: cada pulgada de altura gasta 2; "sube hasta moverse su Movimiento máximo o llegar arriba"
       const left=Math.max(0,allow-toContact),need=2*(Hc-prog);
-      if(left+1e-9<need){const cap=left/2;m.climbState={f:cross.f,prog:prog+cap};m.pos={x:cross.x-dx/L*(m.r+0.01),y:cross.y-dy/L*(m.r+0.01)};m.moved=m.moveAllow;
+      if(left+1e-9<need){const cap=left/2;m.climbState={f:cross.f,prog:prog+cap};{let q=null;for(let t=m.r+0.01;t<=m.r+4&&!q;t+=0.1){const p={x:cross.x-dx/L*t,y:cross.y-dy/L*t};if(!S.models.some(n=>n.alive&&n!==m&&!n.riding&&!n.passenger&&n.pos&&Math.hypot(p.x-n.pos.x,p.y-n.pos.y)<m.r+n.r-1e-6))q=p}   // [01-p20] la peana no puede quedar encima de otra: se retrocede por el trayecto hasta un hueco libre
+        m.pos=q||{x:cross.x-dx/L*(m.r+0.01),y:cross.y-dy/L*(m.r+0.01)}}m.moved=m.moveAllow;
         S.emit({e:'climbProgress',id:m.id,prog:+(prog+cap).toFixed(2),h:Hc},'01-p31');return{ok:true,used:toContact+left,partial:true}}
       climbCost=need;m.climbState=null}
     if(r.res==='ok'){ // 2-5: cruza (o llega arriba) y no puede mover más
@@ -693,7 +694,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
           if(t.alive&&m.alive)tryMove(S,m,a.dest,{chargeTarget:t});   // si muere el objetivo, el cargador puede acabar donde quiera [01-p89]: se queda
           return}}}
     tryMove(S,m,a.dest,{chargeTarget:a.target});if(t&&t.alive&&m.alive&&G.touching(m,t))t.chargedTurn=S.turn;return}   // [01-p70] «cargado antes de poder realizarlo»: se anota para el Movimiento Heroico
-  {const r=tryMove(S,m,a.dest);if(r&&r.ok===false)S.emit({e:'moveDenied',id:m.id,why:r.why||'movimiento no permitido'},'01-p24')}}
+  {const r=tryMove(S,m,a.dest);if(r&&r.ok===false)S.emit({e:'moveDenied',id:m.id,why:r.why||'movimiento no permitido',dest:a.dest?{x:a.dest.x,y:a.dest.y}:null,from:m.pos?{x:m.pos.x,y:m.pos.y}:null},'01-p24')}}
 // ---- Valor ---- [01-p54..56]
 
 // impacto de caída F3 sobre el modelo o su montura [01-p32/p59]
