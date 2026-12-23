@@ -894,3 +894,13 @@ Además `backAway` emite `want` (distancia pedida) para distinguir Retroceder (1
 **Resultado**: 129 partidas, 60 922 eventos, 806 387 comprobaciones, **0 violaciones** (tras cerrar los falsos positivos: Látigo de los Amos, Estandarte Real, Consejo Dudoso, `crawlDist`, Reforzar con total, Empujar 3", árbol de Old Forest, Retos y Fuerza Heroicos). Mutaciones **5/5 detectadas** (Acción Heroica sin coste, orden invertido, gatear 3", retroceder 2", gatear Trabado); restauración verificada con `cmp`. Regresión: tests OK, 6.º oráculo 0, 7.º 5007 comprobaciones 0.
 
 **Límites (impresos por el oráculo)**: radios de 6" de «Conmigo»/«Al doble»/«¡Fuego!»/«¡Apuntad!» sin recalcular; refuerzos con tirada fuera del Movimiento (p. ej. Osgiliath [17-p55]) solo contra llegadas anticipadas; coste de Movimiento de Tumbarse/Levantarse no recalculado; dirección de Retroceder no verificada; 18 partidas grandes cortadas a 60 s.
+
+## Fase 121 — Oráculo 15 independiente (`audit/fifteenth_oracle.js`)
+
+**Bloques (con cita)**: Obstáculos lineales [01-p28-31] (clasificación propia: < ½ altura libre, ≤ altura Saltar, mayor Trepar, no escalable infranqueable; un cruce en línea recta exige la prueba correcta y jamás Trepar/Saltar un obstáculo no escalable); Terreno difícil [01-p27, p58] (coste exacto = recorrido + tramo dentro, unión de rasgos solapados, ×4 Caballería; exenciones de Movimiento Veloz, Maestro de Caza, Uno con la Naturaleza, Criatura del Bosque, Habitante de Montaña); Caballería [01-p60-62] (prueba de Valor de la montura 2D6+Valor ≥ 10, huida/permanencia, Jinete Arrojado D6, nunca se vuelve a montar). Además un **sondeo activo** (400 intentos de movimiento por escenario con terreno, dirigidos a cruzar cada rasgo, porque la IA casi nunca los cruza).
+
+**Fallo real del motor corregido (1)**: `separatedMount` emitía dos veces `mountFlees` cuando la montura huía automáticamente (caballos y ponis, Valor o Ataques 0 [01-p60]); ahora un único evento.
+
+**Resultado**: 129 partidas, 60 016 eventos, 24 173 comprobaciones + 5 913 intentos del sondeo, **0 violaciones**. Mutaciones **5/5 detectadas** (obstáculo siempre libre, obstáculo no escalable trepable, terreno difícil ×2, terreno difícil gratis, prueba de montura con 8+); archivos restaurados con `cmp`. Regresión: tests OK, 6.º oráculo 0, 7.º 5006 comprobaciones 0.
+
+**Límites (impresos por el oráculo)**: solo obstáculos lineales y terreno difícil circular (polígonos, agua profunda, huecos y escaleras fuera); altura de cada modelo tomada del motor; cruces con rodeo no se acusan; el sondeo evita enemigos a ≤3" y no cubre cargas; valores de Valor/Ataques de monturas y efectos exactos del Jinete Arrojado no se recalculan.

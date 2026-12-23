@@ -715,7 +715,7 @@ function separatedMount(S,m){const u=m.mount;if(!u)return;if(u.wounds<=0){mountL
   if(u.hero&&u.name==='The White Warg'){stays=true;S.emit({e:'ragingBeast',id:m.id},'doc10-p95')}   // Raging Beast: pasa automáticamente su prueba de Valor para quedarse
   if(stays){const P=Object.assign({},u.P);const n=mkModel(S.models.length+1000+(S.spawn=(S.spawn||0)+1),m.side,u.name,P,m.pos.x,m.pos.y,{});n.sepMount=true;n.moveAllow=0;if(u.hero&&u.name==='The White Warg'){n.hero=true;n.kw=['Warg','Infantry','Hero'];n.sr=Object.assign({},n.sr,{'Fell Sight':true,Terror:true,'Raging Beast':true});const st=m.dstore;n.might=st?st.wg.might:u.P.M;n.will=st?st.wg.will:u.P.Wi;n.fate=st?st.wg.fate:u.P.Fa}   // Unión Mortal se rompe: cada uno conserva su reserva
 n.base=m.base;n.r=m.r;n.wounds=u.wounds;S.models.push(n);S.emit({e:'mountStays',id:n.id},'01-p60')}
-  else{S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u)}}
+  else if(!auto){S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u)}}   // (la huida automática ya se anunció arriba: un único evento)
 // [01-p62] Tabla de Jinete Arrojado
 function toInfantry(m){const k=(m.kw||[]).filter(x=>x!=='Cavalry');if(!k.includes('Infantry'))k.push('Infantry');m.kw=k}   // [01-p18] desmontado: pierde Caballería y pasa a Infantería
 function dismountedDrop(S,m){toInfantry(m);if(!(m.sr&&m.sr['Khandish Dismounted']))return;   // Khandish Horseman [02-p192]: desmontado suelta el arco o el hacha de mano y media (a elección)
