@@ -352,7 +352,8 @@ function sbProt(S,h){S.sbProt=S.sbProt||{};let p=S.sbProt[h.id];if(p)return p;  
 function sbFree(S,h){if(!h.alive||!h.sr||!h.sr['In Defence of the King']||h.hero||!isEngaged(S,h))return false;const p=sbProt(S,h);
   return !!(p&&p.alive&&isEngaged(S,p)&&G.gap(h,p)<=3+1e-9)}
 function scFree(S,h){if(sbFree(S,h)){h.joinAlly=sbProt(S,h);return true}return !!(S.scenarioHooks&&S.scenarioHooks.freeHeroicCombat&&S.scenarioHooks.freeHeroicCombat(S,h))}
-function heroicOptions(S,h,ph){willMen(S);if(h.willMen)return[];if(S.scenarioHooks&&S.scenarioHooks.noHeroic&&S.scenarioHooks.noHeroic(S,h,ph))return[];   // escenario: sin Acciones Heroicas (p. ej. Ataque de Wargos, turno 1) [15-p22]
+function heroicOptions(S,h,ph){if(h.objectModel)return[];   // un Objeto (Faramir inconsciente [14-p36]) no actúa: tampoco declara Acciones Heroicas
+  willMen(S);if(h.willMen)return[];if(S.scenarioHooks&&S.scenarioHooks.noHeroic&&S.scenarioHooks.noHeroic(S,h,ph))return[];   // escenario: sin Acciones Heroicas (p. ej. Ataque de Wargos, turno 1) [15-p22]
   const o=[];if(!h.hero){if(ph==='fight'&&isEngaged(S,h))o.push({hero:h,act:'combat'});return o}   // Guerrero con Combate Heroico gratis (Pelennor)
   const inv=!!h.invisible;   // [06-p41] un Héroe invisible no puede llamar acciones que arrastren a aliados
   const hn=(h.actions||[]).map(x=>String(x).replace(/^\s*Heroic\s+/i,'').trim().toLowerCase());   // el catálogo guarda 'Heroic Strike'; el motor usa 'strike' [01-p71]
@@ -604,7 +605,8 @@ function moveOptionsB(S,m){if((m.snared||m.campHold===S.turn)&&m.alive)return[{k
   if(m.sr&&m.sr.Berserk&&o.some(x=>x.kind==='charge'))return o.filter(x=>x.kind==='charge');
   if(m.sr&&(m.sr['Reckless Charge']||(m.sr['The Price of Grief']&&S.models.some(x=>!x.alive&&x.side===m.side&&/^(Th[eé]oden|[EÉ]owyn)/i.test(x.name||''))))&&o.some(x=>x.kind==='charge'))return o.filter(x=>x.kind==='charge');   // Théodred / Éomer [02-p66]: deben cargar si pueden   // Berserk (Beorn oso) [doc10-p81]: debe cargar si puede
   return o}
-function moveOptions0(S,m){const o=[{kind:'stay'}];if(S.scenarioHooks&&S.scenarioHooks.moveOptions)o.push(...S.scenarioHooks.moveOptions(S,m));if(m.carrying){o.push(...OB.extraOptions(S,m),...OB.exitOptions(S,m))}else if(S.scenarioHooks&&S.scenarioHooks.exitEdges){o.push(...OB.exitOptions(S,m))}   // [01-p110] soltar/pasar; salir del tablero
+function moveOptions0(S,m){const o=[{kind:'stay'}];if(m.objectModel)return o;   // un Objeto (Faramir inconsciente [14-p36], Hobbit arrastrado) no se mueve, ni gatea, ni se levanta por sí mismo
+  if(S.scenarioHooks&&S.scenarioHooks.moveOptions)o.push(...S.scenarioHooks.moveOptions(S,m));if(m.carrying){o.push(...OB.extraOptions(S,m),...OB.exitOptions(S,m))}else if(S.scenarioHooks&&S.scenarioHooks.exitEdges){o.push(...OB.exitOptions(S,m))}   // [01-p110] soltar/pasar; salir del tablero
   for(const l of S.ladders||[])if(l.raised&&!l.destroyed&&l.top&&m.alive&&!m.prone&&!isEngaged(S,m)&&!l.climbers.some(c=>c.alive&&G.dist(c.pos,l.top)<=c.r+m.r+0.1)&&G.dist(m.pos,l.top)<=m.r+0.6)o.push({kind:'pushLadder',ladder:l});   // Empujar escalas [01-p123]
   if(!m.cavalry&&!m.carrying&&m.alive&&!m.prone&&!isEngaged(S,m))for(const l of S.ladders||[]){if(!l.raised||l.destroyed||!l.top)continue;   // Trepar por escalas [01-p123][01-p30]: el coste vertical cuenta como movimiento
     const mv=(m.moveAllow||0)-(m.moved||0),foot=FT.ladderFoot(l,m.pos);if(l.climbers.some(c=>c.alive&&c===m))continue;
@@ -1496,7 +1498,7 @@ function backAway(S,m,from,D=1){ // devuelve la distancia retrocedida (<D => Atr
   let dist=D;
   if(!c.length)for(const f of [0.75,0.5,0.25,0.1]){c=backCands(S,m,from,D*f);if(c.length){dist=D*f;break}}
   if(!c.length)return 0;
-  const d=S.decide('backAwayDir',{model:m,S},c);m.pos={x:d.x,y:d.y};S.emit({e:'backAway',id:m.id,dist},'01-p45');return dist}
+  const d=S.decide('backAwayDir',{model:m,S},c);m.pos={x:d.x,y:d.y};S.emit({e:'backAway',id:m.id,dist,want:D},'01-p45');return dist}
 // cruzar la barrera tras matar al defensor: como un 2-5 en Saltar, si hay sitio [01-p51]
 function crossBarrier(S,m,f){const L=Math.hypot(f.b.x-f.a.x,f.b.y-f.a.y)||1,c=BR.closest(m.pos,f.a,f.b);
   const nx=(c.x-m.pos.x),ny=(c.y-m.pos.y),d=Math.hypot(nx,ny)||1;const t={x:c.x+nx/d*(m.r+0.02),y:c.y+ny/d*(m.r+0.02)};

@@ -880,3 +880,17 @@ Validador de trazas con bloques nuevos (disparo, magia, Golpe Heroico, levantars
 - Fix 7: `enter()` (Refuerzos [01-p33]) desliza el punto de entrada por el borde y, si no cabe, deja al modelo en reserva (`arrivalBlocked`) en vez de apilarlo.
 - Battle of Dale: los Elfos entran por el único punto "centro del borde sur" [10-p156]; se ocupa el hueco libre más próximo dentro del Movimiento.
 - Resultado final: tests OK, 6.º oráculo 0 violaciones, 7.º oráculo 5007 comprobaciones / 0 violaciones.
+
+## Fase 120 — Oráculo 14 independiente (`audit/fourteenth_oracle.js`)
+
+**Bloques (con cita)**: Acciones Heroicas [01-p69-72] (coste de 1 Poder, fase correcta, una por Héroe y fase, orden D6 1-3 Mal / 4-6 Bien con umbral 3-5 por Conocer Todos los Caminos, Marcha +3"/+5" y sin Cargar, Disparo/Precisión no Trabado, Combate Heroico Trabado, Objetos no actúan); Poder gastado [01-p67] (libro de cuentas, nunca sube salvo Estandarte Real [02-p68] 0→1, Consejo Dudoso [doc10-p47] ±1 y devolución de Látigo/Marioneta); Refuerzos [01-p33] (llega solo quien supera la tirada, con total); Tumbarse/Gatear/Levantarse [01-p33-34] (fase, estado, Trabado, Caballería, exclusión mutua, 1" o `crawlDist`, tras gatear solo levantarse); Retroceder [01-p45] (1", 3" en Empujar [01-p79], árbol de Old Forest [17-p18]); estado global (Heridas > 0, Poder/Voluntad/Destino enteros ≥ 0, posiciones finitas).
+
+**Fallos reales del motor corregidos (3)**
+1. Faramir inconsciente (La Locura de Denethor [14-p36], Objeto Pesado) declaraba Acciones Heroicas (`heroicOptions` ahora ignora Objetos).
+2. Ese mismo Objeto podía gatear/levantarse por sí mismo (`moveOptions0` ahora solo devuelve «quedarse» para un Objeto).
+3. Khazad-dûm [02-p221] «Desde las profundidades»: los Trasgos revividos reaparecían sin evento `arrive` (ahora se emite, y el oráculo comprueba la tirada).
+Además `backAway` emite `want` (distancia pedida) para distinguir Retroceder (1"), Empujar (3") y Retirada de Brand.
+
+**Resultado**: 129 partidas, 60 922 eventos, 806 387 comprobaciones, **0 violaciones** (tras cerrar los falsos positivos: Látigo de los Amos, Estandarte Real, Consejo Dudoso, `crawlDist`, Reforzar con total, Empujar 3", árbol de Old Forest, Retos y Fuerza Heroicos). Mutaciones **5/5 detectadas** (Acción Heroica sin coste, orden invertido, gatear 3", retroceder 2", gatear Trabado); restauración verificada con `cmp`. Regresión: tests OK, 6.º oráculo 0, 7.º 5007 comprobaciones 0.
+
+**Límites (impresos por el oráculo)**: radios de 6" de «Conmigo»/«Al doble»/«¡Fuego!»/«¡Apuntad!» sin recalcular; refuerzos con tirada fuera del Movimiento (p. ej. Osgiliath [17-p55]) solo contra llegadas anticipadas; coste de Movimiento de Tumbarse/Levantarse no recalculado; dirección de Retroceder no verificada; 18 partidas grandes cortadas a 60 s.

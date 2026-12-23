@@ -191,7 +191,7 @@ HOOK.khazadDum={
     for(const m of S.models.filter(x=>x.side==='evil'&&/Goblin/i.test(x.name)&&!x.hero&&!x.alive&&!x.exited&&!x.reserve)){
       const r=D6(S);S.emit({e:'reinforceRoll',why:'Desde las profundidades',id:m.id,dice:r,need:5},'02-p221');
       if(r>=5){const edge=S.decide('chasmEdge',{model:m,S},['N','S']);const x=S.decide('chasmX',{model:m,S},[W*0.2,W*0.5,W*0.8]);m.wounds=m.P0.W;m.prone=false;m.fled=false;m.alive=true;m.exited=false;m.moved=0;
-        m.pos={x,y:edge==='N'?ch.y1+m.r+0.01:ch.y0-m.r-0.01};if(!S.models.includes(m))S.models.push(m);require('./deploy').nudgeFree(S,m)}}}};
+        m.pos={x,y:edge==='N'?ch.y1+m.r+0.01:ch.y0-m.r-0.01};if(!S.models.includes(m))S.models.push(m);require('./deploy').nudgeFree(S,m);S.emit({e:'arrive',side:'evil',id:m.id,at:{x:m.pos.x,y:m.pos.y},how:'desde las profundidades'},'02-p221')}}}};
 
 // 3. La Caída de Arnor [02-p222-223]
 HOOK.arnor={
