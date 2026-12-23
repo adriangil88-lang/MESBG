@@ -904,3 +904,13 @@ Además `backAway` emite `want` (distancia pedida) para distinguir Retroceder (1
 **Resultado**: 129 partidas, 60 016 eventos, 24 173 comprobaciones + 5 913 intentos del sondeo, **0 violaciones**. Mutaciones **5/5 detectadas** (obstáculo siempre libre, obstáculo no escalable trepable, terreno difícil ×2, terreno difícil gratis, prueba de montura con 8+); archivos restaurados con `cmp`. Regresión: tests OK, 6.º oráculo 0, 7.º 5006 comprobaciones 0.
 
 **Límites (impresos por el oráculo)**: solo obstáculos lineales y terreno difícil circular (polígonos, agua profunda, huecos y escaleras fuera); altura de cada modelo tomada del motor; cruces con rodeo no se acusan; el sondeo evita enemigos a ≤3" y no cubre cargas; valores de Valor/Ataques de monturas y efectos exactos del Jinete Arrojado no se recalculan.
+
+## Fase 122 — Oráculo 16 independiente (`audit/sixteenth_oracle.js`)
+
+**Bloques (con cita)**: Línea de Visión [01-p16] con un muestreo 3D propio (ojo a 0,9·altura, peana completa y cuerpo entero, rayos contra obstáculos lineales, bloques circulares y polígonos de vista) comparado con `LOS.seen` en 7 522 pares reubicados alrededor de rasgos de terreno (LOS-GHOST: el motor ve y ningún rayo pasa; LOS-BLIND: el motor no ve y ≥50 % de los rayos al núcleo están libres); disparo [01-p36-37] (dado, sin disparar tras Saltar/Salto largo/Trepar/Nadar en el Movimiento, LdV independiente al disparar); «En medio» [01-p38-40] (solo tras impacto, umbral 4+ modelos y 5/4/3+ terreno, pase = dado + Poder ≥ umbral, orden de cercanía al tirador, geometría de la trayectoria, Buenos sin amigo En medio salvo Smaug en Defensa de Lake-town [doc10-p150], En medio de combate [01-p40]); sondeo dirigido de disparo a través de obstáculos de terreno (120 disparos por escenario).
+
+**Fallos reales del motor**: ninguno. Los 12 avisos iniciales fueron falsos positivos del oráculo (el Poder gastado en «En medio» suma al dado; la excepción de Smaug [doc10-p150]); el sondeo añadió además comprobaciones de umbral de terreno.
+
+**Resultado**: 128 partidas, 59 538 eventos, 37 038 comprobaciones + 7 522 pares de LdV, **0 violaciones**. Mutaciones **7/7 detectadas** (umbral de modelo 3+, Buenos disparan con amigo En medio, pase invertido, LdV siempre/nunca, umbral de terreno −1, pase de terreno invertido); restauración verificada con `cmp`.
+
+**Límites (impresos por el oráculo)**: LdV comprobada en un solo sentido con banda de tolerancia; Sigilo >6" no recalculado; no se verifica la elección de ruta 1-3/4+ ni la herida del modelo golpeado; terrenos sin umbral en la tabla (asiento, torre, tumba, pozo, túmulo) quedan como INFO (el motor usa 4+); mover y disparar (mitad de Movimiento) se cubre en el 8.º oráculo.
