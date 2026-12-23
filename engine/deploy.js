@@ -71,6 +71,33 @@ const DEPLOY={
     {side:'evil',match:m=>m.force==='easterling'||m.force==='khand',zone:{test:p=>p.y>=12&&p.y<=24&&p.x>=24&&p.x<=W-24}},
     {side:'good',match:force('greyCompany'),zone:{test:p=>p.x<=6&&p.y>=24&&p.y<=H-24}},
     {side:'good',match:force('rohan'),zone:E.E(W,H,6)}]};
+// ---- Libro de El Hobbit [10-p138..p152]: despliegues impresos (antes ausentes: todos los modelos quedaban en (0,0)) ----
+const edgeTouch=(W,H,e)=>({test:(p,r)=>e==='N'?p.y>=H-r-0.3:e==='S'?p.y<=r+0.3:e==='E'?p.x>=W-r-0.3:p.x<=r+0.3});
+const edgeSnap=e=>(S,m,W,H)=>{const q={x:m.pos.x,y:m.pos.y};if(e==='N')q.y=H-m.r;else if(e==='S')q.y=m.r;else if(e==='E')q.x=W-m.r;else q.x=m.r;if(S.models.every(o=>o===m||!o.alive||o.deployed!==true||!o.pos||G.dist(o.pos,q)>=o.r+m.r))m.pos=q};
+const edgeMid=(W,H,e,d)=>({test:(p,r)=>edgeTouch(W,H,e).test(p,r)&&((e==='N'||e==='S')?Math.abs(p.x-W/2)<=d:Math.abs(p.y-H/2)<=d)});
+const farFrom=(S,side,d)=>({test:(p,r)=>S.models.every(o=>!o.alive||o.side!==side||o.deployed!==true||G.dist(o.pos,p)-o.r-r>d)});
+const notNear=(S,side,d)=>({test:(p,r)=>S.models.every(o=>!o.alive||o.side!==side||o.deployed!==true||G.dist(o.pos,p)-o.r-r>=d)});
+Object.assign(DEPLOY,{
+  azanulbizar:(S,W,H)=>[{side:'evil',match:nm(/^Azog/),zone:(S2,m)=>within(S.dimrillGate||{x:0,y:H/2},3)},{side:'good',match:any,zone:E.E(W,H,12)},{side:'evil',match:any,zone:E.W(W,H,12)}],   // [10-p138] Azog a 3" de la Puerta de Dimrill
+  roastMutton:(S,W,H)=>{S.campfire=S.campfire||{x:W/2,y:H/2,r:0.5};const c=S.campfire;S.kiliEdge=S.kiliEdge||'E';   // [10-p139] Hoguera en el centro
+    const bill=()=>S.models.find(m=>/^Bill the Troll/i.test(m.name));
+    return[{side:'evil',match:nm(/Troll/i),zone:within(c,3)},
+      {side:'good',match:nm(/^Bilbo/i),zone:{test:(p,r)=>{const b=bill();return b&&G.dist(p,b.pos)-b.r-r<=3}}},
+      {side:'good',match:nm(/^K[ií]li/i),zone:edgeMid(W,H,S.kiliEdge,1),snap:edgeSnap(S.kiliEdge)}]},
+  huntingParty:(S,W,H)=>[{side:'evil',match:any,zone:within({x:W/2,y:H/2},6)},{side:'good',match:any,zone:farFrom(S,'evil',10)}],   // [10-p141]
+  goblinTown:(S,W,H)=>{S.throne=S.throne||{x:W/2,y:H*0.75+3,r:1.5};
+    return[{side:'good',match:m=>!/^Gandalf/i.test(m.name),zone:within({x:W/2,y:H*0.75},6)},
+      {side:'evil',match:nm(/Goblin King/i),zone:{test:(p,r)=>G.dist(p,S.throne)-S.throne.r-r<=0.05}},
+      {side:'evil',match:any,zone:notNear(S,'good',3)}]},   // [10-p143] mapa: plataforma central (aprox.), el Rey en contacto con su trono
+  fryingPan:(S,W,H)=>[{side:'evil',match:any,zone:E.W(W,H,6)},{side:'good',match:nm(/^Thorin/i),zone:within({x:W-4,y:H/2},2)}],   // [10-p145] resto de Buenos, más tarde
+  fliesSpiders:(S,W,H)=>[{side:'good',match:m=>!/Legolas|Tauriel|Ranger/i.test(m.name),zone:within({x:W/2,y:H/2},6)},{side:'evil',match:any,zone:farFrom(S,'good',10)}],   // [10-p147]
+  fireWater:(S,W,H)=>[{side:'good',match:nm(/^Bard/i),zone:edgeTouch(W,H,'E'),snap:edgeSnap('E')},
+    {side:'good',match:nm(/^(Bain|Sigrid|Tilda|Tauriel|K[ií]li|F[ií]li|Bofur|O[ií]n)/i),zone:edgeTouch(W,H,'W'),snap:edgeSnap('W')},
+    {side:'good',match:nm(/^(The Master|Alfrid|Braga)/i),zone:edgeTouch(W,H,'S'),snap:edgeSnap('S')},
+    {side:'good',match:any,zone:{test:()=>true}},{side:'evil',match:any,zone:within({x:W/2,y:H/2},6)}],   // [10-p149] la Guardia en cualquier punto; Smaug sin posición impresa: centro
+  necromancerFall:(S,W,H)=>[{side:'good',match:nm(/^Gandalf/i),zone:within({x:W/2,y:H/2},1)},{side:'evil',match:nm(/Keeper of the Dungeons/i),zone:(S2,m)=>{const g=S.models.find(x=>/^Gandalf/i.test(x.name));return within(g.pos,3+g.r+m.r)}},
+    {side:'good',match:nm(/^Galadriel/i),zone:{test:(p,r)=>p.x<=r+0.3||p.y<=r+0.3||p.x>=W-r-0.3||p.y>=H-r-0.3},snap:(S2,m)=>{const ds=[[m.pos.x,'W'],[W-m.pos.x,'E'],[m.pos.y,'S'],[H-m.pos.y,'N']].sort((a,b)=>a[0]-b[0]);edgeSnap(ds[0][1])(S2,m,W,H)}}]   // [10-p151] los demás, aparte
+});
 require('./scen13').deploy(DEPLOY,{E,within,any,G});require('./scen14').deploy(DEPLOY,{E,within,any,G});require('./scen15').deploy(DEPLOY,{E,within,any,G});require('./scen16').deploy(DEPLOY,{E,within,any,G});require('./scen16app').deploy(DEPLOY,{E,within,any,G});require('./scen17').deploy(DEPLOY,{E,within,any,G});
 function deploy(id,S){const W=(S.board&&S.board.w)||48,H=(S.board&&S.board.h)||48;const f=DEPLOY[id];if(!f)return null;const miss=autoDeploy(S,f(S,W,H));if(S.afterDeploy){const fn=S.afterDeploy;S.afterDeploy=null;fn()}return miss}
 module.exports={nudgeFree,autoDeploy,deploy,DEPLOY,E,place};

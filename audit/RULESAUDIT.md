@@ -849,3 +849,13 @@ Validador de trazas con bloques nuevos (disparo, magia, Golpe Heroico, levantars
 **Mutaciones (4/4 detectadas)**: impactar con valor−1, lanzar con valor−1, Resistir con valor−1, Golpe Heroico sin tope 10; archivos restaurados con `cmp`.
 
 **Límites (impresos por el oráculo)**: solo escenarios con IA semillada; 17 partidas grandes cortadas a 60 s; no recalcula modificadores de dificultad del disparo ni el valor de lanzamiento de cada poder; Resistir con bonos y Pelea con bonos cuentan como INFO; disparos/lanzamientos repetidos en un turno cuentan como INFO.
+
+## Fase 118 — Oráculo 12 independiente (`audit/twelfth_oracle.js`)
+
+**Hallazgo principal (fallo real del motor)**: 8 escenarios del libro de El Hobbit (Azanulbizar, Carne de cordero asada, Partida de caza, Escape de Goblin-town, De la sartén al fuego, Moscas y arañas, Fuego y agua, La caída del Nigromante) **no tenían despliegue** (`DEPLOY` ausente): todos sus modelos empezaban apilados en (0,0). Los oráculos 8-11 los daban por buenos porque jugaban partidas degeneradas. Corregido en `engine/deploy.js` según las frases del libro [10-p138, 139, 141, 143, 145, 147, 149, 151]: zonas de borde, distancias a la Hoguera/Bill/Gandalf/Puerta de Dimrill, ≥10" / ≥3" entre bandos, tropas "aparte" fuera de la mesa, y contacto exacto con el borde (con `snap`).
+
+**Bloques del oráculo (con cita)**: cobertura de la Lucha [01-p44] (todo modelo Trabado combate), Embestida [01-p88] (cae Tumbado si total ≥), Aturdir (5+, 6+ Monstruo), Perforar (pierde D3 de Defensa, solo el perdedor), Estocada (retroceso solo si pierde), Nadar [01-p110] (tabla y modificadores), disparo desde agua profunda, y **despliegue de El Hobbit** (frases impresas de cada escenario).
+
+**Resultado**: 129 partidas de escenario, 61 235 eventos, 0 violaciones tras la corrección. Mutaciones 6/6 detectadas: Embestida invertida (forzando Embestida), Aturdir 2+, Perforar D6 en vez de D3, Estocada también al ganador, Nadar hunde con 2, y despliegue con distancia 4" en vez de 10". Oráculos 9, 10 y 11 re-ejecutados en los 8 escenarios: 0 violaciones.
+
+**Límites (impresos por el oráculo)**: lo que el libro solo da en mapa (zona de Goblin-town, claro de Moscas y arañas, posición de Smaug, trono, árbol de Thorin: el texto dice oeste pero la disposición pone los árboles al este) se aproxima; la contabilidad de bajas propia difiere ±1 en parejas que se anulan (INFO, temporización); en Azanulbizar la IA sin entrenar no llega al combate en 12 turnos.
