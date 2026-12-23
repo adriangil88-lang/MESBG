@@ -817,3 +817,23 @@ Validador de trazas con estado sombra propio (recuento de bajas, Terror, disparo
 **Mutaciones (7/7 detectadas)**: Saltar 2 falla, Elf bow F2, En medio con `>`, Fuerza Rota sin retirada, Trabados que prueban (azanulbizar), más las del 8º oráculo. Archivos restaurados con `cmp`.
 
 **Límites (impresos por el oráculo)**: solo escenarios con IA semillada; 17 partidas grandes se cortan a 60 s; tideTurns (Malvados siempre Rotos [16-p23]) y bonos de disparo de escenario se cuentan como INFO; reparto exacto de Golpes y poderes mágicos no se recalculan aquí (los cubren oráculos anteriores).
+
+## Fase 116 — Décimo oráculo independiente (`audit/tenth_oracle.js`)
+
+Validador de trazas con estado sombra propio y bloques distintos de 6º-9º. 129 partidas de escenario con IA semillada, 62 296 eventos, 224 154 comprobaciones, **0 violaciones** tras los arreglos.
+
+**Bloques (con cita)**: orden de turnos y fases [01-p22]; Prioridad (una tirada salvo empate o repetición por objeto, ganador = mayor dado con Presciencia); movimiento (desplazamiento ≤ longitud declarada, Trabados no mueven [01-p25]); cargas (no desde Trabado, acaban en contacto, nunca contra amigos salvo la Furia de los Corsarios [02-p210]) [01-p24]; actores muertos; Duelo [01-p44] (todos Trabados con un enemigo, apoyo de lanza a 2"); Poder/Voluntad/Destino nunca negativos; Heridas de un modelo vivo > 0; bajas sin repetir; todos los modelos dentro de la mesa [01-p20].
+
+**Fallos reales del motor hallados y corregidos**
+1. La Legión de la Mano Blanca (deepingWall) esparcía a los modelos desde el agujero hacia fuera de la mesa (`spreadFrom` sin límite de tablero).
+2. Tras trepar/saltar un obstáculo junto al borde (cirithUngol) el modelo podía aterrizar fuera de la mesa: ahora se queda ante el obstáculo (`moveFailed`) y `tryMove` recoloca dentro de la mesa.
+3. Refuerzos con un punto de entrada fuera de la mesa (helmsDeep, x=50,2 en mesa de 48") entraban fuera: `enter` fija el punto dentro de la mesa.
+4. Refuerzos que volvían con 0 Heridas (goblinTown): `enter` restaura las Heridas iniciales.
+
+**Falsos positivos del oráculo cerrados**: repetición de Prioridad por Anillo de Durin/Joven Sabio/Presciencia [doc10-p19, p62]; modelos sin Heridas (Tom Bombadil); Sigrid un evento a 0 Heridas antes de retirarla; baja por accidente en el viaje de una reserva; desmontar recoloca al jinete [01-p61]; carga amiga por Furia [02-p210]; apoyo de lanza.
+
+**Mutaciones (5/5 detectadas)**: Prioridad invertida (38), esparcido sin límite de mesa, refuerzo sin Heridas, entrada sin recolocar, sin ajuste de mesa en el movimiento; archivos restaurados con `cmp`.
+
+**Regresión**: tests OK, sexto oráculo 0; séptimo oráculo 0 (RULE-WR-4 relajada a ≥W-3 porque los refuerzos ahora se reparten dentro de la mesa).
+
+**Límites (impresos por el oráculo)**: solo escenarios con IA semillada; 19 partidas grandes cortadas a 60 s; Movimiento máximo, Poder/Voluntad sobre el inicial y revivir sin `arrive` solo se cuentan como INFO; no verifica orden de movimiento entre bandos ni línea de visión.

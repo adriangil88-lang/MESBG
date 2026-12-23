@@ -191,7 +191,8 @@ function swimEntry(S,m,A,mv0,o){if(!m.alive||!(S.terrain||[]).some(f=>f.kind==='
   if(L-de>cap+1e-9){const t=(de+cap)/L;m.pos={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t};m.moved=mv0+de+cap;if(o&&o.chargeTarget){m.charged=false;m.chargedAt=null}}   // no llega: la carga falla
   S.emit({e:'swimEntry',id:m.id,res},'01-p110');if(fails&&m.alive)forceSwim(S,m,res==='half'?2:1)}
 function tryMove(S,m,dest,o){if(o&&o.chargeTarget&&!S.spec&&m.carrying&&m.carrying.heavy)dropHeavyBeforeCharge(S,m);   // [01-p111] quien lleva un Objeto Pesado debe soltarlo antes de cargar
-  const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);if(r&&r.ok&&!r.failed&&S.traps&&S.traps.length)require('./traps').afterMove(S,m,A);if(r&&r.ok&&!r.failed&&!S.spec)swimEntry(S,m,A,mv0,o);
+  const A={x:m.pos.x,y:m.pos.y},mv0=m.moved;dest=boardClamp(S,m,dest);const r=tryMove0(S,m,dest,o);if(r&&r.ok&&m.alive&&m.pos&&!m.riding){const q=boardClamp(S,m,m.pos);if(q&&(q.x!==m.pos.x||q.y!==m.pos.y))m.pos={x:q.x,y:q.y}}   // [01-p20] el modelo acaba siempre dentro de la mesa (también tras trepar/saltar un obstáculo en el borde)
+  if(r&&r.ok&&!r.failed&&S.traps&&S.traps.length)require('./traps').afterMove(S,m,A);if(r&&r.ok&&!r.failed&&!S.spec)swimEntry(S,m,A,mv0,o);
   if(r&&r.ok&&raOf(S,m,o&&o.chargeTarget)&&m.alive){const B=m.pos,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,raK=raOf(S,m,o&&o.chargeTarget);
     for(const n of S.models.filter(x=>x!==m&&x.alive&&x.side===m.side&&(x.kw||[]).some(k=>raK.test(k)))){
       const t=L2>1e-9?Math.max(0,Math.min(1,((n.pos.x-A.x)*dx+(n.pos.y-A.y)*dy)/L2)):0,px=A.x+dx*t,py=A.y+dy*t,d=Math.hypot(n.pos.x-px,n.pos.y-py);
@@ -285,6 +286,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
       S.emit({e:'moveFailed',id:m.id},'01-p29');return{ok:true,used:toContact,failed:true}}
     const over=m.r+0.01+(cross.f.type==='gap'?cross.f.width:0);
     let beyond={x:cross.x+dx/L*over,y:cross.y+dy/L*over};
+    {const bd=S.board;if(bd&&bd.w&&!m.riding&&(beyond.x<m.r-1e-9||beyond.y<(S.scenarioId?m.r:-1e9)-1e-9||beyond.x>bd.w-m.r+1e-9||(S.scenarioId&&beyond.y>bd.h-m.r+1e-9))){const back=m.r+0.01;m.pos={x:cross.x-dx/L*back,y:cross.y-dy/L*back};m.moved=m.moveAllow;S.emit({e:'moveFailed',id:m.id},'01-p20');return{ok:true,used:toContact,failed:true}}}   // [01-p20] no se puede aterrizar fuera de la mesa: se queda ante el obstáculo
     {   // [01-p29] se coloca al otro lado tocando el obstáculo; si ahí hay otra peana, se desliza a lo largo del obstáculo hasta el hueco libre más cercano (no se puede acabar encima de otro modelo)
       const fa=cross.f.a,fb=cross.f.b,fl=Math.hypot(fb.x-fa.x,fb.y-fa.y)||1,ux=(fb.x-fa.x)/fl,uy=(fb.y-fa.y)/fl;
       const clear=p=>!S.models.some(n=>n.alive&&n!==m&&!n.riding&&!n.passenger&&Math.hypot(p.x-n.pos.x,p.y-n.pos.y)<m.r+n.r-1e-6);
