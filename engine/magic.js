@@ -70,7 +70,12 @@ function install(H){
   const segD=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy,t=L2>1e-12?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L2)):0;return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t))};
   function blast(S,tgt,from,d,note){
     if(tgt.warBeast)return null;                                   // [01-p82] no se mueve ni cae
-    if(tgt.inHowdah){const r=S.rng.d6();S.emit({e:'howdahBlast',id:tgt.id,dice:r},'01-p82');if(r<=3)tgt.prone=true;else{tgt.prone=true;H.fallHit&&H.fallHit(S,tgt,3)}return null}   // 1-3 Tumbado en su sitio; 4+ cae de la Bestia y sufre daño de caída
+    if(tgt.inHowdah){const r=S.rng.d6();S.emit({e:'howdahBlast',id:tgt.id,dice:r},'01-p82');if(r<=3)tgt.prone=true;else{tgt.prone=true;   // 4+: cae de la Bestia: deja el Howdah (y la tripulación), se coloca junto a ella y sufre daño de caída [01-p82]
+      const bb=S.models.find(c=>c.alive&&c.warBeast&&!c.warBeast.chariot&&(c.warBeast.crew||[]).includes(tgt));
+      if(bb){bb.warBeast.crew=bb.warBeast.crew.filter(x=>x!==tgt);tgt.inHowdah=false;tgt.beastId=null;let q=null;
+        for(let k=0;k<60&&!q;k++){const rr=bb.r+tgt.r+k*0.15;for(let i=0;i<16&&!q;i++){const an=i*Math.PI/8+k*0.7,p={x:bb.pos.x+Math.cos(an)*rr,y:bb.pos.y+Math.sin(an)*rr};if(S.models.every(n2=>!n2.alive||n2===tgt||!n2.pos||n2.inHowdah||Math.hypot(p.x-n2.pos.x,p.y-n2.pos.y)>=n2.r+tgt.r-1e-6))q=p}}
+        tgt.pos=q||{x:bb.pos.x,y:bb.pos.y}}
+      H.fallHit&&H.fallHit(S,tgt,3)}return null}   // 1-3 Tumbado en su sitio; 4+ cae de la Bestia y sufre daño de caída
     const group=fightGroup(S,tgt);   // si el objetivo (o un modelo derribado) está Trabado, todos los de su Combate caen Tumbados
     const dx=tgt.pos.x-from.pos.x,dy=tgt.pos.y-from.pos.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,gap=note==='callwinds'?1:0;
     let travel=d,stop=null,terrain=false;for(const n of S.models){if(!n.alive||n===tgt||n===from)continue;const rx=n.pos.x-tgt.pos.x,ry=n.pos.y-tgt.pos.y,t=rx*ux+ry*uy;if(t<=0||t>d+n.r+tgt.r+gap)continue;

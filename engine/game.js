@@ -1078,6 +1078,12 @@ if(m.passengers)releasePassengers(S,m);const bn=m.banner&&!m.hero;if(m.carrying)
   if(!m.isMount)T2[opp]+=Math.max(0,m.wounds);   // [06-p4] cualquier baja suma las Heridas que le quedaban (huir, pisoteo, caída...); las monturas solo si se las mata
   if(m.hero){S.heroLost=S.heroLost||{good:0,evil:0};S.heroLost[m.side]++}
   S.emit({e:'casualty',id:m.id,why},'01-p41')
+  if(m.warBeast&&!m.warBeast.chariot&&!m.warBeast.dying&&!m.isMount){m.warBeast.dying=true;   // [01-p82] Bestia de guerra abatida: todos los que la montaban sufren daño de caída y, si sobreviven, quedan Tumbados
+    for(const c of (m.warBeast.crew||[]).slice()){if(!c.alive||!c.inHowdah)continue;
+      let q=null;for(let k=0;k<60&&!q;k++){const rr=m.r+c.r+k*0.15;for(let i=0;i<16&&!q;i++){const an=i*Math.PI/8+k*0.7,p={x:m.pos.x+Math.cos(an)*rr,y:m.pos.y+Math.sin(an)*rr};
+        if(S.models.every(n=>!n.alive||n===c||!n.pos||n.inHowdah||G.dist(p,n.pos)>=n.r+c.r-1e-6))q=p}}
+      c.inHowdah=false;c.beastId=null;c.pos=q||{x:m.pos.x,y:m.pos.y};
+      S.emit({e:'beastSlainFall',id:c.id,beast:m.id},'01-p82');fallHit(S,c,3);if(c.alive){c.prone=true}}}
   if(bn){m.banner=false;   // [01-p90][06-p41] un Guerrero que muere o huye pasa el estandarte a otro Guerrero amigo en contacto, de pie y no trabado (no a Héroes; no a quien no pueda sostenerlo)
     const c=S.models.filter(x=>x.alive&&x!==m&&x.side===m.side&&!x.hero&&!x.banner&&!x.noBanner&&!x.prone&&!isEngaged(S,x)&&G.gap(x,m)<=0.05);
     if(c.length){const to=c.length===1?c[0]:S.decide('passBanner',{from:m,S},c);if(to){to.banner=true;S.emit({e:'bannerPass',from:m.id,to:to.id},'01-p90')}}}}
@@ -1179,7 +1185,8 @@ function setAblaze(S,m){if(m.ablaze||(m.sr&&m.sr['Flame of Udûn']))return;   //
 // ---- Disparo ---- [01-p36..p42]
 function canShoot(S,m){if(m.sentry&&!S.alarm)return false;if(S.scenarioHooks&&S.scenarioHooks.noShoot&&S.scenarioHooks.noShoot(S,m))return false;if(m.noShootTurn===S.turn)return false;if(TR.inDeep(S,m))return false;   // [01-p110] en agua profunda no se dispara
     // [01-p112] el Centinela no ve al enemigo hasta que salta la alarma
-  if(m.inHowdah&&S.models.some(b=>b.alive&&b.warBeast&&b.stampedeTurn===S.turn&&(b.warBeast.crew||[]).includes(m)))return false;   // [01-p82] en un turno de estampida el Howdah no dispara
+  if(m.inHowdah&&S.models.some(b=>b.alive&&b.warBeast&&b.stampedeTurn===S.turn&&(b.warBeast.crew||[]).includes(m)))return false;
+  if(m.inHowdah&&S.models.some(b=>b.alive&&b.warBeast&&!b.warBeast.chariot&&WB.crewOf(b)[0]===m))return false;   // [01-p81] el modelo que conduce una Bestia de guerra no dispara   // [01-p82] en un turno de estampida el Howdah no dispara
   if(m.cavRide&&m.riding)return false;   // [01-p112] un Pasajero no puede disparar ni luchar
   if(m.noShootTurn===S.turn&&S.phase==='shoot')return false;if(m.sr&&m.sr['Breathe Fire']){const fr=m.desolatorTurn!==S.turn&&m.sr['Desolator of the North'];if(!m.missile)m.missile='Breathe Fire';if(m.will<=0&&!fr&&m.missile==='Breathe Fire')return false}   // [doc10-p129] gasta 1 de Voluntad (Desolador: 1 gratis por turno)
   if(m.sr&&m.sr['Goblin Projectile']&&(!m.missile||m.missile==='Goblin Projectile')){   // Goblin Projectile [doc10-p119]: Goblin amigo en contacto de peana, ninguno Trabado

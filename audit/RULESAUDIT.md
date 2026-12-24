@@ -939,3 +939,17 @@ Además se exporta `jumpProneT` para el sondeo.
 **Resultado**: 128 partidas, 57 492 eventos, 252 590 comprobaciones, **0 violaciones**. Mutaciones detectadas: distancia D3−dif, F3 de menos, Desgarrar contra Defensa, un solo Ataque, sin F6 final, sin Tumbado final, Empujar D6+1, Bestias de guerra con Brutal. Dos mutaciones no discriminadas por el sondeo (Empujar sin Tumbado cuando no puede retroceder, Arrojar a Fuerza igual) quedaron cubiertas tras corregir el sondeo de opciones, que antes era vacuo.
 
 **Límites (impresos por el oráculo)**: ver bloque LÍMITES (sin Poderes Brutales propios de modelos concretos; terreno vacío en sondeos; anchura lateral; Empujar sin comprobar orden).
+
+## Fase 125 — Oráculo 19 independiente (`audit/nineteenth_oracle.js`)
+
+**Bloques (con cita)**: Bestias de Guerra [01-p81-82]: Pisotón (línea recta, ≤ Movimiento, nunca desde Trabada/Tumbada, impactos del perfil a Fuerza de la Bestia —jinete y montura en Caballería—, se detiene ante quien sobrevive y sigue si muere, amigo: pisar o parar), choque con otra Bestia (3+3 impactos F9), choque con fortificación D9+, Fuerza Irresistible, Objeto Inamovible (nunca Tumbada, no retrocede salvo ante otra Bestia), Estampida (una prueba de Valor por Herida con el Valor del conductor, arma la Estampida si falla, la mueve el rival, vuelve a su dueño, borde de mesa = baja con su tripulación, sin tripulación prueba propia, Howdah sin disparar), el conductor no dispara, tripulación sin bajar del Howdah, Fuerza Rota automática, nada de Saltar/Trepar/Nadar y caída de la tripulación al abatir la Bestia. Partidas de los 7 escenarios con Mumakil (4 semillas) más sondeos dirigidos.
+
+**Fallos reales del motor corregidos (4)**
+0. **Soplo Hechicero contra el Howdah** [01-p82]: con 4+ el modelo caía Tumbado con daño de caída pero seguía «dentro» del Howdah y en la tripulación; ahora cae de la Bestia (fuera del Howdah, colocado junto a ella).
+1. **Bestia abatida**: la tripulación seguía «en el Howdah» de la Bestia muerta, sin daño de caída ni Tumbada [01-p82]. Ahora cada jinete sufre un impacto F3 de caída, baja del Howdah, se coloca junto a la Bestia y, si sobrevive, queda Tumbado.
+2. **El conductor disparaba** [01-p81: «Any model driving a War Beast may not make Shooting attacks»]: `canShoot` lo impide ahora.
+3. **Choque de Bestias**: tras morir una, la otra seguía tirando impactos contra la muerta (y seguía el bucle de 3); ahora cada tirada exige que el blanco siga vivo.
+
+**Resultado**: 28 partidas, 26 614 eventos, 1 590 781 comprobaciones, **0 violaciones**. Mutaciones **10/10 detectadas** (el modelo que cae del Howdah sigue dentro, impactos N−1, Bestia que se puede Tumbar, sin daño de caída de la tripulación, la tripulación no queda Tumbada, el conductor dispara, sin prueba de Estampida por Herida, choque con 2 impactos, la Estampida la mueve su dueño, sin Valor automático por Fuerza Rota).
+
+**Límites (impresos por el oráculo)**: solo Mumakil (los Carros tienen reglas propias); pisotón sondeado en tablero vacío (sin obstáculos >2", terreno difícil ni agua); Fuerza Irresistible y retroceso del rival solo por la traza; Llamar a los Vientos y Transfixiar/Compeler a Bestias, sustitución del conductor y Acciones Heroicas del Comandante sin verificar; altura de caída del Howdah no está en el perfil (un impacto F3 por jinete).

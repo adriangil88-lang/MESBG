@@ -34,7 +34,7 @@ function trample(S,m,ang,H){
     const hit=others.find(n=>Math.hypot(nx-n.pos.x,ny-n.pos.y)<m.r+n.r-1e-6&&Math.hypot(m.pos.x-n.pos.x,m.pos.y-n.pos.y)>=m.r+n.r-1e-6-0.0001*0);
     if(hit){
       if(hit.side===m.side&&!isWB(hit)){if(!S.decide('trampleFriend',{model:m,target:hit,S},[true,false]))break}   // [01-p81] aliado: pisar o parar
-      if(isWB(hit)){const A=m,B=hit;for(let i=0;i<3;i++){if(H.rollToWound(S,9,B.P.D,{victim:B}))H.inflictWound(S,B,'choque de Bestias',A);if(H.rollToWound(S,9,A.P.D,{victim:A}))H.inflictWound(S,A,'choque de Bestias',B)}
+      if(isWB(hit)){const A=m,B=hit;for(let i=0;i<3;i++){if(B.alive&&H.rollToWound(S,9,B.P.D,{victim:B}))H.inflictWound(S,B,'choque de Bestias',A);if(A.alive&&H.rollToWound(S,9,A.P.D,{victim:A}))H.inflictWound(S,A,'choque de Bestias',B)}   // [01-p81] tres impactos de F9 cada una; el que ya ha muerto no los sufre más
         S.emit({e:'beastClash',a:A.id,b:B.id},'01-p81');break}
       trampleHits(S,m,hit,H);
       if(hit.alive)break;                // no muere: se detiene y combatirá (no cuenta como Carga)
