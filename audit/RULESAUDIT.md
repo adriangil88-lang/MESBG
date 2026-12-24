@@ -991,3 +991,13 @@ Fallos reales del motor corregidos:
 - Postura Inquebrantable: el jinete que superaba la tirada seguía montado; ahora se separa de la montura sin penalización («Salta a la acción»).
 - Un Combate sin ganadores vivos lanzaba excepción en `backAway` (guarda).
 Mutaciones detectadas: 27/28 (la restante es equivalente: `m.bodyguard` no se asigna nunca); archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo (reglas p102-108 aún sin sondear: Experto en Monta, Disparo Experto, Señor de Caballos, Maestro de Batalla, Héroe Poderoso, Carga Monstruosa, Lanzar Piedras; Muro de Escudos cuenta modelos de cualquier bando).
+
+## Fase 130 — Oráculo 24: Reglas Especiales restantes [01-p105-p108]
+`audit/twentyfourth_oracle.js`. Traza de 130 escenarios (Señor de Caballos 4+, Héroe Poderoso, Maestro de Batalla N+; datos de reglas con argumento) y 11 bloques de sondeo (≈2 500 comprobaciones): Carga Monstruosa (Ataque extra, Derribar por Fuerza menor, jinete Volando), Señor de Caballos (Destino propio por la montura), Héroe Poderoso (1 Poder gratis por turno, reinicio), Tirador Experto / Lanzar Piedras (nº de disparos), Habitante de Cuevas / Morador de Montaña / Jinete Experto (pruebas de Saltar, Brincar, Trepar), Jinete Experto Nadando, terreno (Criatura del Bosque, Paso Ligero, Movimiento Veloz, Morador de Montaña), Pasos Sigilosos y Vista Maligna, Resistente a la Magia.
+Fallos reales del motor corregidos:
+- Jinete Experto no podía repetir la prueba de Nadar montado (`terrain.swimTest`).
+- Paso Ligero (Fleetfoot) no hacía que la montura tratara el bosque como terreno abierto (`terrain.difficultExtra`).
+- Pasos Sigilosos solo miraba la línea centro-a-centro: un obstáculo que tapa solo parte del blanco no lo ocultaba a más de 6" (`los.seen(…,all)`: vista completamente despejada).
+- Vista Maligna no permitía apuntar sin penalización a modelos con Pasos Sigilosos (`armybonus.ignoresStalk`).
+Falso positivo del 23º (datos): Muro de Escudos sin escudo es legítimo (el bonus exige escudo); comprobación retirada.
+Mutaciones detectadas: 16/18 (las 2 restantes son equivalentes: la caída del jinete ya la hace `knockProne`; Lanzar Piedras tras mover ya lo impide `canShoot`); archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo.

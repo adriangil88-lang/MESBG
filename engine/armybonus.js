@@ -136,7 +136,8 @@ function brokenOverride(S,side){if(S.scenarioHooks&&S.scenarioHooks.alwaysBroken
 // Mablung, Birdcalls [17-p84]: Mablung y los Rangers de Gondor (incl. h\u00e9roes) a 6\" de \u00e9l ganan Acechar; sus objetivos no se benefician de Acechar al ser disparados por ellos
 const BIRD_N=m=>/^(?:.*::)?(Faramir|Madril|Damrod|Anborn|Mablung)|Rangers? of Gondor/i.test(m.name||'');
 function birdNear(S,m){return !!m&&BIRD_N(m)&&S.models.some(c=>c.alive&&c.side===m.side&&c.sr&&c.sr['Birdcalls']&&(c===m||X.gap(c,m)<=6+1e-9))}
-function ignoresStalk(S,observer,stalker,opts){return (!!(opts&&opts.shoot)&&birdNear(S,observer))||has(S,observer,'noStalkUnseenAgainst')||!!(stalker&&S.models.some(c=>c.alive&&c.side!==stalker.side&&c.sr&&c.sr['Keen Sight']&&X.gap(c,stalker)<=12+1e-9))}   // Keen Sight (Crebain) [doc15]: enemigos a 12" de un Crebain no se benefician de Acechar
+function ignoresStalk(S,observer,stalker,opts){return !!(observer&&observer.sr&&observer.sr['Fell Sight'])||   // [01-p105] Vista Maligna: apunta a modelos con Pasos Sigilosos sin penalización
+  (!!(opts&&opts.shoot)&&birdNear(S,observer))||has(S,observer,'noStalkUnseenAgainst')||!!(stalker&&S.models.some(c=>c.alive&&c.side!==stalker.side&&c.sr&&c.sr['Keen Sight']&&X.gap(c,stalker)<=12+1e-9))}   // Keen Sight (Crebain) [doc15]: enemigos a 12" de un Crebain no se benefician de Acechar
 // Angmar: Orcos de Angmar a 3" de un Héroe Espíritu amigo ganan Terror [02-p129]
 function angmarTerror(S,t){return has(S,t,'angmarTerrorNearSpirit')&&kwHas(t,'Orc')&&alive(S,t.side).some(k=>k.hero&&kwHas(k,'Spirit')&&k!==t&&X.gap(t,k)<=3+1e-9)}
 // Bono de Valor (+1): Mordor Warrior mientras haya más modelos en el tablero que el rival [02-p139]; Easterling con su fuerza Rota [02-p185]

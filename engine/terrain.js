@@ -15,12 +15,14 @@ const inDeep=(S,m)=>!ignoresWater(m,{deep:true})&&(S.terrain||[]).some(f=>f.kind
 const inShallow=(S,m)=>(S.terrain||[]).some(f=>f.kind==='water'&&!f.deep&&inFeat(m,f));
 // Prueba de Nadar [01-p110]: D6 + 1 montado, -1 armadura pesada o de enano, -1 armadura pesada de enano, -1 escudo, -1 estandarte (+ extra). 1 Se hunde; 2-5 mitad; 6 todo
 function swimTest(S,m,extra){let mod=(extra||0)+((S.scenarioHooks&&S.scenarioHooks.swimMod)?S.scenarioHooks.swimMod(S,m):0)+(m.cav?1:0)-((m.armKind==='heavy'||m.armKind==='dwarf'||m.armKind==='heavydwarf')?1:0)-(m.armKind==='heavydwarf'?1:0)-((m.weapon&&m.weapon.shield)?1:0)-(m.banner?1:0);
-  const d=S.rng.d6(),t=Math.min(6,d+mod),res=t<=1?'sink':t>=6?'full':'half';
+  let d=S.rng.d6();   // [01-p105] Jinete Experto: montado puede repetir la prueba de Nadar (un dado no se repite dos veces)
+  if(m.cav&&m.sr&&m.sr['Expert Rider']&&Math.min(6,d+mod)<6&&S.decide('rerollMove',{model:m,kind:'swim',S},[false,true])){S.emit({e:'rerollMove',id:m.id,kind:'swim'},'01-p105');d=S.rng.d6()}
+  const t=Math.min(6,d+mod),res=t<=1?'sink':t>=6?'full':'half';
   S.emit({e:'swimTest',id:m.id,dice:d,mod,total:t,res},'01-p110');return res}
 function difficultExtra(S,m,path){
   const sr=m.sr||{};const swift=!!sr['Swift Movement'];   // [01-p108] Movimiento Veloz: ignora el terreno difícil salvo agua y huecos
   if(S.waypoints&&require('./armybonus').onWaypoint(S,m))return 0;   // Waypoints [doc15]                          // [01-p108] ignora terreno difícil salvo agua/huecos
-  const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&(!f.only||f.only===m.side)&&(!f.cavOnly||m.cav)&&(!f.needFlag||m[f.needFlag]===S.turn)&&!f.deep&&!(swift&&f.kind!=='water')&&!(f.kind==='water'&&ignoresWater(m,f))&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&!m.cav)&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
+  const feats=(S.terrain||[]).filter(f=>f.type==='difficult'&&(!f.only||f.only===m.side)&&(!f.cavOnly||m.cav)&&(!f.needFlag||m[f.needFlag]===S.turn)&&!f.deep&&!(swift&&f.kind!=='water')&&!(f.kind==='water'&&ignoresWater(m,f))&&!(sr['Hunt Master']&&m.cav)&&!(sr['One with Nature']&&(m.kw||[]).includes('Infantry'))&&!(f.kind==='wood'&&sr['Woodland Creature']&&(!m.cav||sr.Fleetfoot))&&!(f.kind==='rocks'&&sr['Mountain Dweller'])&&!(f.kind==='water'&&sr['Spectral Walk']));   // Spectral Walk [14-p87]: el agua es terreno abierto   // [01-p107,p108]
   if(!feats.length)return 0;
   // Longitud exacta recorrida dentro de algún rasgo (alguna parte de la peana dentro [01-p27]): se cortan los trozos del camino en todos los puntos donde cambia el estado (bordes, círculos, bordes desplazados) y se mide cada trozo por su punto medio
   let extra=0;

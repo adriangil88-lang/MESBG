@@ -232,7 +232,7 @@ function dataScan(S,tag){
   // Datos de reglas con argumento: Odio/Enemigos Ancestrales/Bane/Terror(X) deben nombrar al menos una palabra clave [01-p104,p106,p108]
   for(const m of S.models){if(!m.sr)continue;for(const k of ['Hatred','Ancient Enemies','Bane']){const v=m.sr[k];if(v===undefined||v===false)continue;
     const l=Array.isArray(v)?v:(typeof v==='string'?[v]:[]);chk(l.length>0&&l.every(x=>typeof x==='string'&&x.length>0),'SR-DATA-ARG','«'+m.name+'» tiene '+k+' sin palabra clave válida ('+JSON.stringify(v)+') [01-p104,p106]',tag)}
-    if(m.sr['Shieldwall'])chk(!!(m.weapon&&(m.weapon.shield||m.cav||m.hero)),'SR-DATA-SHIELDWALL','«'+m.name+'» tiene Muro de Escudos y ni escudo ni montura ni es Héroe [01-p107]',tag)}
+    /* Muro de Escudos: el modelo puede tener la regla sin escudo (la ventaja exige escudo) [01-p107] */}
 }
 
 const PROBE_ID=process.env.PROBE_ID||'pelennorFields';
