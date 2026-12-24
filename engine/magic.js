@@ -63,6 +63,7 @@ function install(H){
   function castOptions(S,m){const o=[null];if(m.willMen)return o;if(S.scenarioHooks&&S.scenarioHooks.noMagic&&S.scenarioHooks.noMagic(S,m))return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!(m.decayWill>0)&&!m.powers.some(p=>(p.free||p.freeWill)&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
     for(const pw of m.powers){if(pw.used||(pw.freeWill&&(pw.turn===S.turn||m.ringWorn))||(m.will<=0&&!pw.free&&!pw.freeWill&&!(pw.name==='Decay'&&m.decayWill>0)))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
   const hit=(S,t,str,why)=>hit3(S,t,str);
+  const KPm=(S,x)=>x&&x.warBeast?false:H.knockProne(S,x);   // [doc10-p33][02-p193] la magia no Tumba ni mueve a un Carro
   const chariotOf=(S,x)=>x&&x.inHowdah?S.models.find(c=>c.alive&&c.warBeast&&(c.warBeast.crew||[]).includes(x)):null;
   const WBd=c=>require('./warbeast').driver(c);
   // Soplo / Viento [01-p98][01-p101]: el objetivo es empujado d" directamente lejos del lanzador. Se detiene al contacto con otro modelo o con terreno (Obstáculo, seto, casa, roca) —a 1" de distancia en Llamar a los Vientos—. Devuelve {stop,terrain,group}
@@ -70,6 +71,7 @@ function install(H){
   const segD=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy,t=L2>1e-12?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L2)):0;return Math.hypot(p.x-(a.x+dx*t),p.y-(a.y+dy*t))};
   function blast(S,tgt,from,d,note){
     if(tgt.warBeast)return null;                                   // [01-p82] no se mueve ni cae
+    if(tgt.inHowdah&&(c0=>c0&&c0.warBeast.chariot)(chariotOf(S,tgt)))return null;   // [doc10-p33][02-p193] el Soplo no mueve ni Tumba al Carro ni a su tripulación
     if(tgt.inHowdah){const r=S.rng.d6();S.emit({e:'howdahBlast',id:tgt.id,dice:r},'01-p82');if(r<=3)tgt.prone=true;else{tgt.prone=true;   // 4+: cae de la Bestia: deja el Howdah (y la tripulación), se coloca junto a ella y sufre daño de caída [01-p82]
       const bb=S.models.find(c=>c.alive&&c.warBeast&&!c.warBeast.chariot&&(c.warBeast.crew||[]).includes(tgt));
       if(bb){bb.warBeast.crew=bb.warBeast.crew.filter(x=>x!==tgt);tgt.inHowdah=false;tgt.beastId=null;let q=null;
@@ -82,8 +84,8 @@ function install(H){
       if(Math.abs(rx*uy-ry*ux)<n.r+tgt.r+gap&&t<travel+0){travel=Math.max(0,t-n.r-tgt.r-gap);stop=n;}}
     const segs=(S.terrain||[]).filter(f=>f.type==='obstacle'&&f.a&&f.b&&Math.min(f.a.x,f.b.x)-d-2<=tgt.pos.x&&tgt.pos.x<=Math.max(f.a.x,f.b.x)+d+2&&Math.min(f.a.y,f.b.y)-d-2<=tgt.pos.y&&tgt.pos.y<=Math.max(f.a.y,f.b.y)+d+2);
     if(segs.length){const lim=tgt.r+gap;for(const f of segs){let prev=segD(tgt.pos,f.a,f.b);for(let s=0.02;s<=travel+1e-9;s+=0.02){const p={x:tgt.pos.x+ux*s,y:tgt.pos.y+uy*s},q=segD(p,f.a,f.b);if(q<=lim&&prev>lim&&prev>q){if(s<travel){travel=Math.max(0,s-0.01);stop=null;terrain=true}break}prev=q}}}
-    tgt.pos={x:tgt.pos.x+ux*travel,y:tgt.pos.y+uy*travel};H.knockProne(S,tgt);
-    if(note==='callwinds')for(const x of group)if(x!==tgt&&x.alive)H.knockProne(S,x);   // [01-p98] el objetivo en combate: todos los demás del Combate caen Tumbados
+    tgt.pos={x:tgt.pos.x+ux*travel,y:tgt.pos.y+uy*travel};KPm(S,tgt);
+    if(note==='callwinds')for(const x of group)if(x!==tgt&&x.alive)KPm(S,x);   // [01-p98] el objetivo en combate: todos los demás del Combate caen Tumbados
     return {stop,terrain,group}}
   // aplica el efecto; ch = canalizado (Acción Heroica Canalizar)
   function effect(S,m,pw,tgts,roll,ch){const name=pw.name;
@@ -108,7 +110,7 @@ function install(H){
       case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);break}
         // [01-p101] empujado D" y Tumbado; el objetivo sufre un impacto F5 (F6 Canalizado); los demás derribados, un impacto F3 (F4 Canalizado)
         const R=blast(S,t,m,d,'sb')||{stop:null,terrain:false,group:[t]};if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);
-        const prone=new Set();const add=x=>{if(x&&x!==t&&x.alive&&H.knockProne(S,x))prone.add(x)};
+        const prone=new Set();const add=x=>{if(x&&x!==t&&x.alive&&KPm(S,x))prone.add(x)};
         if(R.stop&&R.stop.alive&&R.stop.P.S<=5){add(R.stop);for(const x of fightGroup(S,R.stop))add(x)}   // contra un modelo F5 o menos: ambos Tumbados
         for(const x of R.group)add(x);                                                                       // objetivo Trabado: todos los de su Combate
         if(t.alive&&((R.stop&&R.stop.alive&&R.stop.P.S>=6)||R.terrain))hit3(S,t,3);                          // contra terreno o un modelo F6+: se detiene Tumbado y sufre un impacto F3
@@ -123,7 +125,7 @@ function install(H){
         while(left.length){const x=left.length>1?S.decide('instillNext',{model:m,S},left.slice()):left[0];left.splice(left.indexOf(x),1);if(!x.alive)continue;
           if(x.warBeast||x.chariot||x.immovable){S.emit({e:'courage',id:x.id,total:99,pass:true,why:'Infundir Miedo (no se le puede mover)'},'06-p43');continue}   // [06-p43]
           if(!H.courageC(S,x,'Infundir Miedo',!!ch))H.fearRun(S,m,x)}break}
-      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;const cavx=!!(x.cav&&x.mount);const nb=S.models.length;H.knockProne(S,x);   // [01-p100] Caballería: «Derribado» automático (lo aplica knockProne); jinete y montura quedan Tumbados
+      case 'Nature\'s Wrath':for(const x of tgts){if(!x.alive)continue;const cavx=!!(x.cav&&x.mount);const nb=S.models.length;KPm(S,x);   // [01-p100] Caballería: «Derribado» automático (lo aplica knockProne); jinete y montura quedan Tumbados
      const grp=[x];if(cavx){const sm=S.models.slice(nb).find(q=>q.sepMount&&q.alive);if(sm){sm.prone=true;grp.push(sm)}}
      if(ch)for(const q of grp)if(q.alive)hit3(S,q,2)}break;   // [01-p100] Canalizado: un impacto F2 a todos tras caer Tumbados (también Caballería, ya desmontada)
       case 'Strengthen Will':if(t.sr&&t.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(m.name))break;{const n=ch?Math.ceil(S.rng.d6()/2):1,u=t.cav&&t.mount?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.will+=n;else t.will+=n}break;
@@ -141,7 +143,7 @@ function install(H){
       case 'Fury':m.furyOn=true;m.furyCh=!!ch;if(m.sr&&m.sr['Master of the Dark Wild'])m.furyAny=['Bat','Spider','Warg'];if(m.sr&&m.sr['Spider-kin'])m.furyKw=['Spider'];break;   // Drûzhag [02-p157]: él y Bat/Spider/Warg; Ashrâk: Fury (Spider)
       case 'Protection of the Valar':for(const x of tgts)x.noMagic=true;break
       case 'Terrifying Aura':m.terrorAura=true;m.tAuraCh=!!ch;break;
-      case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);
+      case 'Wrath of Bruinen':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;KPm(S,x);if(wc);
           const water=(S.terrain||[]).some(f=>f.kind==='water'&&(f.poly?G.featHit(f,x.pos.x,x.pos.y,x.r):Math.hypot(x.pos.x-f.c.x,x.pos.y-f.c.y)<=f.r+x.r));hit3(S,x,ch?(water?9:3):(water?8:2))}break;
       case 'Enrage Beast':{const n=ch?3:2;for(const k of ['F','A','S','C'])t.P[k]+=n;t.enraged=true;break}
       case 'Collapse Rocks':{hit(S,t,5);if(ch){for(const o of S.models.filter(o=>o.alive&&o!==t&&Math.hypot(o.pos.x-t.pos.x,o.pos.y-t.pos.y)-o.r-t.r<=2+1e-9))hit(S,o,5)}break}
@@ -152,7 +154,7 @@ function install(H){
           else if(k==='missile')t.missile=null;else if(k==='banner')t.banner=false}
         if(ch)hit3(S,t,6);break}
       case 'Your Staff Is Broken':if(!(t.sr&&(t.sr['Metal Gauntlets']||t.sr['Strangler'])))t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false});if(ch)hit3(S,t,7);break
-      case 'Tremor':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;H.knockProne(S,x);if(wc);hit3(S,x,6)}break}
+      case 'Tremor':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;KPm(S,x);if(wc);hit3(S,x,6)}break}
     S.emit({e:'powerEffect',id:m.id,power:name,target:t&&t.id},'01-p97')}
   function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}
   function cast0(S,m,ch,channelled){ // ch = opción elegida {pw,target|targets}
