@@ -12,10 +12,11 @@ function fightGates(S,d){
     const f=gates(S).find(g=>cs.every(c=>touchesGate(c,g))&&g.gate.owner!==cs[0].side);if(f){r.done=S.turn;ramAttack(S,f,cs,d)}}
   // Escalas no portadas (en el suelo, sin levantar) pueden ser atacadas: Defensa 8, 2 Heridas, pierden automáticamente los Duelos [01-p123]
   for(const l of S.ladders||[]){if(l.destroyed||l.raised||l.holder||(l.carriers&&l.carriers.length)||l.noDef)continue;   // l.noDef: sin Defensa, no se la puede atacar [15-p26]
-    for(const m of S.models.filter(x=>x.alive&&!x.inert&&x.side!==l.side&&!x.prone&&!x.cav&&G.dist(x.pos,l.pos)<=x.r+0.5&&!d.isEngaged(S,x)&&!x.gateDone)){if(l.destroyed)break;if(!S.decide('attackLadder',{model:m,ladder:l,S},[true,false]))continue;
+    for(const m of S.models.filter(x=>x.alive&&!x.inert&&x.side!==l.side&&!x.prone&&G.dist(x.pos,l.pos)<=x.r+0.5&&!d.isEngaged(S,x)&&!x.gateDone)){if(l.destroyed)break;if(!S.decide('attackLadder',{model:m,ladder:l,S},[true,false]))continue;
       m.gateDone=true;const q=d.fx(m);for(let a=0;a<q.A&&!l.destroyed;a++)if(d.rollToWound(S,q.S,l.def,{by:m})){l.wounds--;S.emit({e:'ladderWound',left:l.wounds},'01-p123');if(l.wounds<=0){l.destroyed=true;S.emit({e:'ladderDestroyed',id:l.id},'01-p123')}}}}
   for(const f of gates(S)){
-  const att=S.models.filter(m=>m.alive&&!m.inert&&m.side!==f.gate.owner&&!m.prone&&touchesGate(m,f)&&!d.isEngaged(S,m)&&!m.cav&&!m.gateDone);
+  const crewR=new Set();for(const r of S.rams||[])for(const c of r.carriers||[])crewR.add(c);   // los portadores de un ariete lo manejan: su Ataque es el del ariete [01-p124], no atacan además por su cuenta
+  const att=S.models.filter(m=>m.alive&&!m.inert&&m.side!==f.gate.owner&&!m.prone&&touchesGate(m,f)&&!d.isEngaged(S,m)&&!m.gateDone&&!crewR.has(m));
   for(const m of att){if(!f.gate||f.gate.destroyed)break;if(!S.decide('attackGate',{model:m,gate:f,S},[true,false]))continue;
     m.gateDone=true;const x=d.fx(m);for(let a=0;a<x.A&&!f.gate.destroyed;a++){if(d.rollToWound(S,x.S,f.gate.D,{by:m}))wound(S,f,'01-p123',m)}}}}
 // Disparos de Fuerza 5 o más pueden dañar puertas; F4 o menos no [01-p123]

@@ -45,6 +45,7 @@ function firstCrossing(S,path){let best=null;
   return best}
 // [01-p28] clasificación de un obstáculo según la altura del modelo (alto h_m)
 function obstacleKind(m,f){const H=m.height||1;
+  if(f.gate&&f.gate.owner&&m.side===f.gate.owner)return'free';   // Puertas, portones y trampillas [01-p122]: los defensores los atraviesan libremente
   if(f.type==='gap'){ // [01-p30] hueco: ancho <= 2x altura
     return f.width<=2*H+1e-9&&true?'leap':'impassable'}
   if(f.poly)return'impassable';       // zona roja del mapa: el autor la declara infranqueable

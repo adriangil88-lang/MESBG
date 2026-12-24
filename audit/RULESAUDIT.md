@@ -962,3 +962,14 @@ Bloques: traza (CH-NOPRONE, NODISMOUNT, EMPTY, ORPHAN, DRIVER; tramos LEGS/PIVOT
 Fallos reales del motor corregidos: la tripulación hacía de «En medio» de su propio Carro; el artillero de la ballesta nunca quedaba ocupado al disparar Trabado; el Carro se trataba como Bestia de guerra (choques, puertas, Fuerza Irresistible, retroceso del rival); cruzaba obstáculos y terreno difícil prohibidos; el Khandish no se podía Derribar (FAQ) y no retrocedía; Máquina de Guerra Grande Derriba S<6 no Monstruo (como Caballería); jinete Khandish no lanzado al morir el Carro; Transfix al conductor; 4 tramos Khandish; giros solo en 8 direcciones; Blast derribaba a la tripulación; **un Carro IH sin tripulación seguía en juego** (debe retirarse como baja [doc10-p32]).
 
 Mutaciones detectadas: choque de bestias, tripulación En Medio, artillero ocupado, Pelea del artillero, Derribo del IH, umbral Derribo Gran Máquina, obstáculos, ballesta ocupada, kmax. Límites impresos dentro del oráculo (LÍMITES).
+
+## Fase 127 — Oráculo 21: Asedio y Objetos [01-p109-111, p122-124]
+`audit/twentyfirst_oracle.js`. Trazas en 15 escenarios con fortaleza (21 358 + 3 182 comprobaciones, 0 violaciones) y 14 bloques de sondeo (3 251 comprobaciones): puertas (melé, disparo, paso), arietes, escalas (ataque, levantar, empujar, caída), escaleras, Objetos Pesados y Ligeros.
+Fallos reales del motor corregidos:
+- Los atacantes atravesaban puertas intactas (`terrain.obstacleKind`: los defensores dueños pasan libres; los demás no).
+- Los portadores de ariete atacaban además la puerta individualmente.
+- Un portador de Objeto Pesado no podía cargar nunca (ahora lo suelta antes, con Movimiento completo).
+- Escaleras sin implementar (`engine/stairs.js`): D6 1-3 resbala y cae Tumbado al retroceder escaleras abajo.
+- La Caballería no podía atacar puertas/escalas.
+- Cualquier modelo (incluso del bando de la escala) podía empujarla; ahora solo los defensores.
+Mutaciones detectadas: 8/9 (la restante es equivalente). Límites impresos dentro del propio oráculo.
