@@ -16,7 +16,8 @@ function clipConv(p,q,P){const ts=[];for(let i=0,j=P.length-1;i<P.length;j=i++){
   if(inConv(p,P))ts.push(0);if(inConv(q,P))ts.push(1);return ts.length?[Math.min(...ts),Math.max(...ts)]:null}
 function sightBlocks(f,a,b,q,e,hz){if(inConv(a.pos,f.poly)||inConv(b.pos,f.poly))return false;const c=clipConv(a.pos,q,f.poly);if(!c)return false;
   const h0=lineH(e,hz,c[0]),h1=lineH(e,hz,c[1]);return Math.max(h0,h1)>=f.lo&&Math.min(h0,h1)<=f.hi}
-function seen(S,a,b){const T=S.terrain||[];const e=(a.height||1)*0.9,H=b.height||1;
+function seen(S,a,b){const T=S.terrain||[];const e=(a.height||1)*(a.prone?0.5:1)*0.9,H=(b.height||1)*(b.prone?0.5:1);   // [01-p33] un modelo Tumbado cuenta como de la MITAD de su altura para la Línea de Visión (observador y blanco)
+  
   const targets=[{x:b.pos.x,y:b.pos.y},{x:b.pos.x+b.r*0.9,y:b.pos.y},{x:b.pos.x-b.r*0.9,y:b.pos.y},{x:b.pos.x,y:b.pos.y+b.r*0.9},{x:b.pos.x,y:b.pos.y-b.r*0.9}];
   // Un punto del blanco (altura hz, posición q) se ve si la MISMA línea esquiva a la vez obstáculos, zonas altas y estorbos de vista
   for(const q of targets)for(const hz of [H,H*.75,H*.5,H*.25]){let ok=true;

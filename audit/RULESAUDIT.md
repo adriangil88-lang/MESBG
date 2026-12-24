@@ -914,3 +914,16 @@ Además `backAway` emite `want` (distancia pedida) para distinguir Retroceder (1
 **Resultado**: 128 partidas, 59 538 eventos, 37 038 comprobaciones + 7 522 pares de LdV, **0 violaciones**. Mutaciones **7/7 detectadas** (umbral de modelo 3+, Buenos disparan con amigo En medio, pase invertido, LdV siempre/nunca, umbral de terreno −1, pase de terreno invertido); restauración verificada con `cmp`.
 
 **Límites (impresos por el oráculo)**: LdV comprobada en un solo sentido con banda de tolerancia; Sigilo >6" no recalculado; no se verifica la elección de ruta 1-3/4+ ni la herida del modelo golpeado; terrenos sin umbral en la tabla (asiento, torre, tumba, pozo, túmulo) quedan como INFO (el motor usa 4+); mover y disparar (mitad de Movimiento) se cubre en el 8.º oráculo.
+
+## Fase 123 — Oráculo 17 independiente (`audit/seventeenth_oracle.js`)
+
+**Bloques (con cita)**: Tumbado y Línea de Visión [01-p33] (muestreo de rayos propio con la MITAD de altura para observador y blanco Tumbados, con muros bajos sintéticos de 0,55-0,95 donde cambia el resultado; 7 909 pares); Caídas [01-p31-32] (sondeo dirigido: impactos de F3 = 1 + ⌊caída − altura⌋ si la caída supera la altura, ninguno si no, queda Tumbado; 5 120 caídas + eventos de partida); Saltar sobre un Tumbado [01-p34] (tirada previa, 2-6 cruza, 1 contra un ENEMIGO obliga a cargar, contra un amigo solo falla; modificadores de Habitante de Cuevas +1 / Agilidad Suprema +2 [01-p105]; 23 429 saltos dirigidos); un Tumbado no carga sin levantarse y no dispara.
+
+**Fallos reales del motor corregidos (2)**
+1. La Línea de Visión ignoraba que un Tumbado cuenta como de la mitad de su altura [01-p33] (`engine/los.js`: ahora vale para observador y blanco).
+2. Con una obligación de movimiento sin salida (Furia «Algo por lo que luchar» con el modelo Tumbado, o carga obligada al retado en un escenario sin cargas) `moveOptions` devolvía una lista vacía y la IA se caía (`fireWater`, `gollumEscape`, semilla 57). Ahora el modelo conserva levantarse/gatear/quedarse o el resto de acciones.
+Además se exporta `jumpProneT` para el sondeo.
+
+**Resultado**: 129 partidas, 59 890 eventos, 125 185 comprobaciones, **0 violaciones**. Mutaciones **8/8 detectadas** (LdV sin mitad de altura, impactos de caída F4 / uno extra / umbral de caída ×2, caída sin Tumbado, amigo obligado a cargar al saltar sobre un Tumbado, aterrizaje 2" más lejos, y la caída del bloque de movimiento vacío); restauración verificada con `cmp`.
+
+**Límites (impresos por el oráculo)**: LdV en un solo sentido con banda de tolerancia; sin comprobar la tirada de herir de cada impacto de caída ni el reparto jinete/montura (15.º oráculo); aterrizaje exacto tras saltar sobre un Tumbado y ausencia de Zona de Control del Tumbado sin recálculo independiente; gatear/levantarse en el 14.º.
