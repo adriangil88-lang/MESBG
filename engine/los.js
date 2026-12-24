@@ -32,7 +32,8 @@ function seen(S,a,b){const T=S.terrain||[];const e=(a.height||1)*(a.prone?0.5:1)
   return false}
 // [01-p16/p107/p105] Vista; Sigilo (parcialmente oculto: invisible a más de 6"); Vista Maligna (no necesita LdV para cargar)
 function los(S,a,b,opts){opts=opts||{};
-  if(b.invisible)return false;                                  // Manto de Sombras
+  if(b.invisible&&!(a.sr&&a.sr['Will of Evil']&&b.ringWorn&&!b.shroudCh))return false;   // [01-p108] el portador del Anillo no es invisible para un modelo con Voluntad del Mal
+                                    // Manto de Sombras
   if(a.sr&&a.sr['Master of Birds'])return true;                  // Radagast [doc10-p79]: siempre tiene Línea de Visión a cualquier punto
   if(opts.charge&&a.sr&&a.sr['Fell Sight'])return true;         // [01-p105]
   const ok=seen(S,a,b);

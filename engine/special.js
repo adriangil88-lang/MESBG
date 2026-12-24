@@ -47,9 +47,9 @@ function autoPass(S,m){
     if(e.side===m.side&&e.auraCommand&&D(e,m)<=e.auraCommand+1e-9)return true;
     if(e.side===m.side&&e.furyOn&&D(e,m)<=6&&(e.furyKw||[]).every(k=>kw(m,k))&&(!e.furyAny||m===e||e.furyAny.some(k=>kw(m,k))))return true}
   if(has(m,'Sworn Protector')){const w=S.models.find(x=>x.name===m.sr['Sworn Protector']);if(w&&w.alive)return true}
-  if(has(m,'Bodyguard')){const heroes=S.models.filter(x=>x.alive&&x.side===m.side&&x.hero&&x.army===m.army);   // [01-p103]
+  if(has(m,'Bodyguard')){const heroes=S.models.filter(x=>x.side===m.side&&x.hero&&x.army===m.army);   // [01-p103] el Héroe protegido es el de mayor Rango de su lista (vivo o no): si muere, la regla deja de aplicarse
     const top=Math.max(-1,...heroes.map(h=>h.tier));const g=heroes.filter(h=>h.tier===top&&h!==m);
-    if(g.length&&(!m.bodyguard||g.includes(m.bodyguard)))return true}
+    if(m.bodyguard?(m.bodyguard.alive&&g.includes(m.bodyguard)):g.some(h=>h.alive))return true}
   return false}
 // Terror (X): ¿hay que superar Valor antes de cargar a t? [01-p108]
 function terrorFor(S,c,t){if(t.songTerror!==undefined&&t.songTerror===S.turn)return true;   // The Lay of Gondolin [doc10-p77]: Terror hasta el fin del turno

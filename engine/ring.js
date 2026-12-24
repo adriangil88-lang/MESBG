@@ -15,7 +15,7 @@ function ringStart(S,m,H){if(!m.ring||!m.alive)return;
 function endTurn(S){for(const m of S.models){m.ringJustOn=false;m.ringOff=false;m.ringOpp=false;m.fHalf=false;if(m.ringWorn&&m.alive)m.invisible=!exempt(m)}}
 // Combate: enemigo trabado con un Portador invisible reduce a la mitad su Lucha [01-p91]
 function fightSetup(S,fight){for(const m of fight){m.fHalf=false}
-  for(const e of fight){if(!e.alive)continue;const rb=fight.find(x=>x.alive&&x.side!==e.side&&x.invisible&&(x.ringWorn||x.shroudCh));if(rb)e.fHalf=true}}
+  for(const e of fight){if(!e.alive)continue;const rb=fight.find(x=>x.alive&&x.side!==e.side&&x.invisible&&(x.ringWorn||x.shroudCh)&&!(e.sr&&e.sr['Will of Evil']&&x.ringWorn&&!x.shroudCh));if(rb)e.fHalf=true}}
 // Un Portador que queda solo con el Anillo puesto cuenta como baja [01-p91]
 function lastOne(S,m){return m.ring&&m.ringWorn&&S.models.filter(x=>x.alive&&x.side===m.side).length===1}
 module.exports={ringStart,endTurn,fightSetup,lastOne,exempt};

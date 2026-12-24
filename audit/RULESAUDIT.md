@@ -981,3 +981,13 @@ Fallos reales del motor corregidos:
 - El Capitán de las Colinas de Hierro con mattock (a dos manos) conservaba el +1 de Defensa del escudo (Engorrosa); ahora pierde 1 (`armies.js applyOptions`).
 - El jinete desmontado conservaba la lanza (sin efecto en Herir, pero sin Golpes Especiales con espada); ahora la abandona y usa espada (`toInfantry`).
 Mutaciones detectadas: 22/22 (las 2 equivalentes —no-op— descartadas); archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo.
+
+## Fase 129 — Oráculo 23: Reglas Especiales comunes [01-p102-p108, p14; FAQ p16]
+`audit/twentythird_oracle.js`. Traza de 130 escenarios (Postura Inquebrantable 4+, Sangre y Gloria ≤ máximo, Voluntad del Mal, Prendido; datos de Odio/Enemigos Ancestrales/Bane/Muro de Escudos) y 17 bloques de sondeo (2 900 comprobaciones): Odio, Traicioneros (Atrapado = Tumbado), Golpe Poderoso, a dos manos acumulado, repeticiones de Herir (Enemigos Ancestrales, Armas Envenenadas, Bane of Kings/Venom, una repetición por dado), Bane (D3), Espadas de los Muertos (Valor en vez de Defensa), Sangre y Gloria, Valor (Imperturbable, Mal Antiguo 18", Heraldo 12", no acumulables), Guardaespaldas, Protector Jurado, Terror (X), Muro de Escudos, Postura Inquebrantable, Instinto de Supervivencia, Voluntad del Mal, Prendido (F9 y F5), Robusto.
+Fallos reales del motor corregidos:
+- Un dado de Herir podía repetirse dos veces al combinar reglas (Enemigos Ancestrales/Veneno + Bane of Kings): el libro y la FAQ prohíben repetir una repetición (`rollToWound`, también Lord of the West y Stoic Fighter).
+- Guardaespaldas: al morir el Héroe de mayor Rango pasaba a proteger al siguiente; ahora la regla solo vale mientras viva el Héroe de mayor Rango de la lista (`special.autoPass`).
+- Voluntad del Mal: seguía perdiendo Voluntad al combatir contra el portador del Anillo (también en Combate múltiple) y el portador era invisible para él; ahora no pierde Voluntad y lo ve (LdV, carga, Combate -1 de Lucha, paso, Poderes).
+- Postura Inquebrantable: el jinete que superaba la tirada seguía montado; ahora se separa de la montura sin penalización («Salta a la acción»).
+- Un Combate sin ganadores vivos lanzaba excepción en `backAway` (guarda).
+Mutaciones detectadas: 27/28 (la restante es equivalente: `m.bodyguard` no se asigna nunca); archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo (reglas p102-108 aún sin sondear: Experto en Monta, Disparo Experto, Señor de Caballos, Maestro de Batalla, Héroe Poderoso, Carga Monstruosa, Lanzar Piedras; Muro de Escudos cuenta modelos de cualquier bando).
