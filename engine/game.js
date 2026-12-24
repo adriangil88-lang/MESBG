@@ -719,7 +719,8 @@ function separatedMount(S,m){const u=m.mount;if(!u)return;if(u.wounds<=0){mountL
 n.base=m.base;n.r=m.r;n.wounds=u.wounds;S.models.push(n);S.emit({e:'mountStays',id:n.id},'01-p60')}
   else if(!auto){S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u)}}   // (la huida automática ya se anunció arriba: un único evento)
 // [01-p62] Tabla de Jinete Arrojado
-function toInfantry(m){const k=(m.kw||[]).filter(x=>x!=='Cavalry');if(!k.includes('Infantry'))k.push('Infantry');m.kw=k}   // [01-p18] desmontado: pierde Caballería y pasa a Infantería
+function toInfantry(m){const k=(m.kw||[]).filter(x=>x!=='Cavalry');if(!k.includes('Infantry'))k.push('Infantry');m.kw=k;
+  if(m.weapon&&m.weapon.lance)m.weapon=Object.assign({},m.weapon,{kind:'sword',grip:'single',lance:false,elven:false,master:false})}   // [01-p86] el jinete desmontado abandona la lanza y usa otra arma de mano   // [01-p18] desmontado: pierde Caballería y pasa a Infantería
 function dismountedDrop(S,m){toInfantry(m);if(!(m.sr&&m.sr['Khandish Dismounted']))return;   // Khandish Horseman [02-p192]: desmontado suelta el arco o el hacha de mano y media (a elección)
   const o=[];if(m.missile)o.push('bow');if(m.weapon&&m.weapon.grip==='hh')o.push('axe');if(!o.length)return;const c=o.length>1?S.decide('dismountDrop',{model:m,S},o):o[0];
   if(c==='bow')m.missile=null;else m.weapon=Object.assign({},m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'dismountDrop',id:m.id,dropped:c},'02-p192')}
@@ -1590,6 +1591,8 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;
       S.emit({e:'twinBlades',id:m.id,mode},'doc10-p65')}
     if(m.weapon.grip==='hh')m.useOneHand=S.decide('weaponMode',{model:m,S},[false,true]); // [01-p84] decide al empezar si lo usa a una o dos manos (true = una mano)
     if(m.weapon.grip==='hh'&&!m.useOneHand&&m.weapon.shield)m.defMod=-1;} // [01-p92] Engorroso: mano y media a dos manos con escudo pierde el +1 de Defensa
+  // [01-p84] quien usa un arma a dos manos no puede usar el escudo a la vez: no puede Cubrirse (el resto de excepciones del motor no dependen del escudo)
+  const shieldBlocked=m=>m.weapon.shield&&(m.weapon.grip==='two'||(m.weapon.grip==='hh'&&!m.useOneHand))&&!(m.twinParry||(m.sr&&(m.sr['Shield of Blades']||m.sr['Caras Galadhon Fighting Style']||m.sr["The Emperor's Glaive"]))||(m.weapon.kind==='glaive'&&m.weapon.elven));
   // [06-p1] Orden de declaración: primero quien tiene Prioridad (puede pasar), luego el rival (que responde sabiendo lo declarado); el Escudo cuenta como Golpe Especial.
   // Lo declarado no se puede cambiar. Acaba cuando ambos pasan seguidos.
   {const declared=new Set(),shieldDone={};let passes=0,turn=S.priority,guard=0;
@@ -1601,7 +1604,7 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;
      if(mattock){for(const x of ['bash','piercing'])if(!o.includes(x))o.push(x)}   // Mattock [10-p29]: Machacar o Perforar
      if(extraBash&&k!=='bash')o.push('bash');return o};
    while(passes<2&&guard++<20){let did=false;
-     if(shieldOK[turn]&&!shieldDone[turn]){const go=S.decide('shielding',{side:turn,S,fight,seenOpp:[...declared].some(m=>m.side!==turn)||!!shieldDone[other(turn)]},[false,true]);
+     if(shieldOK[turn]&&!shieldDone[turn]&&!fight.some(m=>m.side===turn&&m.alive&&shieldBlocked(m))){const go=S.decide('shielding',{side:turn,S,fight,seenOpp:[...declared].some(m=>m.side!==turn)||!!shieldDone[other(turn)]},[false,true]);
        if(go){shieldDone[turn]=true;did=true;for(const m of fight.filter(m=>m.side===turn&&m.alive))m.shielding=true;S.emit({e:'shielding',side:turn},'01-p92')}}
      for(const m of fight){if(m.side!==turn||declared.has(m))continue;if(S.scenarioHooks&&S.scenarioHooks.noSpecialStrike&&S.scenarioHooks.noSpecialStrike(S,m))continue;const opts=optsFor(m);if(!opts)continue;
        const ch=S.decide('specialStrike',{model:m,S,fight,seenOpp:[...declared].some(x=>x.side!==turn)||!!shieldDone[other(turn)]},opts);if(!ch)continue;

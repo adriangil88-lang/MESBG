@@ -973,3 +973,11 @@ Fallos reales del motor corregidos:
 - La Caballería no podía atacar puertas/escalas.
 - Cualquier modelo (incluso del bando de la escala) podía empujarla; ahora solo los defensores.
 Mutaciones detectadas: 8/9 (la restante es equivalente). Límites impresos dentro del propio oráculo.
+
+## Fase 128 — Oráculo 22: Armas y equipo [01-p84-p92]
+`audit/twentysecond_oracle.js`. Traza de 130 escenarios (Duelo: modificadores de arma por modelo, dados lanzados, mejor dado y ganador; Cubrirse; datos de armas) y 9 bloques de sondeo con `resolveFight` y dados controlados: modificadores al Duelo (dos manos −1 salvo Forjada por Maestros, mano y media a una/dos manos, Desarmado, estandarte, pica con escudo/arco, desempate con arma Élfica Buenos 3-6 / Malvados 1-4), modificadores a Herir (dos manos +1 en ambas tiradas, Desarmado −1, lanza de caballería +1 si cargó y no en terreno difícil, también contra Caballería, Ataque extra y Derribo de la carga), Apoyo de lanzas y picas (misma base o mayor, no Trabado/Tumbado/disparó/montado/Cubriéndose, una lanza a la vez, dos picas, una lanza por turno), Escudos (Cubrirse: todos los amigos con escudo, sin Caballería, sin arma a dos manos; dados ×2; quien gana cubriéndose no Golpea), Engorrosa (mano y media a dos manos con escudo −1 Defensa), mejoras de Armadura (tabla completa) y arma arrojadiza al cargar (sin −1, contacto final).
+Fallos reales del motor corregidos:
+- Un modelo con arma a dos manos y escudo podía Cubrirse (el libro: «no puede usar el escudo a la vez»). Ahora no.
+- El Capitán de las Colinas de Hierro con mattock (a dos manos) conservaba el +1 de Defensa del escudo (Engorrosa); ahora pierde 1 (`armies.js applyOptions`).
+- El jinete desmontado conservaba la lanza (sin efecto en Herir, pero sin Golpes Especiales con espada); ahora la abandona y usa espada (`toInfantry`).
+Mutaciones detectadas: 22/22 (las 2 equivalentes —no-op— descartadas); archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo.

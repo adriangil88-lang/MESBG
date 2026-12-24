@@ -190,6 +190,8 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
       default:if(!applyNamed(m,opt.name,e)){named.push(opt.name)}}
     applied.push({name:opt.name,pts:opt.pts||0,kind:k.kind})}
   m.ptsOpt=(m.ptsOpt||0)+points;   // puntos de las opciones (para «puntos de modelos muertos» de los escenarios [16-p10])
+  // Engorrosa [01-p92]: un modelo con escudo que cambia a un arma a dos manos conserva el escudo pero no recibe su +1 de Defensa (el perfil lo trae sumado)
+  if(m.weapon&&m.weapon.shield&&m.weapon.grip==='two'&&!m._cumbersome){m._cumbersome=true;m.P.D=Math.max(1,m.P.D-1);if(m.P0)m.P0.D=Math.max(1,m.P0.D-1)}
   return{points,applied,named,pending}}
 function armyList(name){return LISTS.find(l=>norm(l.army)===norm(name))||null}
 // Nivel de alianza entre dos ejércitos [02-p241]: historical|convenient|impossible; el de un ejército consigo mismo = 'same'
