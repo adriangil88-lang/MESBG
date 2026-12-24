@@ -927,3 +927,15 @@ Además se exporta `jumpProneT` para el sondeo.
 **Resultado**: 129 partidas, 59 890 eventos, 125 185 comprobaciones, **0 violaciones**. Mutaciones **8/8 detectadas** (LdV sin mitad de altura, impactos de caída F4 / uno extra / umbral de caída ×2, caída sin Tumbado, amigo obligado a cargar al saltar sobre un Tumbado, aterrizaje 2" más lejos, y la caída del bloque de movimiento vacío); restauración verificada con `cmp`.
 
 **Límites (impresos por el oráculo)**: LdV en un solo sentido con banda de tolerancia; sin comprobar la tirada de herir de cada impacto de caída ni el reparto jinete/montura (15.º oráculo); aterrizaje exacto tras saltar sobre un Tumbado y ausencia de Zona de Control del Tumbado sin recálculo independiente; gatear/levantarse en el 14.º.
+
+## Fase 124 — Oráculo 18 independiente (`audit/eighteenth_oracle.js`)
+
+**Bloques (con cita)**: Ataques de Poder Brutal [01-p78-82]: una por Monstruo y turno, solo en Combate, Bestias de guerra no; Arrojar (D3 + F Monstruo − F objetivo, solo Fuerza menor, línea recta, parada ante Obstáculo/F≥6, F3 por modelo recorrido, F6 final, Tumbado, nadie bajo la posición final), Empujar (3" o Tumbado, avance D6") y Desgarrar (todos los Ataques con Fuerza contra Fuerza). Sondeos dirigidos sobre `brutalT`/`brutalOptions`.
+
+**Fallos reales del motor corregidos (2)**
+1. La Carga de demolición inerte de Helm's Deep (y cargas/ingenios) podía ser objetivo de Arrojar (`brutalOptions` ahora excluye inertes, cargas e ingenios).
+2. El Arrojado podía terminar encima de un modelo recorrido; ahora esos modelos se apartan lo mínimo [01-p80]; además la peana del Arrojado barre la línea con su radio real.
+
+**Resultado**: 128 partidas, 57 492 eventos, 252 590 comprobaciones, **0 violaciones**. Mutaciones detectadas: distancia D3−dif, F3 de menos, Desgarrar contra Defensa, un solo Ataque, sin F6 final, sin Tumbado final, Empujar D6+1, Bestias de guerra con Brutal. Dos mutaciones no discriminadas por el sondeo (Empujar sin Tumbado cuando no puede retroceder, Arrojar a Fuerza igual) quedaron cubiertas tras corregir el sondeo de opciones, que antes era vacuo.
+
+**Límites (impresos por el oráculo)**: ver bloque LÍMITES (sin Poderes Brutales propios de modelos concretos; terreno vacío en sondeos; anchura lateral; Empujar sin comprobar orden).

@@ -883,10 +883,10 @@ function cavBonus(S,m){if(chargedBarrierDef(S,m))return false;if(ABL.readiedStan
   const e=engagedWith(S,m);return e.length>0&&e.every(n=>!n.cav)} // [01-p78] un Monstruo Infantería sí da Ataque extra; solo se libra del Derribar
 
 // ---- Monstruos: Ataques de Poder Brutal ---- [01-p78..p80]
-function lineHits(S,from,dirx,diry,len,skip){ // modelos atravesados por el segmento, ordenados por distancia
-  const out=[];for(const n of S.models){if(!n.alive||skip.includes(n))continue;
-    const rx=n.pos.x-from.x,ry=n.pos.y-from.y,t=rx*dirx+ry*diry;if(t<0||t>len+n.r)continue;
-    const d=Math.abs(rx*diry-ry*dirx);if(d<n.r+0.49)out.push({n,t})}
+function lineHits(S,from,dirx,diry,len,skip,wr){ // modelos atravesados por el segmento (la peana del Arrojado, de radio wr, barre la línea y también queda sobre los modelos de su posición final [01-p80]), ordenados por distancia
+  wr=wr||0.49;const out=[];for(const n of S.models){if(!n.alive||skip.includes(n))continue;
+    const rx=n.pos.x-from.x,ry=n.pos.y-from.y,t=rx*dirx+ry*diry;if(t<0||t>len+n.r+wr)continue;
+    const d=Math.abs(rx*diry-ry*dirx);if(d<n.r+wr)out.push({n,t})}
   return out.sort((a,b)=>a.t-b.t)}
 function hit3(S,x,str){if(x.cav&&x.mount){if(rollToWound(S,str,defOf(x,'rider',S),{victim:x}))hurt(S,x,'rider','impacto');   // [01-p80] el impacto se tira para Herir contra jinete Y montura, cada uno con su Defensa
     if(x.alive&&x.cav&&x.mount&&rollToWound(S,str,defOf(x,'mount',S),{victim:{}}))hurt(S,x,'mount','impacto')}
@@ -897,7 +897,7 @@ function hurl(S,mon,tg){if(tg.warBeast||(tg.sr&&tg.sr['Iron Shield']))return;   
   const d3=Math.ceil(S.rng.d6()/2),diff=((mon.sr&&Object.keys(mon.sr).some(k=>k.startsWith('Metal Gauntlets')))?10:mon.P.S)-tg.P.S,dist=d3+diff;   // Metal Gauntlets [doc10-p100]: fuerza 10 para la distancia del Arrojar
   S.emit({e:'hurl',id:mon.id,target:tg.id,d3,dist},'01-p79');
   const dx=tg.pos.x-mon.pos.x,dy=tg.pos.y-mon.pos.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
-  let travel=dist;let hits=lineHits(S,tg.pos,ux,uy,dist,[tg,mon]);const passed=[];let blocked=null;
+  let travel=dist;let hits=lineHits(S,tg.pos,ux,uy,dist,[tg,mon],tg.r);const passed=[];let blocked=null;
   // [01-p79/80] se detiene al tocar un árbol, muro u otro Obstáculo: sufre un impacto F6 y termina el movimiento
   let terrStop=false;{const end={x:tg.pos.x+ux*(dist+tg.r),y:tg.pos.y+uy*(dist+tg.r)};let best=null;
     for(const f of (S.terrain||[])){if(f.type!=='obstacle'||!f.a||!f.b||f.gate)continue;const x=TR.segIntersect(tg.pos,end,f.a,f.b);if(x){const t=x.t*(dist+tg.r);if(best===null||t<best)best=t}}
@@ -911,7 +911,8 @@ function hurl(S,mon,tg){if(tg.warBeast||(tg.sr&&tg.sr['Iron Shield']))return;   
   for(let i=0;i<passed.length&&tg.alive;i++)hit3(S,tg,3);
   if(blocked){if(tg.alive)hit3(S,tg,6);if(blocked.n.alive&&blocked.n.P.D)hit3(S,blocked.n,6)}
   else if(tg.alive)hit3(S,tg,6);   // (contra Obstáculo: solo el Arrojado sufre el F6)
-  if(tg.alive){tg.pos={x:cx,y:cy};knockProne(S,tg)}
+  if(tg.alive){tg.pos={x:cx,y:cy};knockProne(S,tg)
+    for(const n of passed){if(!n.alive||!n.pos)continue;const gx=n.pos.x-cx,gy=n.pos.y-cy,gd=Math.hypot(gx,gy),need=n.r+tg.r+0.02;if(gd<need-1e-6){const vx=gd>1e-6?gx/gd:ux,vy=gd>1e-6?gy/gd:uy;n.pos={x:cx+vx*need,y:cy+vy*need}}}}   // [01-p80] los modelos bajo la posición final del Arrojado se apartan la distancia mínima que permite colocarlo
   S.emit({e:'hurled',id:tg.id,to:tg.pos},'01-p80');if(S.scenarioHooks&&S.scenarioHooks.afterHurl)S.scenarioHooks.afterHurl(S,tg)}
 // [01-p79] EMPUJAR: todos retroceden 3" y el Monstruo avanza D6"
 function barge(S,mon,enemiesIn){
@@ -924,8 +925,8 @@ function barge(S,mon,enemiesIn){
 const allFires=S=>[].concat(S.campfire?[S.campfire]:[],S.fires||[]);
 function firesNear(S,m){return allFires(S).filter(f=>Math.hypot(f.x-m.pos.x,f.y-m.pos.y)-m.r-(f.r||0.5)<=6+1e-9)}
 function brutalOptions(S,mon,losers){const o=[null];if(mon.brutalUsed||mon.inert||mon.warBeast)return o;   // [01-p81] las Bestias de guerra no usan Ataques de Poder Brutal salvo que su perfil lo diga
-  const adj=losers.filter(l=>l.alive&&engagedWith(S,mon).includes(l)&&!(l.sr&&l.sr['Armour of Gondolin']));const noRH=l=>!!(l.sr&&l.sr['Iron Shield']);   // Iron Shield [02-p108]: ni Rend ni Arrojar   // Armour of Gondolin [doc10-p63]: los Monstruos no pueden elegirlo como objetivo de Ataques de Poder Brutal
-  for(const l of adj){if(mon.sr&&mon.sr['Crushing Strength'])o.push({type:'crush',target:l});if(!noRH(l))o.push({type:'rend',target:l});if(l.P.S<mon.P.S&&!l.warBeast&&!noRH(l))o.push({type:'hurl',target:l})}
+  const adj=losers.filter(l=>l.alive&&!l.inert&&engagedWith(S,mon).includes(l)&&!(l.sr&&l.sr['Armour of Gondolin']));const noRH=l=>!!(l.sr&&l.sr['Iron Shield']);   // Iron Shield [02-p108]: ni Rend ni Arrojar   // Armour of Gondolin [doc10-p63]: los Monstruos no pueden elegirlo como objetivo de Ataques de Poder Brutal
+  for(const l of adj){if(mon.sr&&mon.sr['Crushing Strength'])o.push({type:'crush',target:l});if(!noRH(l))o.push({type:'rend',target:l});if(l.P.S<mon.P.S&&!l.warBeast&&!l.charge&&!l.siege&&!noRH(l))o.push({type:'hurl',target:l})}
   // Trolls de El Hobbit [doc10-p125-127]
   const man=l=>l.alive&&!l.monster&&!l.warBeast&&!(l.sr&&l.sr['Immovable Object'])&&((l.P.W||1)<=3||true)&&!(l.kw||[]).includes('Monster')&&!l.sacked;   // Keep 'em for Later: tamaño Hombre o menor (no Monstruos/Bestias)
   if(mon.sr&&mon.sr["Keep 'em for Later"])for(const l of adj)if(man(l))o.push({type:'keep',target:l});
