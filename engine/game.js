@@ -209,7 +209,7 @@ function tryMove(S,m,dest,o){if(o&&o.chargeTarget&&!S.spec&&m.carrying&&m.carryi
         if(q>=4){if(rollToWound(S,4,defOf(v,'rider'),{by:m,victim:v}))hurt(S,v,'rider','Presa',m,1);
           if(v.alive){const q2=S.rng.d6();S.emit({e:'pluckProne',id:v.id,dice:q2},'doc10-p103');if(q2>=4)knockProne(S,v)}}}}}
   return r}
-function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
+function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0,walk=false}={}){
   if(!m.alive)return{ok:false,why:'muerto'};
   for(const gb of S.models)if(gb.alive&&gb!==m&&gb.side!==m.side&&gb.sr&&gb.sr['River-daughter']&&Math.hypot(dest.x-gb.pos.x,dest.y-gb.pos.y)-gb.r-m.r<=3+1e-9)return{ok:false,why:'Zona de Control de Goldberry [02-p113]'};   // nadie entra en su Zona de Control salvo permiso de su jugador
   // Crushing Blow [doc10-p102]: al entrar en contacto de peana con otro modelo le inflige un impacto F10; si lo mata sigue su movimiento, si no se detiene
@@ -228,7 +228,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0}={}){
   const start=m.pos;const stuck=czSet(S,m);
   // [01-p105] Volar: hasta 12", ignora modelos y terreno intermedios, puede sobrevolar ZC si acaba fuera; no acaba en bosques; tras entrar andando en un bosque no vuela hasta salir
   const woodAt=pt=>(S.terrain||[]).some(f=>f.type==='difficult'&&f.kind==='wood'&&Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r);
-  const flying=!!(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone);   // Volar [01-p105]: un jinete de Bestia Vil o Gran \u00c1guila vuela hasta 12"
+  const flying=!!(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!walk);   // Volar [01-p105]: un jinete de Bestia Vil o Gran \u00c1guila vuela hasta 12"
   if(m.sr&&m.sr.Fly&&m.inWood&&!woodAt(m.pos))m.inWood=false;
   const allow=flying?Math.max(m.moveAllow,12)-m.moved:m.moveAllow-m.moved;
   if(allow<=0)return{ok:false,why:'sin movimiento'};
@@ -590,7 +590,7 @@ function moveOptionsB(S,m){if((m.snared||m.campHold===S.turn)&&m.alive)return[{k
   if(d>3+1e-9){const mv=o.filter(x=>x.kind==='move'&&x.dest);if(mv.length){mv.sort((u,v)=>Math.hypot(u.dest.x-mk.pos.x,u.dest.y-mk.pos.y)-Math.hypot(v.dest.x-mk.pos.x,v.dest.y-mk.pos.y));return [mv[0]]}}
   else return o.filter(x=>x.kind==='stay'||(x.kind==='move'&&x.dest&&Math.hypot(x.dest.x-mk.pos.x,x.dest.y-mk.pos.y)<=3+1e-9)||(x.kind!=='move'&&x.kind!=='charge'))}
    // [01-p110] Objeto Pesado: Movimiento máximo a la mitad y debe soltarlo antes de cargar
-  if(m.carrying&&m.carrying.heavy&&!isMonster(m)){const full=m.moveAllow;m._fullAllow=full;const alone=!FT.togetherCarry(m.carrying);if(alone)m.moveAllow=Math.min(m.moveAllow,m.P0.Mv/2);   // dos o más portadores se mueven sin penalización [01-p110]
+  if(m.carrying&&m.carrying.heavy&&!isMonster(m)){const full=m.moveAllow;m._fullAllow=full;const alone=!FT.togetherCarry(m.carrying)&&!(m.sr&&m.sr.Burly);if(alone)m.moveAllow=Math.min(m.moveAllow,m.P0.Mv/2);   // dos o más portadores —o un modelo Robusto (Burly) [01-p104]— se mueven sin penalización [01-p110]
     const mvO=moveOptions0(S,m).filter(a=>a.kind!=='charge');if(alone)m.moveAllow=full;const chO=(m.moved>1e-9||!S.models.some(n=>n.alive&&n.side!==m.side&&G.gap(m,n)<=full+3))?[]:moveOptions0(S,m).filter(a=>a.kind==='charge');if(alone)m.moveAllow=Math.min(full,m.P0.Mv/2);   // [01-p111] puede cargar si antes suelta el Objeto Pesado: la carga se hace con el Movimiento completo
     return mvO.concat(chO)}
   let o=moveOptions0(S,m);if(m.sentry&&!S.alarm)o=o.filter(x=>x.kind!=='charge');   // [01-p112] los Centinelas no cargan
@@ -630,6 +630,9 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(m.objectModel)return o;   
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
   const A=m.moveAllow-m.moved;
   for(const f of [1,0.5,0.25])for(let i=0;i<8;i++){const a=2*Math.PI*i/8;o.push({kind:'move',dest:{x:m.pos.x+A*f*Math.cos(a),y:m.pos.y+A*f*Math.sin(a)}})}
+  // Volar [01-p105]: el modelo puede elegir usar su Movimiento normal «sin los beneficios de Volar» (así puede entrar andando en un bosque, donde no puede acabar volando)
+  if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!isEngaged(S,m))for(const f of S.terrain||[]){if(f.type!=='difficult'||f.kind!=='wood')continue;const L=Math.hypot(f.c.x-m.pos.x,f.c.y-m.pos.y);if(L<1e-6||L-f.r-m.r>A)continue;
+    for(const dd of [L-f.r*0.9,L]){const t=Math.min(A,Math.max(0,dd));const pt={x:m.pos.x+(f.c.x-m.pos.x)/L*t,y:m.pos.y+(f.c.y-m.pos.y)/L*t};if(Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r&&t>1e-6)o.push({kind:'move',dest:pt,walk:true})}}
   if(m.carrying&&m.carrying.ladder||(S.rams||[]).some(r=>r.carriers.includes(m)))for(const d of FT.contactDests(S,m,A))o.push({kind:'move',dest:d});   // contacto con muro/puerta [01-p123][01-p124]
   if(m.mr){const h=m.mr.near; // "¡Conmigo!": debe acabar a 6" del Héroe [01-p70]
     return o.filter(a=>(a.kind==='stay')||(a.kind==='exitBoard'&&!!h.exited)||(a.kind!=='exitBoard'&&(m.mr.also||[]).every(o2=>!a.dest||Math.hypot(a.dest.x-o2.pos.x,a.dest.y-o2.pos.y)-m.r-o2.r<=6+1e-9)&&!(m.mr.noCharge&&a.kind==='charge')&&a.dest&&Math.hypot(a.dest.x-h.pos.x,a.dest.y-h.pos.y)-m.r-h.r<=6+1e-9&&a.kind!=='standUp'&&a.kind!=='lieDown'))}
@@ -699,7 +702,7 @@ function applyMoveAction(S,m,a){if(!a||a.kind==='stay')return;
           if(t.alive&&m.alive)tryMove(S,m,a.dest,{chargeTarget:t});   // si muere el objetivo, el cargador puede acabar donde quiera [01-p89]: se queda
           return}}}
     tryMove(S,m,a.dest,{chargeTarget:a.target});if(t&&t.alive&&m.alive&&G.touching(m,t))t.chargedTurn=S.turn;return}   // [01-p70] «cargado antes de poder realizarlo»: se anota para el Movimiento Heroico
-  {const r=tryMove(S,m,a.dest);if(r&&r.ok===false)S.emit({e:'moveDenied',id:m.id,why:r.why||'movimiento no permitido',dest:a.dest?{x:a.dest.x,y:a.dest.y}:null,from:m.pos?{x:m.pos.x,y:m.pos.y}:null},'01-p24')}}
+  {const r=a.walk?tryMove(S,m,a.dest,{walk:true}):tryMove(S,m,a.dest);if(r&&r.ok===false)S.emit({e:'moveDenied',id:m.id,why:r.why||'movimiento no permitido',dest:a.dest?{x:a.dest.x,y:a.dest.y}:null,from:m.pos?{x:m.pos.x,y:m.pos.y}:null},'01-p24')}}
 // ---- Valor ---- [01-p54..56]
 
 // impacto de caída F3 sobre el modelo o su montura [01-p32/p59]
@@ -721,6 +724,7 @@ n.base=m.base;n.r=m.r;n.wounds=u.wounds;S.models.push(n);S.emit({e:'mountStays',
   else if(!auto){S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u)}}   // (la huida automática ya se anunció arriba: un único evento)
 // [01-p62] Tabla de Jinete Arrojado
 function toInfantry(m){const k=(m.kw||[]).filter(x=>x!=='Cavalry');if(!k.includes('Infantry'))k.push('Infantry');m.kw=k;
+  if(m._erShield){m._erShield=false;m.P.D=Math.max(1,m.P.D-1);if(m.P0)m.P0.D=Math.max(1,m.P0.D-1)}   // Jinete Experto [01-p104]: desmontado pierde el +1 del escudo con arco
   if(m.weapon&&m.weapon.lance)m.weapon=Object.assign({},m.weapon,{kind:'sword',grip:'single',lance:false,elven:false,master:false})}   // [01-p86] el jinete desmontado abandona la lanza y usa otra arma de mano   // [01-p18] desmontado: pierde Caballería y pasa a Infantería
 function dismountedDrop(S,m){toInfantry(m);if(!(m.sr&&m.sr['Khandish Dismounted']))return;   // Khandish Horseman [02-p192]: desmontado suelta el arco o el hacha de mano y media (a elección)
   const o=[];if(m.missile)o.push('bow');if(m.weapon&&m.weapon.grip==='hh')o.push('axe');if(!o.length)return;const c=o.length>1?S.decide('dismountDrop',{model:m,S},o):o[0];
@@ -807,8 +811,10 @@ function strikeAttack0(S,wm,tgt,n,itw){
     if(S.decide('morgulBlade',{model:wm,target:tgt,S},[false,true])){wm.mbUsed=true;wm.mbActive=true;wm.mbTarget=tgt;S.emit({e:'morgulBlade',id:wm.id,target:tgt.id},'doc10-p113')}}
   if(wm.mbActive&&wm.mbTarget!==tgt)return;   // todos sus Golpes contra un único objetivo
   if(tgt.shattered&&tgt.origSide==='good'&&wm.side==='good')return;   // Thráin [doc10-p89]: los modelos Buenos no pueden hacer Golpes contra él si fracasó
-  const part=tgt.cav&&tgt.mount?S.decide('cavPart',{model:wm,target:tgt,S},['rider','mount']):'rider';
+  const part0=tgt.cav&&tgt.mount?S.decide('cavPart',{model:wm,target:tgt,S},['rider','mount']):'rider';
   for(let k=0;k<n&&tgt.alive;k++){
+  let part=part0;
+  if(part0==='rider'&&tgt.cav&&tgt.mount&&tgt.sr&&tgt.sr['Monstrous Charge']&&!(tgt.passengers||[]).some(q=>q.alive&&q.riding&&q.cavRide)){const q=S.rng.d6();part=q>=5?'rider':'mount';S.emit({e:'mcInWay',id:tgt.id,dice:q,part},'01-p106')}   // Carga Monstruosa de Caballería [01-p106]: la montura está «En medio» del jinete, que solo recibe el Golpe con 5-6 (1-4 la montura)
   {const cp=(tgt.passengers||[]).find(q=>q.alive&&q.riding&&q.cavRide);   // [01-p112] los Golpes en combate pueden dirigirse al jinete o al pasajero, a elección del atacante
    if(cp&&part==='rider'&&!tgt._psk&&S.decide('strikePassenger',{model:wm,S,target:tgt},[false,true])){tgt._psk=true;try{strikeAttack(S,wm,cp,1,itw)}finally{tgt._psk=false}continue}}
     if(tgt.warBeast&&tgt.warBeast.chariot&&CH.crew(tgt).length&&!tgt._csk){const need=tgt.warBeast.crewHit||4,r=S.rng.d6();S.emit({e:'chariotStrike',id:tgt.id,dice:r,crew:r>=need},'doc10-p33');
@@ -1306,7 +1312,7 @@ function shoot1(S,m,t){
     return{ok:true,hit:true,victim:v}}
   if(w.knockMan&&victim.r<=0.5+1e-9&&!victim.cav&&!victim.warBeast){knockProne(S,victim);S.emit({e:'shieldKnock',id:victim.id},'17-p46')}   // Shield Throw: todo modelo de tamaño Hombre o menor impactado queda Derribado
   if(w.proj)knockProne(S,victim);   // Goblin Projectile: derriba automáticamente a cualquier modelo al que impacte
-  let part='rider';if(victim.cav&&victim.mount){if(m.sureShot){part=S.decide('deadlyShotPart',{model:m,target:victim,S},['rider','mount'])}else{const q=S.rng.d6();part=q<=3?'mount':'rider';S.emit({e:'cavHit',id:victim.id,dice:q,part},'01-p61')}} // [01-p61] 1-3 montura, 4-6 jinete
+  let part='rider';if(victim.cav&&victim.mount){if(m.sureShot){part=S.decide('deadlyShotPart',{model:m,target:victim,S},['rider','mount'])}else{const q=S.rng.d6();part=q<=((victim.sr&&victim.sr['Monstrous Charge'])?4:3)?'mount':'rider';S.emit({e:'cavHit',id:victim.id,dice:q,part},'01-p61')}} // [01-p61] 1-3 montura, 4-6 jinete
   {const cp=(part==='rider'&&victim.passengers)?victim.passengers.find(q=>q.alive&&q.riding&&q.cavRide):null;   // [01-p112] un disparo que alcanzaría al jinete puede alcanzar al pasajero: 1-3 pasajero, 4-6 jinete
    if(cp){const q=S.rng.d6();S.emit({e:'passengerHit',id:victim.id,dice:q,pass:q<=3},'01-p112');if(q<=3)victim=cp}}
   if(rollToWound(S,w.str,(victim.sr&&victim.sr['Impervious to Bow-fire'])?6:defOf(victim,part,S),{by:m,rrAll:ABL.shootWoundRr(S,m)||!!(S.scenarioHooks&&S.scenarioHooks.shootWoundRrC&&S.scenarioHooks.shootWoundRrC(S,m,t))||!!(m.sr&&(m.sr['Go for the Eyes!']||m.sr['Noldorin Daggers']||(m.hsNow&&m.sr['Dead-eye Shot']))),rr1:!!(m.poisonedMissile||w.poisoned)||!!(S.scenarioHooks&&S.scenarioHooks.shootRr1&&S.scenarioHooks.shootRr1(S,m)),victim:part==='mount'?{}:victim,plus:(S.darkNight&&!(victim.sr&&victim.sr['Cave Dweller'])?1:0)+((S.scenarioHooks&&S.scenarioHooks.shootWoundPlus&&S.scenarioHooks.shootWoundPlus(S,m,victim))||0)})){const dbl=r===6&&S.scenarioHooks&&S.scenarioHooks.flamingArrow&&S.scenarioHooks.flamingArrow(S,m,victim);const ms=r===6&&victim.sr&&victim.sr['Missing Scale']&&!S.noMissingScale;if(ms)S.emit({e:'missingScale',id:victim.id,wounds:w.str},'doc10-p129');hurt(S,victim,part,'disparo',m,ms?w.str:(dbl?2:((m.sr&&m.sr['Go for the Eyes!']&&isMonster(victim))?Math.ceil(S.rng.d6()/2):1)));if(part!=='mount'&&victim.alive&&/^Hunter Orc/i.test(m.name)&&S.models.some(x=>x.side===m.side&&/^Bolg\b/i.test(x.name)))victim.morgul=true;   // Flechas ardientes [02-p230]: con 6 al impactar a un Ent, 2 Heridas (antes del Destino)

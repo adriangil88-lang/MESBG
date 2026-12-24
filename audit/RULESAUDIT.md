@@ -1001,3 +1001,13 @@ Fallos reales del motor corregidos:
 - Vista Maligna no permitía apuntar sin penalización a modelos con Pasos Sigilosos (`armybonus.ignoresStalk`).
 Falso positivo del 23º (datos): Muro de Escudos sin escudo es legítimo (el bonus exige escudo); comprobación retirada.
 Mutaciones detectadas: 16/18 (las 2 restantes son equivalentes: la caída del jinete ya la hace `knockProne`; Lanzar Piedras tras mover ya lo impide `canShoot`); archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo.
+
+## Fase 131 — Oráculo 25: límites del 24º (Maestro de Batalla, Carga Monstruosa «En medio», Escudo con arco, Robusto, Volar) [01-p92,p104-p106,p110]
+`audit/twentyfifth_oracle.js`. Traza de 130 escenarios (dado de Señor de Caballos, Héroe Poderoso, Maestro de Batalla; tirada de «En medio» de la Caballería en disparos y Golpes) y 8 bloques de sondeo (≈2 270 comprobaciones): Maestro de Batalla (distancia 6", D6 N+, mismo bando, gratis), Carga Monstruosa de Caballería (tirada 5-6 jinete / 1-4 montura en Golpes y disparos; Ataque extra y Derribar aunque lo carguen después), Escudo con arco/ballesta/pica/dos manos (todas las unidades del catálogo con Escudo; persistencia de la Defensa comprada; Jinete Experto), Robusto con Objeto Pesado, Volar (12", muro/terreno/enemigo en medio, no acabar en bosque ni en Zona de Control, mover andando a un bosque).
+Fallos reales del motor corregidos:
+- El Escudo o la Armadura COMPRADOS sumaban la Defensa solo a la ficha del turno 1: el reinicio de cada turno (`P=P0`) la perdía (`armies.applyOptions` ahora sincroniza `P0.D`).
+- Escudo comprado con arco/ballesta/pica no debe dar +1 de Defensa [01-p92]; el Jinete Experto montado lo conserva y lo pierde al desmontar [01-p104] (`applyOptions`, `build`, `toInfantry`).
+- Carga Monstruosa de Caballería: la montura está «En medio» del jinete, que solo recibe el Golpe o el disparo con 5-6 [01-p106] (nuevo evento `mcInWay`; `cavHit` con 1-4 montura).
+- Robusto (Burly) lleva un Objeto Pesado y se mueve su distancia completa [01-p104] (`moveOptions`).
+- Volar: el modelo puede elegir mover andando (Movimiento normal, sin los beneficios de Volar) para entrar en un bosque, donde no puede acabar volando [01-p105] (opción `walk`).
+Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo.

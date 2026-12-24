@@ -45,7 +45,7 @@ function check(S,st,ev,before,byId,ctx){
   if(ev.e==='stairSlip'){const l=byId(ev.id);const ST=require('../engine/stairs');chk(ev.slip===(ev.dice<=3),'FT-STAIR-SLIP','resbalar en la escalera: dado '+ev.dice+' y resbala='+ev.slip+' (1-3 cae) [01-p122]',ctx());if(l)chk(!!ST.upOf(S,l),'FT-STAIR-ON','resbala un modelo que no está en una escalera [01-p122]',ctx())}
   if(ev.e==='climbLadder'){const m=byId(ev.id);if(m)chk(!m.cav||true,'FT-CLIMB-X','',ctx())}
   // Objetos Pesados [01-p110-111]: un portador solo recorre la mitad de su Movimiento; la Caballería no los lleva
-  if(ev.e==='move'||ev.e==='charge'){const b=before.get(ev.id),m=byId(ev.id);if(b&&m&&b.hv&&b.pos&&m.pos&&b.tg<2&&!b.mon&&ev.e==='move'&&m.carrying&&m.carrying.heavy){const dist=d(b.pos,m.pos);chk(dist<=b.Mv/2+0.05,'FT-HEAVY-MV','un portador solo de un Objeto Pesado se mueve '+dist.toFixed(2)+'" (máximo ½ de '+b.Mv+'") [01-p111]',ctx())}}
+  if(ev.e==='move'||ev.e==='charge'){const b=before.get(ev.id),m=byId(ev.id);if(b&&m&&b.hv&&b.pos&&m.pos&&b.tg<2&&!b.mon&&!(m.sr&&m.sr.Burly)&&ev.e==='move'&&m.carrying&&m.carrying.heavy){const dist=d(b.pos,m.pos);chk(dist<=b.Mv/2+0.05,'FT-HEAVY-MV','un portador solo de un Objeto Pesado se mueve '+dist.toFixed(2)+'" (máximo ½ de '+b.Mv+'") [01-p111]',ctx())}}
   for(const m of S.models){if(!m.alive||!m.carrying)continue;const o=m.carrying;
     if(o.heavy&&!o.ko&&m.cav&&!m.passengersOK)chk(false,'FT-CAV-HEAVY','Caballería lleva un Objeto Pesado ('+m.name+') [01-p111]',ctx());
     if(o.ladder)chk(!o.raised,'FT-LAD-CARRIED-RAISED','una escala alzada sigue en manos de un portador [01-p123]',ctx())}

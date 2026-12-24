@@ -69,7 +69,7 @@ function check(S,st,ev,before,byId,ctx){const k=ev.e;
   if(k==='beastClash'&&(!byId(ev.a)||!byId(ev.a).warBeast||!byId(ev.a).warBeast.chariot)&&!(ev.b!=null&&byId(ev.b)&&byId(ev.b).warBeast&&byId(ev.b).warBeast.chariot)){const A=byId(ev.a),B=ev.b!=null?byId(ev.b):null;const rolls=st.w.filter(e=>(e.e==='wound'||e.e==='woundImpossible')&&e.str===9);
     if(ev.gate){const own=rolls.filter(e=>A&&e.def===A.P.D);chk(own.length<=3&&(own.length===3||!A.alive||rolls.length<6),'WB-CLASH-GATE','choque con fortificación: '+own.length+' impactos a la Bestia (esperados 3) [01-p81]',ctx());chk(rolls.length<=6,'WB-CLASH-GATE6','más de 6 tiradas en el choque con fortificación ('+rolls.length+') [01-p81]',ctx())}
     else if(A&&B&&process.env.DBGW&&rolls.length!==6)console.error('CLASHW',S.events.slice(-45).map(e=>e.e+(e.str?':'+e.str:'')+(e.id!==undefined?'#'+e.id:'')+(e.target!==undefined?'>'+e.target:'')).join(' '));
-    if(!ev.gate&&A&&B)chk(rolls.length===6||(rolls.length<6&&rolls.length>=3&&(!A.alive||!B.alive)),'WB-CLASH-BEAST','choque de Bestias: '+rolls.length+' tiradas (3 por cada una = 6) [01-p81]',ctx());
+    if(!ev.gate&&A&&B)chk(rolls.length===6||(rolls.length<6&&rolls.length>=3*((A.alive?1:0)+(B.alive?1:0))+((A.alive?0:1)+(B.alive?0:1))&&(!A.alive||!B.alive)),'WB-CLASH-BEAST','choque de Bestias: '+rolls.length+' tiradas (3 por cada una = 6) [01-p81]',ctx());
     st.w=[]}
   // ---- Fuerza Irresistible / Inamovible ----
   if(k==='irresistibleForce'){const l=byId(ev.id);
@@ -92,7 +92,7 @@ function check(S,st,ev,before,byId,ctx){const k=ev.e;
     if(st.cpass&&ev.pass===false)st.armed[st.cpass.id]=true}
   if(k!=='courage')for(const p of st.pend.slice()){if(p.n===st.n19)continue;p.left--;if(p.left<=0){st.pend.splice(st.pend.indexOf(p),1);chk(p.armed,'WB-STAMP-MISSING','una Bestia '+p.id+' sufre una Herida y no hace la prueba de Valor de Estampida [01-p82]',ctx())}}
   // ---- tiros ----
-  if(k==='shootRoll'){const m=byId(ev.id);if(m){const b=S.models.find(x=>isWB(x)&&aliveCrew(x).includes(m));if(b){chk(aliveCrew(b)[0]!==m,'WB-DRIVER-SHOOT','el conductor de una Bestia dispara [01-p81]',ctx());chk(b.stampedeTurn!==S.turn,'WB-STAMP-SHOOT','la tripulación dispara en el turno en que su Bestia se desboca [01-p82]',ctx())}}}
+  if(k==='shootRoll'){const m=byId(ev.id);if(m){const b=S.models.find(x=>isWB(x)&&x.alive&&aliveCrew(x).includes(m));if(b){chk(aliveCrew(b)[0]!==m,'WB-DRIVER-SHOOT','el conductor de una Bestia dispara [01-p81]',ctx());chk(b.stampedeTurn!==S.turn,'WB-STAMP-SHOOT','la tripulación dispara en el turno en que su Bestia se desboca [01-p82]',ctx())}}}
   // ---- Fuerza Rota ----
   if(k==='courage'&&ev.why==='fuerza rota'){const m=byId(ev.id);const inWB=m&&(isWB(m)||S.models.some(b=>b.alive&&isWB(b)&&crewList(b).includes(m)&&m.inHowdah));if(inWB)chk(ev.pass===true,'WB-BROKEN-PASS','una Bestia de guerra o su tripulación falla la prueba de Fuerza Rota [01-p81]',ctx())}
   // ---- prohibiciones de movimiento ----

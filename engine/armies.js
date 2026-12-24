@@ -89,6 +89,7 @@ function build(E,id,side,name,x,y,o={}){const e=profile(name);
   if(/durin.?s axe/i.test([].concat(e.wargear||[]).join(' '))&&!(mm.sr&&mm.sr["Durin's Axe"])){mm.sr["Durin's Axe"]=true;Object.assign(mm.weapon,{kind:'axe',grip:'two',master:true})}   // Hacha de Durin (Balin) [02-p101/p103]
   if(/warden.?s sword/i.test([].concat(e.wargear||[]).join(' '))&&mm.weapon)Object.assign(mm.weapon,{kind:'sword',grip:'hh',master:true});   // La Espada del Guardián: espada a una mano y media Maestra [doc14-p79]
   mm.armKind=armKindFromText([].concat(e.wargear||[]).join(' ').split(/\.\s/)[0]);   // [01-p92][01-p110] tipo de armadura (para mejoras y pruebas de Nadar)
+  if(mm.cav&&mm.sr&&mm.sr['Expert Rider']&&mm.weapon&&mm.weapon.shield&&mm.missile&&/bow/i.test(String(mm.missile)))mm._erShield=true;   // Jinete Experto [01-p104]: montado conserva el +1 del escudo con arco (ya sumado en el perfil); al desmontar lo pierde
   mm.ptsBase=parseInt(e.pts)||0;return mm}   // el escudo del equipo base ya cuenta en la Defensa del perfil: solo marca el Golpe Especial Escudo [doc10-p19]
 // Clasificador de opciones del equipo [02] -> efecto en el motor. kind: shield|armour|mount|missile|thrown|banner|horn|drum|cloak|weapon|swap|named
 function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k=norm(n);
@@ -175,7 +176,7 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
     if(!opt){pending.push({name:c,why:'opción no existe para '+unitName});continue}
     points+=opt.pts||0;const k=classifyOption(opt.name);
     switch(k.kind){
-      case'shield':m.weapon.shield=true;m.P.D+=1;if(k.named)m.sr[k.named]=true;break;                                   // [01-p92] +1 Defensa
+      case'shield':m.weapon.shield=true;m.P.D+=1;m._shBought=true;if(k.named)m.sr[k.named]=true;break;                                   // [01-p92] +1 Defensa
       case'armour':{const W=require('./wargear'),kind=k.armour==='mithril'?'heavy':k.armour;
         // [01-p92] la armadura mejorada suma menos si ya lleva armadura (la del perfil o la comprada antes)
         let have=m._armHave||m.armKind||null;if(!have){const w=Array.isArray(e.wargear)?e.wargear.join(' '):String(e.wargear||'');have=armKindFromText(w)}
@@ -189,9 +190,13 @@ function applyOptions(m,unitName,chosen){const e=profile(unitName);let points=0;
       case'swap':{const r=applySwap(m,k.name,pending);if(!r)named.push(opt.name);break}
       default:if(!applyNamed(m,opt.name,e)){named.push(opt.name)}}
     applied.push({name:opt.name,pts:opt.pts||0,kind:k.kind})}
+  if(m.P0&&m.P0.D!==m.P.D)m.P0.D=m.P.D;   // escudo/armadura comprados: la Defensa base también sube (si no, el reinicio de cada turno la perdería) [01-p91,p92]
   m.ptsOpt=(m.ptsOpt||0)+points;   // puntos de las opciones (para «puntos de modelos muertos» de los escenarios [16-p10])
   // Engorrosa [01-p92]: un modelo con escudo que cambia a un arma a dos manos conserva el escudo pero no recibe su +1 de Defensa (el perfil lo trae sumado)
   if(m.weapon&&m.weapon.shield&&m.weapon.grip==='two'&&!m._cumbersome){m._cumbersome=true;m.P.D=Math.max(1,m.P.D-1);if(m.P0)m.P0.D=Math.max(1,m.P0.D-1)}
+  // Escudo con arco/ballesta/pica [01-p92]: puede llevarse, pero no da el +1 de Defensa; el Jinete Experto montado lo conserva y lo pierde al desmontar [01-p104]
+  if(m._shBought&&!m._shNoBonus&&!m._cumbersome&&!(m.sr&&m.sr['Shield Throw'])&&!/^Lurtz/i.test(m.name||'')&&m.weapon&&m.weapon.shield&&((m.missile&&/bow/i.test(String(m.missile)))||m.weapon.kind==='pike')){m._shNoBonus=true;
+    if(m.sr&&m.sr['Expert Rider']&&m.cav&&m.weapon.kind!=='pike'){m._erShield=true}else{m.P.D=Math.max(1,m.P.D-1);if(m.P0)m.P0.D=Math.max(1,m.P0.D-1)}}
   return{points,applied,named,pending}}
 function armyList(name){return LISTS.find(l=>norm(l.army)===norm(name))||null}
 // Nivel de alianza entre dos ejércitos [02-p241]: historical|convenient|impossible; el de un ejército consigo mismo = 'same'

@@ -4101,7 +4101,7 @@ function batch17r(){const DP=require('../engine/deploy'),G=require('../engine/ge
   const lurtzShot=(gap,dec,rolls,tweak)=>{const S=mk(),lu=nm(S,/^Lurtz/),ar=nm(S,/^Aragorn/);solo(S,[lu,ar]);lu.pos={x:20,y:20};ar.pos={x:20+lu.r+ar.r+gap,y:20};lu.moved=0;if(tweak)tweak(S,lu,ar);S.priority='evil';let asked=0;S.decide=(k,c,o)=>{if(k==='shieldThrow'){asked++;return dec}if(k==='shootTarget')return o.find(x=>x===ar)||o[0];return o[0]};
     let i=0;S.rng.d6=()=>rolls[(i++)%rolls.length];const e=ev(S);S.phase='shoot';E.shootPhase(S);return{S,lu,ar,e,asked}};
   { const r=lurtzShot(3,true,[6]);chk(r.asked===1&&r.lu.shieldThrown===true&&r.lu.weapon.shield===false&&r.e.some(x=>x.e==='shieldThrow'),'RULE-BF-14','Lurtz puede arrojar su escudo (una vez, queda sin \u00e9l)');
-    chk(r.lu.P.D===7&&r.lu.P0.D===6,'RULE-BF-15','su Defensa (6 + 1 del escudo) no baja');
+    chk(r.lu.P.D===7&&r.lu.P0.D===7,'RULE-BF-15','su Defensa (6 + 1 del escudo) no baja ni se pierde al reiniciar cada turno');
     chk(r.ar.prone===true,'RULE-BF-16','el modelo de tama\u00f1o Hombre impactado queda Derribado');
     const sr=r.e.find(x=>x.e==='shootRoll');chk(!!sr&&sr.need===3,'RULE-BF-17','impacta con la Disparo de Lurtz (3+)'); }
   { const r=lurtzShot(3,true,[6],(S,lu,ar)=>{ar.r=0.8});chk(r.lu.shieldThrown===true&&r.ar.prone!==true,'RULE-BF-18','un modelo mayor que Hombre no queda Derribado') }
