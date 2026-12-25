@@ -1052,3 +1052,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - **Fallo real corregido (`engine/special.js`)**: Protector Jurado (X) hacía pasar el Valor si existía cualquier modelo vivo con ese nombre, aunque fuera un homónimo enemigo o estuviera en reserva (fuera del campo). Ahora exige mismo bando, vivo y en el campo de batalla (no `reserve`/`exited`, ni en `S.reserve`).
 - Sondeos nuevos en `audit/thirtysecond_oracle.js`: `sworn`, `expert` (2 disparos), `horselord` (Destino 4+ por la montura), `sigevet` (solo Veteranos/Capitanes Ingenieros gastan Poder en Máquinas). El oráculo 23 se ajustó (limpia la marca de reserva del modelo protegido).
 - Mutaciones 6/6 detectadas (+ variantes de reserva y bando); regresión 0 violaciones (trazas a/b, fases 6-7 = 5006/0, o19-o21, sondeos 22-25 `{}`). LÍMITES dentro del oráculo.
+
+## Fase 139 — Oráculo 33 (Valor no acumulable, Jinete Experto, Traicioneros)
+- **Fallo real corregido (`engine/game.js`, `engine/drums.js`, `engine/special.js`)**: el -1 de Valor del Tambor de Trasgos enemigo se SUMABA al de Mal Antiguo / Heraldo del Mal, y se mezclaba con el +1 del Tambor amigo (un Moria Goblin entre dos Tambores acababa con -1 en vez de 0). El libro [01-p103,p106] dice que no son acumulables. Ahora `courageSimilar` aplica la mayor (Mal Antiguo/Heraldo/Aspecto de Guerra, Tambor enemigo, Gorgoroth) y el +1 del Tambor amigo es independiente (`DR.courageParts`).
+- Jinete Arrojado: la repetición del Jinete Experto solo si está montado.
+- Sondeos nuevos: `noncum`, `expertrider` (Nadar/Saltar/Jinete Arrojado), `backstab`. Mutaciones 7/7 detectadas; regresión 0 violaciones (trazas a/b, fases 6-7 = 5007/0, o19-o21, sondeos 22-25 `{}`). LÍMITES dentro del oráculo.

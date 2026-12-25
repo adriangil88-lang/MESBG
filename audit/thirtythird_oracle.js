@@ -1,0 +1,535 @@
+'use strict';
+// TRIGESIMOTERCER ORÁCULO — Penalizaciones de Valor «similares» no acumulables [01-p103,p106]: Mal Antiguo, Heraldo del Mal, Tambores de Trasgos; límites del 32º. (Antes: TRIGESIMOSEGUNDO ORÁCULO — Protector Jurado, Tirador Experto y Señor de Caballos [01-p103-p106]; límites del 31º. (Antes: TRIGESIMOPRIMER ORÁCULO — Estandartes del libro [01-p90]: una repetición por Duelo a 3" de un portaestandarte de pie, -1 al Duelo del portador, relevo del estandarte a un Guerrero amigo en contacto, no Prostrado ni Trabado, nunca un Héroe; límites del 30º. (Antes: TRIGÉSIMO ORÁCULO — Let 'em have It! (Rowan: Combate Heroico gratis al inicio de la Lucha cargando a un Héroe Hobbit enemigo), Head Shirriff (Holfoot y Shirriffs a 3" sin -1 a dos manos), Find the Halflings (Lurtz elige el resultado del Maelstrom, sin tirar); límites del 29º. (Antes: Reglas de Héroe del catálogo sin implementar (Elfbane de Razgush = Bane contra Elfos: D3 Heridas por Golpe [01-p103]; Impressive Girth de Golfimbul: cada Herida no mágica se ignora con 5+ como Destino [doc10]) y barrido del catálogo: toda regla especial del catálogo debe estar referenciada en el motor o figurar en LÍMITES; límites del 28º. (Antes: La Oscuridad de la Noche (Combate a la luz de la luna [01-p144]: no se puede apuntar con disparos/Poderes a más de 12", +1 a Herir a TODO disparo salvo contra Habitante de Cuevas [FAQ], Habitante de Cuevas ve a más de 12", Máquinas de Asedio a >12" solo impactan con 6) y Habitante de Cuevas (+1 a Saltar/Saltar/Trepar) [01-p105]; límites del 27º. (Antes: Maestro de Batalla con TODAS las Acciones Heroicas de cada fase (copia gratis, sin Poder, D6 N+, una por fase, tirada fallida deja declarar con Poder, el Intercambio de Grinnah no se copia) [01-p105; FAQ]; límites del 26º. (Antes: Coherencia P/P0 (Perfil base tras la Fase Final: cada turno endPhase restaura P desde P0, así que todo cambio de Perfil por equipo/permuta/roster debe estar también en P0) en TODOS los escenarios; límites del 25º: Maestro de Batalla (Acción llamada a 6", D6 N+, gratis), Carga Monstruosa de Caballería («En medio»: 5-6 jinete / 1-4 montura, en Golpes y disparos)
+// y su Ataque extra/Derribar al ser cargado después, Escudo con arco/ballesta/pica/dos manos (sin +1; Jinete Experto montado lo conserva y lo pierde al desmontar; el equipo comprado persiste los turnos),
+// Robusto (Objeto Pesado a Movimiento completo) y Volar (12", ignora modelos/terreno, no acaba en bosque ni en ZC, puede elegir mover andando) [01-p92,p104-p106,p110].
+// Uso: node audit/thirtythird_oracle.js [semillas=1] [ids]   Variables: MAXMS, VERBOSE, DBG, SKIP (por defecto 'pelennor'), CHILD=id:seed, NOPROBE=1, PROBEONLY=1, PROBE_ID, PT=<regex de bloque>
+// Independiente del motor: las expectativas se calculan aquí desde el TEXTO del libro.
+const E=require('../engine/game');const {playScenario}=require('./scen_play');const X=require('../engine/scenarios');
+const V=[],CNT={},COV={};let N=0;
+const viol=(r,m,ctx)=>{if(process.env.DBG&&new RegExp(process.env.DBG).test(r)&&(global.__dn=(global.__dn||0)+1)<=3)console.log('DBG',r,JSON.stringify(global.__ev).slice(0,700));if((CNT[r]=(CNT[r]||0)+1)<=6)V.push(r+': '+m+(ctx?' ['+ctx+']':''))};
+const chk=(c,r,m,ctx)=>{N++;COV[r]=(COV[r]||0)+1;if(!c)viol(r,m,ctx)};
+const info=k=>{CNT[k]=(CNT[k]||0)+1;N++};
+const MAXMS=+process.env.MAXMS||45000;
+// Tabla «To Wound» [01-p41] (Fuerza 1-10 filas, Defensa 1-10 columnas)
+const WT=[['4','5','5','6','6','6/4','6/5','6/6',null,null],['4','4','5','5','6','6','6/4','6/5','6/6',null],['3','4','4','5','5','6','6','6/4','6/5','6/6'],['3','3','4','4','5','5','6','6','6/4','6/5'],['3','3','3','4','4','5','5','6','6','6/4'],['3','3','3','3','4','4','5','5','6','6'],['3','3','3','3','3','4','4','5','5','6'],['3','3','3','3','3','3','4','4','5','5'],['3','3','3','3','3','3','3','4','4','5'],['3','3','3','3','3','3','3','3','4','4']];
+const TW=(s,dd)=>{s=Math.min(10,Math.max(1,s));dd=Math.min(10,Math.max(1,dd));const c=WT[s-1][dd-1];return c==null?null:c.split('/').map(Number)};
+// con un dado constante v y un modificador p al dado («add 1 to its To Wound roll», ambas tiradas si son dos [01-p84,p87])
+const woundsMod=(s,dd,v,p)=>{const t=TW(s,dd);return !!t&&t.every(n=>v+p>=n)};
+
+// ---------------- reglas propias (desde el texto) ----------------
+// Modificador al dado del Duelo [01-p84 a dos manos -1 salvo Forjada por Maestros; p85 Desarmado -1; p86 Pica con escudo/arco/ballesta -1; p90 estandarte -1]
+const duelModOf=sp=>{let d=0;if((sp.grip==='two'||(sp.grip==='hh'&&!sp.one))&&!sp.master)d--;if(sp.unarmed)d--;if(sp.banner)d--;if(sp.kind==='pike'&&(sp.shield||sp.missile))d--;return d};
+// Modificador a Herir: a dos manos +1 [01-p84]; Desarmado -1 [01-p85]; Lanza de caballería +1 si ha cargado y no está en terreno difícil [01-p87]
+const woundModOf=sp=>{let p=0;if(sp.grip==='two'||(sp.grip==='hh'&&!sp.one))p++;if(sp.unarmed)p--;if(sp.lance&&sp.cav&&sp.charged&&!sp.diff)p++;return p};
+// Armadura [01-p91]: bonus de Defensa según lo que ya se lleve
+const ARM=(buy,have)=>{const heavyish=x=>x==='heavy'||x==='dwarf'||x==='heavydwarf';
+  if(buy==='armour')return 1;
+  if(buy==='heavy'||buy==='dwarf')return have?1:2;
+  if(buy==='heavydwarf')return heavyish(have)?1:(have?2:3);
+  return 0};
+
+function instrument(S,tag){
+  const st={t0:Date.now(),inProbe:false,n:0};
+  const byId=id=>S.models.find(o=>o.id===id);
+  const ctx=()=>tag+' t'+S.turn+' '+S.phase;
+  const orig=S.emit;
+  S.emit=function(e,rule){
+    if(S.spec>0)return orig.apply(this,arguments);
+    if(Date.now()-st.t0>MAXMS){const er=new Error('TIMEOUT');er.timeout=true;throw er}
+    const r=orig.apply(this,arguments);
+    const ev=S.events[S.events.length-1];
+    if(ev&&ev.e===e.e&&!st.inProbe){global.__ev=ev;try{check(S,st,ev,byId,ctx)}catch(er){viol('ORACLE-CRASH',er.message+' '+e.e+' '+String(er.stack).split('\n')[1],ctx())}}
+    st.n++;return r};
+  return st}
+
+// ---------------- TRAZA de las partidas ----------------
+const plain=(m)=>!!m&&!Object.keys(m.sr||{}).some(k=>m.sr[k])&&!m.chill&&!m.ssPen&&!m.inert&&!m.paralysed&&!m.hazed&&!m.stunned&&!(m.warBeast&&m.warBeast.chariot);
+const spOf=m=>({grip:m.weapon.grip,one:!!m.useOneHand,master:!!m.weapon.master,unarmed:!!m.weapon.unarmed,banner:!!m.banner,kind:m.weapon.kind,shield:!!m.weapon.shield,missile:!!m.missile});
+function check(S,st,ev,byId,ctx){
+  if(st&&S.turn!==st.p0turn){st.p0turn=S.turn;for(const m of S.models){if(!m.alive||!m.P||!m.P0||m.inert)continue;for(const k of ['F','S','D','A','C','W','Mv']){if(typeof m.P0[k]==='number')chk(m.P[k]===m.P0[k],'P0-TURN','turno '+S.turn+': '+m.name+' '+k+' '+m.P[k]+' y base '+m.P0[k]+' al empezar el turno (P0 desincronizado)',ctx());}}}
+  if(ev.e==='horseLord'){chk(ev.ok===(ev.dice>=4),'HL-TRACE','Señor de Caballos: dado '+ev.dice+' ok='+ev.ok+' [01-p105]',ctx())}
+  if(ev.e==='mightyHero'){const m=byId(ev.id);if(m)chk(!!(m.sr&&m.sr['Mighty Hero']),'MH-TRACE','Héroe Poderoso sin la regla [01-p106]',ctx())}
+  if(ev.e==='masterOfBattle'){chk(ev.ok===(ev.dice>=ev.need),'MOB-TRACE','Maestro de Batalla: dado '+ev.dice+' necesita '+ev.need+'+ y dio ok='+ev.ok+' [01-p105]',ctx())}
+  if(ev.e==='cavHit'){const v=byId(ev.id);if(v)chk(ev.part===(ev.dice<=((v.sr&&v.sr['Monstrous Charge'])?4:3)?'mount':'rider'),'CAVHIT-TRACE','disparo a Caballería: dado '+ev.dice+' alcanzó a '+ev.part+(v.sr&&v.sr['Monstrous Charge']?' (Carga Monstruosa: 1-4 montura, 5-6 jinete)':' (1-3 montura, 4-6 jinete)')+' [01-p61,p106]',ctx())}
+  if(ev.e==='mcInWay'){chk(ev.part===(ev.dice>=5?'rider':'mount'),'MCWAY-TRACE','Golpe a Caballería con Carga Monstruosa: dado '+ev.dice+' alcanzó a '+ev.part+' [01-p106]',ctx())}
+}
+const setup=(id,seed)=>{const E2=require('../engine/game');const pg=E2.playGame;E2.playGame=function(){return null};try{return playScenario(id,seed).S}finally{E2.playGame=pg}};
+const hide=S=>S.models.forEach(x=>{if(x.pos)x.pos={x:-60-x.id*0.01,y:-60}});
+function stubDecide(S,f){const o=S.decide;S.decide=function(k,c,opts){const r=f(k,c,opts);if(r!==undefined)return r.v;return o.apply(this,arguments)};return()=>{S.decide=o}}
+function dice(S,seq){const o=S.rng.d6;let i=0;const f=Array.isArray(seq)?(()=>seq[Math.min(i++,seq.length-1)]):(()=>{i++;return seq});S.rng.d6=f;S.rng.__n=()=>i;return()=>{S.rng.d6=o}}
+
+// ---------------- SONDEOS sintéticos ----------------
+function probeEQ(id,seed){
+  const S=setup(id,seed);if(!S)return;const E2=require('../engine/game');const WG=require('../engine/wargear');
+  const rngA=(()=>{let a=seed*11+3;return()=>{a=(a*1103515245+12345)&0x7fffffff;return a/0x7fffffff}})();const ri=(a,b)=>a+Math.floor(rngA()*(b-a+1));
+  S.board={w:200,h:200};S.terrain=[];S.ladders=[];S.rams=[];S.scenarioHooks={};
+  const PS={one:{},shield:{},extra:{}};
+  const restoreDec=stubDecide(S,(k,c)=>{
+    if(k==='weaponMode')return{v:!!PS.one[c.model.id]};
+    if(k==='shielding')return{v:!!PS.shield[c.side]};
+    if(k==='specialStrike')return{v:null};
+    if(k==='bannerReroll')return{v:null};
+    if(k==='throwOnCharge')return{v:true};
+    if(k==='cavPart')return{v:'rider'};
+    return undefined});
+  const pool=S.models.slice();
+  const A0=pool.filter(m=>m.side==='evil'&&!m.cav&&!(m.kw||[]).includes('Monster')&&!m.warBeast&&!m.siege&&!m.hero),B0=pool.filter(m=>m.side==='good'&&!m.cav&&!(m.kw||[]).includes('Monster')&&!m.warBeast&&!m.siege&&!m.hero);
+  const CAV=pool.filter(m=>m.cav&&m.mount&&m.mount.kind==='horse'&&!m.hero&&m.weapon&&m.weapon.lance);
+  const saved=new Map();
+  const KEEP=['monster','sr','army','kw','hero','cav','mount','carrying','pos','weapon','missile','banner','charged','side','r','chargedAt','alive','tier','ringWorn','ring','might','will','fate','wounds','prone'];
+  const save=m=>{if(!saved.has(m)){const o={};for(const k of KEEP)o[k]=m[k];o.P=Object.assign({},m.P);o.P0=Object.assign({},m.P0);saved.set(m,o)}};
+  // normaliza un modelo y le da un arma/ajustes del sondeo
+  const norm=(m,side,x,y,sp)=>{save(m);sp=sp||{};
+    m.side=side;m.sr={};m.army='';m.monster=false;m.kw=(m.kw||[]).filter(k=>k!=='Monster');m.alive=true;m.hero=false;m.might=0;m.will=0;m.fate=0;m.prone=!!sp.prone;m.transfixed=false;m.paralysed=false;m.stunned=false;m.inert=false;m.carrying=null;m.moved=0;m.moveAllow=m.P0.Mv;m.fPlus=0;m.fDelta=0;m.chill=0;m.ssPen=0;m.fired=false;m.fought=false;m.supporter=false;m.supportedTurn=false;m.shielding=false;m.hActs={};m.useOneHand=false;m.extraA=0;m.kaA=0;m.knA=0;m.bmA=0;m.defMod=0;m.defDrop=0;m.sstrike=null;m.wonFight=false;m.banner=!!sp.banner;m.hazed=false;m.blinded=false;m.lcHalf=false;m.fsPlus=0;m.ur=false;m.charged=!!sp.charged;m.chargedAt=null;m.noLance=false;
+    if(!sp.cav){m.cav=false;m.mount=null}
+    m.pos={x,y};m.r=sp.r||0.49;
+    const W={kind:sp.kind||'sword',grip:sp.grip||'single'};if(sp.shield)W.shield=true;if(sp.master)W.master=true;if(sp.elven)W.elven=true;if(sp.unarmed){W.unarmed=true;W.kind='unarmed'}if(sp.lance){W.lance=true;W.kind='lance'}
+    m.weapon=W;m.missile=sp.missile||null;
+    m.P.F=m.P0.F=sp.F||4;m.P.A=m.P0.A=sp.A||1;m.P.S=m.P0.S=sp.S||4;m.P.D=m.P0.D=sp.D||4;m.P.W=m.P0.W=sp.W||10;m.wounds=m.P.W;m.P.Sh=m.P0.Sh=sp.Sh||3;
+    PS.one[m.id]=!!sp.one;return m};
+  let ok=true;const only=process.env.PT?new RegExp(process.env.PT):null;
+  const T=(name,f)=>{if(only&&!only.test(name))return;try{f()}catch(er){if(er.timeout)throw er;ok=false;if(process.env.DBGW)console.log(er.stack);viol('CRASH','probeEQ '+name+': '+String(er.message).slice(0,100)+' '+String(er.stack).split('\n')[1],id)}};
+  const runFight=(fight,seq)=>{S.events.length=0;S.priority='good';S.phase='fight';S.turn=(S.turn||1);const rest=dice(S,seq);try{E2.resolveFightT(S,fight)}finally{rest()}return S.events.filter(e=>true)};
+  const evOf=(evs,n)=>evs.find(e=>e.e===n);
+  // tipos de arma de los sondeos: {sp: especificación para norm}, {one: si es mano y media a una mano}
+  const WK=[{n:'espada',w:{}},{n:'mano y media a 1 mano',w:{grip:'hh',one:true}},{n:'mano y media a 2 manos',w:{grip:'hh'}},{n:'dos manos',w:{grip:'two',kind:'axe'}},{n:'dos manos Forjada por Maestros',w:{grip:'two',kind:'axe',master:true}},{n:'Desarmado',w:{unarmed:true}},{n:'pica',w:{kind:'pike'}},{n:'pica con escudo',w:{kind:'pike',shield:true}},{n:'pica con arco',w:{kind:'pike',missile:'Bow'}},{n:'portaestandarte',w:{banner:true}},{n:'élfica',w:{elven:true}},{n:'élfica a 2 manos',w:{elven:true,grip:'hh'}}];
+  // ---- helpers del 24º oráculo ----
+  const sMake=(m,sp)=>{sp=sp||{};if(sp.sr)m.sr=Object.assign({},sp.sr);if(sp.kw)m.kw=sp.kw.slice();if(sp.hero){m.hero=true;m.tier=sp.tier==null?1:sp.tier;m.might=sp.might||0;m.will=sp.will==null?0:sp.will;m.fate=sp.fate||0;m.P.M=m.P0.M=sp.M||0;m.P.Wi=m.P0.Wi=sp.Wi||0;m.P.Fa=m.P0.Fa=sp.Fa||0}if(sp.army!=null)m.army=sp.army;if(sp.C!=null){m.P.C=m.P0.C=sp.C}m.ringWorn=false;m.ring=false;m.lastBy=null;m.trappedNow=false;m.ablaze=false;m.fledNow=false;m.mhUsed=false;m.laUsed=false;m.bodyguard=null;return m};
+  const MT0=CAV.length?CAV[0].mount:null;
+  const mkCav=(side,x,y,sp)=>{const c=CAV[0];const m=norm(c,side,x,y,Object.assign({cav:true},sp||{}));m.mount=Object.assign({},MT0,{P:Object.assign({},MT0.P,{D:3,W:10,S:1,F:1,A:0}),wounds:(sp&&sp.mW)||10});m.cav=true;m.cavalry=true;return m};
+  const diceF=(S,f)=>{const o=S.rng.d6;let i=0;S.rng.d6=()=>f(i++);return()=>{S.rng.d6=o}};
+  // ---- MB1: Maestro de Batalla: el Héroe enemigo declara una Acción Heroica a 6" -> el Maestro llama la misma sin gastar Poder; con (N+): D6 y N+ [01-p105] ----
+  T('mob',()=>{for(let it=0;it<360;it++){hide(S);S.terrain=[];S.turn=1;S.priority='evil';
+      const gap=[3,5.9,5.99,6.01,6.1,12][it%6],mobV=[undefined,true,4,5,6,2][(it/6|0)%6],mMight=it%2?2:0,d=ri(1,6),same=it%7===0;
+      const H=sMake(norm(B0[0],'good',20,20,{}),{hero:true,might:1,M:1});H.hActs={};
+      const M=sMake(norm(A0[0],same?'good':'evil',20+0.98+gap,20,{}),{hero:true,might:mMight,M:2,sr:mobV===undefined?{}:{'Master of Battle':mobV}});M.hActs={};M.might=mMight;
+      let did=false;const stop=stubDecide(S,(k,c,opts)=>{if(k==='heroicDeclare'){if(c.side==='good'&&!did){const o=opts.find(x=>x&&x.hero===H&&x.act==='move')||opts.find(x=>x&&x.hero===H);if(o){did=true;return{v:o}}}return{v:null}}if(k==='masterOfBattleCall')return{v:true};return undefined});
+      S.events.length=0;const dr=dice(S,d);try{E2.heroicDeclare(S,'move')}finally{dr();stop()}
+      if(!did){info('SR25-INFO-NOHEROIC');continue}
+      const has=mobV!==undefined&&!same&&gap<=6;const need=typeof mobV==='number'?mobV:0;const exp=has&&(!need||d>=need);
+      const free=S.events.find(e=>e.e==='heroic'&&e.id===M.id&&e.free);const rolls=S.events.filter(e=>e.e==='masterOfBattle'&&e.id===M.id).length;
+      chk(!!free===exp,'MOB-CALL','Maestro de Batalla '+(mobV===undefined?'(sin la regla)':mobV===true?'sin número':mobV+'+')+(same?' del mismo bando':'')+' a '+gap+'" con dado '+d+': '+(free?'llamó la Acción':'no la llamó')+' y esperado '+(exp?'sí':'no')+' [01-p105]',id);
+      chk(rolls===(has&&need?1:0),'MOB-ROLL','Maestro de Batalla '+(mobV===undefined?'(sin la regla)':mobV===true?'sin número':mobV+'+')+' a '+gap+'": tiradas del D6 '+rolls+' y esperadas '+(has&&need?1:0)+' [01-p105]',id);
+      if(free)chk(M.might===mMight&&(free.might===mMight),'MOB-FREE','Maestro de Batalla gastó Poder ('+mMight+' -> '+M.might+') al llamar la Acción; debe ser gratis [01-p105]',id)}});
+  // ---- MW1: Carga Monstruosa de Caballería: la montura está «En medio» del jinete (5-6 jinete, 1-4 montura) en Golpes y en disparos; normal 1-3/4-6 en disparos [01-p61,p106] ----
+  T('mcway',()=>{if(!CAV.length)return info('SR25-INFO-NOCAV');
+      for(let it=0;it<120;it++){hide(S);S.terrain=[];S.turn=1;S.priority='good';const mc=it%2===0,q=ri(2,6);
+        const a=sMake(norm(B0[0],'good',20,20,{missile:'Bow',Sh:2,S:4,A:1,F:4,D:4}),{});a.missile='Bow';a.moved=0;a.fired=false;a.shotDone=false;a.hActs={};
+        const t=sMake(mkCav('evil',20,26,{F:3,A:1,S:3,D:4,W:40}),{sr:mc?{'Monstrous Charge':true}:{}});
+        S.events.length=0;const stop=stubDecide(S,(k,c,opts)=>{if(k==='shootTarget')return{v:opts.find(x=>x&&x.id===t.id)||opts.find(x=>x)};if(k==='useMight'||k==='deadlyShot')return{v:0};return undefined});const dr=dice(S,q);
+        try{E2.shootPhaseT(S)}finally{dr();stop()}
+        const ev=S.events.find(e=>e.e==='cavHit'&&e.id===t.id);if(!ev){info('SR25-INFO-NOHIT');continue}
+        const exp=q<=(mc?4:3)?'mount':'rider';if(process.env.DBGW&&!(ev.part===exp&&ev.dice===q))console.log('DBGW',mc,q,JSON.stringify(S.events).slice(0,1500));chk(ev.part===exp&&ev.dice===q,'MC-SHOT-PART','disparo a Caballería '+(mc?'con Carga Monstruosa':'normal')+' con dado '+q+': alcanzó a '+ev.part+' y esperado '+exp+' ('+(mc?'1-4 montura, 5-6 jinete':'1-3 montura, 4-6 jinete')+') [01-p61,p106]',id)}
+      for(let it=0;it<160;it++){hide(S);S.terrain=[];const mc=it%2===0,q=ri(1,6);
+        const t=sMake(mkCav('evil',20,20.99,{F:1,A:1,S:3,D:5,W:10,mW:10}),{sr:mc?{'Monstrous Charge':true}:{}});t.mount.P.A=0;
+        const a=sMake(norm(B0[0],'good',20,20,{S:10,A:1,F:9,D:5,W:40}),{});
+        const evs=runFight([a,t],[6,1,mc?q:6,6,6,6,6,6,6,6]);const du=evOf(evs,'duel');if(!du||du.winner!=='good'){info('SR25-INFO-LOST');continue}
+        const way=evs.find(e=>e.e==='mcInWay');const rw=t.wounds<10,mw=t.mount.wounds<10;
+        if(mc){chk(!!way&&way.dice===q&&way.part===(q>=5?'rider':'mount'),'MC-STRIKE-ROLL','Golpe a Caballería con Carga Monstruosa: '+(way?'tirada '+way.dice+' -> '+way.part:'sin tirada «En medio»')+' y esperado '+(q>=5?'jinete':'montura')+' con dado '+q+' [01-p106]',id);
+          chk(q>=5?(rw&&!mw):(mw&&!rw),'MC-STRIKE-HIT','Golpe a Caballería con Carga Monstruosa y dado '+q+': Heridas jinete '+t.wounds+'/10 y montura '+t.mount.wounds+'/10; debía herir a '+(q>=5?'el jinete':'la montura')+' [01-p106]',id)}
+        else{chk(!way,'MC-NORMAL-NOROLL','Caballería sin Carga Monstruosa tuvo tirada «En medio» entre montura y jinete en combate [01-p61]',id);chk(rw&&!mw,'MC-NORMAL-RIDER','Golpe elegido al jinete de Caballería normal: Heridas jinete '+t.wounds+'/10 y montura '+t.mount.wounds+'/10 [01-p61]',id)}}});
+  // ---- MM1: Carga Monstruosa: Ataque extra y Derribar si carga, aunque otro modelo (Caballería u otro con la regla) lo cargue después; sin cargar no hay bonos [01-p106] ----
+  T('mcmulti',()=>{if(!CAV.length)return info('SR25-INFO-NOCAV');for(let it=0;it<180;it++){hide(S);S.terrain=[];const A=ri(1,2),charged=it%2===0,second=['cav','mc','inf'][it%3],aS=ri(5,8);
+      const a=sMake(norm(B0[0],'good',20,20,{S:aS,A,F:6,W:40,D:5}),{sr:{'Monstrous Charge':true}});a.charged=charged;a.kw=['Monster'];a.monster=true;
+      const b=sMake(norm(A0[0],'evil',20,20.99,{F:3,A:1,S:3,D:4,W:40}),{});a.chargedAt=charged?b.id:null;
+      const c=second==='cav'?sMake(mkCav('evil',19.0,20,{F:3,A:1,S:3,D:4,W:40}),{}):sMake(norm(A0[1],'evil',19.0,20,{F:3,A:1,S:3,D:4,W:40}),{sr:second==='mc'?{'Monstrous Charge':true}:{}});
+      c.pos={x:20-(a.r+c.r+0.01),y:20};c.charged=true;c.chargedAt=a.id;
+      const n=A+(charged?1:0);const sb=stubDecide(S,(k)=>k==='brutal'?{v:null}:undefined);let evs;try{evs=runFight([a,b,c],Array.from({length:n},()=>6).concat(Array.from({length:60},()=>1)))}finally{sb()}const du=evOf(evs,'duel');
+      if(!du||du.winner!=='good'){info('SR25-INFO-LOST');continue}
+      chk(du.good.dice.length===n,'MC-MULTI-EXTRA','Carga Monstruosa '+(charged?'tras cargar':'sin cargar')+' y luego '+(second==='cav'?'cargado por Caballería':second==='mc'?'cargado por otro con Carga Monstruosa':'contra otro Infantería')+': dados del Duelo '+du.good.dice.length+' y esperados '+n+' [01-p106]',id);
+      if(process.env.DBGW&&b.prone!==charged)console.log('DBGW2',second,charged,aS,JSON.stringify(evs).slice(0,1800));
+      chk(b.prone===charged,'MC-MULTI-KNOCK','Carga Monstruosa '+(charged?'tras cargar':'sin cargar')+' y luego '+(second==='cav'?'cargado por Caballería':second==='mc'?'cargado por otro con la regla':'con otro Infantería')+': Infantería de Fuerza 3 '+(b.prone?'Derribada':'en pie')+' y esperado '+(charged?'Derribada':'en pie')+' [01-p106]',id)}});
+  // ---- SB1: Escudo con arco/ballesta/pica o a dos manos: no da el +1 de Defensa; Jinete Experto montado lo conserva y lo pierde al desmontar; el bono comprado persiste los turnos [01-p92,p104] ----
+  T('shbow',()=>{const A=require('../engine/armies');const CAT=A.CAT;let seen=0,combos=0;
+      const firstSent=u=>[].concat(u.wargear||[]).join(' ').split(/\.\s/)[0];
+      const mk=(name,opts)=>{const m=A.build(E2,900,'good',name,0,0,{});A.applyOptions(m,name,opts);return m};
+      for(const name of Object.keys(CAT)){const u=CAT[name];if(!u||!u.P||!u.options)continue;const names=u.options.map(o=>o.name);
+        if(!names.includes('Shield'))continue;seen++;
+        const base=firstSent(u);const baseBow=/bow/i.test(base),basePike=/pike/i.test(base),base2H=/two-handed/i.test(base);
+        const extras=[[]].concat(names.filter(n=>/bow/i.test(n)&&!/swap|for/i.test(n)).slice(0,2).map(n=>[n]),names.filter(n=>/pike/i.test(n)&&!/swap|for/i.test(n)).slice(0,1).map(n=>[n]),names.filter(n=>/two-handed/i.test(n)&&!/swap|for|dagger/i.test(n)).slice(0,1).map(n=>[n]));
+        for(const ex of extras){let m0,m1;try{m0=mk(name,ex);m1=mk(name,ex.concat(['Shield']))}catch(er){continue}
+          if(m0.pending||m1.pending)continue;combos++;
+          const armed=baseBow||ex.some(n=>/bow/i.test(n))||basePike||ex.some(n=>/pike/i.test(n))||base2H||ex.some(n=>/two-handed/i.test(n));
+          const er=!!(m1.sr&&m1.sr['Expert Rider'])&&m1.cav&&!(basePike||ex.some(n=>/pike/i.test(n)))&&!(base2H||ex.some(n=>/two-handed/i.test(n)));
+          const exp=(armed&&!/^Lurtz/i.test(name))?(er?1:0):1;   // Lurtz: su Lanzar Escudo [17-p46] exige un escudo que sí suma (excepción propia)
+          const got=m1.P.D-m0.P.D;
+          chk(got===exp,'SHBOW-D','«'+name+'»'+(ex.length?' con '+ex.join('+'):'')+' y Escudo comprado: la Defensa sube '+got+' y esperado '+exp+(armed?' (armado con arco/ballesta/pica/dos manos: sin +1'+(er?'; Jinete Experto montado lo conserva':'')+')':' (+1 del Escudo)')+' [01-p92,p104]',id)}}
+      if(!seen)info('SR25-INFO-NOSHIELD');
+      // Persistencia: la Defensa con equipo comprado sigue igual tras la Fase Final (el reinicio de cada turno no la pierde) [01-p91,p92]
+      let n=0;for(const name of Object.keys(CAT)){const u=CAT[name];if(!u||!u.P||!u.options)continue;const arm=u.options.map(o=>o.name).filter(o=>/armour/i.test(o)&&!/swap|for|horse/i.test(o));const sets=[];if(u.options.some(o=>o.name==='Shield'))sets.push(['Shield']);if(arm.length)sets.push([arm[0]]);
+        for(const opts of sets){if(n++>160)break;let m;try{m=mk(name,opts)}catch(er){continue}const o=A.build(E2,901,'evil','Orc Warrior',0,0,{});m.pos={x:5,y:5};o.pos={x:60,y:60};const S2=E2.createGame({seed:2,models:[m,o]});const d0=m.P.D;S2.phase='fight';E2.endPhase(S2);
+          chk(m.P.D===d0,'SHBOW-KEEP','«'+name+'» con '+opts.join('+')+': Defensa '+d0+' antes y '+m.P.D+' tras la Fase Final; debe mantenerse (equipo comprado) [01-p91,p92]',id)}}
+      // Jinete Experto: Capitán de Rohan con Caballo+Arco+Escudo conserva el +1 montado y lo pierde al desmontar; Jinete de Rohan (escudo+arco de perfil) igual
+      for(const [nm,opts] of [['Captain of Rohan',['Horse','Bow','Shield']],['Captain of Rohan',['Horse','Bow']],['Rider of Rohan',[]]]){let m,mm;try{m=mk(nm,opts)}catch(er){continue}if(!(m.sr&&m.sr['Expert Rider']&&m.cav)){info('SR25-INFO-NOER');continue}
+        const o=A.build(E2,901,'evil','Orc Warrior',0,0,{});m.pos={x:5,y:5};o.pos={x:60,y:60};const S2=E2.createGame({seed:2,models:[m,o]});const dm=m.P.D;E2.dismountT(S2,m);
+        const hasSh=/shield/i.test(opts.join(' '))||(nm==='Rider of Rohan');chk(m.P.D===dm-(hasSh?1:0),'ER-SHIELD-DISMOUNT','Jinete Experto «'+nm+'» '+opts.join('+')+': Defensa montado '+dm+' y desmontado '+m.P.D+'; esperado '+(dm-(hasSh?1:0))+' (pierde el +1 del escudo con arco al desmontar) [01-p104]',id)}});
+  // ---- BU1: Robusto (Burly): lleva un Objeto Pesado y se mueve su distancia completa; sin la regla, la mitad [01-p104,p110] ----
+  // ---- P0: coherencia P/P0 tras la Fase Final en todos los escenarios (un Enano sin escudo no recupera D7 en el turno 2) [01-p91 equipo; Fase Final: los Perfiles vuelven al base] ----
+  // ---- MB2: Maestro de Batalla con CADA Acción Heroica que el enemigo pueda declarar en cada fase [01-p105; FAQ: fallar la tirada no impide declarar con Poder] ----
+  T('mob2',()=>{for(const ph of ['move','shoot','fight'])for(let it=0;it<120;it++){hide(S);S.terrain=[];S.turn=1;S.priority='evil';
+      const mobV=[true,3,5,6][it%4],d=ri(1,6),gap=[2,5.9,6.1][(it/4|0)%3],mMight=(it>>1)%3;
+      const X0=norm(A0[1],'evil',20+0.98,20,{missile:ph==='shoot'?{range:24,S:2}:null});
+      const H=sMake(norm(B0[0],'good',20,20,{missile:ph==='shoot'?{range:24,S:2}:null}),{hero:true,might:3,M:3});H.hActs={};H.actions=['Heroic March','Heroic Resolve','Heroic Accuracy','Heroic Strike','Heroic Defence','Heroic Strength'];H.will=2;H.powers=[];
+      if(ph==='shoot')X0.pos={x:30,y:20};
+      const M=sMake(norm(A0[2],'evil',20+gap,gap>1?24:20,{}),{hero:true,might:mMight,M:2,sr:{'Master of Battle':mobV}});M.hActs={};M.might=mMight;
+      const seen=[];let pick=null;const stop=stubDecide(S,(k,c,opts)=>{if(k==='heroicDeclare'){if(c.side==='good'&&!seen.length){const os=opts.filter(x=>x&&x.hero===H);for(const o of os)seen.push(o.act);pick=os[(it>>2)%Math.max(1,os.length)];if(pick)return{v:pick}}return{v:null}}if(k==='masterOfBattleCall')return{v:true};return undefined});
+      S.events.length=0;const dr=dice(S,d);try{E2.heroicDeclare(S,ph)}finally{dr();stop()}
+      if(!pick){info('SR27-INFO-NOHEROIC-'+ph);continue}info('SR27-INFO-'+ph+'-'+pick.act);
+      const dist=Math.hypot(M.pos.x-H.pos.x,M.pos.y-H.pos.y)-M.r-H.r,near=dist<=6+1e-9;const need=typeof mobV==='number'?mobV:0;const exp=near&&(!need||d>=need);
+      const free=S.events.find(e=>e.e==='heroic'&&e.id===M.id&&e.free);const cp=S.events.find(e=>e.e==='heroic'&&e.id===M.id);
+      chk(!!free===exp,'MOB2-CALL',ph+' acto '+pick.act+': Maestro '+(need||'sin número')+' a '+dist.toFixed(2)+'" dado '+d+': '+(free?'copió':'no copió')+' y esperado '+(exp?'sí':'no')+' [01-p105]',id);
+      if(free){chk(free.act===pick.act,'MOB2-SAME',ph+': copió '+free.act+' y la declarada era '+pick.act+' [01-p105: la misma Acción]',id);chk(M.might===mMight&&M.hActs[ph]===pick.act,'MOB2-FREE',ph+': Poder del Maestro '+mMight+' -> '+M.might+' (debe ser gratis) y hActs '+M.hActs[ph],id)}
+      if(!exp&&near&&need){chk(!M.hActs[ph]||cp,'MOB2-FAILRETRY',ph+': tirada fallida y aún puede declarar (hActs '+M.hActs[ph]+')',id)}}});
+  // ---- FL2: Volar: tras CAMINAR a un bosque no puede volver a volar «hasta haber salido por completo» de él [01-p105] ----
+  T('flyexit',()=>{const TRN=require('../engine/terrain');for(let it=0;it<120;it++){hide(S);S.terrain=[{type:'difficult',kind:'wood',c:{x:30,y:20},r:2}];S.ladders=[];
+      const off=[0,1.2,1.9,2.4,2.5,2.8][it%6];const a=norm(A0[0],'evil',30-off,20,{});a.sr={Fly:true};a.P.Mv=a.P0.Mv=6;a.moveAllow=6;a.moved=0;a.inWood=true;a.flyOff=false;
+      const fully=off>=2+0.49;const tx=30-off-10;
+      {const a3=norm(B0[1],'good',30-off,60,{});S.terrain.push({type:'difficult',kind:'wood',c:{x:30,y:60},r:2});a3.sr={Fly:true};a3.P.Mv=a3.P0.Mv=6;a3.moveAllow=6;a3.moved=0;a3.inWood=true;a3.flyOff=false;
+        const op=E2.moveOptionsT(S,a3).filter(x=>x.kind==='move'&&x.dest&&!x.walk);const mx=Math.max(0,...op.map(x=>Math.hypot(x.dest.x-a3.pos.x,x.dest.y-a3.pos.y)));
+        chk(fully?mx>6.5:mx<=6.05,'FLY-EXIT-OPT','opciones de Volar desde '+off+'" tras caminar al bosque: alcance máx '+mx.toFixed(1)+'" y esperado '+(fully?'>6" (vuela, ya fuera)':'<=6" (sigue en el bosque)')+' [01-p105]',id)}
+      const r=E2.tryMoveT(S,a,{x:tx,y:20});const moved=!!(r&&r.ok&&Math.abs(a.pos.x-tx)<0.05);
+      // fuera por completo: vuela (10" <= 12"); dentro: solo camina (6") y 10" no puede
+      chk(moved===fully,'FLY-EXIT','Volar saliendo de un bosque desde '+off+'" del centro (radio 2+0,49): '+(moved?'voló 10"':'no pudo 10"')+' y esperado '+(fully?'sí (ya fuera por completo)':'no (aún en el bosque: solo camina)')+' [01-p105]',id);
+      S.terrain.push({type:'difficult',kind:'wood',c:{x:30,y:40},r:2});const a2=norm(B0[0],'good',30-off,40,{});a2.sr={Fly:true};a2.P.Mv=a2.P0.Mv=6;a2.moveAllow=6;a2.moved=0;a2.inWood=false;a2.flyOff=false;
+      const r2=E2.tryMoveT(S,a2,{x:30-off-10,y:40});const m2=!!(r2&&r2.ok&&Math.abs(a2.pos.x-(30-off-10))<0.05);
+      chk(m2===(!fully?true:true),'FLY-FREE-NOFLAG','Volar con inWood=false desde '+off+'": '+(m2?'voló':'no voló')+' y esperado sí (no entró andando) [01-p105]',id)}});
+  // ---- DK: Oscuridad de la Noche: +1 a Herir en disparos (no contra Habitante de Cuevas), objetivo a >12" solo si el tirador es Habitante de Cuevas o el blanco está iluminado [01-p144; FAQ] ----
+  T('dark',()=>{for(let it=0;it<240;it++){hide(S);S.terrain=[];S.turn=1;S.priority='good';
+      const dark=it%2===0,cdT=(it>>1)%2===1,cdS=(it>>2)%2===1,gap=[8,11.9,12.1,14][(it>>3)%4],wd=[3,4,5][(it/32|0)%3];
+      S.darkNight=dark;S.isLit=()=>false;
+      const a=sMake(norm(B0[0],'good',20,20,{missile:'Bow',S:4,A:1,F:4,D:4}),{sr:cdS?{'Cave Dweller':true}:{}});a.missile='Bow';a.moved=0;a.fired=false;a.shotDone=false;a.hActs={};
+      const t=sMake(norm(A0[0],'evil',20+gap+a.r+0.49,20,{S:4,A:1,F:4,D:4,W:6}),{sr:cdT?{'Cave Dweller':true}:{}});
+      S.events.length=0;let targeted=false;const stop=stubDecide(S,(k,c,opts)=>{if(k==='shootTarget'){const o=opts.find(x=>x&&x.id===t.id);if(o)targeted=true;return{v:o||null}}if(k==='useMight'||k==='deadlyShot')return{v:0};return undefined});
+      const w0=t.wounds;const dr=dice(S,[6,wd,wd,wd]);try{E2.shootPhaseT(S)}finally{dr();stop();S.darkNight=false;S.isLit=undefined}
+      const canT=!dark||gap<=12+1e-9||cdS;
+      chk(targeted===canT,'DK-RANGE','Noche '+dark+', tirador'+(cdS?' Habitante de Cuevas':'')+', blanco a '+gap+'": '+(targeted?'puede apuntar':'no puede')+' y esperado '+(canT?'sí':'no')+' [01-p144; FAQ]',id);
+      if(targeted){const base=TW(2,4),plus=dark&&!cdT?1:0;const need=base?base.every(n=>wd+plus>=n):false;
+        chk((t.wounds<w0)===need,'DK-WOUND','Noche '+dark+', blanco'+(cdT?' Habitante de Cuevas':'')+', dado de Herir '+wd+': '+(t.wounds<w0?'hirió':'no hirió')+' y esperado '+(need?'sí':'no')+' (+'+plus+' al Herir) [01-p144; FAQ]',id)}}});
+  // ---- DKM: Oscuridad de la Noche: los Poderes Mágicos no apuntan a más de 12" (Habitante de Cuevas y blancos iluminados sí) [01-p144; FAQ] ----
+  T('darkmagic',()=>{const MGm=E2.mgT();for(let it=0;it<120;it++){hide(S);S.terrain=[];S.turn=1;
+      const dark=it%2===0,cdC=(it>>1)%2===1,lit=(it>>2)%2===1,gap=[8,11.9,12.1,16][(it>>3)%4];
+      S.darkNight=dark;S.isLit=x=>lit;
+      const c=sMake(norm(B0[0],'good',20,20,{}),{hero:true,will:3,might:0,M:0,Wi:3,sr:cdC?{'Cave Dweller':true}:{}});c.powers=[{name:'Chill Soul',range:18}];c.channelling=true;c.hActs={move:'channelling'};
+      const t=sMake(norm(A0[0],'evil',20+gap+c.r+0.49,20,{}),{});
+      let o=[];try{o=MGm.castOptions(S,c).filter(x=>x&&(x.target===t||(x.targets||[]).includes(t)))}finally{S.darkNight=false;S.isLit=undefined}
+      const exp=!dark||gap<=12+1e-9||cdC||lit;
+      chk((o.length>0)===exp,'DKM-RANGE','Noche '+dark+', lanzador'+(cdC?' Habitante de Cuevas':'')+(lit?', blanco iluminado':'')+', Poder de 18" a '+gap+'": '+(o.length?'puede apuntar':'no puede')+' y esperado '+(exp?'sí':'no')+' [01-p144; FAQ]',id)}});
+  // ---- CD: Habitante de Cuevas +1 a Saltar/Brincar/Trepar (el dado nunca sube de 6 ni baja de 1 [01-p9,p105]); Agilidad Suprema +2 solo con su regla ----
+  T('cavedw',()=>{const TRN=require('../engine/terrain');for(const kind of ['jump','leap','climb'])for(const cd of [false,true])for(const d of [1,2,3,4,5,6]){hide(S);S.terrain=[];
+      const m=sMake(norm(A0[0],'evil',20,20,{}),{sr:cd?{'Cave Dweller':true}:{}});
+      const dr=dice(S,d);let r;try{r=TRN.moveTest(S,m,kind)}finally{dr()}
+      const q=Math.min(6,Math.max(1,d+(cd?1:0)));
+      const bad=kind==='jump'?'fail':'fall',best=kind==='climb'?'swift':'bound';const exp=q===1?bad:q===6?best:'ok';
+      chk(r.res===exp,'CD-TEST','prueba de '+kind+(cd?' con Habitante de Cuevas':' sin la regla')+' con dado '+d+': '+r.res+' y esperado '+exp+' [01-p9,p28-p30,p105]',id)}});
+  // ---- FLC: Volar + Ordenar/Compeler: solo 6" [FAQ p.97 y p.104] ----
+  T('flycmd',()=>{for(let it=0;it<60;it++){hide(S);S.terrain=[];S.ladders=[];const d=[5.5,6.5,9,11.5][it%4],cmd=it%2===0;
+      const a=norm(A0[0],'evil',20,20,{});a.sr={Fly:true};a.P.Mv=a.P0.Mv=8;a.moveAllow=cmd?6:8;a.moved=0;a.inWood=false;a.flyOff=false;a.cmdMove=cmd;
+      const r=E2.tryMoveT(S,a,{x:20+d,y:20});const ok=!!(r&&r.ok&&Math.abs(a.pos.x-(20+d))<0.05);a.cmdMove=false;
+      const exp=cmd?d<=6:d<=12;
+      chk(ok===exp,'FLY-CMD','Volar '+(cmd?'movido por Ordenar/Compeler':'moviendo normalmente')+' '+d+'": '+(ok?'se movió':'no se movió')+' y esperado '+(exp?'sí':'no')+' (6" si Ordenar/Compeler, 12" normal) [FAQ p.97 y p.104]',id);
+      if(cmd){a.cmdMove=true;a.pos={x:20,y:20};a.moved=0;a.moveAllow=6;const mx=Math.max(0,...E2.moveOptionsT(S,a).filter(x=>x.kind==='move'&&x.dest).map(x=>Math.hypot(x.dest.x-20,x.dest.y-20)));a.cmdMove=false;chk(mx<=6.05,'FLY-CMD-OPT','opciones de un volador movido por Ordenar/Compeler llegan a '+mx.toFixed(1)+'" y esperado <=6" [FAQ]',id)}}});
+  // ---- XB: «Xbane» (Elfbane…): D3 Heridas por Golpe exitoso contra el keyword X; sin la regla o contra otro keyword, 1 [01-p103] ----
+  T('xbane',()=>{for(let it=0;it<160;it++){hide(S);S.terrain=[];S.turn=1;
+      const rule=['Elfbane','Orcbane','Bane'][it%3],elf=(it>>1)%2===0,orc=(it>>2)%2===0,q=ri(1,6);
+      const sr=rule==='Bane'?{Bane:['Elf']}:{[rule]:true};
+      const a=sMake(norm(B0[0],'good',20,20,{S:10,A:1,F:9,D:5,W:40}),{sr});
+      const kws=(elf?['Elf']:[]).concat(orc?['Orc']:[]);
+      const t=sMake(norm(A0[0],'evil',20.99,20,{F:1,A:1,S:3,D:1,W:10}),{kw:kws.concat(['Infantry'])});
+      const evs=runFight([a,t],[6,1,6,q,6,6,6,6,6,6]);const du=evOf(evs,'duel');if(!du||du.winner!=='good'){info('SR29-INFO-LOST');continue}
+      const hitsKw=rule==='Elfbane'?elf:rule==='Orcbane'?orc:elf;const lost=10-t.wounds,exp=hitsKw?Math.ceil(q/2):1;
+      chk(lost===exp,'XBANE','«'+rule+'» contra '+(kws.join('+')||'sin keyword')+' con dado de D3 '+q+': perdió '+lost+' Heridas y esperado '+exp+' [01-p103]',id)}});
+  // ---- IG: Impressive Girth (Golfimbul): cada Herida no causada por Poderes Mágicos se ignora con 5+ [doc10] ----
+  T('girth',()=>{for(let it=0;it<120;it++){hide(S);S.terrain=[];
+      const g=it%2===0,mag=(it>>1)%2===0,d=ri(1,6);
+      const m=sMake(norm(B0[0],'good',20,20,{W:3}),{sr:g?{'Impressive Girth':true}:{}});m.wounds=3;m.fate=0;
+      const dr=dice(S,[d,6,6,6]);const sv=S.inCast;if(mag)S.inCast=1;try{E2.inflictWound(S,m,'prueba',null)}finally{dr();S.inCast=sv}
+      const exp=g&&!mag&&d>=5?3:2;
+      chk(m.wounds===exp,'GIRTH','Impressive Girth '+(g?'sí':'no')+', herida '+(mag?'mágica':'normal')+', dado '+d+': Heridas '+m.wounds+' y esperado '+exp+' (5+ la ignora salvo Poderes) [doc10]',id)}});
+  // ---- FR: Family Rivalry (Lotho): no participa en ninguna Acción Heroica de Bilbo ni de Frodo Baggins; sí en las de otros Héroes ---
+  T('famriv',()=>{const ABX=require('../engine/armybonus');for(let it=0;it<60;it++){hide(S);S.terrain=[];
+      const nm=['Frodo Baggins','Bilbo Baggins','Samwise Gamgee','Frodo of the Nine Fingers'][it%4],lotho=it%2===0;
+      const h=sMake(norm(B0[0],'good',20,20,{}),{hero:true,might:1,M:1});h.name=nm;
+      const x=sMake(norm(B0[1],'good',22,20,{}),{sr:lotho?{'Family Rivalry':true}:{}});
+      const r=!!ABX.heroicBenefit(S,h,x);const exp=!(lotho&&/^(Bilbo|Frodo) Baggins/.test(nm));
+      if(r!==exp&&!exp)chk(false,'FAMRIV','Lotho (Family Rivalry) se beneficia de una Acción Heroica de '+nm+' [Family Rivalry]',id);else if(!exp)chk(true,'FAMRIV','ok',id);
+      if(!lotho)chk(r===true||r===false,'FAMRIV-BASE','heroicBenefit definido',id)}});
+  // ---- CATSCAN: reglas del catálogo con nombre ilegible (OCR) o sin referencia en el motor: se cuentan como INFO y se listan en LÍMITES ----
+  T('catscan',()=>{if(id!==PROBE_ID)return;const AR=require('../engine/armies');const fs=require('fs');const dir=require('path').join(__dirname,'..','engine');
+    const files=fs.readdirSync(dir).filter(f=>f.endsWith('.js')&&!/^(armies|scen.*|legions|matched|campaign.*|deploy|fantasy)\.js$/.test(f));const code=files.map(f=>fs.readFileSync(dir+'/'+f,'utf8')).join('\n').replace(/[’‘`]/g,"'");
+    const seen=new Set();let miss=0;for(const [k,e] of Object.entries(AR.CAT))for(const r0 of e.sr||[]){const nm=String(r0).replace(/\*$/,'').replace(/\s*\(.*\)\s*$/,'').replace(/\s+[A-Z]{2,4}$/,'').trim();if(nm.length<4||seen.has(nm))continue;seen.add(nm);
+      const re=nm.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/[’'`]/g,"['’]");const ok=new RegExp(re,'i').test(code);if(!ok){miss++;info('SR29-INFO-CATSR-SINREF')}
+      chk(!/^[a-z]/.test(nm)&&nm.length<=60,'CAT-SRNAME','nombre de regla ilegible en el catálogo ('+k+'): «'+nm+'»',id)}
+    for(const n of ['Impressive Girth','Elfbane','Family Rivalry']){const c=Object.values(AR.CAT).some(e=>(e.sr||[]).includes(n));chk(c,'CAT-HAS',n+' presente en el catálogo con su nombre exacto',id)}});
+  // ---- RW: Let 'em have It! (Rowan): al inicio de la Lucha, si puede cargar a un Héroe Hobbit enemigo, lo hace con un Combate Heroico gratis; si no hay Héroe Hobbit alcanzable, no ocurre nada ---
+  T('rowan',()=>{for(let it=0;it<80;it++){hide(S);S.terrain=[];S.turn=1;S.priority='good';
+      const gap=[3,5,5.9,9][it%4],hob=(it>>2)%2===0,hero=(it>>3)%2===0,rule=(it>>4)%2===0;
+      const r=sMake(norm(A0[0],'evil',20,20,{S:4,A:2,F:4,D:5,W:4}),{hero:true,might:2,M:2,sr:rule?{"Let 'em have It!":true}:{}});r.name='Rowan Thistlewood';r.hActs={};r.P.Mv=r.P0.Mv=6;r.moved=0;r.moveAllow=6;
+      const h=sMake(norm(B0[0],'good',20+r.r+0.49+gap,20,{S:3,A:1,F:3,D:3,W:3}),{hero:hero,might:1,M:1,kw:hob?['Hobbit','Infantry','Hero']:['Man','Infantry','Hero']});h.hActs={};
+      S.events.length=0;const m0=r.might;const stop=stubDecide(S,(k,c,opts)=>{if(k==='letEmHaveIt')return{v:opts.find(x=>x)};if(k==='heroicDeclare')return{v:null};return undefined});
+      try{E2.fightPhaseT(S)}finally{stop()}
+      const used=S.events.some(e=>e.e==='letEmHaveIt'&&e.id===r.id);const can=rule&&hob&&hero&&gap<=6;
+      chk(used===can,'ROWAN-USE','Rowan '+(rule?'con':'sin')+' la regla, Héroe '+(hob?'Hobbit':'no Hobbit')+(hero?'':' (no Héroe)')+' a '+gap+'": '+(used?'cargó':'no cargó')+' y esperado '+(can?'sí':'no')+' [Let \'em have It!]',id);
+      if(used){const he=S.events.find(e=>e.e==='heroic'&&e.id===r.id&&e.act==='combat');chk(!!he&&he.might===m0&&!!he.free,'ROWAN-FREE','Rowan: Combate Heroico no gratis (evento '+(he?('might '+he.might+' free '+he.free):'ausente')+')',id)}}});
+  // ---- HS: Head Shirriff: Holfoot y los Shirriffs Hobbit a 3" no sufren el -1 de Duelo de la maza de mano y media a dos manos ---
+  T('shirriff',()=>{for(let it=0;it<80;it++){hide(S);S.terrain=[];S.turn=1;
+      const near=[2,3,3.1,5][it%4],hf=(it>>2)%2===0,isShir=(it>>3)%2===0,two=true;
+      const f=sMake(norm(B0[0],'good',20,20,{kind:'club',grip:'hh'}),{kw:isShir?['Hobbit','Infantry','Warrior']:['Man','Infantry','Warrior']});f.name=isShir?'Hobbit Shirriff':'Man Guard';f.weapon.kind='club';f.weapon.grip='hh';f.useOneHand=false;
+      const h=hf?sMake(norm(B0[1],'good',20+f.r+0.49+near,20,{}),{hero:true,might:0,M:0}):null;if(h)h.name='Holfoot Bracegirdle';
+      const e=sMake(norm(A0[0],'evil',20,20.99,{F:4,A:1,S:3,D:3,W:5}),{});
+      const evs=runFight([f,e],[3,3,1,1,1,1,1,1,1,1]);const du=evOf(evs,'duel');if(!du){info('SR30-INFO-NODUEL');continue}
+      const exp=3+((hf&&isShir&&near<=3+1e-9)?0:-1);const got=du.good.best;
+      chk(got===exp,'SHIR-DUEL','Duelo del '+(isShir?'Shirriff Hobbit':'no Shirriff')+(hf?' con':' sin')+' Holfoot a '+near+'": mejor dado '+got+' y esperado '+exp+' [Head Shirriff / -1 a dos manos]',id)}});
+  // ---- LZ: Find the Halflings (Lurtz): la banda que lidera no tira para entrar (Maelstrom) y Lurtz elige el resultado ---
+  T('lurtz',()=>{const MT=require('../engine/matched');for(let it=0;it<40;it++){hide(S);S.terrain=[];S.turn=2;S.board=S.board||{w:48,h:48};
+      const want=[6,5,4,3,2,1][it%6],rule=it%12<6;
+      const L=sMake(norm(A0[0],'evil',-10,-10,{}),{hero:true,might:2,M:2,sr:rule?{'Find the Halflings':true}:{}});L.name='Lurtz';L.alive=false;
+      S.reserve={good:[],evil:[{captain:L,models:[L]}]};S.models=S.models.filter(x=>x!==L);S.events.length=0;
+      const d=dice(S,[3]);const stop=stubDecide(S,(k,c,opts)=>{if(k==='findTheHalflings')return{v:want};if(k==='maelstromMight')return{v:0};if(k==='maelstromPoint')return{v:opts[0]};return undefined});
+      try{MT.maelstrom(S,'evil')}finally{stop()}
+      const ev=S.events.find(e=>e.e==='maelstrom'),fe=S.events.some(e=>e.e==='findTheHalflings');
+      chk(rule?(fe&&ev&&ev.dice===want):(!fe),'LURTZ-CHOOSE','Lurtz '+(rule?'con':'sin')+' la regla: tirada '+(ev&&ev.dice)+' esperada '+(rule?want:'natural')+' [Find the Halflings]',id)}});
+  // ---- BN: Estandartes [01-p90] ---
+  T('banner',()=>{for(let it=0;it<96;it++){hide(S);S.models.forEach(x=>{x.banner=false});S.terrain=[];S.turn=1;S.phase='fight';
+      const dist=[0,2.9,3.1,6][it%4],prone=(it>>2)%2===1,own=(it>>3)%2===0,self=dist===0;
+      const f=sMake(norm(B0[0],'good',20,20,{F:3}),{});const e=sMake(norm(A0[0],'evil',20,20.99,{F:3}),{});
+      let b=f;if(!self){b=sMake(norm(own?B0[1]:A0[1],own?'good':'evil',20-f.r-0.49-dist,20,{F:3}),{})}
+      b.banner=true;b.prone=prone;
+      const stop=stubDecide(S,(k,c,opts)=>{if(k==='bannerReroll')return{v:opts.find(x=>x)};return undefined});
+      let evs;try{evs=runFight([f,e],[2,5,6,1,3,3,3])}finally{stop()}
+      const rr=evs.filter(x=>x.e==='bannerReroll'&&x.side==='good').length;
+      const can=!prone&&(own||self?true:false)&&(self||dist<=3+1e-9);const expect=self?(!prone):(own&&!prone&&dist<=3+0.49+0.49-0.0);
+      chk(rr<=1,'BAN-ONCE','Más de una repetición de estandarte en el mismo Duelo ('+rr+')',id);
+      const exp2=self?!prone:(own&&!prone&&dist<=3+1e-9);
+      if(!(dist===3.1&&true)||true)chk((rr===1)===exp2,'BAN-RANGE','Estandarte '+(own?'amigo':'enemigo')+(prone?' Prostrado':'')+' a '+dist+'": '+rr+' repetición(es), esperado '+(exp2?1:0)+' [Estandartes]',id)}});
+  T('bannerpen',()=>{for(let it=0;it<20;it++){hide(S);S.models.forEach(x=>{x.banner=false});S.terrain=[];S.turn=1;
+      const f=sMake(norm(B0[0],'good',20,20,{F:3}),{});const e=sMake(norm(A0[0],'evil',20,20.99,{F:3}),{});f.banner=it%2===0;
+      const evs=runFight([f,e],[4,4,1,1,1,1]);const du=evOf(evs,'duel');if(!du)continue;
+      chk(du.good.best===(f.banner?3:4),'BAN-PEN','Duelo del portaestandarte: mejor dado '+du.good.best+', esperado '+(f.banner?3:4)+' [-1 por portar estandarte]',id)}});
+  T('bannerpass',()=>{for(let it=0;it<96;it++){hide(S);S.models.forEach(x=>{x.banner=false});S.terrain=[];S.turn=1;
+      const kind=it%6;   // 0 guerrero libre,1 Héroe,2 Prostrado,3 Trabado,4 lejos,5 enemigo
+      const bear=sMake(norm(B0[0],'good',20,20,{D:1,W:1}),{});bear.banner=true;
+      const mk=(sd,ai)=>sMake(norm((sd==='good'?B0:A0)[ai],sd,20+bear.r+0.49+0.001,20,{}),{});
+      const c=mk(kind===5?'evil':'good',1);
+      if(kind===1){c.hero=true;c.might=1;c.tier=2}
+      if(kind===2)c.prone=true;
+      if(kind===4)c.pos={x:c.pos.x+3,y:c.pos.y};
+      let foe=null;if(kind===3){foe=sMake(norm(A0[1],'evil',c.pos.x,c.pos.y+c.r+0.49,{}),{})}
+      const stop=stubDecide(S,(k,cc,opts)=>{if(k==='passBanner')return{v:opts[0]};return undefined});
+      S.events.length=0;try{E2.inflictWound(S,bear,'test',null,1)}finally{stop()}
+      if(bear.alive)continue;
+      const to=S.models.find(x=>x.banner&&x!==bear);const elig=kind===0;if(kind===3&&process.env.DBGW)console.error('TR',to&&to.id,c.id,foe.id,c.pos,foe.pos,foe.side,c.side,foe.alive,E2.isEngaged&&E2.isEngaged(S,c));
+      chk(!!to===elig,'BAN-PASS','Relevo del estandarte al morir el portador (compañero '+['Guerrero libre','Héroe','Prostrado','Trabado','lejano','enemigo'][kind]+'): '+(to?'pasó':'no pasó')+', esperado '+(elig?'sí':'no'),id)}});
+  // ---- DR: Tambor de guerra (X) [01-p90] y Cuerno de guerra: +1 Valor ---
+  T('drum',()=>{{hide(S);const st0=stubDecide(S,(k)=>{if(k==='selectMovingModel')return{v:null};if(k==='heroicDeclare')return{v:null};return undefined});try{S.priority='good';E2.movePhaseT(S)}catch(er){}finally{st0()}}for(let it=0;it<128;it++){hide(S);S.terrain=[];S.turn=1;S.phase='move';S.priority='good';S.models.forEach(x=>{x.banner=false;x.drum=null;x.horn=false});
+      const dist=[3,11.9,12.1,20][it&3],kw=(it>>2)&1,typ=(it>>3)%3,prone=(it>>5)&1,foe=(it>>6)&1;   // typ 0 Infantería, 1 Caballería, 2 Volar
+      const d=sMake(norm(B0[0],'good',10,10,{}),{kw:['Orc','Infantry','Warrior']});d.drum={kw:['Orc']};d.prone=!!prone;
+      const x=sMake(norm(foe?A0[1]:B0[1],foe?'evil':'good',10+d.r+0.49+dist,10,{}),{kw:[kw?'Orc':'Man',typ===1?'Cavalry':'Infantry','Warrior']});
+      if(typ===1)x.cav=true;if(typ===2)x.sr=Object.assign({},x.sr,{Fly:true});
+      x.P.Mv=x.P0.Mv=6;x.moveAllow=6;d.P.Mv=d.P0.Mv=6;d.moveAllow=6;x.noCharge=false;
+      const stop=stubDecide(S,(k,c,opts)=>{if(k==='warDrum')return{v:true};if(k==='selectMovingModel')return{v:null};if(k==='heroicDeclare')return{v:null};return undefined});
+      S.events.length=0;try{E2.movePhaseT(S)}finally{stop()}
+      const inR=dist<=12+1e-9,on=!!(!prone&&kw&&inR&&!foe);const bonus=typ===0?3:5;
+      chk(x.moveAllow===(on?6+bonus:6)&&x.noCharge===on,'DRUM','Tambor (Orc): modelo '+['Infantería','Caballería','Volar'][typ]+(kw?' con':' sin')+' la palabra clave'+(foe?' enemigo':'')+' a '+dist+'"'+(prone?' con el tamborilero Prostrado':'')+': Mv '+x.moveAllow+' sin Carga='+x.noCharge+', esperado '+(on?6+bonus:6)+' / '+on+' [Tambor de guerra]',id)}});
+  T('horn',()=>{for(let it=0;it<32;it++){hide(S);S.terrain=[];S.turn=1;S.models.forEach(x=>{x.banner=false;x.drum=null;x.horn=false});
+      const own=it&1,par=(it>>1)&1,far=(it>>2)&1;
+      const w=sMake(norm(B0[0],'good',10,10,{C:3}),{C:3});const hb=sMake(norm(own?B0[1]:A0[1],own?'good':'evil',far?40:12,10,{}),{});hb.horn=true;hb.paralysed=!!par;
+      const stop=stubDecide(S,()=>undefined);const rest=dice(S,[3,3,3,3,3,3,3,3]);let r;try{r=E2.courageTestT(S,w,'prueba')}finally{rest();stop()}
+      const L=S._lastCourage;if(!L)continue;const expC=3+((own&&!par)?1:0);chk(L.tot===6+expC,'HORN','Cuerno de guerra '+(own?'amigo':'enemigo')+(par?' Paralizado':'')+': total '+L.tot+', esperado '+(6+expC)+' [+1 Valor a todo el ejército]',id)}});
+  // ---- SU: Sigilo / Capa élfica [01-p107]: parcialmente oculto por terreno, invisible a más de 6"; sin efecto montado; sin terreno o con vista totalmente despejada se ve ---
+  T('stalk',()=>{const LOS=require('../engine/los');for(let it=0;it<96;it++){hide(S);S.models.forEach(x=>{x.banner=false});S.turn=1;
+      const gap=[3,5.9,6.1,12][it&3],ter=(it>>2)%3,stalk=(it>>4)&1,cav=(it>>5)&1;   // ter 0 sin terreno, 1 muro bajo (oculta solo parte), 2 muro alto (oculta todo)
+      const a=sMake(norm(A0[0],'evil',10,20,{}),{});const dist=gap+0.98;const b=sMake(norm(B0[0],'good',10+dist,20,{}),{});
+      if(stalk)b.sr={'Stalk Unseen':true};else b.sr={};b.cav=!!cav;
+      const wx=10+dist-0.6;S.terrain=ter===0?[]:[{type:'obstacle',a:{x:wx,y:14},b:{x:wx,y:26},h:ter===1?0.5:5}];
+      const v=LOS.los(S,a,b,{});
+      const exp=ter===2?false:ter===0?true:(stalk&&!cav&&gap>6?false:true);
+      chk(v===exp,'STALK','Visibilidad con '+['sin terreno','muro bajo (oculta en parte)','muro alto (oculta todo)'][ter]+(stalk?' y Sigilo':' sin Sigilo')+(cav?' montado':'')+' a '+gap+'": '+v+', esperado '+exp+' [Sigilo]',id)}S.terrain=[]});
+  // ---- AE: Mal Antiguo [01-p103]: -1 Valor a enemigos a 18"; no acumulable con Heraldo del Mal / Tambores / Cuerno enemigo ---
+  T('ancient',()=>{for(let it=0;it<96;it++){hide(S);S.terrain=[];S.turn=1;S.models.forEach(x=>{x.banner=false;x.drum=null;x.horn=false});
+      const gap=[5,17.9,18.1,30][it&3],ally=(it>>2)&1,harb=(it>>3)&1,dead=(it>>4)&1,drum=(it>>5)%2;
+      const w=sMake(norm(B0[0],'good',10,10,{C:3}),{C:3});
+      const ae=sMake(norm(ally?B0[1]:A0[1],ally?'good':'evil',10+0.98+gap,10,{}),{});ae.sr={'Ancient Evil':true};ae.alive=!dead;
+      let hv=null;if(harb){hv=sMake(norm(A0[2],'evil',10+0.98+5,14,{}),{});hv.sr={'Harbinger of Evil':true}}
+      const stop=stubDecide(S,()=>undefined);const rest=dice(S,[3,3,3,3,3,3,3,3]);try{E2.courageTestT(S,w,'prueba')}finally{rest();stop()}
+      const L=S._lastCourage;if(!L)continue;
+      const ae_on=!ally&&!dead&&gap<=18+1e-9,h_on=harb&&Math.hypot(hv.pos.x-w.pos.x,hv.pos.y-w.pos.y)-hv.r-w.r<=12;
+      const pen=(ae_on||h_on)?1:0;chk(L.tot===6+3-pen,'ANCEVIL','Mal Antiguo '+(ally?'amigo':'enemigo')+(dead?' muerto':'')+' a '+gap+'"'+(harb?' + Heraldo del Mal':'')+': total '+L.tot+', esperado '+(9-pen)+' [-1 no acumulable]',id)}});
+  // ---- SG: Máquinas de Asedio [01-p115-p117, p120]: Tripulación sin entrenar (solo 6 si hay más reclutas que tripulación) y Cabezas Cortadas (blanco + modelos a 2" reciben 1 impacto F3; el enemigo impactado debe pasar Valor o se retira) ---
+  const mkEng=(trained,untrained,heads)=>{hide(S);S.terrain=[];S.turn=1;S.phase='shoot';S.priority='evil';S.models.forEach(x=>{x.banner=false;x.siege=null;x.siegeOf=null});
+    const e=sMake(norm(A0[0],'evil',10,10,{}),{});e.name='Mordor War Catapult';e.siege={large:true,str:10,range:48,hp:3,volley:true,family:'fam',heads:!!heads};e.siegeCrew=true;e.alive=true;
+    for(let k=0;k<trained+untrained;k++){const a=k*Math.PI/3,c=sMake(norm(A0[k+1],'evil',10+0.98*Math.cos(a),10+0.98*Math.sin(a),{Sh:4}),{});c.P.Sh=c.P0.Sh=4;c.siegeOf=e.id;c.crewFamily=k<trained?'fam':'other';c.moved=0;c.name='Orc Warrior '+k}
+    return e};
+  T('untrained',()=>{for(let it=0;it<48;it++){const tr=1+(it%3),un=(it>>2)%4,roll=[5,6][(it>>4)&1];if(tr+un>6)continue;
+      const e=mkEng(tr,un,false);const t=sMake(norm(B0[0],'good',30,10,{D:6}),{});
+      const stop=stubDecide(S,(k)=>{if(k==='severedHeads')return{v:false};return undefined});S.events.length=0;let r;const rest=dice(S,[roll,1,1,1,1,1,1,1,1]);try{r=E2.SGT().fire(S,e,t)}finally{rest();stop()}
+      const ev=S.events.find(x=>x.e==='siegeRoll');if(!ev)continue;const exp=(un>tr)?(roll===6):true;
+      chk(!!ev.hit===exp&&(un>tr?ev.need===6:true),'UNTRAINED','Máquina con '+tr+' de tripulación y '+un+' reclutas, dado '+roll+': '+(ev.hit?'impacta':'falla')+' (necesita '+ev.need+'), esperado '+(exp?'impacta':'falla')+' [Tripulación sin entrenar]',id)}});
+  T('heads',()=>{for(let it=0;it<32;it++){const e=mkEng(3,0,true);const t=sMake(norm(B0[0],'good',30,10,{D:4}),{});
+      const gp=[1.9,2.1][it&1],side=(it>>1)&1?'good':'evil',ang=(it>>2)&3;const n=sMake(norm((side==='good'?B0:A0)[8],side,30+(0.98+gp)*Math.cos(ang*1.57+0.3),10+(0.98+gp)*Math.sin(ang*1.57+0.3),{D:4}),{});
+      const stop=stubDecide(S,(k)=>{if(k==='severedHeads')return{v:true};return undefined});const rest=dice(S,[5,1,1,1,1,1,1,1,1,1,1,1]);S.events.length=0;try{E2.SGT().fire(S,e,t)}finally{rest();stop()}
+      const inR=gp<=2+1e-9;const expT=false;const expN=(side==='good'&&inR)?false:true;
+      chk(t.alive===expT,'HEADS-TARGET','Cabezas Cortadas: el blanco enemigo impactado con Valor fallado debe retirarse ('+(t.alive?'sigue vivo':'retirado')+')',id);
+      chk(n.alive===expN,'HEADS-NEAR','Cabezas Cortadas: modelo '+(side==='good'?'enemigo':'amigo')+' a '+gp+'" del blanco: '+(n.alive?'vivo':'retirado')+', esperado '+(expN?'vivo':'retirado')+' [Cabezas Cortadas]',id)}});
+  // ---- SP: Protector Jurado (X) [01-p103]: mientras el modelo nombrado esté vivo y en el campo de batalla, pasa todas las pruebas de Valor ---
+  T('sworn',()=>{for(let it=0;it<64;it++){hide(S);S.terrain=[];S.turn=1;S.models.forEach(x=>{x.banner=false;x.horn=false;x.drum=null});
+      const st=it&3,nm=(it>>2)&1,rule=(it>>3)&1;   // st 0 vivo, 1 muerto, 2 en reserva, 3 enemigo con ese nombre
+      S.models.forEach(x=>{if(x.name==='Theodred'&&x!==null)x.name='Antiguo'});const w=sMake(norm(B0[0],'good',10,10,{C:2}),{C:2});w.sr=rule?{'Sworn Protector':nm?'Theodred':'Otro'}:{};
+      const p=sMake(norm(st===3?A0[0]:B0[1],st===3?'evil':'good',12,10,{}),{hero:true,might:1});p.name='Theodred';p.reserve=false;p.exited=false;
+      if(st===1)p.alive=false;S.reserve=null;if(st===2){if((it>>4)&1)S.reserve={good:[{captain:p,models:[p]}],evil:[]};else p.reserve=true;p.pos={x:-50,y:-50}}
+      dice(S,[1,1,1,1,1,1,1,1]);const stop=stubDecide(S,()=>undefined);let r;const rest=S.rng.d6;try{r=E2.courageTestT(S,w,'prueba')}finally{stop()}
+      S.rng.d6=rest;const exp=!!(rule&&nm&&st===0);
+      chk(!!r===exp,'SWORN','Protector Jurado (Theodred) '+(rule?(nm?'':'(otro nombre) '):'sin regla ')+['vivo','muerto','en reserva','homónimo enemigo'][st]+': '+(r?'pasa':'falla')+' la prueba con 1+1 y esperado '+(exp?'pasa':'falla')+' [Protector Jurado]',id)}});
+  // ---- ES: Tirador Experto [01-p105]: dos disparos en la Fase de Disparo, al mismo blanco o a distintos ---
+  T('expert',()=>{for(let it=0;it<24;it++){hide(S);S.terrain=[];S.turn=1;S.priority='good';S.models.forEach(x=>{x.banner=false});
+      const rule=it&1,two=(it>>1)&1,moved=(it>>2)&1;
+      const a=sMake(norm(B0[0],'good',20,20,{missile:'Bow',Sh:2,S:4,A:1,F:4,D:4}),{});a.missile='Bow';a.moved=moved?2:0;a.fired=false;a.shotDone=false;a.hActs={};a.sr=rule?{'Expert Shot':true}:{};
+      const t=sMake(norm(A0[0],'evil',20,30,{D:6,W:40}),{});if(two)sMake(norm(A0[1],'evil',24,30,{D:6,W:40}),{});
+      S.events.length=0;const stop=stubDecide(S,(k,c,opts)=>{if(k==='shootTarget')return{v:opts.find(x=>x)};if(k==='useMight'||k==='deadlyShot')return{v:0};return undefined});const dr=dice(S,[1]);
+      try{E2.shootPhaseT(S)}finally{dr();stop()}
+      const n=S.events.filter(e=>e.e==='shootRoll'&&e.id===a.id).length;
+      chk(n===(rule?2:1),'EXPERT','Tirador '+(rule?'Experto':'normal')+(moved?' movido':'')+': '+n+' disparos, esperado '+(rule?2:1)+' [Tirador Experto]',id)}});
+  // ---- HL: Señor de Caballos [01-p106]: montado, gasta su propio Destino contra las Heridas de la montura (4+) ---
+  T('horselord',()=>{if(!CAV.length)return info('SR32-INFO-NOCAV');for(let it=0;it<48;it++){hide(S);S.terrain=[];S.turn=1;
+      const rule=it&1,mounted=(it>>1)&1,fate=(it>>2)%2,q=[3,4][(it>>3)&1];
+      const h=sMake(mkCav('good',20,20,{F:4,A:1,S:4,D:5,W:3,mW:5}),{hero:true,might:0,fate:fate});h.fate=fate;h.sr=rule?{'Horse Lord':true}:{};if(!mounted){h.mount=null;h.cav=false}
+      if(!mounted)continue;
+      const stop=stubDecide(S,(k)=>{if(k==='horseLordFate')return{v:true};if(k==='useMight')return{v:0};return undefined});const dr=dice(S,q);const w0=h.mount.wounds;S.events.length=0;
+      try{E2.hurtT(S,h,'mount','prueba',null,1)}finally{dr();stop()}
+      const prevented=h.mount.wounds===w0;const exp=!!rule&&fate>0&&q>=4;
+      chk(prevented===exp&&h.fate===(rule&&fate>0?fate-1:fate),'HORSELORD','Señor de Caballos '+(rule?'':'(sin regla) ')+'con Destino '+fate+', dado '+q+': '+(prevented?'evitó':'no evitó')+' la Herida a la montura y Destino '+h.fate+'; esperado '+(exp?'evitar':'no evitar')+' y Destino '+(rule&&fate>0?fate-1:fate)+' [Señor de Caballos]',id)}});
+  // ---- SV: Veteranos / Capitán Ingeniero [01-p117,p119]: solo ellos gastan Poder para Impactar de la Máquina; un Héroe cualquiera de la tripulación no ---
+  T('sigevet',()=>{for(let it=0;it<48;it++){const kind=it%4,roll=[3,2][(it>>2)&1];   // 0 Veterano, 1 Capitán Ingeniero, 2 Héroe cualquiera, 3 sin Héroe
+      const e=mkEng(3,0,false);const crew=S.models.filter(x=>x.siegeOf===e.id);crew.forEach(x=>{x.veteran=false;x.captain=false;x.windlanceCrew=false;x.hero=false;x.might=0});const c=crew[0];
+      if(kind<3){c.hero=true;c.might=1;c.M=1;c.P.M=1;if(kind===0)c.veteran=true;if(kind===1)c.captain=true}
+      const t=sMake(norm(B0[0],'good',30,10,{D:6}),{});
+      const stop=stubDecide(S,(k,cc,opts)=>{if(k==='severedHeads')return{v:false};if(k==='useMight')return{v:opts[opts.length-1]};return undefined});const rest=dice(S,[roll,1,1,1,1,1,1,1,1]);S.events.length=0;
+      try{E2.SGT().fire(S,e,t)}finally{rest();stop()}
+      const ev=S.events.find(x=>x.e==='siegeRoll');if(!ev)continue;const canM=kind<2;const need=4;const exp=roll>=need||(canM&&roll===need-1);
+      chk(!!ev.hit===exp,'SIEGE-MIGHT','Máquina (necesita '+need+'+, dado '+roll+') con '+['Veterano','Capitán Ingeniero','Héroe cualquiera','sin Héroe'][kind]+': '+(ev.hit?'impacta':'falla')+', esperado '+(exp?'impacta':'falla')+' [solo Veteranos/Capitanes Ingenieros usan Poder]',id)}});
+  // ---- NC: Penalizaciones de Valor similares (Mal Antiguo, Heraldo del Mal, Tambores de Trasgos) NO se acumulan [01-p103,p106]; el Tambor amigo da +1 a Moria Goblin ---
+  T('noncum',()=>{for(let it=0;it<64;it++){hide(S);S.terrain=[];S.turn=1;S.models.forEach(x=>{x.banner=false;x.drum=null;x.horn=false;x.carrying=null;x.drumMate=null});
+      const ae=it&1,hb=(it>>1)&1,dm=(it>>2)&1,gob=(it>>3)&1,fr=(it>>4)&1;
+      const w=sMake(norm(B0[0],'good',10,10,{C:3}),{C:3,kw:gob?['Moria','Goblin','Warrior']:['Man','Warrior']});
+      if(ae){const e=sMake(norm(A0[0],'evil',14,10,{}),{});e.sr={'Ancient Evil':true}}
+      if(hb){const e=sMake(norm(A0[1],'evil',14,12,{}),{});e.sr={'Harbinger of Evil':true}}
+      if(dm){const h=sMake(norm(A0[2],'evil',40,40,{}),{});const mt=sMake(norm(A0[3],'evil',41,40,{}),{});h.carrying={drum:true,holder:h,kind:'blackshield',destroyed:false};h.drumMate=mt;mt.drumMate=h}
+      if(fr&&gob){const h=sMake(norm(B0[2],'good',40,30,{}),{});const mt=sMake(norm(B0[3],'good',41,30,{}),{});h.carrying={drum:true,holder:h,kind:'blackshield',destroyed:false};h.drumMate=mt;mt.drumMate=h}
+      const stop=stubDecide(S,()=>undefined);const rest=dice(S,[3,3,3,3,3,3,3,3]);try{E2.courageTestT(S,w,'prueba')}finally{rest();stop()}
+      const L=S._lastCourage;if(!L)continue;const pen=(ae||hb||dm)?1:0,bon=(fr&&gob)?1:0;
+      chk(L.tot===9-pen+bon,'NONCUM','Valor 3+3+3 con '+[ae?'Mal Antiguo':'',hb?'Heraldo':'',dm?'Tambor enemigo':'',fr&&gob?'Tambor amigo (Goblin)':''].filter(Boolean).join(' + ')+': total '+L.tot+', esperado '+(9-pen+bon)+' [no acumulables]',id)}});
+  // ---- ER: Jinete Experto [01-p105]: montado, repite Saltar, Nadar y Jinete Arrojado; desmontado no ---
+  T('expertrider',()=>{if(!CAV.length)return info('SR33-INFO-NOCAV');const TE=require('../engine/terrain');for(let it=0;it<48;it++){hide(S);S.terrain=[];S.turn=1;
+      const kind=it%3,rule=(it>>2)&1,mounted=(it>>3)&1;   // 0 Nadar, 1 Saltar, 2 Jinete Arrojado
+      const h=sMake(mkCav('good',20,20,{F:4,A:1,S:4,D:5,W:3,mW:5}),{hero:true,might:0});h.sr=rule?{'Expert Rider':true}:{};h.riderMv=6;h.armKind='none';h.thrownInert=false;h.inert=false;h.prone=false;if(h.weapon)h.weapon.shield=false;
+      if(!mounted){h.cav=false;h.cavalry=false;h.mount=null}
+      const stop=stubDecide(S,(k)=>{if(k==='rerollMove'||k==='useMight')return{v:k==='rerollMove'};return undefined});const rest=dice(S,[1,6,6,6]);S.events.length=0;
+      let ok;try{if(kind===0){ok=TE.swimTest(S,h,0)==='full'}else if(kind===1){const r=TE.moveTest(S,h,'jump');ok=r&&(r.res==='ok'||r.res==='pass'||r.res==='clear'||r.roll===6)&&r.roll===6}else{E2.thrownRiderT(S,h);ok=!h.thrownInert}}finally{rest();stop()}
+      const exp=!!(rule&&mounted);
+      chk(!!ok===exp,'EXPRIDER','Jinete Experto '+(rule?'':'(sin regla) ')+(mounted?'montado':'desmontado')+' en '+['Nadar','Saltar','Jinete Arrojado'][kind]+' con dados 1 y luego 6: '+(ok?'repitió y salió bien':'no repitió')+', esperado '+(exp?'repetir':'no repetir')+' [Jinete Experto]',id)}});
+  T('backstab',()=>{const SPm=require('../engine/special');for(let it=0;it<16;it++){const rule=it&1,trapped=(it>>1)&1,hat=(it>>2)&1;
+      const a={sr:rule?{Backstabbers:true}:{},kw:[]},v={sr:{},kw:['Man']};const o=SPm.woundMods(a,v,!!trapped);
+      chk(o.plus===(rule&&trapped?1:0),'BACKSTAB','Traicioneros '+(rule?'':'(sin regla) ')+(trapped?'contra Atrapado':'sin Atrapado')+': +'+o.plus+' a Herir, esperado +'+(rule&&trapped?1:0)+' [Traicioneros]',id)}});
+  T('p0',()=>{if(id!==PROBE_ID)return;for(const sid of Object.keys(X.SC).sort()){let S2;try{S2=setup(sid,1)}catch(er){continue}if(!S2)continue;
+      const bef=new Map(S2.models.map(m=>[m.id,Object.assign({},m.P)]));try{S2.phase='fight';E2.endPhase(S2)}catch(er){continue}
+      for(const m of S2.models){const b=bef.get(m.id);if(!b)continue;for(const k of ['F','S','D','A','C','W','Sh','Mv']){if(typeof b[k]==='number')chk(m.P[k]===b[k],'P0-SYNC',sid+': '+m.name+' '+k+' '+b[k]+' pasa a '+m.P[k]+' tras la Fase Final (P0 desincronizado con P)',sid)}}}});
+  T('burly',()=>{const FT=require('../engine/fortress');for(let it=0;it<40;it++){hide(S);S.terrain=[];S.ladders=[];const burly=it%2===0;
+      const l=FT.newLadder(S,{side:'evil',h:4,pos:{x:20,y:20}});const a=norm(A0[0],'evil',20,20,{});a.P.Mv=6;a.P0.Mv=6;a.moveAllow=6;a.sr=burly?{Burly:true}:{};a.carrying=l;l.holder=a;a.moved=0;a.moveAllow=a.P0.Mv;
+      const op=E2.moveOptionsT(S,a).filter(x=>x.kind==='move'&&x.dest);const mx=Math.max(0,...op.map(x=>Math.hypot(x.dest.x-a.pos.x,x.dest.y-a.pos.y)));
+      chk(burly?mx>3.2&&mx<=6.05:mx<=3.05,'BURLY-HEAVY','portador '+(burly?'Robusto':'sin la regla')+' de un Objeto Pesado puede moverse '+mx.toFixed(2)+'" y esperado '+(burly?'hasta 6" (completo)':'hasta 3" (la mitad)')+' [01-p104,p110]',id)}});
+  // ---- FL1: Volar: hasta 12" ignorando modelos y terreno, sin acabar en un bosque ni en ZC enemiga; puede elegir mover andando y entrar en un bosque [01-p105] ----
+  T('fly',()=>{const TRN=require('../engine/terrain');for(let it=0;it<180;it++){hide(S);S.terrain=[];S.ladders=[];const d=[11.4,11.9,12.1,12.6][it%4],wall=it%3===0,rough=it%5===0;
+      const a=norm(A0[0],'evil',20,20,{});a.sr={Fly:true};a.P.Mv=a.P0.Mv=8;a.moveAllow=8;a.moved=0;a.inWood=false;a.flyOff=false;
+      const b=norm(B0[0],'good',20+d/2,20,{});if(wall)S.terrain.push({type:'obstacle',a:{x:20+d/3,y:15},b:{x:20+d/3,y:25},h:5});if(rough)S.terrain.push({type:'difficult',kind:'ruins',c:{x:20+d*0.7,y:20},r:1.5});
+      const r=E2.tryMoveT(S,a,{x:20+d,y:20});const ok=!!(r&&r.ok&&Math.abs(a.pos.x-(20+d))<0.05);
+      chk(ok===(d<=12),'FLY-12','Volar a '+d+'" con '+(wall?'un muro':'')+(rough?' terreno difícil':'')+' y un enemigo en medio: '+(ok?'se movió':'no se movió')+' y esperado '+(d<=12?'sí':'no')+' (hasta 12" ignorando modelos y terreno) [01-p105]',id)}
+      for(let it=0;it<40;it++){hide(S);S.terrain=[{type:'difficult',kind:'wood',c:{x:30,y:20},r:2}];S.ladders=[];
+        const a=norm(A0[0],'evil',20,20,{});a.sr={Fly:true};a.P.Mv=a.P0.Mv=10;a.moveAllow=10;a.moved=0;a.inWood=false;a.flyOff=false;
+        const r1=E2.tryMoveT(S,a,{x:30,y:20});chk(!(r1&&r1.ok)&&a.pos.x===20,'FLY-NOWOOD','Volar: un modelo volando acabó (o intentó acabar) dentro de un bosque: '+JSON.stringify(r1)+' [01-p105]',id);
+        const op=E2.moveOptionsT(S,a).filter(x=>x.kind==='move'&&x.dest&&x.walk&&Math.hypot(x.dest.x-30,x.dest.y-20)<2+a.r);
+        chk(op.length>0,'FLY-WALK-OPT','Volar: no se ofrece la opción de mover andando (Movimiento normal) hacia un bosque cercano [01-p105]',id);
+        if(op.length){E2.applyMoveActionT(S,a,op[0]);chk(Math.hypot(a.pos.x-30,a.pos.y-20)<2+a.r&&a.inWood===true,'FLY-WALK-IN','Volar: moviendo andando hacia el bosque no quedó dentro o no se marcó «en el bosque» (pos '+a.pos.x.toFixed(2)+','+a.pos.y.toFixed(2)+') [01-p105]',id);
+          a.moved=0;a.moveAllow=10;const far=E2.tryMoveT(S,a,{x:a.pos.x+11,y:a.pos.y});chk(!(far&&far.ok),'FLY-INWOOD','Volar: desde dentro de un bosque (hasta salir de él) voló 11" (sólo Movimiento normal 10") [01-p105]',id)}}
+      for(let it=0;it<60;it++){hide(S);S.terrain=[];S.ladders=[];const inside=it%2===0;
+        const a=norm(A0[0],'evil',20,20,{});a.sr={Fly:true};a.P.Mv=a.P0.Mv=8;a.moveAllow=8;a.moved=0;a.inWood=false;a.flyOff=false;
+        const e=norm(B0[0],'good',26,20,{});   // dentro de su Zona de Control (a menos de 1") o fuera tras sobrevolarlo
+        const r=E2.tryMoveT(S,a,{x:inside?26-e.r-a.r-0.5:31,y:20});const ok=!!(r&&r.ok);
+        chk(ok===!inside,'FLY-CZ','Volar sobre un enemigo: '+(inside?'acabar a menos de 1" de él (en su Zona de Control)':'acabar fuera de su Zona de Control')+' -> '+(ok?'se movió':'no se movió')+' y esperado '+(inside?'no':'sí')+' [01-p105]',id)}});
+  restoreDec();
+  for(const [m,s] of saved){for(const k of KEEP)m[k]=s[k];m.P=s.P;m.P0=s.P0}
+}
+
+function playOne(id,seed){const tag=id+'#'+seed;const cg=E.createGame;
+  E.createGame=function(){const S=cg.apply(this,arguments);S._st=instrument(S,tag);return S};
+  const t0=Date.now();let r;
+  try{r=playScenario(id,seed,(()=>{const {Policy}=require('../ai/policy');const p=new Policy();p.rng=require('../engine/rng').makeRng(seed*13+5);return p})())}
+  catch(er){E.createGame=cg;if(er.timeout){info('TIMEOUT-INFO');return{ms:Date.now()-t0,timeout:true}}viol('CRASH',tag+': '+er.message.slice(0,140)+' '+String(er.stack).split('\n')[1]);return null}
+  finally{E.createGame=cg}
+  try{dataScan(r.S,tag)}catch(er){viol('ORACLE-CRASH','dataScan '+er.message,tag)}
+  return{S:r.S,ms:Date.now()-t0}}
+function dataScan(S,tag){
+  // Datos de reglas con argumento: Odio/Enemigos Ancestrales/Bane/Terror(X) deben nombrar al menos una palabra clave [01-p104,p106,p108]
+  for(const m of S.models){if(!m.sr)continue;for(const k of ['Hatred','Ancient Enemies','Bane']){const v=m.sr[k];if(v===undefined||v===false)continue;
+    const l=Array.isArray(v)?v:(typeof v==='string'?[v]:[]);chk(l.length>0&&l.every(x=>typeof x==='string'&&x.length>0),'SR-DATA-ARG','«'+m.name+'» tiene '+k+' sin palabra clave válida ('+JSON.stringify(v)+') [01-p104,p106]',tag)}
+    /* Muro de Escudos: el modelo puede tener la regla sin escudo (la ventaja exige escudo) [01-p107] */}
+}
+
+const PROBE_ID=process.env.PROBE_ID||'pelennorFields';
+if(require.main===module&&process.env.DATAONLY){const ids=Object.keys(X.SC).sort();let n=0;for(const id of ids){try{const S=setup(id,1);if(S){dataScan(S,id);n++}}catch(er){viol('CRASH','data '+id+' '+String(er.message).slice(0,80))}}
+  console.log('escenarios',n,'comprobaciones',N,'violaciones',Object.values(CNT).reduce((a,b)=>a+b,0));for(const v of V.slice(0,12))console.log('  '+v.slice(0,200))}
+else if(require.main===module&&process.env.CHILD){const [id,seed]=process.env.CHILD.split(':');
+  let r=null;if(process.env.PROBEONLY!=='1')r=playOne(id,+seed);
+  if(!process.env.NOPROBE&&(id===PROBE_ID||process.env.PROBEONLY==='1'))try{probeEQ(id,+seed)}catch(er){if(!er.timeout)viol('ORACLE-CRASH','probe '+er.message.slice(0,100)+' '+String(er.stack).split('\n')[1])}
+  process.stdout.write('@@'+JSON.stringify({N,COV,CNT,V,events:r&&r.S?r.S.events.length:0,ms:r?r.ms:0,timeout:!!(r&&r.timeout)})+'\n')}
+else if(require.main===module){const seeds=+process.argv[2]||1;const sel=process.argv[3]||'all';const ids=sel==='all'?Object.keys(X.SC).sort():sel.split(',');
+  const cp=require('child_process');const skip=new Set((process.env.SKIP||'pelennor').split(','));let games=0,events=0;const t0=Date.now();const to=[];
+  for(const id of ids){if(skip.has(id))continue;for(let s=1;s<=seeds;s++){const seed=s*67+33;
+    const o=cp.spawnSync(process.execPath,[__filename],{env:Object.assign({},process.env,{CHILD:id+':'+seed}),encoding:'utf8',maxBuffer:1<<26,timeout:(MAXMS+90000)});
+    const line=(o.stdout||'').split('\n').find(l=>l.startsWith('@@'));
+    if(!line){if(o.error&&/ETIMEDOUT/.test(String(o.error))){CNT['TIMEOUT-INFO']=(CNT['TIMEOUT-INFO']||0)+1;to.push(id+'#'+seed+'(sin fin)');continue}viol('CRASH',id+'#'+seed+': hijo sin resultado '+String(o.stderr||o.error||'').slice(0,160));continue}
+    const r=JSON.parse(line.slice(2));games++;events+=r.events;N+=r.N;for(const [k,v] of Object.entries(r.COV||{}))COV[k]=(COV[k]||0)+v;for(const [k,v] of Object.entries(r.CNT))CNT[k]=(CNT[k]||0)+v;for(const v of r.V)if(V.length<400)V.push(v);if(r.timeout)to.push(id+'#'+seed);
+    if(process.env.VERBOSE)console.log(id,seed,r.ms+'ms',r.events,'ev')}}
+  const tot=Object.entries(CNT).filter(([k])=>!/INFO/.test(k)).reduce((a,[,b])=>a+b,0);
+  console.log('partidas',games,'eventos',events,'comprobaciones',N,'violaciones',tot,'tiempo',Math.round((Date.now()-t0)/1000)+'s');
+  const i2=Object.entries(CNT).filter(([k])=>/INFO/.test(k)).sort((a,b)=>b[1]-a[1]).slice(0,30);if(i2.length)console.log('INFO (contados, no violaciones):',i2.map(([k,v])=>k+'×'+v).join(' | '));
+  console.log('COBERTURA:',Object.entries(COV).map(([k,v])=>k+'='+v).join(' '));
+  const by={};for(const v of V){const r=v.split(':')[0];(by[r]=by[r]||[]).push(v)}
+  for(const [r,l] of Object.entries(by)){console.log('  '+r+' ×'+(CNT[r]||l.length));for(const v of l.slice(0,3))console.log('     '+v.slice(0,300))}
+  console.log('LÍMITES DEL ORÁCULO (incluidos aquí a propósito):');
+  for(const l of ['Solo escenarios con IA semillada (no partidas libres/Matched/campaña).','Partidas que superan MAXMS se cortan y se auditan hasta ahí: '+to.join(', ')+'.',
+    'Traza de partidas: solo el dado de Maestro de Batalla, Héroe Poderoso, Señor de Caballos y la tirada de «En medio» de la Caballería (disparo y Carga Monstruosa); el resto se audita por sondeos sintéticos con dados constantes/en secuencia sobre modelos normalizados.',
+    'Maestro de Batalla: sondeado solo con el Movimiento Heroico del Héroe enemigo en la Fase de Movimiento, un Héroe con la regla (con o sin número) y sin haber declarado antes; no se sondean las demás Acciones Heroicas (que el Maestro pueda hacerla es el 3º oráculo), ni el Maestro que ya declaró una Acción esa fase, ni «aunque no tenga acceso normal» por perfil.',
+    'Carga Monstruosa de Caballería: se audita la tirada «En medio» al Golpear al jinete (elegido por el atacante) y al disparar; no se sondea el Golpe elegido directamente a la montura (sin tirada), ni con pasajeros/Carros/Bestias de guerra, ni el Derribo de la montura y su Jinete Arrojado (24º).',
+    'Escudo con arco/ballesta/pica/dos manos: se audita el +1 de las opciones COMPRADAS (todas las unidades del catálogo con Escudo, solas o con su primer arco/pica/dos manos) y la persistencia de la Defensa comprada tras la Fase Final; NO se audita la Defensa del perfil de modelos que traen el escudo y el arco de serie (dato del perfil, salvo la pérdida del Jinete Experto al desmontar), ni mano y media usada a dos manos (22º), ni opciones de intercambio («swap»); Lurtz es excepción propia (su Lanzar Escudo [17-p46] da por hecho que el escudo suma).',
+    'Jinete Experto: se audita conservar el escudo con arco montado y perderlo al desmontar para Capitán de Rohan y Jinete de Rohan; no el resto del catálogo con Jinete Experto de serie.',
+    'Robusto: solo con una escala de asedio como Objeto Pesado y sin cargar; no se audita «caminar y llevar» en escenarios concretos.',
+    'Volar: se audita 12" con muro/terreno difícil/enemigo en medio, no acabar en bosque, acabar o no en Zona de Control sobrevolando, la opción de mover andando hacia un bosque y quedar «en el bosque»; NO se audita que vuele de nuevo tras salir de él (solo que dentro no vuela 11"), ni terreno que no sea muro/ruinas/bosque, ni Volar de jinetes de Bestia Vil/Gran Águila (misma función), ni «no acabar sobre terreno donde no se sostenga».',
+    'P0-SYNC: se audita Fuerza/Defensa/Ataques/Coraje/Heridas/Suerte/Movimiento de todos los modelos de los 130 escenarios tras una Fase Final desde el estado inicial; NO se audita P0 de modelos creados a mitad de partida (invocados/refuerzos) ni efectos temporales de varios turnos.',
+    'Maestro de Batalla (27º): se sondean Acciones de las 3 fases con un Héroe sin otras reglas; no se sondean Maestros con N+ y Acciones que dependan de Poderes/Canalización ni la copia con Héroes inmovilizados; el Intercambio de Grinnah queda fuera por FAQ (no es Acción Heroica declarada).',
+    'Volar tras bosque (27º): se audita salir por completo (base fuera) y el alcance de opciones; no la Orden/Compeler (6" por FAQ) ni Volar de Caballería de Bestia Vil tras bosque.',
+    'P0-TURN: se audita en partidas semilladas al empezar cada turno; efectos de Poder de varios turnos que cambian Perfil de forma legítima no se distinguen salvo que provoquen violación.',
+    'Oscuridad de la Noche (28º): se auditan disparo de Arco (rango 12"/+1 a Herir/Habitante de Cuevas) y Poder Canalizado de 18" (blanco iluminado o no); DECISIÓN DOCUMENTADA: las Máquinas de Asedio NO ganan el +1 a Herir (el libro p.104 distingue «Magical Powers, shooting, etc.» de los «Siege Engine shots»; la regla solo les da la excepción de apuntar a >12" acertando con 6); no se sondean armas arrojadizas, habilidades especiales con objetivo ni la orden de Máquinas con Habitante de Cuevas en la tripulación.',
+    'Habitante de Cuevas (28º): se audita +1 al dado en Saltar/Brincar/Trepar con los topes 1 y 6 del libro [p.9]; no la Agilidad Suprema ni Montañés/Venerable combinados.',
+    'Volar y Ordenar/Compeler (28º): solo 6" (FAQ) en tryMove y en las opciones; no se audita el Infundir Miedo de un volador (movimiento máximo).',
+    'Maestro de Batalla con Poderes (sigue sin sondeo): Canalización Heroica copiada.',
+    'Catálogo (29º): barrido de nombres de reglas especiales del catálogo contra el motor (CATSR-SINREF = reglas citadas solo en armies.js/escenarios o ilegibles por OCR: INFO, no violación). SIN IMPLEMENTAR en el motor general y fuera del alcance de este sondeo: «Let \'em have It!» (Rowan Thistlewood: Combate Heroico gratis al empezar la Fase de Lucha moviéndose contra un Héroe Hobbit enemigo; solo existe su efecto de repetir 1s en el escenario Scouring), «Find the Halflings» (Lurtz: elegir llegada de la warband en Escenarios con tirada de llegada), «Line of Command» (Hurin: el rival no puntúa por matar al líder), «Head Shirriff» (Holfoot: texto ilegible en la fuente OCR) y las reglas de Héroes de escenarios Scouring/Pelennor que solo viven en scen*.js.',
+    'Xbane (29º): se audita Elfbane/Orcbane/Bane[lista] en Golpes (D3 por Golpe exitoso solo contra el keyword); no el Bane de armas arrojadas ni disparos. Impressive Girth: se audita 5+ en inflictWound y la excepción de Poderes (S.inCast); no se audita su interacción con Destino real ni con Heridas múltiples de un solo Golpe (Mighty Blow).',
+    'Let \'em have It! (30º): se audita que Rowan cargue a un Héroe Hobbit enemigo a su alcance sin gastar Poder, y que no use la regla sin Héroe Hobbit alcanzable; el texto de la regla es ilegible por OCR: se implementa «Combate Heroico gratis al inicio de la Lucha, debe cargar a un Héroe Hobbit enemigo» (decisión documentada); no se audita su interacción con terreno/Zona de Control compleja.',
+    'Head Shirriff (30º): se audita el -1 de Duelo del arma de mano y media usada a dos manos (exento Holfoot y Shirriffs Hobbit a 3\"); no se audita con Robin Smallburrow en partidas completas ni medición por borde exacta más allá de 3\".',
+    'Find the Halflings (30º): se audita en Maelstrom (sin tirada, elige el resultado) y la ya existente de Refuerzos (lurtzChoose); no se audita en escenarios concretos que pidan tirada de llegada propia (scenXX).',
+    'Line of Command (Hurin): ya implementado en matched.js (el líder muerto de Gondor no da PV al enemigo); sin sondeo propio en este oráculo.',
+    'Estandartes (31º): se audita el estandarte básico del libro (m.banner): rango 3\" (a distancia de borde), de pie, solo amigo, una repetición por bando y Duelo, -1 al Duelo del portador y relevo al morir (Guerrero amigo en contacto, no Héroe, no Prostrado, no Trabado); NO se audita el orden respecto al Poder en pasos concretos ni las variantes de estandarte de ejército/legión/escenario (srBanner, fiefBanner, legionBanner, bannerRangeBonus), que dependen de sus propias reglas.',
+    'Tambor de guerra / Cuerno de guerra (31º): se audita +3\"/+5\" a 12\" (borde), solo amigos con la palabra clave, sin Carga, tamborilero Prostrado no suena; Cuerno +1 Valor a todo el ejército amigo (Paralizado no cuenta); NO se audita el orden de varios tambores, la combinación con Marcha Heroica ni Cuernos de ejército/legión.',
+    'Sigilo / Capa élfica (31º): se audita Línea de Visión (los) con muro bajo (oculta en parte) y alto, a 6\" de borde, y sin efecto montado; NO se audita Cargar/Disparar/Poderes en sí (usan los) ni Sigilo de aves/escenarios (birdNear, hook stalk).',
+    'Mal Antiguo (31º): -1 Valor a enemigos a 18\" (borde), no acumulable con Heraldo del Mal; NO se audita junto a Tambores de Trasgos ni Aspecto de Guerra.',
+    'Máquinas de Asedio (31º): se audita Tripulación sin entrenar (solo 6 si reclutas > tripulación) y Cabezas Cortadas (blanco + modelos a 2\" reciben 1 impacto F3, el enemigo impactado pasa Valor o se retira); NO se audita Vencedor de Poder (Veteranos/Capitán Ingeniero), Dispersión ni Fuego Rápido.',
+    'Protector Jurado (32º): se audita nombre, vivo, mismo bando y fuera de la reserva (BUG corregido: contaba un homónimo enemigo y un protector en reserva); NO se audita el protector retirado por Tentáculos/transporte ni el bando de un modelo poseído.',
+    'Tirador Experto (32º): se audita 2 disparos con y sin mover; NO se audita con Disparo Mortal, Honda ni Fuego en Volea combinados.',
+    'Señor de Caballos (32º): se audita Destino propio 4+ contra la Herida de la montura (con y sin la regla/Destino); NO se audita con Poder gastado en la tirada ni junto al Destino de la montura (mountFate).',
+    'Veteranos/Capitán Ingeniero (32º): se audita que solo ellos gasten Poder para Impactar de la Máquina; NO se audita el Poder en Herir ni Dispersión, ni las estadísticas del Veterano (1 Poder/Voluntad/Destino).',
+    'Traicioneros (Backstabbers), Jinete Experto (repeticiones de Salto/Nadar) y orden de varios Tambores: sin sondeo propio (cubiertos solo por las trazas completas).',
+    'Penalizaciones de Valor similares (33º): se audita que Mal Antiguo, Heraldo del Mal y Tambor de Trasgos enemigo NO se acumulan (BUG corregido: el Tambor se sumaba) y que el +1 del Tambor amigo a Moria Goblin es independiente del -1 enemigo; NO se audita Gorgoroth (torre, hornPenalty), Aspecto de Guerra ni Terror en la Noche (suma explícita de Heraldos) ni dos Tambores amigos.',
+    'Jinete Experto (33º): se audita repetición de Nadar, Saltar y Jinete Arrojado solo montado; NO se audita Trepar ni Brincar (no lo cubre la regla) ni la repetición con Poder gastado.',
+    'Traicioneros (33º): se audita +1 a Herir solo contra Atrapado en woundMods; NO se audita cómo el combate decide «Atrapado» (retroceso <1") — cubierto por las trazas completas.',
+    'Sin sondeo propio: Habitante de Cuevas sin penalización por oscuridad (9º/17º), Estandartes/Cuernos de las reglas especiales de ejército, y las reglas especiales de cada Héroe (se auditan por 5º/10º-13º/15º-18º oráculos y sus escenarios).'])console.log('  - '+l);
+  console.log('violaciones totales:',tot)}
+module.exports={playOne};

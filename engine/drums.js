@@ -28,4 +28,6 @@ function onDeath(S,v){if(!v.role)return false;const d=v.carrying&&v.carrying.dru
   if(r){r.role=v.role;r.drumMate=mate;if(mate)mate.drumMate=r;if(d){d.holder=r;r.carrying=d;v.carrying=null}S.emit({e:'takeUpDrum',id:r.id,from:v.id},'02-p165');v.role=null;return true}
   if(d){d.destroyed=true;v.carrying=null;S.emit({e:'drumLost',id:v.id},'02-p165')}   // sin relevo el Tambor queda inservible (limitación: no se puede recoger)
   if(mate)mate.drumMate=null;v.role=null;return false}
-module.exports={drums,played,snapshot,duelReroll,courage,endTurn,onDeath};
+function courageParts(S,m){let bon=0,pen=0;for(const d of drums(S)){if(!played(S,d))continue;
+  if(d.holder.side===m.side){if((m.kw||[]).includes('Moria')&&(m.kw||[]).includes('Goblin'))bon=1}else pen=1}return{bon,pen}}   // +1 de un Tambor amigo y -1 de uno enemigo son independientes [02-p165]
+module.exports={drums,played,snapshot,duelReroll,courage,courageParts,endTurn,onDeath};

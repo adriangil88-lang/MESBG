@@ -25,12 +25,14 @@ function woundMods(a,v,trapped){const o={plus:0,rr1:false,rrAll:false,defUsesC:f
 // Fuerza fija (Filo Cólera 6/10) [magia]
 const strOverride=(a,S)=>a.bladewrath||0;
 // Penalización de Valor al modelo m por Mal Antiguo / Heraldo del Mal / Tambores [01-p103,p106]
-function courageMod(S,m){let pen=0;
+const simPen=(S,m)=>{let pen=0;
   for(const e of S.models){if(!e.alive||e.side===m.side)continue;
     if(has(e,'Ancient Evil')&&D(e,m)<=18)pen=Math.max(pen,1);   // no acumulable [01-p103]
     if(has(e,'Harbinger of Evil')&&D(e,m)<=12)pen=Math.max(pen,1);
     if(has(e,'War Aspect')&&D(e,m)<=6)pen=Math.max(pen,1);   // Aspecto de Guerra (Galadriel) [doc10-p86]
 }
+  return pen};   // penalizaciones «similares» (no acumulables entre sí ni con Tambores de Trasgos / Gorgoroth) [01-p103,p106]
+function courageMod(S,m){let pen=simPen(S,m);
   {const ab=require('./armybonus');   // The Black Riders — Terror in the Night [17-p104]: 4-6 Harbingers de la legi\u00f3n en alcance: -1 adicional; 7-9: -2 adicional
    const hs=S.models.filter(e=>e.alive&&e.side!==m.side&&has(e,'Harbinger of Evil')&&D(e,m)<=12&&ab.has(S,e,'terrorNight')).length;pen+=hs>=7?2:hs>=4?1:0}
   const cf=S.campfire&&/^(Bill|Bert|Tom) the Troll/i.test(m.name||'')&&Math.hypot(S.campfire.x-m.pos.x,S.campfire.y-m.pos.y)-m.r-(S.campfire.r||0.5)<=6+1e-9?1:0;   // Campfire (Trolls) [doc10-p125]: +1 Valor a 6" de la Hoguera
@@ -58,4 +60,4 @@ function terrorFor(S,c,t){if(t.songTerror!==undefined&&t.songTerror===S.turn)ret
   const r=t.sr&&t.sr.Terror;if(r===undefined||r===false)return (t.terrorAura||require('./armybonus').angmarTerror(S,t))?true:false;
   if(r===true)return true;return (Array.isArray(r)?r:[r]).some(k=>kw(c,k))}
 function auraTerror(S,t){return S.models.some(e=>e.alive&&e.side===t.side&&e.auraDismay&&D(e,t)<=e.auraDismay)}
-module.exports={has,kw,woundMods,courageMod,autoPass,terrorFor,auraTerror,strOverride,D};
+module.exports={has,kw,woundMods,courageMod,simPen,autoPass,terrorFor,auraTerror,strOverride,D};
