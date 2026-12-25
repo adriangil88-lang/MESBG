@@ -1035,3 +1035,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Reglas reales implementadas: **Elfbane** (Razgush; generalizado a «Xbane»: D3 Heridas por Golpe contra el keyword X) en `engine/special.js`; **Impressive Girth** (Golfimbul: cada Herida no mágica se ignora con 5+) en `engine/game.js`; **Family Rivalry** (Lotho: no participa en Acciones Heroicas de Bilbo/Frodo) en `engine/armybonus.js` + nombre del catálogo corregido (`engine/armies.js`).
 - Mutaciones 5/5 detectadas. Regresión (oráculos 6, 7 = 5005/0, 19, 20, 21, traza y sondas 22-25) = 0.
 - Pendiente documentado en LÍMITES: Let 'em have It! (Rowan), Find the Halflings (Lurtz), Line of Command (Hurin), Head Shirriff (Holfoot).
+
+## Fase 136 — Oráculo 30 (Let 'em have It!, Head Shirriff, Find the Halflings)
+- **Let 'em have It! (Rowan Thistlewood)**: al inicio de la Fase de Lucha puede declarar un Combate Heroico gratis (sin Poder) cargando a un Héroe Hobbit enemigo; si no hay ninguno alcanzable, no usa la regla. Función `letEmHaveIt` en `engine/game.js`; decisión `letEmHaveIt` (popup/IA). Texto ilegible por OCR: decisión documentada.
+- **Head Shirriff**: Holfoot Bracegirdle y los Shirriffs Hobbit a 3" de él no sufren el -1 de Duelo de la maza de mano y media a dos manos (`headShirriff` en `duelMod`).
+- **Find the Halflings (Lurtz)**: ya existía en Refuerzos; ahora también en Maelstrom (la banda no tira, Lurtz elige).
+- **Line of Command**: ya estaba en `matched.js`.
+- Oráculo `audit/thirtieth_oracle.js`: sondeos `rowan`, `shirriff`, `lurtz`; mutaciones 4/4 detectadas; regresión 0 violaciones (traza a/b, fases 6-7 = 5006/0, o19, o20, o21, sondeos 22-25 `{}`). LÍMITES incluidos en el propio oráculo.

@@ -49,9 +49,10 @@ const fx0=m=>{let r;if(!m.cav||!m.mount)r={F:m.P.F,S:m.P.S,A:m.P.A+(m.extraA||0)
   if(m.fHalf)r.F=Math.ceil(r.F/2);   // [01-p91] contra un Portador invisible
   return r};
 // modificadores de armas a la tirada de Duelo y a Herir [01-p84..p87]
-const duelMod=m=>{const w=m.weapon;let d=0;d-=(m.chill||0);d-=(m.ssPen||0);
+const headShirriff=(m,S)=>!!(S&&(/^Holfoot Bracegirdle/i.test(m.name||'')||(/Shirriff|Robin Smallburrow/i.test(m.name||'')&&m.kw&&m.kw.includes('Hobbit')&&S.models.some(h=>h.alive&&h.side===m.side&&/^Holfoot Bracegirdle/i.test(h.name||'')&&G.dist(h.pos,m.pos)-h.r-m.r<=3+1e-9))));   // Head Shirriff (Holfoot): él y los Shirriffs Hobbit a 3" no sufren el -1 de usar la maza de mano y media a dos manos
+const duelMod=(m,S)=>{const w=m.weapon;let d=0;d-=(m.chill||0);d-=(m.ssPen||0);
   if(w.unarmed&&!(m.sr&&(m.sr['Weapon Master']||m.sr['War Aspect']||m.sr['Strangler'])))d-=1;                                                   // [01-p85]
-  if((w.grip==='two'||(w.grip==='hh'&&!m.useOneHand))&&!w.master&&!(m.sr&&(m.sr.Burly||m.sr['Weapon Master']||m.sr['Deadly Strength'])))d-=1;                     // [01-p84] a dos manos -1 (no Forjada por Maestros [01-p86])   // Deadly Strength (Slayer of Men) [doc10-p111]: sin -1 por arma a dos manos
+  if((w.grip==='two'||(w.grip==='hh'&&!m.useOneHand))&&!w.master&&!(m.sr&&(m.sr.Burly||m.sr['Weapon Master']||m.sr['Deadly Strength']))&&!(w.kind==='club'&&headShirriff(m,S)))d-=1;                     // [01-p84] a dos manos -1 (no Forjada por Maestros [01-p86])   // Deadly Strength (Slayer of Men) [doc10-p111]: sin -1 por arma a dos manos
   if(m.banner&&!(m.sr&&(m.sr['Royal Standard of Rohan']||m.sr['The Serpent Banner']||m.sr['The Golden Throne'])))d-=1;                                                     // [01-p90] portaestandarte -1
   if(w.kind==='pike'&&(w.shield||m.missile)&&!(m.sr&&m.sr.Phalanx))d-=1;                       // [01-p86]
   return d};
@@ -416,7 +417,7 @@ const sfm=(S,h)=>!!(S.scenarioHooks&&S.scenarioHooks.freeHeroicMove&&S.scenarioH
 function heroicDeclare(S,ph){willMen(S);for(const h of alive(S))if(h.sr&&(h.sr['Ancestral Fury']||h.sr['Demon of the Ancient World']))h.freeHA=true;   // Thorin KUM: Combate Heroico gratis cada fase de Lucha [doc10-p37]
    // [01-p69] por turnos, empieza quien NO tiene Prioridad; cada Héroe una por fase; no se puede deshacer
   const done=[];let side=other(S.priority),passes=0,guard=0;
-  if(ph==='fight')for(const h of S.models)if(h.alive&&h.huntTurn===S.turn&&!(h.hActs=h.hActs||{})[ph]){h.hActs[ph]='combat';done.push({hero:h,act:'combat',hunt:true});S.emit({e:'heroic',id:h.id,act:'combat',call:false,might:h.might,free:'huntRingbearer'},'17-p104')}   // Hunt the Ringbearer: Combate Heroico gratis, declarado antes que los dem\u00e1s
+  if(ph==='fight')for(const h of S.models)if(h.alive&&(h.huntTurn===S.turn||h.letEmTurn===S.turn)&&!(h.hActs=h.hActs||{})[ph]){h.hActs[ph]='combat';done.push({hero:h,act:'combat',hunt:true});S.emit({e:'heroic',id:h.id,act:'combat',call:false,might:h.might,free:'huntRingbearer'},'17-p104')}   // Hunt the Ringbearer: Combate Heroico gratis, declarado antes que los dem\u00e1s
   while(passes<2&&guard++<40){const opts=[null];
     for(const h of alive(S,side))if(!h.willMen&&(h.hero||(scFree(S,h)))&&(h.might>0||sfa(S,h)||ABL.altPayer(S,h,'*')||ABL.freeJoin(S,h)||((h.axeRemoved||sfm(S,h))&&!h.hActs.move)||sfmar(S,h)||h.freeHA||h.freeStrike||(scFree(S,h)))&&!(h.hActs=h.hActs||{})[ph])opts.push(...heroicOptions(S,h,ph).filter(o=>h.might>0||sfa(S,h)||(o&&ABL.altPayer(S,h,o.act))||(h.freeHA&&o&&o.act==='combat')||(o&&o.act==='combat'&&ABL.freeJoin(S,h))||(o&&o.act==='move'&&(h.axeRemoved||sfm(S,h)))||(o&&o.act==='march'&&sfmar(S,h))||(h.freeStrike&&o&&o.act==='strike')||(o&&o.act==='combat'&&scFree(S,h))));
     const wormNear=h=>S.models.some(w=>w.alive&&w.sr&&w.sr['Wormtongue']&&w.side!==h.side&&G.dist(w.pos,h.pos)-w.r-h.r<=6+1e-9);   // Gríma [02]: con un Héroe enemigo a 6" las Acciones Heroicas cuestan 2 Might
@@ -1416,7 +1417,7 @@ function duelRoll(S,fight){
   for(const m of fight){if(!(m.alive&&m.sr&&m.sr['In Defence of the King']))continue;if(!S.models.some(o=>o.alive&&o.side===m.side&&/^(Denethor|Aragorn,? King Elessar)/i.test(o.name)&&G.gap(o,m)<=3+1e-9))continue;   // Hurin [doc14-p79]: a ≤3" de Denethor/Aragorn Rey Elessar puede repetir UN D6 de la tirada de Duelo
     const mine=per.filter(d=>d.m===m);if(!mine.length)continue;const lo=mine.reduce((x,y)=>(y.v<x.v?y:x),mine[0]);if(lo.v<6&&S.decide('inDefenceOfTheKing',{model:m,S},[true,false])){const o=lo.v;lo.v=S.rng.d6();S.emit({e:'inDefenceOfTheKing',id:m.id,from:o,to:lo.v},'doc14-p79')}}
   for(const m of fight)if(m.warBeast&&m.warBeast.chariot&&m.alive&&!m.inert&&!m.paralysed)for(const c of CH.crew(m)){if((c===CH.driver(m)&&!m.warBeast.driverFights)||c===m.warBeast.bolt&&m.warBeast.boltBusy)continue;for(let i=0;i<fx(c).A;i++)per.push({m:c,v:S.rng.d6(),crew:true})}   // Cada tripulante que no conduce suma sus Ataques al Duelo (se tiran por separado para el Poder) [doc10-p33]
-  const best=side=>per.filter(d=>d.m.side===side).reduce((x,d)=>Math.max(x,Math.max(1,Math.min(6,d.v+duelMod(d.m)+((S.scenarioHooks&&S.scenarioHooks.duelPlus)?S.scenarioHooks.duelPlus(S,d.m,fight):0)+((d.v===6&&d.m.sr&&(d.m.sr.Broadsword||d.m.sr["The Bladelord's Skill"])&&d.m.weapon&&(d.m.weapon.grip==='two'||(d.m.weapon.grip==='hh'&&!d.m.useOneHand))&&!d.m.weapon.master&&!(d.m.sr.Burly||d.m.sr['Weapon Master']||d.m.sr['Deadly Strength']))?1:0)+ABL.lookToSunMod(S,d.m,fight)))),0);
+  const best=side=>per.filter(d=>d.m.side===side).reduce((x,d)=>Math.max(x,Math.max(1,Math.min(6,d.v+duelMod(d.m,S)+((S.scenarioHooks&&S.scenarioHooks.duelPlus)?S.scenarioHooks.duelPlus(S,d.m,fight):0)+((d.v===6&&d.m.sr&&(d.m.sr.Broadsword||d.m.sr["The Bladelord's Skill"])&&d.m.weapon&&(d.m.weapon.grip==='two'||(d.m.weapon.grip==='hh'&&!d.m.useOneHand))&&!d.m.weapon.master&&!(d.m.sr.Burly||d.m.sr['Weapon Master']||d.m.sr['Deadly Strength']))?1:0)+ABL.lookToSunMod(S,d.m,fight)))),0);
   const F=side=>Math.max(0,...fight.filter(m=>m.side===side&&!m.paralysed).map(m=>fx(m).F+AB.legionFightBonus(S,m)+ABL.serpentFight(S,m)+((S.scenarioHooks&&S.scenarioHooks.fightBonus)?S.scenarioHooks.fightBonus(S,m):0)+AB.moriaFight(S,m,fight.filter(x=>x.side!==m.side))));   // [06-p42] Paralizado no aporta Pelea
   const lead=()=>{const g=best('good'),e=best('evil');if(g!==e)return g>e?'good':'evil';const gF=F('good'),eF=F('evil');if(gF!==eF)return gF>eF?'good':'evil';return'tie'};
   if(S.scenarioHooks&&S.scenarioHooks.duelRrAny)for(const d of per){if(d.rr||!S.scenarioHooks.duelRrAny(S,d.m))continue;   // escenario [17-p45] (Last Stand): puede repetir cualquier dado de la tirada de Duelo, una vez cada uno
@@ -1740,10 +1741,19 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;for(cons
 }
 function nudgeApart(S,m,from){const dx=m.pos.x-from.pos.x,dy=m.pos.y-from.pos.y;const L=Math.hypot(dx,dy)||1;const need=0.05+(m.r+from.r)-L;if(need>0){m.pos={x:m.pos.x+dx/L*need,y:m.pos.y+dy/L*need}}}
 function fightPhase(S){S.phase='fight';syncPass(S);ruleThroughFear(S);for(const m of S.models){m.mbActive=false;m.mbTarget=null}ABL.combatSynergy(S);ABL.purseStart(S);toArmsApply(S);ltAurasStart(S);try{return fightPhaseX(S)}finally{ABL.purseEnd(S);toArmsEnd(S);ltAurasEnd(S)}}
+// Let 'em have It! (Rowan Thistlewood): al inicio de la Fase de Lucha puede declarar un Combate Heroico sin gastar Poder; debe moverse (cargar) a combate con un Héroe Hobbit enemigo; si no puede, no usa la regla
+function letEmHaveIt(S){for(const h of S.models.filter(x=>x.alive&&x.hero&&x.sr&&x.sr["Let 'em have It!"]&&!x.reserve&&!x.exited)){
+  if(!(h.hActs=h.hActs||{})&&0)continue;if(h.hActs.fight||isEngaged(S,h)||h.prone)continue;
+  h.moved=0;h.moveAllow=h.P.Mv;h.charged=false;
+  const opts=moveOptions(S,h).filter(o=>o.kind==='charge'&&o.target&&o.target.alive&&o.target.hero&&(o.target.kw||[]).includes('Hobbit')&&o.target.side!==h.side);
+  if(!opts.length)continue;
+  const act=S.decide('letEmHaveIt',{model:h,S},[null,...opts]);if(!act)continue;
+  S.emit({e:'letEmHaveIt',id:h.id,target:act.target.id},'doc13-rowan');h.letEmTurn=S.turn;applyMoveAction(S,h,act)}}
 function fightPhaseX(S){SG.startFight(S);
   ABL.phaseStart(S);
   if(S.scenarioHooks&&S.scenarioHooks.fightStart)S.scenarioHooks.fightStart(S);
   AB.huntRingbearer(S);
+  letEmHaveIt(S);
   AB.legionFightStart(S);   // poderes de legión de un solo uso declarados al inicio de la Lucha (Death!, For Frodo!, War Cry) [14-16]
   const decl=heroicDeclare(S,'fight');
   for(const d of decl){const h=d.hero;if(!h.alive)continue;

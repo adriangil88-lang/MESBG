@@ -555,6 +555,7 @@ fix('Smaug',['Ancient Evil','Fearless','Fly','Resistant to Magic','Terror','Immo
   for(const n of ['Isildur','Captain of Numenor','Warrior of Numenor'])fix(n,['Blood of Numenor']);   // [02-p33..35]
   fix('Aragorn King Elessar',['Stand Men of the West!']);fix('Frodo of the Nine Fingers',['It will never really Heal','Home is the Hero']);
   fix('The Dark Lord Sauron',['The Flames of Evil']);fix('Goldberry',['River-daughter']);if(CAT['Giant Spider']&&!CAT['Giant Spider'].options.some(o=>/venom-back/i.test(o.name)))CAT['Giant Spider'].options.push({name:'Venom-back spider',pts:2});fix("Farmer Maggot's Dogs (Grip, Fang, Wolf)",['Maggot Dog']);fix('Druzhag the Beastcaller',['Master of the Dark Wild']);fix('Ashrâk',['Spider-kin']);fix('Bill the Pony',['Official Meals','Only a Pony','Second Breakfast']);fix('Peregrin, Captain of the Shire',['Against all Odds']);
+  {const e=CAT['Rowan Thistlewood'];if(e)e.sr=e.sr.filter(k=>!/^S selected/.test(k)).map(k=>/^Let .em have It/i.test(k)?"Let 'em have It!":k)}
   {const e=CAT['Lotho Sackville-Baggins'];if(e)e.sr=e.sr.filter(k=>!/^Lotho Sackville/.test(k)).map(k=>/^Family Rivalry/.test(k)?'Family Rivalry':k)}   // el OCR pegó «BER» y partió la regla
   fix('Lobelia Sackville-Baggins',['Furious Tirade']);fix('Osgiliath Veteran',['Loyal to the Captains']);
   for(const n of ['Captain of Dol Amroth','Knight of Dol Amroth','Man-at-Arms of Dol Amroth'])fix(n,['Pride of Dol Amroth']);   // [02-p53..54]

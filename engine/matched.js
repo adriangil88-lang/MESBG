@@ -235,9 +235,10 @@ function edgePoints(S,edges){const W=(S.board&&S.board.w)||48,H=(S.board&&S.boar
 function maelstrom(S,side){const R=(S.reserve||{})[side];if(!R||!R.length)return;
   const W=(S.board&&S.board.w)||48,H=(S.board&&S.board.h)||48;
   for(const wb of R.slice()){
-    S.mbonus=S.mbonus||{good:{},evil:{}};const cap=wb.captain;let r=Math.min(6,S.rng.d6()+((cap&&S.mbonus[side][cap.id])||0));   // [01-p34] +1 tras no poder entrar
+    S.mbonus=S.mbonus||{good:{},evil:{}};const cap=wb.captain;const fth=!!(cap&&cap.sr&&cap.sr['Find the Halflings']);let r=fth?S.decide('findTheHalflings',{side,model:cap,S},[6,5,4,3,2,1]):Math.min(6,S.rng.d6()+((cap&&S.mbonus[side][cap.id])||0));   // Find the Halflings (Lurtz) [doc10]: la banda que lidera no tira; Lurtz elige el resultado
+    if(fth)S.emit({e:'findTheHalflings',id:cap.id,roll:r},'doc10-lurtz');   // [01-p34] +1 tras no poder entrar
     // el capitán puede usar Poder para subir o bajar la tirada
-    let g=0;while(cap&&cap.alive!==false&&cap.might>0&&g++<6){const a=S.decide('maelstromMight',{side,roll:r,S},[0,1,-1]);
+    let g=0;while(!fth&&cap&&cap.alive!==false&&cap.might>0&&g++<6){const a=S.decide('maelstromMight',{side,roll:r,S},[0,1,-1]);
       if(!a)break;const n=Math.min(6,Math.max(1,r+a));if(n===r)break;cap.might--;r=n;S.emit({e:'maelstromMight',id:cap.id,roll:r},'05-p25')}
     S.emit({e:'maelstrom',side,dice:r},'05-p25');
     if(r===1)continue;
