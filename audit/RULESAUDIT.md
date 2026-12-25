@@ -1023,3 +1023,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Fallos reales corregidos (`engine/game.js`): (1) tras salir andando de un bosque el modelo no podía volar en su siguiente movimiento (la bandera `inWood` se limpiaba después de decidir si volaba); (2) las opciones de movimiento de un volador solo llegaban a su Mv, no a 12".
 - Mutaciones 6/6 detectadas. Regresión (oráculos 6, 7, 19, 20, 21, traza y sondas 22-25) = 0.
 - Límites: ver bloque LÍMITES del oráculo.
+
+## Fase 134 — Oráculo 28 (Oscuridad de la Noche, Habitante de Cuevas, Volar + Ordenar/Compeler)
+- `audit/twentyeighth_oracle.js`: `dark` (alcance de disparo 12", +1 a Herir salvo contra Habitante de Cuevas, tirador Habitante de Cuevas ve a >12"), `darkmagic` (Poderes a >12" de noche), `cavedw` (+1 a Saltar/Brincar/Trepar con topes 1 y 6), `flycmd` (Volar movido por Ordenar/Compeler: 6", FAQ p.97/p.104).
+- Fallo real corregido (`engine/game.js`): un volador movido por Ordenar/Compeler podía moverse 12" en vez de 6" (tryMove y opciones).
+- Decisión documentada: las Máquinas de Asedio no ganan el +1 a Herir de noche (el libro distingue «shooting» de «Siege Engine shots»).
+- Mutaciones 5/5 detectadas. Regresión (oráculos 6, 7 = 5007/0, 19, 20, 21, traza y sondas 22-25) = 0.

@@ -230,7 +230,7 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0,walk=false
   const woodAt=pt=>(S.terrain||[]).some(f=>f.type==='difficult'&&f.kind==='wood'&&Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r);
   if(m.sr&&m.sr.Fly&&m.inWood&&!woodAt(m.pos))m.inWood=false;
   const flying=!!(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!walk);   // Volar [01-p105]: un jinete de Bestia Vil o Gran \u00c1guila vuela hasta 12"
-  const allow=flying?Math.max(m.moveAllow,12)-m.moved:m.moveAllow-m.moved;
+  const allow=flying&&!m.cmdMove?Math.max(m.moveAllow,12)-m.moved:m.moveAllow-m.moved;   // Ordenar/Compeler: un volador solo se mueve 6" [FAQ p.97 y p.104]
   if(allow<=0)return{ok:false,why:'sin movimiento'};
   const obs=moveObstacles(S,m,chargeTarget).map(o=>{ // desde dentro de una ZC no cuenta esa ZC como bloqueo del origen
     // [01-p25] Alejarse: dentro de la ZC de un enemigo solo se puede mover sin acercarse más a él en ningún punto del trayecto: se prohíbe el disco que pasa por el origen
@@ -629,7 +629,7 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(m.objectModel)return o;   
   else if(!m.prone&&!m.stoodUp&&!isEngaged(S,m)&&!m.cav)o.push({kind:'lieDown'}); // [01-p58] la Caballería no se tumba ni gatea
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
   if(m.sr&&m.sr.Fly&&m.inWood&&!(S.terrain||[]).some(f=>f.type==='difficult'&&f.kind==='wood'&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r))m.inWood=false;   // Volar [01-p105]: ya fuera por completo del bosque, vuelve a volar
-  let A=m.moveAllow-m.moved;if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone)A=Math.max(A,12-m.moved);   // Volar [01-p105]: alcance de 12"
+  let A=m.moveAllow-m.moved;if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!m.cmdMove)A=Math.max(A,12-m.moved);   // Volar [01-p105]: alcance de 12"
   for(const f of [1,0.5,0.25])for(let i=0;i<8;i++){const a=2*Math.PI*i/8;o.push({kind:'move',dest:{x:m.pos.x+A*f*Math.cos(a),y:m.pos.y+A*f*Math.sin(a)}})}
   // Volar [01-p105]: el modelo puede elegir usar su Movimiento normal «sin los beneficios de Volar» (así puede entrar andando en un bosque, donde no puede acabar volando)
   if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!isEngaged(S,m))for(const f of S.terrain||[]){if(f.type!=='difficult'||f.kind!=='wood')continue;const L=Math.hypot(f.c.x-m.pos.x,f.c.y-m.pos.y);const Aw=m.moveAllow-m.moved;if(L<1e-6||L-f.r-m.r>Aw)continue;
