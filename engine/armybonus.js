@@ -190,7 +190,8 @@ function standFast(S,w,h,dist){const f=sfOf(h);
 // Acciones Heroicas: quién puede beneficiarse (restricciones propias y Aliados Imposibles) [02-p241]
 function heroicBenefit(S,h,x){const f=sfOf(h);if(miasma(S,x))return false;   // The Tainted [02-p129]
   if(/^(Bard the Bowman|Bain|Sigrid|Tilda)/i.test(h.name||'')&&(/^(Braga|Lake-town Guard Captain)/i.test(x.name||'')||(/^Lake-town Guard$/i.test(x.name||'')&&alive(S,x.side).some(b=>/^Braga/i.test(b.name||'')&&X.gap(b,x)<=3+1e-9))))return false;   // Air of Self-importance (Braga) [doc10-p46]
-  if(x.sr&&x.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(h.name))return false;   // Saruman [doc10-p85]: nunca se mueve en una Acción Heroica de Gandalf el Gris
+  if(x.sr&&x.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(h.name))return false;
+  if(x.sr&&x.sr['Family Rivalry']&&/^(Bilbo|Frodo) Baggins/i.test(h.name||''))return false;   // Lotho Sackville-Baggins [Family Rivalry]: no participa en Acciones Heroicas de Bilbo ni de Frodo Baggins   // Saruman [doc10-p85]: nunca se mueve en una Acción Heroica de Gandalf el Gris
   if((h.sr&&h.sr.Berserk)||(x.sr&&x.sr.Berserk))return false;if(f.only&&!f.only(x))return false;
   if(S.impossible&&S.impossible[x.side]&&!(x.army&&h.army&&norm(x.army)===norm(h.army)))return false;return true}
 // Easterlings: una vez por partida, repetir el dado de fin de escenario si hay un Héroe Easterling vivo en el tablero [02 Easterlings]

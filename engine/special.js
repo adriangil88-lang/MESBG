@@ -16,7 +16,8 @@ function woundMods(a,v,trapped){const o={plus:0,rr1:false,rrAll:false,defUsesC:f
   if(a.rrWound)o.rrAll=true;                                                    // Hojas Encantadas
   if(a.poisonedMelee||has(a,'Poisoned Spear')||has(a,'Poisoned Sword')||has(a,'Poisoned War Spear'))o.rr1=true;                                                // [01-p107] Armas Envenenadas (cuerpo a cuerpo)
   if(has(a,'Mighty Blow'))o.wounds=2;                                           // [01-p106]
-  for(const k of argList(a,'Bane'))if(kw(v,k)){o.bane=true}                     // [01-p103] D3 Heridas
+  for(const k of argList(a,'Bane'))if(kw(v,k)){o.bane=true}
+  if(a&&a.sr)for(const k of Object.keys(a.sr)){const mm=/^([A-Z][A-Za-z-]+?)bane$/.exec(k);if(mm&&a.sr[k]&&kw(v,mm[1]))o.bane=true}   // Xbane (Elfbane de Razgush…) [01-p103]: D3 Heridas contra el keyword X                     // [01-p103] D3 Heridas
   if(has(a,'Blades of the Dead'))o.defUsesC=true;
   if(has(a,'Torozûl')&&kw(v,'Monster'))o.plus++;
   if(a.fsPlus&&kw(v,'Monster'))o.plus++;                                     // Foe Spear [02-p108]                              // Mardin [02-p102]: +1 para Herir contra Monstruos

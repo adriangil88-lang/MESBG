@@ -1029,3 +1029,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Fallo real corregido (`engine/game.js`): un volador movido por Ordenar/Compeler podía moverse 12" en vez de 6" (tryMove y opciones).
 - Decisión documentada: las Máquinas de Asedio no ganan el +1 a Herir de noche (el libro distingue «shooting» de «Siege Engine shots»).
 - Mutaciones 5/5 detectadas. Regresión (oráculos 6, 7 = 5007/0, 19, 20, 21, traza y sondas 22-25) = 0.
+
+## Fase 135 — Oráculo 29 (reglas de Héroe del catálogo sin implementar)
+- `audit/twentyninth_oracle.js`: barrido catálogo↔motor (`catscan`): 42 nombres de reglas sin referencia fuera de armies/escenarios (INFO, mayoría ilegibles por OCR) y comprobación de nombres exactos; `xbane`, `girth`, `famriv`.
+- Reglas reales implementadas: **Elfbane** (Razgush; generalizado a «Xbane»: D3 Heridas por Golpe contra el keyword X) en `engine/special.js`; **Impressive Girth** (Golfimbul: cada Herida no mágica se ignora con 5+) en `engine/game.js`; **Family Rivalry** (Lotho: no participa en Acciones Heroicas de Bilbo/Frodo) en `engine/armybonus.js` + nombre del catálogo corregido (`engine/armies.js`).
+- Mutaciones 5/5 detectadas. Regresión (oráculos 6, 7 = 5005/0, 19, 20, 21, traza y sondas 22-25) = 0.
+- Pendiente documentado en LÍMITES: Let 'em have It! (Rowan), Find the Halflings (Lurtz), Line of Command (Hurin), Head Shirriff (Holfoot).
