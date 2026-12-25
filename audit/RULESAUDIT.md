@@ -1042,3 +1042,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - **Find the Halflings (Lurtz)**: ya existía en Refuerzos; ahora también en Maelstrom (la banda no tira, Lurtz elige).
 - **Line of Command**: ya estaba en `matched.js`.
 - Oráculo `audit/thirtieth_oracle.js`: sondeos `rowan`, `shirriff`, `lurtz`; mutaciones 4/4 detectadas; regresión 0 violaciones (traza a/b, fases 6-7 = 5006/0, o19, o20, o21, sondeos 22-25 `{}`). LÍMITES incluidos en el propio oráculo.
+
+## Fase 137 — Oráculo 31 (reglas básicas del libro sin sondeo propio)
+- Nuevo `audit/thirtyfirst_oracle.js` con sondeos sobre el libro: Estandartes [01-p90] (una repetición por Duelo, 3", de pie, -1 al portador, relevo al morir), Tambor de guerra (+3"/+5", 12", sin Carga), Cuerno de guerra (+1 Valor), Sigilo/Capa élfica (LdV a >6" con ocultación parcial, sin efecto montado), Mal Antiguo (-1 Valor a 18", no acumulable), Tripulación sin entrenar y Cabezas Cortadas.
+- Motor: solo se añadió el export `movePhaseT` (sin cambios de reglas): todas las reglas sondeadas eran correctas.
+- Mutaciones 9/9 detectadas; regresión 0 violaciones (trazas a/b, fases 6-7 = 5006/0, o19, o20, o21, sondeos 22-25 `{}`). LÍMITES dentro del oráculo.
