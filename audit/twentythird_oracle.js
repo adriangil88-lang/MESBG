@@ -166,7 +166,7 @@ function probeEQ(id,seed){
         const dr=dice(S,[1,1,1,1,1,1]);let r;try{r=E2.courageTestT(S,m,'sondeo')}finally{dr()}
         chk(r===c.exp,'SR-BODYGUARD','Guardaespaldas ['+c.n+']: motor '+(r?'pasa':'falla')+' y el libro '+(c.exp?'pasa':'falla')+' [01-p103]',id)}}});
   // ---- SR7: Protector Jurado (nombrado) [01-p108] ----
-  T('sr-sworn',()=>{for(let it=0;it<60;it++){hide(S);S.terrain=[];const alive=it%2===0;const m=sMake(norm(B0[0],'good',20,20,{}),{C:7});const w=sMake(norm(B0[1],'good',30,30,{}),{});w.name='Protegido';w.alive=alive;m.sr={'Sworn Protector':'Protegido'};
+  T('sr-sworn',()=>{for(let it=0;it<60;it++){hide(S);S.terrain=[];const alive=it%2===0;const m=sMake(norm(B0[0],'good',20,20,{}),{C:7});const w=sMake(norm(B0[1],'good',30,30,{}),{});w.name='Protegido';w.alive=alive;w.reserve=false;w.exited=false;m.sr={'Sworn Protector':'Protegido'};
       const dr=dice(S,[1,1,1,1,1,1]);let r;try{r=E2.courageTestT(S,m,'sondeo')}finally{dr()}
       chk(r===alive,'SR-SWORN','Protector Jurado con el protegido '+(alive?'vivo':'muerto')+': '+(r?'pasa':'falla')+' [01-p108]',id)}});
   // ---- SR8: Terror (X): prueba de Valor antes de Cargar; si falla no se mueve [01-p108] ----

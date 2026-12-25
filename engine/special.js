@@ -47,7 +47,7 @@ function autoPass(S,m){
   for(const e of S.models){if(!e.alive)continue;
     if(e.side===m.side&&e.auraCommand&&D(e,m)<=e.auraCommand+1e-9)return true;
     if(e.side===m.side&&e.furyOn&&D(e,m)<=6&&(e.furyKw||[]).every(k=>kw(m,k))&&(!e.furyAny||m===e||e.furyAny.some(k=>kw(m,k))))return true}
-  if(has(m,'Sworn Protector')){const w=S.models.find(x=>x.name===m.sr['Sworn Protector']);if(w&&w.alive)return true}
+  if(has(m,'Sworn Protector')){const w=S.models.find(x=>x.name===m.sr['Sworn Protector']&&x.side===m.side&&x.alive&&!x.reserve&&!x.exited&&!(S.reserve&&['good','evil'].some(sd=>(S.reserve[sd]||[]).some(r=>(r.models||[]).includes(x)))));if(w)return true}   // [01-p103] vivo, amigo y en el campo de batalla (no en reserva)
   if(has(m,'Bodyguard')){const heroes=S.models.filter(x=>x.side===m.side&&x.hero&&x.army===m.army);   // [01-p103] el Héroe protegido es el de mayor Rango de su lista (vivo o no): si muere, la regla deja de aplicarse
     const top=Math.max(-1,...heroes.map(h=>h.tier));const g=heroes.filter(h=>h.tier===top&&h!==m);
     if(m.bodyguard?(m.bodyguard.alive&&g.includes(m.bodyguard)):g.some(h=>h.alive))return true}
