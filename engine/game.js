@@ -228,8 +228,8 @@ function tryMove0(S,m,dest,{chargeTarget=null,crushDone=false,carry=0,walk=false
   const start=m.pos;const stuck=czSet(S,m);
   // [01-p105] Volar: hasta 12", ignora modelos y terreno intermedios, puede sobrevolar ZC si acaba fuera; no acaba en bosques; tras entrar andando en un bosque no vuela hasta salir
   const woodAt=pt=>(S.terrain||[]).some(f=>f.type==='difficult'&&f.kind==='wood'&&Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r);
-  const flying=!!(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!walk);   // Volar [01-p105]: un jinete de Bestia Vil o Gran \u00c1guila vuela hasta 12"
   if(m.sr&&m.sr.Fly&&m.inWood&&!woodAt(m.pos))m.inWood=false;
+  const flying=!!(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!walk);   // Volar [01-p105]: un jinete de Bestia Vil o Gran \u00c1guila vuela hasta 12"
   const allow=flying?Math.max(m.moveAllow,12)-m.moved:m.moveAllow-m.moved;
   if(allow<=0)return{ok:false,why:'sin movimiento'};
   const obs=moveObstacles(S,m,chargeTarget).map(o=>{ // desde dentro de una ZC no cuenta esa ZC como bloqueo del origen
@@ -628,11 +628,12 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(m.objectModel)return o;   
   if(m.prone&&!isEngaged(S,m)){if(!m.laidDown&&!(S.scenarioHooks&&S.scenarioHooks.cannotStand&&S.scenarioHooks.cannotStand(S,m)))o.push({kind:'standUp'});if(!m.cav)for(const d of crawlDests(S,m))o.push({kind:'crawl',dest:d})}
   else if(!m.prone&&!m.stoodUp&&!isEngaged(S,m)&&!m.cav)o.push({kind:'lieDown'}); // [01-p58] la Caballería no se tumba ni gatea
   for(const c of legalCharges(S,m))o.push({kind:'charge',target:c.target,dest:c.dest});
-  const A=m.moveAllow-m.moved;
+  if(m.sr&&m.sr.Fly&&m.inWood&&!(S.terrain||[]).some(f=>f.type==='difficult'&&f.kind==='wood'&&Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<f.r+m.r))m.inWood=false;   // Volar [01-p105]: ya fuera por completo del bosque, vuelve a volar
+  let A=m.moveAllow-m.moved;if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone)A=Math.max(A,12-m.moved);   // Volar [01-p105]: alcance de 12"
   for(const f of [1,0.5,0.25])for(let i=0;i<8;i++){const a=2*Math.PI*i/8;o.push({kind:'move',dest:{x:m.pos.x+A*f*Math.cos(a),y:m.pos.y+A*f*Math.sin(a)}})}
   // Volar [01-p105]: el modelo puede elegir usar su Movimiento normal «sin los beneficios de Volar» (así puede entrar andando en un bosque, donde no puede acabar volando)
-  if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!isEngaged(S,m))for(const f of S.terrain||[]){if(f.type!=='difficult'||f.kind!=='wood')continue;const L=Math.hypot(f.c.x-m.pos.x,f.c.y-m.pos.y);if(L<1e-6||L-f.r-m.r>A)continue;
-    for(const dd of [L-f.r*0.9,L]){const t=Math.min(A,Math.max(0,dd));const pt={x:m.pos.x+(f.c.x-m.pos.x)/L*t,y:m.pos.y+(f.c.y-m.pos.y)/L*t};if(Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r&&t>1e-6)o.push({kind:'move',dest:pt,walk:true})}}
+  if(m.sr&&m.sr.Fly&&(!m.cav||(m.mount&&/^(fellbeast|eagle)$/.test(m.mount.kind)))&&!m.flyOff&&!m.inWood&&!m.prone&&!isEngaged(S,m))for(const f of S.terrain||[]){if(f.type!=='difficult'||f.kind!=='wood')continue;const L=Math.hypot(f.c.x-m.pos.x,f.c.y-m.pos.y);const Aw=m.moveAllow-m.moved;if(L<1e-6||L-f.r-m.r>Aw)continue;
+    for(const dd of [L-f.r*0.9,L]){const t=Math.min(Aw,Math.max(0,dd));const pt={x:m.pos.x+(f.c.x-m.pos.x)/L*t,y:m.pos.y+(f.c.y-m.pos.y)/L*t};if(Math.hypot(pt.x-f.c.x,pt.y-f.c.y)<f.r+m.r&&t>1e-6)o.push({kind:'move',dest:pt,walk:true})}}
   if(m.carrying&&m.carrying.ladder||(S.rams||[]).some(r=>r.carriers.includes(m)))for(const d of FT.contactDests(S,m,A))o.push({kind:'move',dest:d});   // contacto con muro/puerta [01-p123][01-p124]
   if(m.mr){const h=m.mr.near; // "¡Conmigo!": debe acabar a 6" del Héroe [01-p70]
     return o.filter(a=>(a.kind==='stay')||(a.kind==='exitBoard'&&!!h.exited)||(a.kind!=='exitBoard'&&(m.mr.also||[]).every(o2=>!a.dest||Math.hypot(a.dest.x-o2.pos.x,a.dest.y-o2.pos.y)-m.r-o2.r<=6+1e-9)&&!(m.mr.noCharge&&a.kind==='charge')&&a.dest&&Math.hypot(a.dest.x-h.pos.x,a.dest.y-h.pos.y)-m.r-h.r<=6+1e-9&&a.kind!=='standUp'&&a.kind!=='lieDown'))}

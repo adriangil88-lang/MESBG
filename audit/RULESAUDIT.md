@@ -1017,3 +1017,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Fallo real corregido (`engine/armies.js`): los Enanos de las Colinas de Hierro sin escudo (roster de `fiveArmies`), las tripulaciones y la permuta de escudo bajaban P.D pero no P0.D, y recuperaban D7 en el turno 2. Ahora P0 se sincroniza.
 - Mutación detectada (P0-SYNC×4). Regresión: oráculos 6, 7 (5007/0), 19, 20, 21 y traza = 0 violaciones.
 - Límites: ver el bloque LÍMITES impreso por el oráculo (modelos creados a mitad de partida y efectos temporales multi-turno no auditados; el resto de límites del 25º siguen vigentes).
+
+## Fase 133 — Oráculo 27 (Maestro de Batalla total, Volar tras bosque, P0 en traza)
+- `audit/twentyseventh_oracle.js`: `mob2` (Maestro de Batalla con Mov., Marcha, Resolución, Disparo, Puntería, Combate, Golpe, Defensa y Fuerza: copia la MISMA Acción gratis, D6 N+, una por fase, fallo permite declarar con Poder); `flyexit`/`FLY-EXIT-OPT` (Volar no se recupera hasta salir por completo del bosque); `P0-TURN` en la traza (P==P0 al empezar cada turno).
+- Fallos reales corregidos (`engine/game.js`): (1) tras salir andando de un bosque el modelo no podía volar en su siguiente movimiento (la bandera `inWood` se limpiaba después de decidir si volaba); (2) las opciones de movimiento de un volador solo llegaban a su Mv, no a 12".
+- Mutaciones 6/6 detectadas. Regresión (oráculos 6, 7, 19, 20, 21, traza y sondas 22-25) = 0.
+- Límites: ver bloque LÍMITES del oráculo.
