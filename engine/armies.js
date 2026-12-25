@@ -113,7 +113,7 @@ function classifyOption(raw){const n=String(raw).replace(/\s*\(.*$/,'').trim(),k
 // Cambio de equipo «Swap/Replace/Cambiar X for/with/por Y» [02, opciones de cada perfil]. Quita X (escudo: -1 Defensa) y aplica cada elemento de Y.
 function applySwap(m,text,pending){const mt=/^(?:may\s+)?(?:swap|replace|cambiar)\s+(.+?)\s+(?:for|with|por)\s+(?:an?\s+)?(.+)$/i.exec(text);if(!mt){pending.push({name:text,why:'swap no interpretable'});return false}
   const split=x=>x.split(/\s*(?:\+|,|&)\s*|\s+and\s+/i).map(t=>t.trim()).filter(Boolean);
-  for(const src of split(mt[1])){if(norm(src)==='shield'&&m.weapon&&m.weapon.shield){m.weapon.shield=false;m.P.D-=1}}
+  for(const src of split(mt[1])){if(norm(src)==='shield'&&m.weapon&&m.weapon.shield){m.weapon.shield=false;m.P.D-=1;if(m.P0)m.P0.D-=1}}
   let ok=true;for(const dst of split(mt[2])){const k=classifyOption(dst.replace(/\s*\(.*$/,''));
     switch(k.kind){case'banner':m.banner=k.name;if(/Royal Standard of Rohan/i.test(k.name||''))m.sr['Royal Standard of Rohan']=true;break;case'missile':case'thrown':m.missile=normMissile(k.weapon);if(k.poisoned)m.poisonedMissile=true;if(k.kind==='missile'&&/\b(axe|sword|glaive|mattock|hammer|club)\b/i.test(mt[1])&&!m.weapon.unarmed){m.weaponName='dagger';Object.assign(m.weapon,{kind:'sword',grip:'single',elven:false,master:false,lance:false})}break;case'drum':m.drum=k.name;break;case'horn':m.horn=true;break;
       case'weapon':if(/^whip$/i.test(k.weapon)&&!m.missile)m.missile='Whip';   /* [01-p87] el látigo cuenta como arma arrojadiza de 2" y Fuerza 1 */if(/mattock/i.test(k.weapon))m.sr.Mattock=true;if(/twin blades/i.test(k.weapon)&&/^Watcher of Karna/i.test(m.name||'')){m.P.A=Math.max(m.P.A,2);m.P0.A=Math.max(m.P0.A,2)}   /* Twin Blades [02-p202] */
@@ -415,7 +415,7 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
     const n=su.crew+extra,list=[];for(let i=0;i<n;i++)list.push(su.crewUnit);if(su.troll)list.push(su.troll);
     list.forEach((cn,i)=>{const isTroll=su.troll&&i===list.length-1,isCap=eng&&i===0&&!isTroll;const c=build(E,id++,side,isCap?su.captain:cn,0,0,{army,warband:wi});
       const ang=i*Math.PI/3+Math.PI,d=m.r+c.r;c.pos={x:Math.cos(ang)*d,y:Math.sin(ang)*d};   // en contacto de peana con la máquina [01-p115]
-      if(isTroll){c.siegeTroll=true}else if(!isCap){if(su.crewD)c.P.D=su.crewD;c.weapon.shield=false;c.weapon.kind='sword';c.weapon.grip='single'}else{c.captain=true}
+      if(isTroll){c.siegeTroll=true}else if(!isCap){if(su.crewD){c.P.D=su.crewD;c.P0.D=su.crewD}c.weapon.shield=false;c.weapon.kind='sword';c.weapon.grip='single'}else{c.captain=true}
       if(i===0&&!eng&&!isTroll){c.veteran=true;c.hero=true;c.might=c.P.M=1;c.will=c.P.Wi=1;c.fate=c.P.Fa=1;c.P0.M=c.P0.Wi=c.P0.Fa=1;c.kw=(c.kw||[]).filter(k=>k!=='Warrior');if(!c.kw.includes('Hero'))c.kw.push('Hero')}   // Veterano de Asedio: 1 Poder/Voluntad/Destino, Héroe en vez de Guerrero [01-p114]
       c.siegeOf=m.id;c.crewFamily=su.siege.family;c.pts=0;models.push(c)});
     return m};
@@ -425,7 +425,7 @@ function assembleForce(E,side,spec,M){M=M||require('./matched');const AB=require
     let pts=parseInt(e.pts)||0;const names=champ?['Balin the Dwarf Champion of Erebor','Dwalin the Dwarf Champion of Erebor','Kili the Dwarf Champion of Erebor','Fili the Dwarf Champion of Erebor']:[cap?'Iron Hills Captain':'Iron Hills Dwarf','Iron Hills Dwarf','Iron Hills Dwarf','Iron Hills Dwarf'];
     if(champ)pts+=325;else if(cap)pts+=75;
     const crew=names.map((n,i)=>{const c=build(E,id++,side,n,0,0,{army,warband:wi});c.inHowdah=true;c.pos={x:0,y:0};c.chariotCrew=m.id;c.pts=0;
-      if(!champ){c.noCount=!(cap&&i===0);if(i===0&&cap){c.kw=(c.kw||[]).filter(k=>k!=='Warrior');if(!c.kw.includes('Hero'))c.kw.push('Hero')}else{c.weapon.shield=false;c.P.D=6;c.weapon.kind='sword';c.weapon.grip='single'}}
+      if(!champ){c.noCount=!(cap&&i===0);if(i===0&&cap){c.kw=(c.kw||[]).filter(k=>k!=='Warrior');if(!c.kw.includes('Hero'))c.kw.push('Hero')}else{c.weapon.shield=false;c.P.D=6;c.P0.D=6;c.weapon.kind='sword';c.weapon.grip='single'}}
       else{c.kw=(c.kw||[]).filter(k=>k!=='Warrior');if(!c.kw.includes('Hero'))c.kw.push('Hero')}
       models.push(c);return c});
     if(champ)m.noCount=true;   // la versión con Campeones cuenta como cuatro modelos para el Punto de Ruptura (los cuatro Héroes) [doc10-p34]

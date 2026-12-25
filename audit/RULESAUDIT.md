@@ -1011,3 +1011,9 @@ Fallos reales del motor corregidos:
 - Robusto (Burly) lleva un Objeto Pesado y se mueve su distancia completa [01-p104] (`moveOptions`).
 - Volar: el modelo puede elegir mover andando (Movimiento normal, sin los beneficios de Volar) para entrar en un bosque, donde no puede acabar volando [01-p105] (opción `walk`).
 Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos dentro del propio oráculo.
+
+## Fase 132 — Oráculo 26 (coherencia P/P0)
+- `audit/twentysixth_oracle.js`: bloque `p0` (P0-SYNC): tras una Fase Final desde el estado inicial, el Perfil (F/S/D/A/C/W/Sh/Mv) de todos los modelos de los 130 escenarios no cambia (endPhase restaura P desde P0).
+- Fallo real corregido (`engine/armies.js`): los Enanos de las Colinas de Hierro sin escudo (roster de `fiveArmies`), las tripulaciones y la permuta de escudo bajaban P.D pero no P0.D, y recuperaban D7 en el turno 2. Ahora P0 se sincroniza.
+- Mutación detectada (P0-SYNC×4). Regresión: oráculos 6, 7 (5007/0), 19, 20, 21 y traza = 0 violaciones.
+- Límites: ver el bloque LÍMITES impreso por el oráculo (modelos creados a mitad de partida y efectos temporales multi-turno no auditados; el resto de límites del 25º siguen vigentes).
