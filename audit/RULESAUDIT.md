@@ -1077,3 +1077,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Fallo del oráculo 35 corregido: sus sondeos `swarm`/`instinct` fallaban en la partida completa por restos de los sondeos de asedio (`siege`, `siegeOf`, `crewFamily`); `clearAll` los restablece ahora (oráculos 35 y 36). Lección: ejecutar siempre TODOS los sondeos juntos (`PROBEONLY=1` sin `PT`) además de uno a uno.
 - LÍMITES de Hoja Morgul dentro del oráculo (una vez por partida y objetivo único solo por la decisión del motor).
 - Regresión: tr36a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 5006/0; sondeos 22-25 `{}`.
+
+## Fase 143 — Oráculo 37
+- Sin cambios de motor. Cubre los límites del 36: Hoja Morgul una sola vez por partida y Golpes contra un único objetivo (`morgulonce`), y Espadas de los Muertos (`blades`): Herir contra el Valor del oponente (+2 Nervios de Acero) en vez de la Defensa, sin Golpes Especiales.
+- Mutaciones 6/6 detectadas. Detalle de método: el sondeo del objetivo único comparaba ids de forma que no podía fallar; se rehízo midiendo qué modelos quedan heridos, y solo entonces la mutación salta.
+- Swift Parry (Rúmil) sigue sin fuente de texto: queda como LÍMITE dentro del oráculo.
+- Todos los sondeos juntos (`PROBEONLY=1` sin `PT`) limpios; tr37a/b = 0 violaciones.
