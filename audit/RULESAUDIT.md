@@ -1089,3 +1089,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Mutaciones 6/6 detectadas. Dos sobrevivían al principio por defectos del sondeo (la Armadura de Gondolin nunca coincidía con la regla; no se comprobaba la marca de «detenido»); se corrigieron y saltan.
 - LÍMITES dentro del oráculo, incluido que unas ~80 reglas de ejército no tienen texto en los datos para auditarse frase a frase.
 - tr38a/b = 0 violaciones; todos los sondeos juntos limpios.
+
+## Fase 145 — Oráculo 39
+- Sin cambios de motor. Cubre límites del 38: Fuerza Aplastante contra un Héroe con Destino (`crushfate`): cada Herida puede evitarse gastando Destino repetidamente hasta superar la tirada (4+) o agotarlo, y la cadena continúa tras un Destino superado hasta muerte o fallo de la tirada para Herir.
+- Mutaciones 4/4 detectadas (una por bucle infinito al no consumir Destino). Una primera versión del sondeo asumía un solo intento de Destino por Herida; el motor repite hasta agotar los puntos, que es lo correcto, y se corrigió el modelo del oráculo. Otra mutación (umbral 3+ en lugar de 4+) sobrevivía hasta añadir tiradas de 3 y 4.
+- LÍMITES dentro del oráculo (Poder/Voluntad durante la cadena, anillos élficos, Estandarte de Angmar, caballería; secuencia de dos Monstruos en un mismo combate).
+- tr39a/b = 0 violaciones; todos los sondeos juntos limpios.
