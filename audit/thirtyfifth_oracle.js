@@ -429,7 +429,7 @@ function probeEQ(id,seed){
   T('backstab',()=>{const SPm=require('../engine/special');for(let it=0;it<16;it++){const rule=it&1,trapped=(it>>1)&1,hat=(it>>2)&1;
       const a={sr:rule?{Backstabbers:true}:{},kw:[]},v={sr:{},kw:['Man']};const o=SPm.woundMods(a,v,!!trapped);
       chk(o.plus===(rule&&trapped?1:0),'BACKSTAB','Traicioneros '+(rule?'':'(sin regla) ')+(trapped?'contra Atrapado':'sin Atrapado')+': +'+o.plus+' a Herir, esperado +'+(rule&&trapped?1:0)+' [Traicioneros]',id)}});
-  const clearAll=()=>{hide(S);S.terrain=[];S.turn=1;S.tower=null;S.bonus=null;S.models.forEach(x=>{x.banner=false;x.drum=null;x.horn=false;x.carrying=null;x.drumMate=null;x.towerLt=false;x.towerPart=null;x.army=x.army})};
+  const clearAll=()=>{hide(S);S.terrain=[];S.turn=1;S.tower=null;S.bonus=null;S.models.forEach(x=>{x.banner=false;x.drum=null;x.horn=false;x.carrying=null;x.drumMate=null;x.towerLt=false;x.towerPart=null;x.army=x.army;x.siege=null;x.siegeOf=null;x.siegeCrew=false;x.crewFamily=null;x.moved=0})};
   // ---- TN: Terror en la Noche (Los Jinetes Negros) [doc17-p104]: 4-6 Heraldos del Mal a 12": -1 adicional; 7-9: -2 adicional ---
   // ---- BS: Enjambre Cegador (Bat Swarm) [doc10-p117]: la Lucha de todo enemigo Trabado con él se reduce a la mitad (hacia abajo, mín. 1); Golpe Heroico se suma ANTES de dividir [01-p73] ---
   T('swarm',()=>{for(let it=0;it<60;it++){clearAll();const F=[1,2,3,4,5,6,7,9,10][it%9],eng=(it>>1)%2===0,hs=(it%5)===4;

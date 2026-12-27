@@ -1069,3 +1069,11 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Mutaciones: 8 detectadas; 1 equivalente (la Lucha mínima 1 ya la fija cl10 tras la división).
 - LÍMITES de los tres bloques dentro del oráculo; Swift Parry de Rúmil queda sin fuente de texto en los datos, anotado en LÍMITES.
 - Motor idéntico al de la Fase 140 (regresión de ese commit sigue vigente); partida completa del oráculo 35: 0 violaciones.
+
+## Fase 142 — Oráculo 36
+- **Fallo real corregido:** Hoja Morgul [doc10-p113]: un jinete montado que usa la hoja debe usar el Ataque y la Fuerza del jinete; el motor tomaba el máximo jinete/montura. `fx0` en `engine/game.js` usa ahora A y F del jinete con `mbActive` (la Lucha sigue siendo la mejor).
+- Sondeos nuevos: `morgulfx` (Ataque/Fuerza del jinete) y `morgulkill` (cada Herida mata salvo Destino superado, una tirada por Herida; sin hoja solo se pierde 1 Herida).
+- Mutaciones 5/5 detectadas.
+- Fallo del oráculo 35 corregido: sus sondeos `swarm`/`instinct` fallaban en la partida completa por restos de los sondeos de asedio (`siege`, `siegeOf`, `crewFamily`); `clearAll` los restablece ahora (oráculos 35 y 36). Lección: ejecutar siempre TODOS los sondeos juntos (`PROBEONLY=1` sin `PT`) además de uno a uno.
+- LÍMITES de Hoja Morgul dentro del oráculo (una vez por partida y objetivo único solo por la decisión del motor).
+- Regresión: tr36a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 5006/0; sondeos 22-25 `{}`.
