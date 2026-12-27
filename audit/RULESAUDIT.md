@@ -1083,3 +1083,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Mutaciones 6/6 detectadas. Detalle de método: el sondeo del objetivo único comparaba ids de forma que no podía fallar; se rehízo midiendo qué modelos quedan heridos, y solo entonces la mutación salta.
 - Swift Parry (Rúmil) sigue sin fuente de texto: queda como LÍMITE dentro del oráculo.
 - Todos los sondeos juntos (`PROBEONLY=1` sin `PT`) limpios; tr37a/b = 0 violaciones.
+
+## Fase 144 — Oráculo 38
+- Sin cambios de motor. Sondeos nuevos: `crushstr` (Fuerza Aplastante, Ataque de Poder Brutal: oferta solo con perdedor trabado y sin Armadura de Gondolin; cadena de impactos F10 hasta muerte o fallo) y `crushblow` (Golpe Aplastante del Troll Brute: impacto F10 al contacto, jinete y montura en caballería, sigue si mata y se detiene en contacto si no).
+- Mutaciones 6/6 detectadas. Dos sobrevivían al principio por defectos del sondeo (la Armadura de Gondolin nunca coincidía con la regla; no se comprobaba la marca de «detenido»); se corrigieron y saltan.
+- LÍMITES dentro del oráculo, incluido que unas ~80 reglas de ejército no tienen texto en los datos para auditarse frase a frase.
+- tr38a/b = 0 violaciones; todos los sondeos juntos limpios.
