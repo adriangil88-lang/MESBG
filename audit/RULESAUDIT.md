@@ -1063,3 +1063,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Mutaciones 9/9 detectadas (incluido el borde de 12" de Terror, que obligó a añadir el caso del borde).
 - LÍMITES de los tres bloques incluidos dentro del propio oráculo.
 - Regresión: tr34a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 5007/0; sondeos 22-25 `{}`.
+
+## Fase 141 — Oráculo 35
+- Sin cambios de motor. Sondeos nuevos: `swarm` (Enjambre Cegador, Lucha a la mitad hacia abajo solo del Trabado), `instinct` (Instinto de Supervivencia: prueba de Valor por Herida, huida como baja) y `riches` (Rey Dorado: Voluntad gastada tras ver la tirada, 12", solo Héroes enemigos).
+- Mutaciones: 8 detectadas; 1 equivalente (la Lucha mínima 1 ya la fija cl10 tras la división).
+- LÍMITES de los tres bloques dentro del oráculo; Swift Parry de Rúmil queda sin fuente de texto en los datos, anotado en LÍMITES.
+- Motor idéntico al de la Fase 140 (regresión de ese commit sigue vigente); partida completa del oráculo 35: 0 violaciones.
