@@ -1057,3 +1057,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - **Fallo real corregido (`engine/game.js`, `engine/drums.js`, `engine/special.js`)**: el -1 de Valor del Tambor de Trasgos enemigo se SUMABA al de Mal Antiguo / Heraldo del Mal, y se mezclaba con el +1 del Tambor amigo (un Moria Goblin entre dos Tambores acababa con -1 en vez de 0). El libro [01-p103,p106] dice que no son acumulables. Ahora `courageSimilar` aplica la mayor (Mal Antiguo/Heraldo/Aspecto de Guerra, Tambor enemigo, Gorgoroth) y el +1 del Tambor amigo es independiente (`DR.courageParts`).
 - Jinete Arrojado: la repetición del Jinete Experto solo si está montado.
 - Sondeos nuevos: `noncum`, `expertrider` (Nadar/Saltar/Jinete Arrojado), `backstab`. Mutaciones 7/7 detectadas; regresión 0 violaciones (trazas a/b, fases 6-7 = 5007/0, o19-o21, sondeos 22-25 `{}`). LÍMITES dentro del oráculo.
+
+## Fase 140 — Oráculo 34
+- Sin cambios de motor. Sondeos nuevos: `terror` (Terror en la Noche, Jinetes Negros: 1-9 Heraldos a 12", incluido el borde y la legión), `gorgoroth` (Cuerno de la torre: +1 propio / -1 enemigo, no acumulable con Mal Antiguo/Tambor) y `twodrums` (dos Tambores amigos = +1 y Aspecto de Guerra a 6").
+- Mutaciones 9/9 detectadas (incluido el borde de 12" de Terror, que obligó a añadir el caso del borde).
+- LÍMITES de los tres bloques incluidos dentro del propio oráculo.
+- Regresión: tr34a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 5007/0; sondeos 22-25 `{}`.
