@@ -1108,3 +1108,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sondeo `brutal2` (72 casos): primero resuelto, Lanzar/Empujar acaban el combate, Desgarrar+Desgarrar, un Ataque Brutal por Monstruo y turno, sin fugas de `rendNow`. Mutaciones 3/3 detectadas (la 4ª es equivalente).
 - LÍMITES dentro del oráculo: el jugador no NOMBRA el orden de los Monstruos (sigue el orden de la lista); Monstruos de apoyo; objetivo muerto por el primero (solo revisión de código).
 - Regresión completa: tr41a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos juntos solo INFO.
+
+## Fase 148 — Oráculo 42
+- **Libertad del jugador implementada [01-p77]:** con 2+ Monstruos del mismo bando con Ataque Brutal disponible, el jugador NOMBRA cuál va primero (decisión/popup `brutalFirst`, con texto en la interfaz; la IA usa la rama genérica de autoaprendizaje). Antes el motor usaba el orden de la lista.
+- **Fallo real:** los Desgarrar/Aplastar nominados se resolvían en el orden de la lista y no en el nombrado. Corregido (`border`).
+- Sondeos `brutal3` (48 casos: pregunta solo con 2+, lista, primero resuelto, Lanzar acaba el combate, Desgarrar del otro) y `brutal2` actualizado. Mutaciones 4/4 detectadas.
+- LÍMITES dentro del oráculo: 3+ Monstruos (por código), texto del popup, decisión de la IA.
+- Regresión completa: tr42a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.

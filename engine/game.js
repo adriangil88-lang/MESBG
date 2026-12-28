@@ -1655,11 +1655,15 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;for(cons
   if(S.scenarioHooks&&S.scenarioHooks.afterDuel)S.scenarioHooks.afterDuel(S,winners,w);
   for(const m of losers)if(m.sstrike==='piercing'){m.defDrop=Math.ceil(S.rng.d6()/2);S.emit({e:'pierceLost',id:m.id,drop:m.defDrop},'01-p88')} // pierde: su Defensa baja D3
   // [01-p78] un Monstruo vencedor puede usar un Ataque de Poder Brutal (se elige antes de Retroceder); Lanzar y Empujar terminan el combate; Desgarrar sustituye a los Golpes
-  for(const mon of winners.filter(x=>x.alive&&isMonster(x))){const o=brutalOptions(S,mon,losers);if(o.length<2)continue;
+  // [01-p77] con dos o más Monstruos del mismo bando en el Combate, el jugador NOMBRA cuál usa primero su Ataque Brutal (popup 'brutalFirst'), y así sucesivamente
+  let bpool=winners.filter(x=>x.alive&&isMonster(x)&&brutalOptions(S,x,losers).length>1);const border=[];
+  while(bpool.length>1){let f=S.decide('brutalFirst',{S},bpool.slice());f=f&&f.v!==undefined?f.v:f;if(!bpool.includes(f))f=bpool[0];border.push(f);bpool=bpool.filter(x=>x!==f)}
+  border.push(...bpool);
+  for(const mon of border){if(!mon.alive)continue;const o=brutalOptions(S,mon,losers);if(o.length<2)continue;
     const ch=S.decide('brutal',{model:mon,S},o);if(!ch)continue;
     if(ch.type==='rend'||ch.type==='crush'){mon.rendNow=ch;continue}
     // [01-p77] el primer Monstruo resuelve su Ataque Brutal antes que el siguiente: un Desgarrar ya nominado se resuelve ahora (Lanzar/Empujar acaban el combate), y el segundo solo actúa si la oportunidad sigue (su objetivo vivo)
-    for(const pm of winners.filter(x=>x!==mon&&x.alive&&isMonster(x)&&x.rendNow)){brutal(S,pm,losers,pm.rendNow);pm.rendNow=null;pm.brutalDone=true}
+    for(const pm of border.filter(x=>x!==mon&&x.alive&&isMonster(x)&&x.rendNow)){brutal(S,pm,losers,pm.rendNow);pm.rendNow=null;pm.brutalDone=true}
     if(ch.target&&!ch.target.alive)continue;
     brutal(S,mon,losers,ch);return}
   // Perdedores retroceden [01-p45]; si no retroceden 1" completo: Atrapados [01-p46]; un Tumbado siempre cuenta como Atrapado [01-p46]
@@ -1688,7 +1692,7 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;for(cons
   for(const wm of winners){if(wm.alive&&(wm.extraA>0||(wm.sr&&wm.sr['Shield of Cirith Ungol']&&wm.charged)))for(const l of losers){const mc=wm.sr&&wm.sr['Monstrous Charge'];const lwm=wm.warBeast&&wm.warBeast.chariot==='ih';if(l.alive&&(mc?(l.P.S<wm.P.S||(lwm&&l.P.S<6&&!isMonster(l))):(l.P.S<6&&!isMonster(l)))&&!l.prone){if(mc&&l.cav&&l.mount)thrownRider(S,l,1);knockProne(S,l);trapped.add(l);S.emit({e:'knockedToGround',id:l.id},'01-p63')}}}
   // Unstoppable Momentum (Smaug) [doc10-p129]: si carga y gana, todos sus oponentes quedan Derribados (salvo Mumak, Carro de las Colinas de Hierro o quien nunca cae Tumbado: knockProne ya los excluye)
   for(const wm of winners){if(wm.alive&&wm.charged&&wm.sr&&wm.sr['Unstoppable Momentum'])for(const l of losers){if(l.alive&&!l.prone&&!/Mumak|Iron Hills Chariot/i.test(l.name||'')&&knockProne(S,l)){trapped.add(l);S.emit({e:'unstoppableMomentum',id:l.id},'doc10-p129')}}}
-  for(const mon of winners.filter(x=>x.alive&&isMonster(x)&&x.rendNow)){brutal(S,mon,losers,mon.rendNow);mon.rendNow=null;mon.brutalDone=true}
+  for(const mon of border.filter(x=>x.alive&&isMonster(x)&&x.rendNow)){brutal(S,mon,losers,mon.rendNow);mon.rendNow=null;mon.brutalDone=true}   // en el orden nombrado [01-p77]
   for(const wm of winners)wm._fk=false;
   // Golpes [01-p47]: una por Ataque; contra Atrapado cada Ataque son 2 Golpes [01-p48]
   S.deferThrown=new Set();
