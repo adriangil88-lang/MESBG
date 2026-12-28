@@ -470,14 +470,14 @@ function runHeroicMoves(S,decl){
     const march=d.act==='march',bonus=h.cav||h.fly?5:3;if(march)h.marchDeclared=true;   // [06-p39] no puede cargar en la Fase de Movimiento ni forzado
     const start={pos:{...h.pos},r:h.r};const fol=d.call&&!d.cancel?followersOf(S,h):[];
     d.done=true;
-    if(march)h.moveAllow=h.P.Mv+bonus;
+    if(march)h.moveAllow=h.P.Mv+bonus+(h.drumBonus||0);   // FAQ p.70/p.89: Marcha Heroica y Tambor de guerra se suman en el mismo turno
     if(!h.moveForgone){const opts=moveOptions(S,h).filter(a=>!(march&&a.kind==='charge'));applyMoveAction(S,h,S.decide('moveAction',{model:h,S,heroic:d.act},opts))}
     h.moveForgone=true;
     for(const f of fol){if(!h.alive&&!h.exited){f.moveForgone=true;continue}   // [06-p39] si el Héroe muere, los afectados no pueden terminar a 6" de él: no mueven
       if(!f.alive||f.moveForgone||f.moved>0||isEngaged(S,f))continue;
       if(!brokenTestModel(S,f))continue;   // [01-p55] cada afectado prueba al comienzo de su movimiento
       const cunning=!!(f.sr&&f.sr['Cunning Mind']);if(cunning&&!S.decide('cunningMind',{model:f,S,hero:h},[true,false]))continue;   // Cunning Mind (Snaga) [doc15-p73]: puede no participar y actuar normal despues
-      if(march)f.moveAllow=f.P.Mv+(f.cav||f.fly?5:3);
+      if(march)f.moveAllow=f.P.Mv+(f.cav||f.fly?5:3)+(f.drumBonus||0);
       const d2=list.find(x=>x.hero===f&&!x.done&&(x.act==='move'||x.act==='march'));if(d2&&d.act==='move'){d2.cancel=true;S.emit({e:'heroicCancelled',id:f.id},'06-p38')}   // [06-p38] su Movimiento Heroico se pierde; puede moverse con el primero o renunciar
       const also=list.filter(x=>x!==d&&x.hero!==f&&!x.done&&!x.cancel&&x.call&&x.hero.alive&&near6(S,x.hero,f)).map(x=>x.hero);   // [06-p39] en rango de ambos: debe seguir en rango de ambos
       f.mr=cunning?null:{near:h,also,noCharge:march};   // Cunning Mind: no tiene que quedarse a 6"
@@ -511,7 +511,7 @@ function movePhase(S){for(const x of S.models)if(x.marauder)x.marauder.shot=fals
   // [01-p90] Tambor de guerra (X): al inicio de la Fase de Movimiento; +3" Infantería / +5" Caballería o Volar; no pueden cargar
   for(const side of order)for(const d of alive(S,side).filter(x=>x.drum&&!x.prone)){
     if(S.decide('warDrum',{model:d,S},[false,true])){for(const x of alive(S,side)){if(!x.kw||!(d.drum.kw||[]).every(k=>x.kw.includes(k))||G.gap(d,x)>12)continue;
-      x.moveAllow=x.P.Mv+((x.cav||(x.sr&&x.sr.Fly))?5:3);x.noCharge=true}S.emit({e:'warDrum',id:d.id},'01-p90')}}
+      x.drumBonus=((x.cav||(x.sr&&x.sr.Fly))?5:3);x.moveAllow=x.P.Mv+x.drumBonus;x.noCharge=true}S.emit({e:'warDrum',id:d.id},'01-p90')}}
   runHeroicMoves(S,decl0);
   for(const side of order){
     syncPass(S);for(const t of alive(S,side))for(const p of t.passengers||[])if(p.alive&&p.riding&&!p.cavRide&&!p.inert&&S.decide('mpDismount',{model:p,carrier:t,S},[false,true]))dismountPass(S,t,p,false);   // «Should they dismount...» [02-p95]
@@ -1810,7 +1810,7 @@ function endPhase(S){S.phase='end';sentryAlarm(S);if(S.traps&&S.traps.length)req
     if(g.fought)g.will=Math.max(0,g.will-1);if(!others||(g.fought&&g.will<=0)){S.emit({e:'goldberryLeaves',id:g.id},'02-p113');removeModel(S,g,'Goldberry vuelve a casa')}}
   for(const m of S.models)if(m.brokenMind&&m.shattered){m.side=m.origSide;m.shattered=false;m.brokenMind=false}   // Denethor recupera el control en la fase Final [02-p39]
   ABL.loremasterEnd(S);ABL.combatSynergy(S);SG.endTurn(S);AB.legionEndTurn(S);if(S.scenario){const sc0=require('./matched').SC[S.scenario];if(sc0&&sc0.preEnd)sc0.preEnd(S)}MG.endPhase(S);if(S.scenario){const sc=require('./matched').SC[S.scenario];if(sc&&sc.endPhase)sc.endPhase(S)}require('./ring').endTurn(S);require('./ring').endTurn(S);
-  for(const m of S.models){if(m.warBeast&&m.warBeast.boltBusy)m.warBeast.boltBusy=0;m.stoodUp=false;m.laidDown=false;m.crawled=false;m.moved=0;m.noCharge=false;m.moveAllow=m.P0.Mv;m.P=Object.assign({},m.P0);m.heroicDefence=false;m.fPlus=0;m.joinAlly=null;m.fPlusFrom=null;m.fttl=false;m.extraA=m.extraA0||0;m.rerollITW=false;m.shotDone=false;m.moveForgone=false;m.mr=null;m.hcMoved=false;m.noChgInv=null;m.marchDeclared=false;m.fought=false;m.gateDone=false;m.hActs={};m.resistBonus=0;m.inert=false;m.thrownInert=false;m.ponyOK=false;m.extraA=0;m.brutalUsed=false;m.brutalDone=false;m.fired=false;m.supportedTurn=false;if(m.stunned&&m.stunUntil<=S.turn)m.stunned=false;m.moveAllow=m.P.Mv}}
+  for(const m of S.models){if(m.warBeast&&m.warBeast.boltBusy)m.warBeast.boltBusy=0;m.stoodUp=false;m.laidDown=false;m.crawled=false;m.moved=0;m.noCharge=false;m.drumBonus=0;m.moveAllow=m.P0.Mv;m.P=Object.assign({},m.P0);m.heroicDefence=false;m.fPlus=0;m.joinAlly=null;m.fPlusFrom=null;m.fttl=false;m.extraA=m.extraA0||0;m.rerollITW=false;m.shotDone=false;m.moveForgone=false;m.mr=null;m.hcMoved=false;m.noChgInv=null;m.marchDeclared=false;m.fought=false;m.gateDone=false;m.hActs={};m.resistBonus=0;m.inert=false;m.thrownInert=false;m.ponyOK=false;m.extraA=0;m.brutalUsed=false;m.brutalDone=false;m.fired=false;m.supportedTurn=false;if(m.stunned&&m.stunUntil<=S.turn)m.stunned=false;m.moveAllow=m.P.Mv}}
 const ambN=(S,side)=>((S.ambush||{})[side]||[]).reduce((n,w)=>n+w.models.length,0);   // Mercenary Ambush: la banda en reserva sigue en la partida [doc10-p97]
 const urN=(S,side)=>(S.ur||[]).filter(x=>!x.alive&&!x.banished&&x.side===side).length;
 function checkEnd(S){const g=alive(S,'good').length+ambN(S,'good')+urN(S,'good')+ABL.watcherN(S,'good'),e=alive(S,'evil').length+ambN(S,'evil')+urN(S,'evil')+ABL.watcherN(S,'evil');

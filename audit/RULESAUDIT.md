@@ -1121,3 +1121,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - **Fallo menor corregido:** con Goblins sin arco ni escudo el contador de arcos bajaba de 0 (negativo). Ahora se protege.
 - LÍMITES dentro del oráculo: disparo con los arcos restantes, texto del popup, efecto en el Punto de Ruptura.
 - Regresión completa: tr43a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
+
+## Fase 150 — Oráculo 44
+- **Fallo real (Marcha Heroica + Tambor de guerra) [FAQ p.70/p.89]:** la FAQ confirma que un modelo puede beneficiarse de ambos el mismo turno; el motor hacía que la Marcha SOBRESCRIBIERA el bono del Tambor (Infantería 9" en vez de 12"; Caballería/Volar 11" en vez de 16"). Ahora los bonos se suman (`drumBonus`, también para los seguidores de ¡A paso ligero!), y varios Tambores siguen sin acumularse.
+- Sondeo `marchdrum` (48 casos, con `DRUM-STACK` para dos Tambores). Mutaciones 3/3 detectadas.
+- LÍMITES dentro del oráculo: seguidor con Tambor solo sintético, Bestia de guerra con Tambor (+3" FAQ) y Caballería real con montura.
+- Regresión completa: tr44a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
