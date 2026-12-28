@@ -1095,3 +1095,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Mutaciones 4/4 detectadas (una por bucle infinito al no consumir Destino). Una primera versión del sondeo asumía un solo intento de Destino por Herida; el motor repite hasta agotar los puntos, que es lo correcto, y se corrigió el modelo del oráculo. Otra mutación (umbral 3+ en lugar de 4+) sobrevivía hasta añadir tiradas de 3 y 4.
 - LÍMITES dentro del oráculo (Poder/Voluntad durante la cadena, anillos élficos, Estandarte de Angmar, caballería; secuencia de dos Monstruos en un mismo combate).
 - tr39a/b = 0 violaciones; todos los sondeos juntos limpios.
+
+## Fase 146 — Oráculo 40
+- **Fallo real 1 (`cavBonus`, `engine/game.js`) [01-p63, 01-p78]:** Ataque extra y Derribar de la Caballería se concedían contra cualquier modelo no Caballería. El libro exige haber cargado solo Infantería y estar en contacto exclusivamente con Infantería; un Monstruo solo cuenta si tiene la palabra clave Infantería (un Mûmak no). Corregido (también se mira el blanco de la carga, `m.chargedAt`); exportado `cavBonusT`. Sondeo `cavcharge`.
+- **Fallo real 2 (`marauderLoss`) [02-p168]:** al perder el escudo un Warg Marauder cuya montura ya no existía fallaba con TypeError (partida finalLorien#107). Ahora solo baja la Defensa de la montura si sigue. Sondeo `marauder`.
+- Mutaciones: cavcharge 4/4, marauder 3/3 detectadas (una de cavcharge sobrevivía hasta añadir el caso del blanco de la carga ya separado).
+- LÍMITES dentro del oráculo (varios blancos de carga, Carga Monstruosa, elección arco/escudo del Marauder).
+- Regresión completa tras ambos cambios: tr40a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 5006/0 (full2 = 0); sondeos 22-25 `{}`.
