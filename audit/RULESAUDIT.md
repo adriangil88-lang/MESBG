@@ -1102,3 +1102,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Mutaciones: cavcharge 4/4, marauder 3/3 detectadas (una de cavcharge sobrevivía hasta añadir el caso del blanco de la carga ya separado).
 - LÍMITES dentro del oráculo (varios blancos de carga, Carga Monstruosa, elección arco/escudo del Marauder).
 - Regresión completa tras ambos cambios: tr40a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 5006/0 (full2 = 0); sondeos 22-25 `{}`.
+
+## Fase 147 — Oráculo 41
+- **Fallo real (`resolveFight`, Poder Brutal) [01-p77]:** con dos Monstruos del mismo bando en el mismo Combate, si el primero elegía Desgarrar/Aplastar y el segundo Lanzar o Empujar, el Desgarrar nominado se perdía (nunca se resolvía) y quedaba pendiente en `rendNow` para un combate posterior. Ahora el Ataque ya nominado se resuelve antes de Lanzar/Empujar, y el segundo solo actúa si su objetivo sigue vivo.
+- Sondeo `brutal2` (72 casos): primero resuelto, Lanzar/Empujar acaban el combate, Desgarrar+Desgarrar, un Ataque Brutal por Monstruo y turno, sin fugas de `rendNow`. Mutaciones 3/3 detectadas (la 4ª es equivalente).
+- LÍMITES dentro del oráculo: el jugador no NOMBRA el orden de los Monstruos (sigue el orden de la lista); Monstruos de apoyo; objetivo muerto por el primero (solo revisión de código).
+- Regresión completa: tr41a/b, o19, o20, o21 = 0 violaciones; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos juntos solo INFO.

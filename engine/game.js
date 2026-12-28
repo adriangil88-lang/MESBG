@@ -1658,6 +1658,9 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;for(cons
   for(const mon of winners.filter(x=>x.alive&&isMonster(x))){const o=brutalOptions(S,mon,losers);if(o.length<2)continue;
     const ch=S.decide('brutal',{model:mon,S},o);if(!ch)continue;
     if(ch.type==='rend'||ch.type==='crush'){mon.rendNow=ch;continue}
+    // [01-p77] el primer Monstruo resuelve su Ataque Brutal antes que el siguiente: un Desgarrar ya nominado se resuelve ahora (Lanzar/Empujar acaban el combate), y el segundo solo actúa si la oportunidad sigue (su objetivo vivo)
+    for(const pm of winners.filter(x=>x!==mon&&x.alive&&isMonster(x)&&x.rendNow)){brutal(S,pm,losers,pm.rendNow);pm.rendNow=null;pm.brutalDone=true}
+    if(ch.target&&!ch.target.alive)continue;
     brutal(S,mon,losers,ch);return}
   // Perdedores retroceden [01-p45]; si no retroceden 1" completo: Atrapados [01-p46]; un Tumbado siempre cuenta como Atrapado [01-p46]
   const trapped=new Set();
