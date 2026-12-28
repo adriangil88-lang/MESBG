@@ -1145,7 +1145,7 @@ function fateSave0(S,m){
 // Warg Marauder [02-p168]: cada Herida mata a un Goblin; si muere el del escudo, -1 Defensa a todas las partes; la última Herida retira el modelo
 function marauderLoss(S,m){const mr=m.marauder,o=[];if(mr.bows>0)o.push('bow');if(mr.shield)o.push('shield');
   const k=o.length>1?S.decide('marauderLoss',{model:m,S},o):o[0];
-  if(k==='shield'){mr.shield=false;m.P.D--;m.P0.D--;if(m.mount&&m.mount.P)m.mount.P.D--}else mr.bows--;mr.n--;S.emit({e:'marauderLoss',id:m.id,left:mr.n,lost:k},'02-p168')}
+  if(k==='shield'){mr.shield=false;m.P.D--;m.P0.D--;if(m.mount&&m.mount.P)m.mount.P.D--}else if(mr.bows>0)mr.bows--;mr.n--;S.emit({e:'marauderLoss',id:m.id,left:mr.n,lost:k},'02-p168')}
 // [01-p82] ¡Estampida! Cada Herida: prueba de Valor del modelo que la controla (o de la propia Bestia sin conductor). Si falla, en su próximo Movimiento la mueve el rival.
 function wbController(m){const c=WB.crewOf(m);return c.length?c[0]:m}
 function wbStampedeTest(S,m){if(m.stampedeNext)return;const c=wbController(m);

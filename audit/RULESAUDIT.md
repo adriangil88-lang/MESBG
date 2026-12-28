@@ -1115,3 +1115,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sondeos `brutal3` (48 casos: pregunta solo con 2+, lista, primero resuelto, Lanzar acaba el combate, Desgarrar del otro) y `brutal2` actualizado. Mutaciones 4/4 detectadas.
 - LÍMITES dentro del oráculo: 3+ Monstruos (por código), texto del popup, decisión de la IA.
 - Regresión completa: tr42a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
+
+## Fase 149 — Oráculo 43
+- **Warg Marauder [02-p168]:** sondeo `marauder2` (96 casos): el jugador elige arco o escudo (solo se pregunta si hay ambos), varias Heridas a la vez, la última Herida mata, Defensa de jinete y montura. Mutaciones 3/3 detectadas.
+- **Fallo menor corregido:** con Goblins sin arco ni escudo el contador de arcos bajaba de 0 (negativo). Ahora se protege.
+- LÍMITES dentro del oráculo: disparo con los arcos restantes, texto del popup, efecto en el Punto de Ruptura.
+- Regresión completa: tr43a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
