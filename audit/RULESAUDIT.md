@@ -1153,3 +1153,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sonda `declchal` (DCL-NOSF, DCL-ACC); mutaciones 3/3 detectadas.
 - LÍMITES: Voluntad del Mal con el último punto (p.107), Terror en Desafío (p.73) sin sonda; Golpe Heroico sin Might conforme por lectura.
 - Regresión completa: 0 violaciones, 0 tests fallidos.
+
+## Fase 155 (oráculo 49) — Voluntad del Mal y último punto de Voluntad
+- FAQ p.107: un modelo con Voluntad del Mal no puede usar su último punto de Voluntad para lanzar un Poder Mágico y quedar eliminado. FALLO REAL: el motor lo permitía. Corregido en `engine/magic.js` (castOptions exige ≥2 de Voluntad y cast limita el gasto a Voluntad−1; los Poderes gratuitos no cambian).
+- Sonda `woelast` (WOE-LAST-OPT/MAX/ALIVE); mutaciones 4/4 detectadas.
+- LÍMITES: Terror en Desafío Heroico (p.73) y barrido FAQ p.80-134 (Bestias de Guerra, Asedio, Aliados) pendientes.
+- Regresión completa: 0 violaciones, 0 tests fallidos.

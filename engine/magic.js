@@ -60,7 +60,7 @@ function install(H){
     if(d.tgt==='allEnemies')return en.length?[{pw,targets:en}]:[];
     if(d.tgt==='selfOrFriend3')return [m,...fr.filter(x=>dist(m.pos,x.pos)-m.r-x.r<=3)].map(t=>({pw,target:t}));
     return [{pw,target:m}]}
-  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(S.scenarioHooks&&S.scenarioHooks.noMagic&&S.scenarioHooks.noMagic(S,m))return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=0&&!(m.decayWill>0)&&!m.powers.some(p=>(p.free||p.freeWill)&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
+  function castOptions(S,m){const o=[null];if(m.willMen)return o;if(S.scenarioHooks&&S.scenarioHooks.noMagic&&S.scenarioHooks.noMagic(S,m))return o;if(!m.powers||!m.powers.length||m.castThisTurn||(m.will<=(m.sr&&m.sr['Will of Evil']?1:0)&&!(m.decayWill>0)&&!m.powers.some(p=>(p.free||p.freeWill)&&!p.used))||isEngaged(S,m)||m.inert||m.transfixed||m.paralysed||m.prone)return o;   // [06-p41] Tumbado no lanza
     for(const pw of m.powers){if(pw.used||(pw.freeWill&&(pw.turn===S.turn||m.ringWorn))||(m.will<=0&&!pw.free&&!pw.freeWill&&!(pw.name==='Decay'&&m.decayWill>0)))continue;for(const t of targetsFor(S,m,pw))o.push(t)}return o}
   const hit=(S,t,str,why)=>hit3(S,t,str);
   const KPm=(S,x)=>x&&x.warBeast?false:H.knockProne(S,x);   // [doc10-p33][02-p193] la magia no Tumba ni mueve a un Carro
@@ -159,7 +159,8 @@ function install(H){
   function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}
   function cast0(S,m,ch,channelled){ // ch = opción elegida {pw,target|targets}
     const pw=ch.pw;m.castThisTurn=true;let tg=ch.targets||[ch.target];
-    const dw=(pw.name==='Decay'?(m.decayWill||0):0);const opts=[];for(let i=1;i<=m.will+dw;i++)opts.push(i);   // [16-p37] Decay: el punto de Voluntad gratuito por turno solo vale para este Poder
+    const dw=(pw.name==='Decay'?(m.decayWill||0):0);const woeLast=(m.sr&&m.sr['Will of Evil']&&!pw.free&&!pw.freeWill)?1:0;   // FAQ p.107: Voluntad del Mal no puede usar su último punto de Voluntad para lanzar y quedar eliminado
+    const opts=[];for(let i=1;i<=m.will+dw-woeLast;i++)opts.push(i);   // [16-p37] Decay: el punto de Voluntad gratuito por turno solo vale para este Poder
     const free=!!pw.free;if(free)pw.used=true;const fw=!!pw.freeWill;if(fw)pw.turn=S.turn;const spend=free?0:(fw?1:(opts.length>1?S.decide('castWill',{model:m,pw,S},opts):1));if(!fw){const fromD=Math.min(dw,spend);m.decayWill=dw-fromD;m.will-=spend-fromD}   // [01-p95] cuántos puntos antes de tirar
     if(spend>=1&&m.sr&&freeWillSrc(S,m)){m.ladyTurn=S.turn;m.will++;S.emit({e:'ladyOfLothlorien',id:m.id},'doc10-p86')}   // La Dama de Lothlórien: un punto de Voluntad por turno gratis
     if(S.scenarioHooks&&S.scenarioHooks.castCheck&&S.scenarioHooks.castCheck(S,m)){const r=S.rng.d6();S.emit({e:'staffRoll',id:m.id,dice:r},'doc10-p156');if(r<=2)return true}   // Radagast's Staff: con 1-2 el Poder no se lanza y la Voluntad se pierde
