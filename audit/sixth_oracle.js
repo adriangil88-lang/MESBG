@@ -432,9 +432,9 @@ function powersMore(){
       const mvN=r.T.pos.x-6,mvC=rn.T.pos.x-6;chk(Math.abs(mvN)<1e-6,'POW-FEAR-NORMAL','Infundir Miedo normal: 2D6 (6+6) pasa');
       const r2=run({ch:true,dice:[6,6,1,6,6,6]});chk(r2.T.pos.x>6+5,'POW-FEAR-3D6','Infundir Miedo Canalizado: 3D6 descartando el más alto (6,6,1 → 6+1) +C1=8 debe fallar y huir [p100]')}
     {const E1=W6(3,'evil',8,1),E2=W6(4,'evil',9,-1);const r=run({dice:[6,6,6,6,6,6],extra:[E1,E2]});chk(r.asked.length>=1,'POW-FEAR-ORDER','Infundir Miedo: el lanzador elige el orden de las pruebas [p100]')}}
-  // --- Nature's Wrath: todos los enemigos a 6" caen Tumbados; Canalizado: impacto F2 [p100]
-  for(const ch of [false,true]){const C=caster({name:"Nature's Wrath"},ch),A=W6(2,'evil',4,0),B=W6(3,'evil',9,0);const S=mkw([C,A,B]);S.dice=[6,6,6,6,6,6];E.MG.castPhase(S,C);cnt('natwrath');
-    chk(A.prone&&!B.prone,'POW-NATURE','Nature\'s Wrath: Tumbado a 4" '+A.prone+' y a 9" '+B.prone+' (alcance 6") [p100]');
+  // --- Nature's Wrath: todos los enemigos a 3" (FAQ p.99; antes 6") caen Tumbados; Canalizado: impacto F2 [p100]
+  for(const ch of [false,true]){const C=caster({name:"Nature's Wrath"},ch),A=W6(2,'evil',3.2,0),B=W6(3,'evil',5.5,0);const S=mkw([C,A,B]);S.dice=[6,6,6,6,6,6];E.MG.castPhase(S,C);cnt('natwrath');
+    chk(A.prone&&!B.prone,'POW-NATURE','Nature\'s Wrath: Tumbado a 3.2" '+A.prone+' y a 5.5" '+B.prone+' (alcance 3" FAQ p.99) [p100]');
     chk((A.wounds<6)===ch,'POW-NATURE-CH',"Nature's Wrath "+(ch?'Canalizado':'normal')+': impacto F2 tras caer Tumbado → heridas '+(6-A.wounds)+' [p100]')}
   // --- Fortify Spirit: +2 dados al Resistir sin gastar Voluntad; Canalizado +1 a su dado más alto [p99]
   for(const ch of [false,true]){const C=caster({name:'Fortify Spirit'},ch),T=mkHero(2,'good',{},[]);T.hero=false;T.pos={x:3,y:0};T.will=0;const Cc=mkHero(3,'evil',{},[]);Cc.will=3;Cc.pos={x:30,y:0};

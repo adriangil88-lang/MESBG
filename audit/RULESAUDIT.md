@@ -1140,3 +1140,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sonda `cmdmarch` (CMD-MARCH, CMD-NOMARCH-CHARGE); mutaciones 3/3 detectadas. Se exporta `commandMoveT`.
 - LÍMITES: Infundir Miedo (fearRun) también borra marchDeclared pero no carga; Marcha con Poderes de varios turnos y obligado a cargar sin verificar.
 - Regresión completa: 0 violaciones.
+
+## Fase 153 (oráculo 47) — Nature's Wrath / Wrath of Bruinen: alcance 3"
+- FAQ p.99/101: «all enemy models within 3" of the caster are knocked Prone». FALLO REAL: el motor usaba 6". Corregido en `engine/magic.js`.
+- Sonda `wrath3` (WR3-RANGE); mutaciones 3/3 detectadas.
+- Pruebas antiguas actualizadas: `sixth_oracle` (alcance 3"), `test/hobbit` (blanco a 2"), `test/monster` (sin bonificación de Caballería vs Monstruo desde la Fase 146; el test estaba obsoleto y el fallo no se contaba en full2).
+- LÍMITES: Derribado de Caballería/Ents, Voluntad del Mal con el último punto (FAQ p.107), Desafío rehusado sin Mantener la Posición (p.73), Golpe Heroico sin Might (p.72) sin verificar.
+- Regresión completa: 0 violaciones y todos los tests en verde.

@@ -17,7 +17,7 @@ const inf=(id,side,x,y,o)=>E.mkModel(id,side,'i'+id,P(o||{}),x,y,{});
  seqRng(S,[6,1,4]);const x0=t.pos.x;E.resolveFight(S,[m,t]);assert(Math.hypot(t.pos.x-x0,t.pos.y)>=2.9,'3"');console.log('Empujar ok, retrocede',(t.pos.x-x0).toFixed(2))}
 // Derribar no afecta a Monstruos pero el Ataque extra sí [01-p78]
 {const m=mon(2,'evil',0,0,{S:6,W:3,D:5}),c=E.mkRider(1,'good','c',P({S:4,F:6}),0.984,0,{mount:{kind:'horse',P:{Mv:10,F:2,S:3,D:4,A:0,W:1,C:0}}});c.charged=true;
- assert.strictEqual(E.cavBonus({terrain:[],models:[m,c]},c),true);console.log('Ataque extra vs Monstruo ok')}
+ assert.strictEqual(E.cavBonus({terrain:[],models:[m,c]},c),false);console.log('Sin Ataque extra de Caballería vs Monstruo ok')}   // Fase 146: la bonificación es solo contra Infantería}
 console.log('monstruos ok');
 // Lanzar [01-p79-80]: el Arrojado sufre 1 impacto F3 por modelo atravesado + 1 F6 al final; los atravesados sufren 1 F3 y quedan Tumbados
 {const b=mon(1,'good',0,0,{S:8,D:5,W:6}),o=inf(2,'evil',1,0,{S:4,D:1,W:10}),A=inf(3,'evil',3,0,{S:4,D:1,W:10}),B=inf(4,'evil',5,0,{S:4,D:1,W:10});

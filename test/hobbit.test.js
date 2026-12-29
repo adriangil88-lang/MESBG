@@ -498,7 +498,7 @@ console.log('hobbit ok',H.all.length);
  A.applyOptions(t,'Thranduil King of the Woodland Realm',['Elk','Circlet of Kings']);
  const th=t;assert(th.thrElk&&th.mount&&th.mount.wounds===2,'alce 2 heridas');
  assert(th.powers.filter(p=>p.free).length===2);
- const o=A.build(E,2,'evil','Orc Warrior',0,6,{});
+ const o=A.build(E,2,'evil','Orc Warrior',0,2,{});   // FAQ p.99: Nature's Wrath alcanza solo a 3"
  const S=E.createGame({seed:5,models:[th,o],decider:(a,b,c)=>c[0]});
  const o1=E.MG.castOptions(S,th);assert(o1.length>1);th.will=0;assert(E.MG.castOptions(S,th).length>1,'sin Voluntad igual');
  const ch=E.MG.castOptions(S,th).find(x=>x&&x.pw.name==="Nature's Wrath");assert(ch);
