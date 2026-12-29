@@ -1219,3 +1219,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 168 (oráculo 62)
 - FAQ p.110: Sigilo trata máquinas de asedio y cargas como terreno. El motor ya era conforme; sondeo `stalkobj` (STALK-OBJ, 16 casos) y mutación detectada. Pasada tr62a/b: 0 violaciones.
 - Límites que quedan: volador debe aterrizar para lanzar (p.93; el motor es 2D sin altura) y Protección de los Valar como objetivo elegible (p.99; el motor lo excluye como objetivo).
+
+## Fase 169 (oráculo 63)
+- Libro p.99: Protección de los Valar impide ser objetivo de Poderes Y reglas especiales enemigas (A Fell Light is in Them, Riches Beyond Renown). `engine/game.js`: Luz Funesta no se ofrece sobre un modelo con Valar; Riquezas Más Allá de la Fama no actúa sobre él. Sondeo `valarsr` (VALAR-SR, con control), mutación detectada.
+- FAQ p.99 conformes: auras que no apuntan directamente afectan como siempre.
+- Regresión completa: 0 violaciones, 0 TESTFAIL (tr63b repetida tras robustecer el sondeo).

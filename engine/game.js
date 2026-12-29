@@ -617,7 +617,7 @@ function moveOptions0(S,m){const o=[{kind:'stay'}];if(m.objectModel)return o;   
   if(!m.cavalry&&!m.carrying&&m.alive&&!m.prone&&!isEngaged(S,m))for(const l of S.ladders||[]){if(!l.raised||l.destroyed||!l.top)continue;   // Trepar por escalas [01-p123][01-p30]: el coste vertical cuenta como movimiento
     const mv=(m.moveAllow||0)-(m.moved||0),foot=FT.ladderFoot(l,m.pos);if(l.climbers.some(c=>c.alive&&c===m))continue;
     if(G.dist(m.pos,foot)+(l.h||4)<=mv+1e-9)o.push({kind:'climbLadder',ladder:l,foot});}
-  if(m.sr&&m.sr['A Fell Light is in Them']&&m.fellTurn!==S.turn&&!isEngaged(S,m))for(const n of enemies(S,m))if(n.alive&&!n.inert&&!n.warBeast&&G.gap(m,n)<=12+1e-9&&hasLOS(S,m,n))o.push({kind:'fellLight',target:n});   // Dead Marsh Spectre [02-p56]
+  if(m.sr&&m.sr['A Fell Light is in Them']&&m.fellTurn!==S.turn&&!isEngaged(S,m))for(const n of enemies(S,m))if(n.alive&&!n.inert&&!n.warBeast&&!n.noMagic&&G.gap(m,n)<=12+1e-9&&hasLOS(S,m,n))o.push({kind:'fellLight',target:n});   // Dead Marsh Spectre [02-p56]
   if(m.carrying&&!m.carrying.heavy&&m.carrying.mv>=1)return o;   // un Objeto Ligero solo se mueve una vez por Fase de Movimiento [01-p110]
   
   if(m.warBeast&&m.warBeast.chariot){if(!isEngaged(S,m)&&!m.prone&&m.moveAllow-m.moved>0&&WB.driver(m)!==null)o.push(...CH.options(S,m));return o}   // [doc10-p33][02-p193] el Carro gira y avanza en línea recta
@@ -1028,7 +1028,7 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
   const dkC=((m.sr&&m.sr['For the Dark Lord!']&&m.P.C<6&&S.models.some(x=>x.alive&&x.side===m.side&&(x.kw||[]).includes('Ringwraith')))?6-m.P.C:0)+((m.sr&&m.sr['Strength of Body, Strength of Will'])?Math.max(0,m.wounds)-m.P.C:0);   // Capitán de la Guardia Negra [02]
   let tot=d1+d2+cl10(borrowedC(S,m),m.P0&&m.P0.C)+dkC+horn;let pass=tot>=10;S._lastCourage={id:m.id,tot,pass};
   S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C,mod:tot-d1-d2-m.P.C,total:tot,pass,why},'01-p54');
-  if(pass&&m.hero)for(const gk of S.models.filter(x=>x.alive&&x.side!==m.side&&x.sr&&x.sr['Riches Beyond Renown']&&x.will>0&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){   // Golden King [02-p196]: gasta Voluntad para bajar el Valor del Héroe tras ver la tirada
+  if(pass&&m.hero&&!m.noMagic)for(const gk of S.models.filter(x=>x.alive&&x.side!==m.side&&x.sr&&x.sr['Riches Beyond Renown']&&x.will>0&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){   // Golden King [02-p196]: gasta Voluntad para bajar el Valor del Héroe tras ver la tirada
     const need=tot-10+1;if(need<=gk.will&&S.decide('richesBeyondRenown',{model:gk,target:m,need,S},[false,true])){gk.will-=need;tot-=need;pass=false;S._lastCourage={id:m.id,tot,pass};S.emit({e:'richesBeyondRenown',id:gk.id,target:m.id,spent:need},'02-p196');break}}
   if(!pass&&(m.kw||[]).includes('Dwarf')&&S.models.some(x=>x.alive&&x.side===m.side&&x.sr&&x.sr['Shieldbearer Lead']&&G.dist(x.pos,m.pos)-x.r-m.r<=12+1e-9)){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+dkC+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'02-habilidad')}   // Shieldbearer: Dwarf a 12" repiten Valor fallado
   if(!pass&&S.pof&&S.pof[m.side]&&S.pof[m.side].alive&&/^(Hunter Orc( Captain)?|Fimbul the Hunter|Narzug)$/i.test(String(m.name||'').split('::').pop())){d1=S.rng.d6();d2=S.rng.d6();tot=d1+d2+m.P.C+horn;pass=tot>=10;S.emit({e:'courage',id:m.id,dice:[d1,d2],C:m.P.C+horn,total:tot,pass,why,reroll:true},'doc10-p107')}   // El precio del fracaso [doc10-p107]: repiten pruebas de Valor falladas
