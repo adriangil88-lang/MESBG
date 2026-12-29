@@ -1184,3 +1184,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 160 (oráculo 54) — Resistir [FAQ p.95]
 - FALLO REAL: un 6 natural en la repetición (Señor de los Istari) de una prueba de Resistir no recuperaba la Voluntad gastada; ahora sí (solo dados gastados, no gratuitos).
 - Sondeo `resist6`; mutaciones RES6-OFF, RES6-ANY, RES6-TWICE detectadas. Límites en el bloque LÍMITES del oráculo 54.
+
+## Fase 161 (oráculo 55) — Paralizar [FAQ p.99]
+- FALLO REAL: un modelo con Resurrección Impía que moría Paralizado volvía Paralizado; ahora vuelve libre.
+- Sondeo `urpara`; mutación URP-OFF detectada (URP-PC equivalente). Verificado por lectura: Paralizado no prueba Valor, no da ¡Mantened firmes!, no aporta Pelea ni cuerno. Límites en el bloque LÍMITES del oráculo 55.

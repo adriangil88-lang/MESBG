@@ -156,7 +156,7 @@ function afterPriority(S){gatekeeper(S);
     if(tot>=3){const c=[];for(const rad of [0,1.5,3,4.5,6])for(let i=0;i<(rad?12:1);i++){const a=i*Math.PI/6,p={x:m.urMarker.x+rad*Math.cos(a),y:m.urMarker.y+rad*Math.sin(a)};if(placeOk(S,m,p))c.push(p)}
       if(!c.length){S.emit({e:'urNoRoom',id:m.id},'doc10-p110');continue}
       const to=c.length>1?S.decide('urPlace',{model:m,S},c):c[0];
-      m.alive=true;m.wounds=1;m.pos={x:to.x,y:to.y};m.prone=false;m.urMarker=null;m.urPen=false;S.ur.splice(S.ur.indexOf(m),1);
+      m.alive=true;m.wounds=1;m.pos={x:to.x,y:to.y};m.prone=false;m.urMarker=null;m.paralysed=false;m.paraCh=false;m.urPen=false;S.ur.splice(S.ur.indexOf(m),1);
       if(S.casualties&&!m.broodling&&false)S.casualties[m.side]--;
       S.emit({e:'unholyResurrection',id:m.id,roll:d,tot,to},'doc10-p110')}
     else{m.banished=true;m.urMarker=null;S.ur.splice(S.ur.indexOf(m),1);if(!m.broodling){S.casualties[m.side]++;require('./armybonus').armyCasInc(S,m.side,m.army)}S.emit({e:'banished',id:m.id,roll:d,tot},'doc10-p110')}}
