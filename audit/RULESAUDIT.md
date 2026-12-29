@@ -1133,3 +1133,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sondeo `wbmarch` con el Mûmak de Far Harad del escenario (16 casos: Movimiento/Marcha, con y sin Tambor). Mutaciones 4/4 detectadas (la versión anterior del motor falla 16/16).
 - LÍMITES dentro del oráculo: relevo de conductor, Carros, ¡Conmigo! desde la Bestia, Marcha con Pisotear.
 - Regresión completa: tr45a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
+
+## Fase 152 (oráculo 46) — Marcha Heroica y Ordenar/Compeler
+- FAQ p.70/97: un modelo que declaró una Marcha Heroica no puede cargar ese turno, ni siquiera movido por otro modelo.
+- FALLO REAL: `commandMove` borraba `marchDeclared`, permitiendo cargar. Corregido (se conserva; `noCharge` del tambor sigue limpiándose).
+- Sonda `cmdmarch` (CMD-MARCH, CMD-NOMARCH-CHARGE); mutaciones 3/3 detectadas. Se exporta `commandMoveT`.
+- LÍMITES: Infundir Miedo (fearRun) también borra marchDeclared pero no carga; Marcha con Poderes de varios turnos y obligado a cargar sin verificar.
+- Regresión completa: 0 violaciones.
