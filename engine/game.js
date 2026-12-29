@@ -759,7 +759,8 @@ function sentryPhase(S,side){if(S.alarm)return;
     const ang=S.decide('sentryMove',{model:m,S,by,dist},[null,...[0,1,2,3,4,5,6,7].map(i=>i*Math.PI/4)]);
     if(ang!==null&&ang!==undefined){const A={x:m.pos.x,y:m.pos.y};m.moved=0;const sv=m.moveAllow;m.moveAllow=dist;tryMove(S,m,{x:A.x+Math.cos(ang)*dist,y:A.y+Math.sin(ang)*dist});m.moveAllow=sv}
     m.moved=m.moveAllow}}
-function sentryAlarm(S){if(S.alarm)return;for(const m of S.models){if(!m.alive||!m.sentry||isEngaged(S,m))continue;
+function sentryAlarm(S){if(S.alarm)return;for(const m of S.models){if(m.alive&&m.sentry&&m.sentryShot&&!m.inert){S.alarm=true;S.emit({e:'alarmRaised',id:m.id,by:'disparo'},'faq-p111');for(const q of S.models)q.sentry=false;return}}
+  for(const m of S.models){if(!m.alive||!m.sentry||isEngaged(S,m))continue;
     for(const n of S.models)if(n.alive&&n.side!==m.side&&!n.riding&&G.dist(m.pos,n.pos)-m.r-n.r<=(S.sentryRange||3)+1e-9&&hasLOS(S,m,n)){if(S.scenarioHooks&&S.scenarioHooks.alertOne){m.sentry=false;S.emit({e:'alertOne',id:m.id,by:n.id},'17-p52');break}S.alarm=true;S.emit({e:'alarmRaised',id:m.id,by:n.id},'01-p112');for(const q of S.models)q.sentry=false;return}}}
 function syncPass(S){for(const t of S.models)if(t.passengers)for(const p of t.passengers)if(p.riding&&p.alive)p.pos={x:t.pos.x,y:t.pos.y}}
 function passengerThrown(S,p){const r=S.rng.d6();S.emit({e:'thrownRider',id:p.id,dice:r,passenger:true},'01-p112');if(r===6)return;p.inert=true;p.thrownInert=true;if(r===1){p.prone=true;if(rollToWound(S,3,p.P.D,{victim:p}))inflictWound(S,p,'Jinete Arrojado')}}
@@ -1252,7 +1253,8 @@ function shoot(S,m,t){let r=shoot1(S,m,t);
     const nt=S.decide('rapidFireTarget',{model:m,S},[null,...c]);if(!nt)break;
     S.emit({e:'rapidFire',id:m.id,target:nt.id,shot:n+1},'doc10-p49');r=shoot1(S,m,nt);last=nt;n++}
   return r}
-function shoot1(S,m,t){
+function shoot1(S,m,t){const r=shoot1b(S,m,t);if(r&&r.ok&&r.hit){const v=r.victim||t;if(v&&v.sentry)v.sentryShot=true}return r}   // FAQ p.111: un Centinela alcanzado por disparo y no eliminado da la alarma en la Fase Final
+function shoot1b(S,m,t){
   if(!shootTargets(S,m).includes(t))return{ok:false,why:'objetivo no válido'};const w=T.MISSILE[m.missile];
   if(S.whirl&&S.whirl.length&&w.str>=7&&SG.whirlNear(S,m.pos,t.pos,t)){const q=S.rng.d6();S.emit({e:'whirlies',id:m.id,target:t.id,dice:q,prevented:q>=5},'doc10-p31');if(q>=5){m.fired=true;return{ok:true,hit:false,prevented:true}}}   // The Old Twirly Whirlies: Fuerza 7+ cerca o a través de la línea, 5+ lo impide
   if(w.fire){if(m.sr['Desolator of the North']&&m.desolatorTurn!==S.turn){m.desolatorTurn=S.turn;S.emit({e:'desolatorFreeWill',id:m.id},'doc10-p129')}else m.will--;S.emit({e:'willSpent',id:m.id,why:'Aliento de fuego',left:m.will},'doc10-p129')}

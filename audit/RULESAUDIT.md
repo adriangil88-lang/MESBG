@@ -1172,3 +1172,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL: la Máquina de asedio a 0 Heridas permanecía viva (inutilizada); ahora se retira del juego y la dotación actúa con normalidad (FAQ p.117).
 - Sondeos `demolish` y `sgdead`; mutaciones DEM-NOCOND, DEM-GE1, DEM-NOSIEGE, DEM-R1, DEM-R3, SG-KEEP detectadas (SG-EARLY equivalente).
 - Tests antiguos de siege actualizados. Límites: ver bloque LÍMITES del oráculo 51.
+
+## Fase 158 (oráculo 52) — Centinelas [FAQ p.111]
+- FALLO REAL: un Centinela alcanzado por un disparo y no eliminado ahora da la alarma en la Fase Final (solo se daba por proximidad).
+- Sondeo `sentryshot`; mutaciones SEN-OFF, SEN-DEAD, SEN-ANY detectadas. Límites: ver bloque LÍMITES del oráculo 52.
