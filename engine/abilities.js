@@ -159,7 +159,7 @@ function afterPriority(S){gatekeeper(S);
       m.alive=true;m.wounds=1;m.pos={x:to.x,y:to.y};m.prone=false;m.urMarker=null;m.urPen=false;S.ur.splice(S.ur.indexOf(m),1);
       if(S.casualties&&!m.broodling&&false)S.casualties[m.side]--;
       S.emit({e:'unholyResurrection',id:m.id,roll:d,tot,to},'doc10-p110')}
-    else{m.banished=true;m.urMarker=null;S.ur.splice(S.ur.indexOf(m),1);if(!m.broodling)S.casualties[m.side]++;S.emit({e:'banished',id:m.id,roll:d,tot},'doc10-p110')}}
+    else{m.banished=true;m.urMarker=null;S.ur.splice(S.ur.indexOf(m),1);if(!m.broodling){S.casualties[m.side]++;require('./armybonus').armyCasInc(S,m.side,m.army)}S.emit({e:'banished',id:m.id,roll:d,tot},'doc10-p110')}}
   for(const m of S.models.filter(x=>x.alive&&srp(x,'Unnatural Speed')&&!x.engaged)){
     const c=[null];for(const rad of [1.5,3])for(let i=0;i<8;i++){const a=i*Math.PI/4,p={x:m.pos.x+rad*Math.cos(a),y:m.pos.y+rad*Math.sin(a)};if(placeOk(S,m,p))c.push(p)}
     if(c.length<2)continue;const to=S.decide('unnaturalSpeed',{model:m,S},c);if(to){m.pos={x:to.x,y:to.y};S.emit({e:'unnaturalSpeed',id:m.id,to},'doc10-p111')}}

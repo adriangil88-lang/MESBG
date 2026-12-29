@@ -1159,3 +1159,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sonda `woelast` (WOE-LAST-OPT/MAX/ALIVE); mutaciones 4/4 detectadas.
 - LÍMITES: Terror en Desafío Heroico (p.73) y barrido FAQ p.80-134 (Bestias de Guerra, Asedio, Aliados) pendientes.
 - Regresión completa: 0 violaciones, 0 tests fallidos.
+
+## Fase 156 (oráculo 50) — Alianza Imposible: Fuerza Rota por sección
+- FAQ p.134: en una Alianza Imposible cada sección es un ejército aparte para estar Rota (Punto de Ruptura propio); solo prueban Valor los modelos de la parte Rota; si cualquier parte está Rota la fuerza concede los PV por Rota. FALLO REAL: el motor contaba el ejército entero. Implementado (`armyKey/armyCasInc/anyArmyBroken/armySnapshot` en armybonus.js; isBroken, brokenTests, cavTally, matched.js).
+- Sonda `impbreak` (IMP-BROKEN, IMP-TESTS); mutaciones 5/5 detectadas.
+- Terror en Desafío (p.73): conforme (Might/Voluntad es opcional en courageBoost).
+- LÍMITES: sección con Caballería/monturas, bajas restadas por escenario, PV por Rota por escenario, banderines de Alianza Imposible y FAQ p.80-131 (Bestias de Guerra, Asedio) sin sonda.
+- Regresión completa: 0 violaciones, 0 tests fallidos.

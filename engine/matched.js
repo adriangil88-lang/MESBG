@@ -38,7 +38,7 @@ function pickLeader(S,side,models){const hs=models.filter(m=>m.hero&&m.tier<5&&m
   if(l.tier===1){l.lastStand=true}   // [01-p133] Última Resistencia
   return l}
 // Punto de Ruptura: mitad de los modelos iniciales [01-p55]
-const broken=(S,side)=>!(S.noBreak&&S.noBreak[side])&&S.casualties[side]>S.start[side]/2;   // Azanulbizar [doc10-p137]: el Mal no puede Romperse
+const broken=(S,side)=>!(S.noBreak&&S.noBreak[side])&&(S.impossible&&S.impossible[side]?require('./armybonus').anyArmyBroken(S,side):S.casualties[side]>S.start[side]/2);   // Azanulbizar [doc10-p137]: el Mal no puede Romperse
 const reserveN=(S,side)=>((S.reserve||{})[side]||[]).reduce((n,w)=>n+w.models.length,0);   // [05-p25] bandas sin llegar cuentan como en el campo
 const quarter=(S,side)=>{const alive=S.models.filter(m=>(m.alive||m.exited)&&m.side===side).length+reserveN(S,side);   // [06-p3] los que han salido del tablero cuentan como presentes
   return alive<=S.start[side]*0.25};

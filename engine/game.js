@@ -716,16 +716,17 @@ const isMonster=m=>!!m.monster||(m.kw||[]).includes('Monster');   // [01-p76] lo
 function inDifficult(S,m){if(m.sr&&m.sr['Hunt Master']&&m.cav)return false;return (S.terrain||[]).some(f=>f.type==='difficult'&&(!f.only||f.only===m.side)&&G.featHit(f,m.pos.x,m.pos.y,m.r))}
 // [01-p60] Montura separada: Valor inmediato; los caballos/ponis (C o A = 0) huyen sin tirar; si pasa, se sustituye por montura sin jinete
 // [01-p53 Caballería y Puntos de Ruptura] Un modelo de Caballería cuenta como baja cuando han muerto un jinete y una montura, aunque no sean del mismo modelo: bajas = min(jinetes, monturas)
-function cavTally(S,side,kind){S.cavT=S.cavT||{good:{r:0,m:0,c:0},evil:{r:0,m:0,c:0}};const t=S.cavT[side];t[kind]++;const n=Math.min(t.r,t.m);if(n>t.c){S.casualties[side]+=n-t.c;t.c=n}}
-function mountLost(S,side,u){if(!u||u.lost)return;u.lost=true;cavTally(S,side,'m')}
-function separatedMount(S,m){const u=m.mount;if(!u)return;if(u.wounds<=0){mountLost(S,m.side,u);return}   // una montura ya muerta (herida en el mismo Golpeo que mató al jinete) no queda como Montura Separada
+function cavTally(S,side,kind,army){S.cavT=S.cavT||{good:{r:0,m:0,c:0},evil:{r:0,m:0,c:0}};const t=S.cavT[side];t[kind]++;const n=Math.min(t.r,t.m);if(n>t.c){S.casualties[side]+=n-t.c;t.c=n}
+  if(S.impossible&&S.impossible[side]){const k=side+'|'+(army||'');S.cavTA=S.cavTA||{};const t2=S.cavTA[k]=S.cavTA[k]||{r:0,m:0,c:0};t2[kind]++;const n2=Math.min(t2.r,t2.m);if(n2>t2.c){AB.armyCasInc(S,side,army,n2-t2.c);t2.c=n2}}}
+function mountLost(S,side,u,army){if(!u||u.lost)return;u.lost=true;cavTally(S,side,'m',army)}
+function separatedMount(S,m){const u=m.mount;if(!u)return;if(u.wounds<=0){mountLost(S,m.side,u,m.army);return}   // una montura ya muerta (herida en el mismo Golpeo que mató al jinete) no queda como Montura Separada
   const auto=!u.P.C||!u.P.A;let stays=false;
   if(!auto){const d1=S.rng.d6(),d2=S.rng.d6();stays=d1+d2+u.P.C>=10;S.emit({e:'courage',id:m.id,mount:true,dice:[d1,d2],C:u.P.C,total:d1+d2+u.P.C,pass:stays,why:'montura separada'},'01-p60')}
-  else{S.emit({e:'mountFlees',id:m.id,auto:true},'01-p60');mountLost(S,m.side,u)}
+  else{S.emit({e:'mountFlees',id:m.id,auto:true},'01-p60');mountLost(S,m.side,u,m.army)}
   if(u.hero&&u.name==='The White Warg'){stays=true;S.emit({e:'ragingBeast',id:m.id},'doc10-p95')}   // Raging Beast: pasa automáticamente su prueba de Valor para quedarse
   if(stays){const P=Object.assign({},u.P);const n=mkModel(S.models.length+1000+(S.spawn=(S.spawn||0)+1),m.side,u.name,P,m.pos.x,m.pos.y,{});n.sepMount=true;n.moveAllow=0;if(u.hero&&u.name==='The White Warg'){n.hero=true;n.kw=['Warg','Infantry','Hero'];n.sr=Object.assign({},n.sr,{'Fell Sight':true,Terror:true,'Raging Beast':true});const st=m.dstore;n.might=st?st.wg.might:u.P.M;n.will=st?st.wg.will:u.P.Wi;n.fate=st?st.wg.fate:u.P.Fa}   // Unión Mortal se rompe: cada uno conserva su reserva
 n.base=m.base;n.r=m.r;n.wounds=u.wounds;S.models.push(n);S.emit({e:'mountStays',id:n.id},'01-p60')}
-  else if(!auto){S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u)}}   // (la huida automática ya se anunció arriba: un único evento)
+  else if(!auto){S.emit({e:'mountFlees',id:m.id},'01-p60');mountLost(S,m.side,u,m.army)}}   // (la huida automática ya se anunció arriba: un único evento)
 // [01-p62] Tabla de Jinete Arrojado
 function toInfantry(m){const k=(m.kw||[]).filter(x=>x!=='Cavalry');if(!k.includes('Infantry'))k.push('Infantry');m.kw=k;
   if(m._erShield){m._erShield=false;m.P.D=Math.max(1,m.P.D-1);if(m.P0)m.P0.D=Math.max(1,m.P0.D-1)}   // Jinete Experto [01-p104]: desmontado pierde el +1 del escudo con arco
@@ -768,7 +769,7 @@ function thrownRider(S,m,forced){if(m.passengers)releasePassengers(S,m);let r=fo
   if(!forced&&r<6&&m.cav&&m.sr&&m.sr['Expert Rider']&&S.decide('rerollMove',{model:m,kind:'thrown',S},[false,true])){S.emit({e:'rerollMove',id:m.id,kind:'thrown'},'01-p105');r=S.rng.d6()}   // [01-p105] Jinete Experto repite la prueba de Jinete Arrojado
   if(!forced&&m.hero&&r<6){let sp=mightBoost(S,m,'jinete arrojado',6-r);if(sp)r=6;else if(r===1){sp=mightBoost(S,m,'jinete arrojado',1);if(sp)r=2}}   // [01-p68] Poder en la prueba de Jinete Arrojado
   S.emit({e:'thrownRider',id:m.id,dice:r},'01-p62');
-  const mountAlive=m.mount&&m.mount.wounds>0;const mc=m.mount;if(m.mount&&!mountAlive)mountLost(S,m.side,m.mount);m.hadMount=true;
+  const mountAlive=m.mount&&m.mount.wounds>0;const mc=m.mount;if(m.mount&&!mountAlive)mountLost(S,m.side,m.mount,m.army);m.hadMount=true;
   m.cav=false;m.cavalry=false;m.P.Mv=m.riderMv;m.P0.Mv=m.riderMv;m.moveAllow=Math.min(m.moveAllow,m.riderMv);dismountedDrop(S,m);
   if(r===6){/* Salta a la acción: se sustituye por Infantería sin más penalización */}
   else{m.inert=true;m.thrownInert=true;   // [01-p62] «no puede hacer nada más» (mover, disparar, Golpear, Poderes): el Duelo no está en la lista; con 1 «lucha como un modelo Tumbado»
@@ -1044,11 +1045,12 @@ function courageTest(S,m,why,extra,noAuto){extra=extra||0;if(why==='fuerza rota'
   return pass}
 function isBroken(S,side){ // [01-p55] punto de ruptura = mitad de los modelos iniciales; rota si bajas > punto
   const ov=AB.brokenOverride(S,side);if(ov){if(ov.never)return false;if(ov.always)return true;if(ov.fraction)return S.casualties[side]>=ov.fraction*S.start[side]-1e-9}   // [02] Bonus de ejército
+  if(S.impossible&&S.impossible[side])return AB.anyArmyBroken(S,side);   // FAQ p.134: Alianza Imposible, cada sección tiene su Punto de Ruptura
   const bp=S.start[side]/2;return S.casualties[side]>bp}
 function brokenTests(S,side){   // [01-p55] prepara las pruebas por Fuerza Rota; cada modelo prueba AL COMIENZO de SU movimiento (brokenTestModel) y los que no se mueven, al final de la fase (brokenFlush)
   S.brkSide=S.brkSide||{};if(S.brkSide[side]!==undefined)return;S.brkSide[side]=null;
   if(!(S.brkAtTurn?S.brkAtTurn[side]:isBroken(S,side)))return;   // [01-p55] «al comienzo de cualquier turno»: las bajas del propio turno no cuentan hasta el siguiente
-  const list=alive(S,side).filter(m=>!isEngaged(S,m)&&!m.paralysed);   // [06-p42] Paralizado no prueba Valor ni da ¡Aguantad!
+  const impA=!!(S.impossible&&S.impossible[side]);const list=alive(S,side).filter(m=>!isEngaged(S,m)&&!m.paralysed&&(!impA||(S.brkAtArmy?S.brkAtArmy[AB.armyKey(m)]:AB.armyBrokenKey(S,AB.armyKey(m)))));   // [06-p42] Paralizado no prueba Valor ni da ¡Aguantad!
   const heroes=list.filter(m=>m.hero);
   const passedHero=[];
   const az=alive(S,side).find(h=>h.hero&&/^Azog\b/i.test(String(h.name||'').split('::').pop())),yz=alive(S,side).find(h=>/^Yazneg\b/i.test(String(h.name||'').split('::').pop()));
@@ -1086,9 +1088,9 @@ if(/^(Sigrid|Tilda)\b/i.test(m.name||'')){for(const b of S.models.filter(x=>x.al
 if(m.passengers)releasePassengers(S,m);const bn=m.banner&&!m.hero;if(m.carrying){const o=m.carrying;m.carrying=null;o.holder=null;o.pos={x:m.pos.x,y:m.pos.y}}m.alive=false;if(m.warBeast&&m.warBeast.chariot&&!m.warBeast.dying){m.warBeast.dying=true;for(const c of (m.warBeast.crew||[]))if(c.alive){if(m.warBeast.chariot==='khandish'){c.inHowdah=false;c.pos={x:m.pos.x,y:m.pos.y};thrownRider(S,c)}else removeModel(S,c,'carro destruido')}}   // Carro destruido: la tripulación se pierde [doc10-p33]
   const urX=!!(m.sr&&m.sr['Unholy Resurrection']&&!m.banished&&!m.noRes);   // Resurrección Impía [doc10-p110]: no cuenta como baja mientras el marcador esté en juego
   if(!m.broodling&&!urX&&!m.noCount){const rider=!m.sepMount&&!m.isMount&&(m.hadMount||(m.cav&&m.mount));
-    if(m.sepMount)cavTally(S,m.side,'m');
-    else if(rider){cavTally(S,m.side,'r');if(/^huye/.test(why||'')&&m.mount)mountLost(S,m.side,m.mount)}
-    else S.casualties[m.side]++}
+    if(m.sepMount)cavTally(S,m.side,'m',m.army);
+    else if(rider){cavTally(S,m.side,'r',m.army);if(/^huye/.test(why||'')&&m.mount)mountLost(S,m.side,m.mount,m.army)}
+    else{S.casualties[m.side]++;AB.armyCasInc(S,m.side,m.army)}}
   if(urX){m.urPen=!!(S.inCast||(m._lastBy&&m._lastBy.weapon&&m._lastBy.weapon.elven&&(why==='combate'||!why)));m.urMarker={x:m.pos.x,y:m.pos.y};S.ur=S.ur||[];if(!S.ur.includes(m))S.ur.push(m);S.emit({e:'urMarker',id:m.id,at:m.urMarker,pen:m.urPen},'doc10-p110')}
   const T2=S.tally=S.tally||{good:0,evil:0},opp=m.side==='good'?'evil':'good';if(m.hero&&m.fate>0)T2[opp]+=m.fate;   // Héroe retirado con Destino sin gastar: +1 por punto
   if(!m.isMount)T2[opp]+=Math.max(0,m.wounds);   // [06-p4] cualquier baja suma las Heridas que le quedaban (huir, pisoteo, caída...); las monturas solo si se las mata
@@ -1871,7 +1873,7 @@ function scribeEnd(S){for(const sc of S.models.filter(x=>x.alive&&x.sr&&x.sr['Al
     for(let i=0;i<n;i++){let g;try{g=AR.build({mkModel},_bid++,sc.side,'Goblin Warrior',0,0,{army:sc.army,warband:sc.warband})}catch(e){break}
       S.models.push(g);S.start[sc.side]=(S.start[sc.side]||0)+1;SC.enter?SC.enter(S,g,edge):0;placed++}
     S.emit({e:'scribeSummon',id:sc.id,placed,edge},'doc10-p120')}}
-function playTurn(S){S.brkSide={};S.brkAtTurn={good:isBroken(S,'good'),evil:isBroken(S,'evil')};   // [01-p55] Rota se determina al comienzo del turno
+function playTurn(S){S.brkSide={};S.brkAtTurn={good:isBroken(S,'good'),evil:isBroken(S,'evil')};S.brkAtArmy=AB.armySnapshot(S);   // [01-p55] Rota se determina al comienzo del turno
   if(!S.preciousDone){S.preciousDone=true;for(const g of S.models)if(g.alive&&g.sr&&g.sr['The Precious']&&!S.models.some(x=>x!==g&&x.alive&&x.ring)){g.ring=true;S.emit({e:'thePrecious',id:g.id,start:true},'doc10-p121')}}
   for(const m of S.models)if(m.sr&&m.sr['Weapon Choice']&&!m.wChosen){m.wChosen=true;const c=S.decide('gundabadTrollWeapon',{S,model:m},['Crushing Club','Scythe Gauntlets']);delete m.sr['Crushing Club'];delete m.sr['Scythe Gauntlets'];m.sr[c]=true;S.emit({e:'trollWeapon',id:m.id,weapon:c},'doc10-p99')}
 if(!S.campDone){S.campDone=true;for(const sd of ['good','evil']){const tr=S.models.filter(x=>x.alive&&x.side===sd&&/^(Bill|Bert|Tom) the Troll/i.test(x.name||'')&&AB.has(S,x,'trollsCampfire'));if(!tr.length||S.campfire)continue;   // Hoguera gratis (Trolls) [doc10-p125-126]: se coloca tras el despliegue, fuera de la zona enemiga

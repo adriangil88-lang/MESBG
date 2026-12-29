@@ -163,6 +163,13 @@ const SF=[
  {re:/Gwaihir/i,only:m=>kwOf(m,'Eagle')||kwOf(m,'Wizard')},
  {re:/Wild Warg Chieftain/i,only:m=>kwOf(m,'Warg')},{re:/Ashr[aâ]k/i,only:m=>kwOf(m,'Spider')}];
 const sfOf=h=>SF.find(x=>x.re.test(h.name))||{};
+// Alianza Imposible [FAQ p.134]: cada sección del ejército es un ejército aparte a efectos de Rota (Punto de Ruptura propio); si cualquier parte está Rota, la fuerza concede los PV por Rota.
+const armyKey=m=>m.side+'|'+norm(m.army||'');
+function armyStartMap(S){if(!S.armyStart){S.armyStart={};for(const m of S.models){if(m.siege||m.charge||m.noCount)continue;const k=armyKey(m);S.armyStart[k]=(S.armyStart[k]||0)+1}}return S.armyStart}
+function armyCasInc(S,side,army,n){if(!(S.impossible&&S.impossible[side]))return;armyStartMap(S);const k=side+'|'+norm(army||'');S.armyCas=S.armyCas||{};S.armyCas[k]=(S.armyCas[k]||0)+(n||1)}
+function armyBrokenKey(S,k){return (S.armyCas&&S.armyCas[k]||0)>(armyStartMap(S)[k]||0)/2}
+function anyArmyBroken(S,side){if(!(S.impossible&&S.impossible[side]))return false;const st=armyStartMap(S);return Object.keys(st).some(k=>k.startsWith(side+'|')&&armyBrokenKey(S,k))}
+function armySnapshot(S){const o={};if(!S.impossible)return o;const st=armyStartMap(S);for(const k of Object.keys(st))if(S.impossible[k.split('|')[0]])o[k]=armyBrokenKey(S,k);return o}
 const setImpossible=(S,side,on)=>{S.impossible=S.impossible||{};S.impossible[side]=on!==false};
 // ¿Puede el modelo w (Guerrero, o Héroe si el Héroe h lo permite) usar el Aguantad firmes de h? (sin visibilidad: la comprueba el motor)
 const miasma=(S,x)=>(x.kw||[]).includes('Warrior')&&S.models.some(t=>t.alive&&t.miasmaTurn===S.turn&&gap(t,x)<=6+1e-9);
@@ -215,4 +222,4 @@ const fiefBanner=(S,m)=>auraBanner(S,m)||throrBanner(S,m)||fief(S,m,'banner')||(
 const fiefRr1=(S,m)=>fief(S,m,'rr1'),fiefFearless=(S,m)=>fief(S,m,'fearless'),fiefShootRr1=(S,m)=>!m.moved&&fief(S,m,'shoot1');
 // Azog's Legion [doc10-p92]: si Azog o Bolg es el líder de la fuerza, tiene Maestro de Batalla
 const azogMoB=(S,m)=>!!(has(S,m,'azogLegionMoB')&&m.leader&&/^(Azog|Bolg)/i.test(m.name||''));
-module.exports={huntRingbearer,birdNear,srBanner,auraFearless,trollCampfireBanner,azogMoB,ambushPriority,placeWaypoints,onWaypoint,knowAllPaths,ariseRiders,legionBanner,throwAsSpear,legionFightStart,legionEndTurn,legionFightBonus,legionLeader,easterlingDuelReroll,bannerRange,bearIgnoreWound,legionCastReroll,legionAutoCourage,legionCourageReroll,legionPlus,legionRr1,volleyRange,fiefBanner,fiefRr1,fiefFearless,fiefShootRr1,moriaFight,heroicBenefit,easterlingEndReroll,standFast,setImpossible,entImmune,entBlastHitOnly,ignoresStalk,angmarTerror,mordorActive,courageBonus,bind,arnorPass,mahudPass,rivendellReroll,brokenOverride,activate,has,chargeStr,rr1Wound};
+module.exports={armyKey,armyCasInc,anyArmyBroken,armySnapshot,armyBrokenKey,huntRingbearer,birdNear,srBanner,auraFearless,trollCampfireBanner,azogMoB,ambushPriority,placeWaypoints,onWaypoint,knowAllPaths,ariseRiders,legionBanner,throwAsSpear,legionFightStart,legionEndTurn,legionFightBonus,legionLeader,easterlingDuelReroll,bannerRange,bearIgnoreWound,legionCastReroll,legionAutoCourage,legionCourageReroll,legionPlus,legionRr1,volleyRange,fiefBanner,fiefRr1,fiefFearless,fiefShootRr1,moriaFight,heroicBenefit,easterlingEndReroll,standFast,setImpossible,entImmune,entBlastHitOnly,ignoresStalk,angmarTerror,mordorActive,courageBonus,bind,arnorPass,mahudPass,rivendellReroll,brokenOverride,activate,has,chargeStr,rr1Wound};
