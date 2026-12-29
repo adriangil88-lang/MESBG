@@ -1166,3 +1166,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Terror en Desafío (p.73): conforme (Might/Voluntad es opcional en courageBoost).
 - LÍMITES: sección con Caballería/monturas, bajas restadas por escenario, PV por Rota por escenario, banderines de Alianza Imposible y FAQ p.80-131 (Bestias de Guerra, Asedio) sin sonda.
 - Regresión completa: 0 violaciones, 0 tests fallidos.
+
+## Fase 157 (oráculo 51) — Asedio [FAQ p.117-118]
+- FALLO REAL: una Carga de demolición detonaba sin condición; ahora solo si la explosión afecta a ≥2 modelos enemigos o a una Máquina de asedio enemiga a ≤2" (FAQ p.118).
+- FALLO REAL: la Máquina de asedio a 0 Heridas permanecía viva (inutilizada); ahora se retira del juego y la dotación actúa con normalidad (FAQ p.117).
+- Sondeos `demolish` y `sgdead`; mutaciones DEM-NOCOND, DEM-GE1, DEM-NOSIEGE, DEM-R1, DEM-R3, SG-KEEP detectadas (SG-EARLY equivalente).
+- Tests antiguos de siege actualizados. Límites: ver bloque LÍMITES del oráculo 51.

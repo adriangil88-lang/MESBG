@@ -108,7 +108,7 @@ function severedHeads(S,e,t,need,vet){let r=S.rng.d6();let hit=r===6||(r!==1&&r>
 const whirlNear=(S,a,b,tgt)=>(S.whirl||[]).some(l=>(G.distSeg(tgt.pos,l.a,l.b)-tgt.r<=3+1e-9)||H.segSegHit(a,b,l.a,l.b));
 // Heridas a la propia máquina o carga [01-p118]
 function wound(S,m,by,why){
-  if(m.siege){if(m.siege.disabled)return;m.siege.hp--;m.everWounded=true;if(m.siege.hp<=0){m.siege.disabled=true;S.emit({e:'siegeDisabled',id:m.id},'01-p118')}return}
+  if(m.siege){if(m.siege.disabled)return;m.siege.hp--;m.everWounded=true;if(m.siege.hp<=0){m.siege.disabled=true;m.alive=false;/* FAQ p.117: a 0 Heridas se retira el modelo de la Máquina; la tripulación actúa con normalidad */S.emit({e:'siegeDisabled',id:m.id},'01-p118')}return}
   if(m.charge){if(m.charge.gone)return;m.wounds--;const thr=(by&&by.charge)?4:6;const r=S.rng.d6();S.emit({e:'chargeHit',id:m.id,dice:r,need:thr},'01-p119');
     if(r>=thr&&!m.charge.det){detonate(S,m);return}
     if(m.wounds<=0){m.alive=false;m.charge.gone=true;S.emit({e:'chargeShattered',id:m.id},'01-p119')}}}
@@ -128,6 +128,8 @@ function explode(S,c,n){c.charge.det=true;c.alive=false;c.charge.gone=true;if(S.
 // Inicio de la Fase de Lucha [01-p119]: antorcha o Detonación Desesperada
 function startFight(S){
   for(const c of S.models.filter(x=>x.alive&&x.charge&&!x.charge.det)){
+    const foes=S.models.filter(x=>x.alive&&x!==c&&x.side!==c.side&&!x.charge&&G.gap(c,x)<=2+1e-9);
+    if(!(foes.length>=2||foes.some(x=>x.siege)))continue;   // FAQ p.118: solo se intenta detonar si la explosión afectaría a ≥2 modelos enemigos o a una Máquina de asedio enemiga
     const near=S.models.filter(x=>x.alive&&x.side===c.side&&!x.charge&&!x.siege&&G.gap(c,x)<=0.05&&!H.isEngaged(S,x));
     const brand=near.filter(x=>x.brand);
     for(const b of brand){if(!c.alive||c.charge.det)break;if(!S.decide('detonate',{charge:c,model:b,S},[true,false]))continue;if(H.courageTest(S,b,'detonar carga',0,true))detonate(S,c);break}

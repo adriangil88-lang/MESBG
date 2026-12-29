@@ -26,7 +26,7 @@ const seq=(S,a)=>{let i=0;S.rng.d6=()=>a[i++%a.length]};
 {const e=eng(1,'good',10,10),c1=crew(2,'good',e,2,0),c2=crew(3,'good',e,-2,0),a=mk(8,'evil',30,10),b=mk(9,'good',30,10);b.pos.y=10+a.r+b.r;const S=mkS([e,c1,c2,a,b]);assert.ok(!SG.targets(S,e).includes(a));
  const S2=mkS([e,c1,c2,mk(8,'evil',30,10)]);e.siege.area=(S,en,t)=>[t,mk(7,'good',31,10)];assert.ok(!SG.targets(S2,e).length)}
 // Máquina: no Tumbada; 0 Heridas = inutilizada (sigue en el sitio) [01-p118][06-p45]
-{const e=eng(1,'evil',10,10),S=mkS([e,mk(2,'good',30,30)]);assert.ok(!E.knockProne(S,e));for(let i=0;i<3;i++)E.inflictWound(S,e,'x');assert.ok(e.alive&&e.siege.disabled&&!SG.canFire(S,e))}
+{const e=eng(1,'evil',10,10),S=mkS([e,mk(2,'good',30,30)]);assert.ok(!E.knockProne(S,e));for(let i=0;i<3;i++)E.inflictWound(S,e,'x');assert.ok(!e.alive&&e.siege.disabled&&!SG.canFire(S,e))}
 // Mover la máquina: 3 modelos a su Mv, 2 a la mitad, 1 no [01-p114]
 {const e=eng(1,'evil',20,20),a=crew(2,'evil',e,2,0),b=crew(3,'evil',e,-2,0),c=crew(4,'evil',e,0,2),S=mkS([e,a,b,c,mk(9,'good',5,5)]);SG.turnStart(S);const x0=e.pos.x;assert.ok(Math.abs(SG.moveEngine(S,e,0)-6)<0.1);assert.ok(e.pos.x>x0+5.9);
  const S2=mkS([e,a,b,mk(9,'good',5,5)]);c.alive=false;e.sgMoved=false;a.moved=b.moved=0;SG.turnStart(S2);assert.ok(Math.abs(SG.moveEngine(S2,e,0)-3)<0.1);
@@ -47,7 +47,7 @@ const seq=(S,a)=>{let i=0;S.rng.d6=()=>a[i++%a.length]};
  seq(S,[1,1]);E.inflictWound(S,c,'x');E.inflictWound(S,c,'x');assert.ok(!c.alive&&!c.charge.det);
  const d=SG.mkCharge(S,51,'evil','x',{x:30,y:30},1);d.wounds=3;const o=SG.mkCharge(S,52,'evil','x',{x:34,y:30},1);seq(S,[4,6]);E.inflictWound(S,d,'x',o);assert.ok(d.charge.det)}
 // Detonación: el que la prende pasa Valor; Desesperada con 6 [01-p119]
-{const a=mk(1,'evil',21.5,20,{C:7});a.brand=true;const S=mkS([a,mk(2,'good',40,40)],(k,c,o)=>k==='detonate'?true:o[0]);const c=SG.mkCharge(S,50,'evil','x',{x:20,y:20},1);c.pos={x:20,y:20};a.pos={x:20+1+a.r,y:20};seq(S,[6,6,6,6]);SG.startFight(S);assert.ok(c.charge.det)}
+{const a=mk(1,'evil',21.5,20,{C:7});a.brand=true;const S=mkS([a,mk(2,'good',40,40),mk(3,'good',20,21),mk(4,'good',21,19)],(k,c,o)=>k==='detonate'?true:o[0]);const c=SG.mkCharge(S,50,'evil','x',{x:20,y:20},1);c.pos={x:20,y:20};a.pos={x:20+1+a.r,y:20};seq(S,[6,6,6,6]);SG.startFight(S);assert.ok(c.charge.det)}
 // Break the Walls (Assault upon Helm's Deep): demolicion con dos dados a elegir; Balista repite Impactar
 {const S=mkS([mk(2,'evil',40,40)],(k,c,o)=>k==='breakWallsCharge'?o[1]:o[0]);S.bonus={good:new Map(),evil:new Map([['breakWalls',"Assault upon Helm's Deep"]])};
  const c=SG.mkCharge(S,50,'evil','x',{x:20,y:20},1);const a=mk(3,'good',22.5,20,{W:20});S.models.push(a);seq(S,[1,6,4,4]);SG.detonate(S,c);assert.ok(!c.alive||c.charge.det);assert.ok(a.wounds<20)   // 1 y 6: elige el 6 -> 2D6
