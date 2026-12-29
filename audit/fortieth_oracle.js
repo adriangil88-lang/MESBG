@@ -125,8 +125,8 @@ function probeEQ(id,seed){
         const a=sMake(norm(B0[0],'good',20,20,{S:10,A:1,F:9,D:5,W:40}),{});
         const evs=runFight([a,t],[6,1,mc?q:6,6,6,6,6,6,6,6]);const du=evOf(evs,'duel');if(!du||du.winner!=='good'){info('SR25-INFO-LOST');continue}
         const way=evs.find(e=>e.e==='mcInWay');const rw=t.wounds<10,mw=t.mount.wounds<10;
-        if(mc){chk(!!way&&way.dice===q&&way.part===(q>=5?'rider':'mount'),'MC-STRIKE-ROLL','Golpe a Caballería con Carga Monstruosa: '+(way?'tirada '+way.dice+' -> '+way.part:'sin tirada «En medio»')+' y esperado '+(q>=5?'jinete':'montura')+' con dado '+q+' [01-p106]',id);
-          chk(q>=5?(rw&&!mw):(mw&&!rw),'MC-STRIKE-HIT','Golpe a Caballería con Carga Monstruosa y dado '+q+': Heridas jinete '+t.wounds+'/10 y montura '+t.mount.wounds+'/10; debía herir a '+(q>=5?'el jinete':'la montura')+' [01-p106]',id)}
+        if(mc){chk(!way,'MC-STRIKE-ROLL','Golpe a Caballería con Carga Monstruosa: '+(way?'tirada '+way.dice+' -> '+way.part:'sin tirada «En medio»')+' y esperado ninguna (FAQ p.106: En medio solo en disparos)'+' [01-p106]',id);
+          chk(!mw,'MC-STRIKE-HIT','Golpe a Caballería con Carga Monstruosa y dado '+q+': Heridas jinete '+t.wounds+'/10 y montura '+t.mount.wounds+'/10; debía herir al jinete [FAQ p.106]',id)}
         else{chk(!way,'MC-NORMAL-NOROLL','Caballería sin Carga Monstruosa tuvo tirada «En medio» entre montura y jinete en combate [01-p61]',id);chk(rw&&!mw,'MC-NORMAL-RIDER','Golpe elegido al jinete de Caballería normal: Heridas jinete '+t.wounds+'/10 y montura '+t.mount.wounds+'/10 [01-p61]',id)}}});
   // ---- MM1: Carga Monstruosa: Ataque extra y Derribar si carga, aunque otro modelo (Caballería u otro con la regla) lo cargue después; sin cargar no hay bonos [01-p106] ----
   T('mcmulti',()=>{if(!CAV.length)return info('SR25-INFO-NOCAV');for(let it=0;it<180;it++){hide(S);S.terrain=[];const A=ri(1,2),charged=it%2===0,second=['cav','mc','inf'][it%3],aS=ri(5,8);

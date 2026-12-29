@@ -1201,3 +1201,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FAQ p.142/146: en Señores de la batalla y Contienda de campeones el Poder se recupera aunque supere el inicial si se ganó antes y se gastó. Nuevo `mightPeak` (Consejo Dudoso); tope = max(inicial, pico). Sondeo `mightrg` (MIGHT-RG), mutación detectada.
 - Conformes por lectura: Fury no suma a la Cuenta de Heridas (p.142); escapados en Reconocimiento cuentan en el tablero (p.143).
 - Regresión completa: 0 violaciones, 0 TESTFAIL.
+
+## Fase 165 (oráculo 59)
+- FAQ p.106: los Golpes en combate contra un jinete con Carga Monstruosa NO tiran «En medio» (solo los disparos, 1-4 montura). Eliminada la tirada en `strikeAttack0`. Sondeo `mcinway` (MC-INWAY), mutación detectada. Los sondeos MC-STRIKE de oráculos anteriores codificaban el comportamiento erróneo y se actualizaron.
+- Conformes por lectura: derribo a todos los del combate (p.106), Fuerza Heroica no evita el derribo (p.73).
+- Regresión completa: 0 violaciones, 0 TESTFAIL.

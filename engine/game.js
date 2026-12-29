@@ -820,7 +820,7 @@ function strikeAttack0(S,wm,tgt,n,itw){
   const part0=tgt.cav&&tgt.mount?S.decide('cavPart',{model:wm,target:tgt,S},['rider','mount']):'rider';
   for(let k=0;k<n&&tgt.alive;k++){
   let part=part0;
-  if(part0==='rider'&&tgt.cav&&tgt.mount&&tgt.sr&&tgt.sr['Monstrous Charge']&&!(tgt.passengers||[]).some(q=>q.alive&&q.riding&&q.cavRide)){const q=S.rng.d6();part=q>=5?'rider':'mount';S.emit({e:'mcInWay',id:tgt.id,dice:q,part},'01-p106')}   // Carga Monstruosa de Caballería [01-p106]: la montura está «En medio» del jinete, que solo recibe el Golpe con 5-6 (1-4 la montura)
+  // FAQ p.106: contra un jinete con Carga Monstruosa, los Golpes en combate NO tiran «En medio»; solo los disparos (ver shoot)
   {const cp=(tgt.passengers||[]).find(q=>q.alive&&q.riding&&q.cavRide);   // [01-p112] los Golpes en combate pueden dirigirse al jinete o al pasajero, a elección del atacante
    if(cp&&part==='rider'&&!tgt._psk&&S.decide('strikePassenger',{model:wm,S,target:tgt},[false,true])){tgt._psk=true;try{strikeAttack(S,wm,cp,1,itw)}finally{tgt._psk=false}continue}}
     if(tgt.warBeast&&tgt.warBeast.chariot&&CH.crew(tgt).length&&!tgt._csk){const need=tgt.warBeast.crewHit||4,r=S.rng.d6();S.emit({e:'chariotStrike',id:tgt.id,dice:r,crew:r>=need},'doc10-p33');
