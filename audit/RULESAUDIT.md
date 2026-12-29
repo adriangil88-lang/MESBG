@@ -1196,3 +1196,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 163 (oráculo 57)
 - FAQ p.134: en Alianza Imposible el dado de fin de partida solo se tira si la fuerza ENTERA está bajo la mitad (regresión de la Fase 156). Nuevo `matched.brokenWhole`, usado en `checkEnd`. Sondeo `impend` (IMP-END), mutaciones 2/2 detectadas.
 - Regresión completa: 0 violaciones, 0 TESTFAIL.
+
+## Fase 164 (oráculo 58)
+- FAQ p.142/146: en Señores de la batalla y Contienda de campeones el Poder se recupera aunque supere el inicial si se ganó antes y se gastó. Nuevo `mightPeak` (Consejo Dudoso); tope = max(inicial, pico). Sondeo `mightrg` (MIGHT-RG), mutación detectada.
+- Conformes por lectura: Fury no suma a la Cuenta de Heridas (p.142); escapados en Reconocimiento cuentan en el tablero (p.143).
+- Regresión completa: 0 violaciones, 0 TESTFAIL.

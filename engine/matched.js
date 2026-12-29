@@ -116,8 +116,8 @@ SC.moonlight={name:'Combate a la luz de la luna',setup:S=>{S.darkNight=true},tur
 // Gancho de muertes: Cuenta de bajas del líder (Escenario 8) y Poder recuperado (Escenarios 4 y 8)
 function onKill(S,victim,by,why){
   if(by.leader&&why==='combate'){S.leaderKills=S.leaderKills||{good:0,evil:0};S.leaderKills[by.side]++}   // [05-p19] solo combate
-  if(S.scenario==='lordsofbattle'&&victim.hero&&by.hero&&by.might<(by.mightCap||by.P0.M||0)){by.might++;S.emit({e:'timeOfHeroes',id:by.id},'05-p15')}   // Tiempo de Héroes (simplificado: el matador)
-  if(S.scenario==='contest'&&by.leader&&(victim.hero||victim.P0.W>1)&&by.might<(by.mightCap||by.P0.M||0)){by.might++;S.emit({e:'lastStand',id:by.id},'05-p19')}}
+  if(S.scenario==='lordsofbattle'&&victim.hero&&by.hero&&by.might<Math.max(by.P0.M||0,by.mightPeak||0)){by.might++;S.emit({e:'timeOfHeroes',id:by.id},'05-p15')}   // Tiempo de Héroes (simplificado: el matador)
+  if(S.scenario==='contest'&&by.leader&&(victim.hero||victim.P0.W>1)&&by.might<Math.max(by.P0.M||0,by.mightPeak||0)){by.might++;S.emit({e:'lastStand',id:by.id},'05-p19')}}
 // ¿pos está en la mitad de tablero de side? (bueno abajo y=0, malo arriba) [05-p18]
 const ownHalf=(S,pos,side)=>{const h=(S.board&&S.board.h)||48;return side==='good'?pos.y<h/2:pos.y>=h/2};
 const offBoard=(S,pos,side)=>{const h=(S.board&&S.board.h)||48;return side==='good'?pos.y>=h:pos.y<0};

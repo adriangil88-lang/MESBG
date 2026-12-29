@@ -135,8 +135,8 @@ function dubiousCounsel(S){
     for(let i=0;i<(n||0)&&a.will>0;i++){
       const hs=S.models.filter(x=>x.alive&&x!==a&&x.side===a.side&&x.hero&&(x.kw||[]).includes('Lake-town')&&G.gap(a,x)<=6+1e-9);if(!hs.length)break;
       const t=hs.length===1?hs[0]:S.decide('dubiousTarget',{alfrid:a,S},hs);a.will-=1;const d=S.rng.d6();
-      if(d>=2){t.might+=1;S.emit({e:'dubiousCounsel',id:a.id,target:t.id,dice:d,might:t.might},'doc10-p47')}
-      else{if(t.might>0)t.might-=1;a.might+=1;S.emit({e:'dubiousCounsel',id:a.id,target:t.id,dice:d,backfire:true},'doc10-p47')}}}}
+      if(d>=2){t.might+=1;t.mightPeak=Math.max(t.mightPeak||0,t.might);S.emit({e:'dubiousCounsel',id:a.id,target:t.id,dice:d,might:t.might},'doc10-p47')}
+      else{if(t.might>0)t.might-=1;a.might+=1;a.mightPeak=Math.max(a.mightPeak||0,a.might);S.emit({e:'dubiousCounsel',id:a.id,target:t.id,dice:d,backfire:true},'doc10-p47')}}}}
 // Combat Synergy (Fili y Kili) [doc10-p11/39]: en contacto de peana pueden intercambiar sus posiciones al inicio de cualquier fase; no cuenta como mover
 function combatSynergy(S){
   for(const side of ['good','evil']){
