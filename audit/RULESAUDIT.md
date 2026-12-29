@@ -1211,3 +1211,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FAQ p.100: el lanzador de Explosión Sobrenatural puede gastar Poder para Herir al objetivo inicial (antes no se le ofrecía). `engine/magic.js` pasa `by:m` en la tirada de Herir del objetivo inicial; los demás derribados no. Sondeo `sbmight` (SB-MIGHT), mutación detectada.
 - Conformes por lectura: Protección de los Valar no protege de Pisotón/Carga de Carro/Demolición (p.99), Infundir Miedo auto-supera a quien no se mueve (p.99), Romper una sola pieza (p.100).
 - Regresión completa: 0 violaciones, 0 TESTFAIL.
+
+## Fase 167 (oráculo 61)
+- Barrido de la FAQ cerrado. Conformes por lectura, sin cambios de motor: catapulta contra Bestia de Guerra tira En medio del Howdah (p.114); dispersión de asedio fuera de alcance/visión solo con Fuego en Volea (p.115); Buenos no disparan a combates (p.115); Escudo no se usa Inmovilizado/Paralizado (p.91); arma élfica no cuenta al cubrirse (p.85); Luz Cegadora usa línea de visión (p.96).
+- Sin sondeo propio: volador aterriza para lanzar (p.93), Sigilo con objetos (p.110), Valar como objetivo (p.99). Pasada tr61a/b: 0 violaciones.
