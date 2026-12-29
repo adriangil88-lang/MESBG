@@ -40,6 +40,7 @@ function pickLeader(S,side,models){const hs=models.filter(m=>m.hero&&m.tier<5&&m
 // Punto de Ruptura: mitad de los modelos iniciales [01-p55]
 const broken=(S,side)=>!(S.noBreak&&S.noBreak[side])&&(S.impossible&&S.impossible[side]?require('./armybonus').anyArmyBroken(S,side):S.casualties[side]>S.start[side]/2);   // Azanulbizar [doc10-p137]: el Mal no puede Romperse
 const reserveN=(S,side)=>((S.reserve||{})[side]||[]).reduce((n,w)=>n+w.models.length,0);   // [05-p25] bandas sin llegar cuentan como en el campo
+const brokenWhole=(S,side)=>!(S.noBreak&&S.noBreak[side])&&S.casualties[side]>S.start[side]/2;   // FAQ p.134: el dado de fin de partida se tira cuando la fuerza ENTERA (no una sección de Alianza Imposible) está Rota
 const quarter=(S,side)=>{const alive=S.models.filter(m=>(m.alive||m.exited)&&m.side===side).length+reserveN(S,side);   // [06-p3] los que han salido del tablero cuentan como presentes
   return alive<=S.start[side]*0.25};
 const leaderOf=(S,side)=>S.models.find(m=>m.side===side&&m.leader);
@@ -300,4 +301,4 @@ function deploy(S,warbands,depth){const W=(S.board&&S.board.w)||48;let a,b;
 function winner(S){const sc=SC[S.scenario];if(!sc)return null;const v=sc.vp(S);
   const side=v.good>v.evil?'good':v.evil>v.good?'evil':'draw';
   return {side,vp:v,crushing:side!=='draw'&&v[side]>=2*v[other(side)]}}   // [01-p137] el doble o más = Victoria Aplastante
-module.exports={PAIRS,pairOf,deploy,deployZone,zoneOfPublic:(S,p)=>zoneOf(S,p),reserveN,maelstrom,onKill,ownHalf,offBoard,validate,pickLeader,broken,quarter,leaderOf,banners,SC,winner,FOLLOWERS};
+module.exports={PAIRS,pairOf,deploy,deployZone,zoneOfPublic:(S,p)=>zoneOf(S,p),reserveN,maelstrom,onKill,ownHalf,offBoard,validate,pickLeader,broken,brokenWhole,quarter,leaderOf,banners,SC,winner,FOLLOWERS};

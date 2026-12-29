@@ -1824,7 +1824,7 @@ function checkEnd(S){const g=alive(S,'good').length+ambN(S,'good')+urN(S,'good')
     let r=SCN.evaluate(id,S,'immediate');if(!r&&S.phase==='end')r=SCN.evaluate(id,S,'turnEnd');if(!r&&S.turn>=S.turnLimit&&S.phase==='end')r=SCN.evaluate(id,S,'final')||{winner:'draw',why:'límite de turnos'};
     if(r){S.bookResult=r;S.winner=r.winner;S.result={side:r.winner,vp:r.vp,why:r.why};return true}}
   if(S.scenario){const M=require('./matched'),sc=M.SC[S.scenario];if((!g&&!M.reserveN(S,'good'))||(!e&&!M.reserveN(S,'evil'))){const w=M.winner(S);S.winner=!g&&!e?'draw':(g?'good':'evil');return true}   // Muerte súbita [01-p137]
-    if(sc&&S.phase==='end'&&sc.endsAfterBroken&&(M.broken(S,'good')||M.broken(S,'evil'))){let r=S.rng.d6();S.emit({e:'endRoll',dice:r},'05-p14');
+    if(sc&&S.phase==='end'&&sc.endsAfterBroken&&(M.brokenWhole(S,'good')||M.brokenWhole(S,'evil'))){let r=S.rng.d6();S.emit({e:'endRoll',dice:r},'05-p14');
       for(const sd of ['good','evil']){if(r<=2&&AB.easterlingEndReroll(S,sd)&&S.decide('armyReroll',{side:sd,why:'dado de fin',S},[true,false])){(S.easterRerollUsed=S.easterRerollUsed||{})[sd]=true;r=S.rng.d6();S.emit({e:'endRoll',dice:r,reroll:true},'02-Easterlings')}}   // [02] una vez por partida
       if(r<=2){const w=M.winner(S);S.winner=w.side;S.result=w;return true}}   // rota una fuerza: 1-2 termina
     if(sc&&S.phase==='end'&&sc.turnEnd(S)){const w=M.winner(S);S.winner=w.side;S.result=w;return true}}
