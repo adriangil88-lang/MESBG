@@ -467,12 +467,14 @@ function runHeroicMoves(S,decl){
     if(d.act==='resolve'){ // [01-p71] efecto inmediato; el Héroe no puede mover este turno
       for(const x of [h,...followersOf(S,h)])x.resistBonus=(x.resistBonus||0)+1;h.moveForgone=true;S.emit({e:'heroicResolve',id:h.id},'01-p71');continue}
     if(!brokenTestModel(S,h))continue;   // [01-p55/p70] el Héroe prueba Valor al comienzo de su movimiento; si huye, su Movimiento Heroico se cancela
-    const march=d.act==='march',bonus=h.cav||h.fly?5:3;if(march)h.marchDeclared=true;   // [06-p39] no puede cargar en la Fase de Movimiento ni forzado
+    // [01-p80] Comandante de una Bestia de guerra: «sus Movimientos o Marchas Heroicos también afectan a la Bestia» (FAQ p.80: +3" por Marcha si la Bestia tiene las palabras clave); quien se mueve es la Bestia (con su tripulación)
+    const wbm=h.inHowdah?S.models.find(x=>x.alive&&x.warBeast&&!x.warBeast.chariot&&WB.driver(x)===h):null;const mv=wbm||h;
+    const march=d.act==='march',bonus=mv.cav||mv.fly?5:3;if(march){h.marchDeclared=true;mv.marchDeclared=true}   // [06-p39] no puede cargar en la Fase de Movimiento ni forzado
     const start={pos:{...h.pos},r:h.r};const fol=d.call&&!d.cancel?followersOf(S,h):[];
     d.done=true;
-    if(march)h.moveAllow=h.P.Mv+bonus+(h.drumBonus||0);   // FAQ p.70/p.89: Marcha Heroica y Tambor de guerra se suman en el mismo turno
-    if(!h.moveForgone){const opts=moveOptions(S,h).filter(a=>!(march&&a.kind==='charge'));applyMoveAction(S,h,S.decide('moveAction',{model:h,S,heroic:d.act},opts))}
-    h.moveForgone=true;
+    if(march)mv.moveAllow=mv.P.Mv+bonus+(mv.drumBonus||0);   // FAQ p.70/p.89: Marcha Heroica y Tambor de guerra se suman en el mismo turno
+    if(!mv.moveForgone){const opts=moveOptions(S,mv).filter(a=>!(march&&a.kind==='charge'));applyMoveAction(S,mv,S.decide('moveAction',{model:mv,S,heroic:d.act},opts))}
+    mv.moveForgone=true;h.moveForgone=true;
     for(const f of fol){if(!h.alive&&!h.exited){f.moveForgone=true;continue}   // [06-p39] si el Héroe muere, los afectados no pueden terminar a 6" de él: no mueven
       if(!f.alive||f.moveForgone||f.moved>0||isEngaged(S,f))continue;
       if(!brokenTestModel(S,f))continue;   // [01-p55] cada afectado prueba al comienzo de su movimiento

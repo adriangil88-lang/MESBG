@@ -1127,3 +1127,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sondeo `marchdrum` (48 casos, con `DRUM-STACK` para dos Tambores). Mutaciones 3/3 detectadas.
 - LÍMITES dentro del oráculo: seguidor con Tambor solo sintético, Bestia de guerra con Tambor (+3" FAQ) y Caballería real con montura.
 - Regresión completa: tr44a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
+
+## Fase 151 — Oráculo 45
+- **Fallo real (Bestia de guerra) [01-p80, FAQ p.80]:** «mientras el Comandante vive, sus Movimientos o Marchas Heroicos también afectan a la Bestia». El motor solo cambiaba el Movimiento del Comandante dentro del howdah y la Bestia no se movía. Ahora quien se mueve es la Bestia (+3" por Marcha, más el Tambor si lo tiene, sin Cargar en Marcha) y no vuelve a moverse ese turno.
+- Sondeo `wbmarch` con el Mûmak de Far Harad del escenario (16 casos: Movimiento/Marcha, con y sin Tambor). Mutaciones 4/4 detectadas (la versión anterior del motor falla 16/16).
+- LÍMITES dentro del oráculo: relevo de conductor, Carros, ¡Conmigo! desde la Bestia, Marcha con Pisotear.
+- Regresión completa: tr45a/b, o19, o20, o21 = 0; oráculo 7 = 0; sondeos 22-25 `{}`; todos los sondeos solo INFO.
