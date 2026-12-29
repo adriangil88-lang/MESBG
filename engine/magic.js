@@ -39,7 +39,7 @@ function install(H){
     if(tgt.fortifyBonus&&n>0)best+=1;
     if(n>0&&require('./armybonus').has(S,tgt,'whiteCouncilResist')&&S.models.some(o=>o!==tgt&&o.alive&&o.side===tgt.side&&o.army===tgt.army&&Math.hypot(o.pos.x-tgt.pos.x,o.pos.y-tgt.pos.y)-o.r-tgt.r<=6+1e-9)){best+=1;S.emit({e:'whiteCouncilResist',id:tgt.id},'doc10-p84')}   // «Are you in need of assistance?»: +1 a la tirada de Resistir con otro miembro del Consejo a 6"
     if(n>0&&best<castRoll&&tgt.sr&&tgt.sr['Lord of the Istari']&&S.decide('istariReroll',{model:tgt,S},[true,false])){   // Señor de los Istari: repite un dado al Resistir
-      let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();best=Math.max(...dice)+(tgt.fortifyBonus?1:0);S.emit({e:'istariReroll',id:tgt.id,dice:dice.slice()},'doc10-p85')}
+      let li=0;for(let i=1;i<dice.length;i++)if(dice[i]<dice[li])li=i;dice[li]=S.rng.d6();if(dice[li]===6&&li<spend){if(li<spend-fromMount)tgt.will++;else mu.will++}best=Math.max(...dice)+(tgt.fortifyBonus?1:0);S.emit({e:'istariReroll',id:tgt.id,dice:dice.slice()},'doc10-p85')}
     let ok=n>0&&best>=castRoll;
     let rmb=0;if(!ok&&tgt.hero&&n>0){const sp=mightBoost(S,tgt,'resistir',castRoll-best);if(sp){ok=true;rmb=sp}}
     S.emit({e:'resist',id:tgt.id,castRoll,spend,free:freeDice,dice,ok,best,mightBonus:rmb},'01-p96');

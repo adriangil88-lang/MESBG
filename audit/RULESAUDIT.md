@@ -1180,3 +1180,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 159 (oráculo 53) — Repetir 1s al herir (Finta) [FAQ p.83/87]
 - CONFORME, sin cambios de motor. Sondeo `feint1`; mutaciones FNT-NORR y FNT-2 detectadas (FNT-RRALL equivalente).
 - Verificado por lectura: Estandarte una repetición por combate (p.89), arma arrojadiza una vez por turno y sin arco después (p.88), Set Ablaze separado Bestia/Howdah/tripulación (p.194), modificadores del Duelo al repetir (p.83). Límites en el bloque LÍMITES del oráculo 53.
+
+## Fase 160 (oráculo 54) — Resistir [FAQ p.95]
+- FALLO REAL: un 6 natural en la repetición (Señor de los Istari) de una prueba de Resistir no recuperaba la Voluntad gastada; ahora sí (solo dados gastados, no gratuitos).
+- Sondeo `resist6`; mutaciones RES6-OFF, RES6-ANY, RES6-TWICE detectadas. Límites en el bloque LÍMITES del oráculo 54.
