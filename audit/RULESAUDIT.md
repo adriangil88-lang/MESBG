@@ -1188,3 +1188,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 161 (oráculo 55) — Paralizar [FAQ p.99]
 - FALLO REAL: un modelo con Resurrección Impía que moría Paralizado volvía Paralizado; ahora vuelve libre.
 - Sondeo `urpara`; mutación URP-OFF detectada (URP-PC equivalente). Verificado por lectura: Paralizado no prueba Valor, no da ¡Mantened firmes!, no aporta Pelea ni cuerno. Límites en el bloque LÍMITES del oráculo 55.
+
+## Fase 162 (oráculo 56) — Fuego en Bestias/Carros [FAQ p.106]
+- FALLO REAL: una Bestia de Guerra o Carro en llamas se apagaba al tumbarse y gatear; ahora solo se apaga en agua.
+- Sondeo `ablcrawl`; mutaciones ABL-OFF y ABL-NOEXT detectadas. Verificado por lectura: Máquina de asedio Buena no apunta si el Área daña a un amigo (p.115). Límites en el bloque LÍMITES del oráculo 56.
