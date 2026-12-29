@@ -1176,3 +1176,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 158 (oráculo 52) — Centinelas [FAQ p.111]
 - FALLO REAL: un Centinela alcanzado por un disparo y no eliminado ahora da la alarma en la Fase Final (solo se daba por proximidad).
 - Sondeo `sentryshot`; mutaciones SEN-OFF, SEN-DEAD, SEN-ANY detectadas. Límites: ver bloque LÍMITES del oráculo 52.
+
+## Fase 159 (oráculo 53) — Repetir 1s al herir (Finta) [FAQ p.83/87]
+- CONFORME, sin cambios de motor. Sondeo `feint1`; mutaciones FNT-NORR y FNT-2 detectadas (FNT-RRALL equivalente).
+- Verificado por lectura: Estandarte una repetición por combate (p.89), arma arrojadiza una vez por turno y sin arco después (p.88), Set Ablaze separado Bestia/Howdah/tripulación (p.194), modificadores del Duelo al repetir (p.83). Límites en el bloque LÍMITES del oráculo 53.
