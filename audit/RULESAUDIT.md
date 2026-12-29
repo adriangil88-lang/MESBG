@@ -1215,3 +1215,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 ## Fase 167 (oráculo 61)
 - Barrido de la FAQ cerrado. Conformes por lectura, sin cambios de motor: catapulta contra Bestia de Guerra tira En medio del Howdah (p.114); dispersión de asedio fuera de alcance/visión solo con Fuego en Volea (p.115); Buenos no disparan a combates (p.115); Escudo no se usa Inmovilizado/Paralizado (p.91); arma élfica no cuenta al cubrirse (p.85); Luz Cegadora usa línea de visión (p.96).
 - Sin sondeo propio: volador aterriza para lanzar (p.93), Sigilo con objetos (p.110), Valar como objetivo (p.99). Pasada tr61a/b: 0 violaciones.
+
+## Fase 168 (oráculo 62)
+- FAQ p.110: Sigilo trata máquinas de asedio y cargas como terreno. El motor ya era conforme; sondeo `stalkobj` (STALK-OBJ, 16 casos) y mutación detectada. Pasada tr62a/b: 0 violaciones.
+- Límites que quedan: volador debe aterrizar para lanzar (p.93; el motor es 2D sin altura) y Protección de los Valar como objetivo elegible (p.99; el motor lo excluye como objetivo).
