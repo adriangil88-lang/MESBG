@@ -107,9 +107,9 @@ function install(H){
         if(part==='mount'){t.mount.P=Object.assign({},t.mount.P,{C:Math.max(1,(t.mount.P.C||1)-d)})}else{t.P.C=Math.max(1,t.P.C-d);t.P0.C=t.P.C}break}
       case 'Wither':{const d=ch?Math.ceil(S.rng.d6()/2):1;t.P.S=Math.max(1,t.P.S-d);t.P0.S=t.P.S;break}
       case 'Call Winds':{const d=ch?S.rng.d6()+S.rng.d6():S.rng.d6();blast(S,t,m,d,'callwinds');break}
-      case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);break}
+      case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t,by:m}))wound(t,1);break}
         // [01-p101] empujado D" y Tumbado; el objetivo sufre un impacto F5 (F6 Canalizado); los demás derribados, un impacto F3 (F4 Canalizado)
-        const R=blast(S,t,m,d,'sb')||{stop:null,terrain:false,group:[t]};if(rollToWound(S,ch?6:5,t.P.D,{victim:t}))wound(t,1);
+        const R=blast(S,t,m,d,'sb')||{stop:null,terrain:false,group:[t]};if(rollToWound(S,ch?6:5,t.P.D,{victim:t,by:m}))wound(t,1);
         const prone=new Set();const add=x=>{if(x&&x!==t&&x.alive&&KPm(S,x))prone.add(x)};
         if(R.stop&&R.stop.alive&&R.stop.P.S<=5){add(R.stop);for(const x of fightGroup(S,R.stop))add(x)}   // contra un modelo F5 o menos: ambos Tumbados
         for(const x of R.group)add(x);                                                                       // objetivo Trabado: todos los de su Combate

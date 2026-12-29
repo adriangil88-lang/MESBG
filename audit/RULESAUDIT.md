@@ -1206,3 +1206,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FAQ p.106: los Golpes en combate contra un jinete con Carga Monstruosa NO tiran «En medio» (solo los disparos, 1-4 montura). Eliminada la tirada en `strikeAttack0`. Sondeo `mcinway` (MC-INWAY), mutación detectada. Los sondeos MC-STRIKE de oráculos anteriores codificaban el comportamiento erróneo y se actualizaron.
 - Conformes por lectura: derribo a todos los del combate (p.106), Fuerza Heroica no evita el derribo (p.73).
 - Regresión completa: 0 violaciones, 0 TESTFAIL.
+
+## Fase 166 (oráculo 60)
+- FAQ p.100: el lanzador de Explosión Sobrenatural puede gastar Poder para Herir al objetivo inicial (antes no se le ofrecía). `engine/magic.js` pasa `by:m` en la tirada de Herir del objetivo inicial; los demás derribados no. Sondeo `sbmight` (SB-MIGHT), mutación detectada.
+- Conformes por lectura: Protección de los Valar no protege de Pisotón/Carga de Carro/Demolición (p.99), Infundir Miedo auto-supera a quien no se mueve (p.99), Romper una sola pieza (p.100).
+- Regresión completa: 0 violaciones, 0 TESTFAIL.
