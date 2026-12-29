@@ -1775,9 +1775,9 @@ function fightPhaseX(S){SG.startFight(S);
     else if(d.act==='challenge'){const foe=d.foe;if(!foe.alive||!h.alive)continue;
       const acc=S.decide('acceptChallenge',{challenger:h,foe,S},[true,false]);
       S.emit({e:'challenge',id:h.id,foe:foe.id,accepted:acc},'01-p74');
-      if(acc){h.challenge=foe;foe.challenge=h}else{foe.voidHA=h;if(h.sr&&h.sr['A Worthy Foe']){h.might++;S.emit({e:'worthyFoe',id:h.id},'17-p100')}}}}
+      if(acc){h.challenge=foe;foe.challenge=h}else{foe.voidHA=h;foe.noStandFast=true;/* FAQ p.73: el Héroe que rehúsa un Desafío no puede usar ¡Mantened firmes! el resto de la partida */if(h.sr&&h.sr['A Worthy Foe']){h.might++;S.emit({e:'worthyFoe',id:h.id},'17-p100')}}}}
   for(const h of S.models){if(!h.alive||!h.bondOn||h.bondDone)continue;const k=h.bondKiller;   // Vínculo Inquebrantable [doc10-p65]: primer combate contra el Héroe que mató a su hermano: Reto Heroico sin Might (aunque tenga menor Rango)
-    if(k&&k.alive&&k.hero&&!h.challenge&&!k.challenge&&engagedWith(S,h).includes(k)){h.bondDone=true;const acc=S.decide('acceptChallenge',{challenger:h,foe:k,S},[true,false]);S.emit({e:'challenge',id:h.id,foe:k.id,accepted:acc,bond:true},'doc10-p65');if(acc){h.challenge=k;k.challenge=h}else k.voidHA=h}}
+    if(k&&k.alive&&k.hero&&!h.challenge&&!k.challenge&&engagedWith(S,h).includes(k)){h.bondDone=true;const acc=S.decide('acceptChallenge',{challenger:h,foe:k,S},[true,false]);S.emit({e:'challenge',id:h.id,foe:k.id,accepted:acc,bond:true},'doc10-p65');if(acc){h.challenge=k;k.challenge=h}else{k.voidHA=h;k.noStandFast=true}}}
   let fights=buildFights(S);const done=new Set();let guard=0;
   const mark=f=>{for(const m of f)m.fought=true};
   // [01-p70] Combate Heroico: su Combate se resuelve primero

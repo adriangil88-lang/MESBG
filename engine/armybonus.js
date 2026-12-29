@@ -167,6 +167,7 @@ const setImpossible=(S,side,on)=>{S.impossible=S.impossible||{};S.impossible[sid
 // ¿Puede el modelo w (Guerrero, o Héroe si el Héroe h lo permite) usar el Aguantad firmes de h? (sin visibilidad: la comprueba el motor)
 const miasma=(S,x)=>(x.kw||[]).includes('Warrior')&&S.models.some(t=>t.alive&&t.miasmaTurn===S.turn&&gap(t,x)<=6+1e-9);
 function standFast(S,w,h,dist){const f=sfOf(h);
+  if(h.noStandFast)return false;   // FAQ p.73: rehusó un Desafío Heroico → no usa ¡Mantened firmes! el resto de la partida
   if(miasma(S,w))return false;   // The Tainted [02-p129]
   if((w.kw||[]).includes('Warrior')&&S.models.some(l=>l.alive&&l.sr&&l.sr['Furious Tirade']&&gap(l,h)<=6+1e-9))return false;   // Lobelia [02-p24]
   if((h.sr&&h.sr.Berserk)||(w.sr&&w.sr.Berserk))return false;   // Beorn en forma de oso [doc10-p81]

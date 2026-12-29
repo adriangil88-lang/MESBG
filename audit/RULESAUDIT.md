@@ -1147,3 +1147,9 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Pruebas antiguas actualizadas: `sixth_oracle` (alcance 3"), `test/hobbit` (blanco a 2"), `test/monster` (sin bonificación de Caballería vs Monstruo desde la Fase 146; el test estaba obsoleto y el fallo no se contaba en full2).
 - LÍMITES: Derribado de Caballería/Ents, Voluntad del Mal con el último punto (FAQ p.107), Desafío rehusado sin Mantener la Posición (p.73), Golpe Heroico sin Might (p.72) sin verificar.
 - Regresión completa: 0 violaciones y todos los tests en verde.
+
+## Fase 154 (oráculo 48) — Desafío Heroico rehusado
+- FAQ p.73: el Héroe que rehúsa un Desafío Heroico no puede usar ¡Mantened firmes! el resto de la partida. FALLO REAL: el motor no lo aplicaba. Corregido (`noStandFast` en game.js, comprobado en `AB.standFast`); también el Desafío por Vínculo Inquebrantable.
+- Sonda `declchal` (DCL-NOSF, DCL-ACC); mutaciones 3/3 detectadas.
+- LÍMITES: Voluntad del Mal con el último punto (p.107), Terror en Desafío (p.73) sin sonda; Golpe Heroico sin Might conforme por lectura.
+- Regresión completa: 0 violaciones, 0 tests fallidos.
