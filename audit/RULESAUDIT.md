@@ -1259,3 +1259,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: los bonificadores de Lucha/Ataques/Fuerza/Valor (+2, +3 canalizado) eran permanentes; ahora se retiran en la Fase Final (`enrageN`) antes del impacto F10.
 - Sondeo `enrage` (8 casos, ENRAGE-UP/END); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Pendiente (oráculo 71): comprobar que los demás efectos temporales de magia expiran (Blinding Light, Enchanted Blades, Shroud of Shadows, Fury).
+
+## Fase 177 (oráculo 71) — Los efectos Temporales terminan si el lanzador cae [Libro p.96]
+- FALLO REAL corregido: Inmovilizar/Compeler, Enchanted Blades, Shroud of Shadows y Protection of the Valar persistían tras morir o salir el lanzador. Nuevo `casterGone` (magic.js, registra `tmpFx` en cada lanzamiento Temporal) con gancho en `removeModel` (game.js); no deshace si otro lanzador vivo mantiene el mismo efecto.
+- Sondeo `castergone` (16 casos, KEEP/END); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límites (en el oráculo): Bladewrath y Enrage Beast no se deshacen; los de Agotamiento sobre otros (Fury, Auras) conformes por lectura.

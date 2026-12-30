@@ -205,13 +205,13 @@ function install(H){
     if(d.tgt==='enemy'||d.tgt==='allEnemies'){ // [01-p96] un solo modelo resiste por todos
       const rs=d.tgt==='enemy'&&tg.length===1?tg[0]:S.decide('whoResists',{S},tg);
       if(rs&&resist(S,rs,best)){return false}}
-    effect(S,m,pw,tg,best,channelled);return true}
+    effect(S,m,pw,tg,best,channelled);if(d.dur==='temporary')(m.tmpFx=m.tmpFx||[]).push({name:pw.name,tg:(Array.isArray(tg)?tg:[tg]).slice()});return true}   // para terminar los efectos si el lanzador cae [01-p96]
   function castPhase(S,m){const o=castOptions(S,m);if(o.length<2)return false;
     const ch=S.decide('castPower',{model:m,S},o);if(!ch)return false;return cast(S,m,ch,!!(ch.pw&&ch.pw.screech)||!!(m.hActs&&m.hActs.move==='channelling'||m.channelling))}
   function endPhase(S){for(const m of S.models){m.castThisTurn=false;if(m.essBoost){m.P[m.essBoost]--;m.essBoost=null}if(m.mimSave){Object.assign(m.P,m.mimSave);m.mimSave=null}m.mhUsed=false;m.laUsed=false;
     if(m.alive&&m.ablaze&&(S.terrain||[]).some(f=>f.kind==='water'&&f.c&&(f.poly?G.featHit(f,m.pos.x,m.pos.y,0):Math.hypot(m.pos.x-f.c.x,m.pos.y-f.c.y)<=f.r+1e-9))){m.ablaze=false;S.emit({e:'extinguished',id:m.id,how:'agua'},'01-p107')}   // entrar en un elemento de agua apaga el fuego
     if(m.alive&&m.ablaze){if(H.rollToWound(S,5,m.P.D,{victim:m}))H.inflictWound(S,m,'fuego')}   // [01-p107]
-    // temporales terminan en la Fase Final [01-p96]
+    m.tmpFx=[];   // temporales terminan en la Fase Final [01-p96]
     if(m.enraged){if(m.enrageN){for(const k of ['F','A','S','C'])m.P[k]-=m.enrageN;m.enrageN=0}   // [01-p99] +N «hasta la Fase Final»
       if(m.alive){m.enraged=false;hit3(S,m,10)}else m.enraged=false}   // [01-p98] Enfurecer a la Bestia: impacto F10 en la Fase Final
     m.transfixed=false;m.compelled=false;m.bladewrath=0;m.rrWound=false;m.invisible=false;m.noMagic=false;if(!(m.blindingEx&&m.will>0))m.blinding=false;m.ebPlus=false;m.shroudCh=false;
@@ -222,5 +222,10 @@ function install(H){
     // Agotamiento: dura hasta que el lanzador llega a 0 de Voluntad o muere [01-p96]
     if(m.will<=0||!m.alive){m.auraCommand=0;m.auraDismay=0;m.furyOn=false;m.furyCh=false;m.terrorAura=false;m.tAuraCh=false;m.blinding=false;m.blindingEx=false}}
     for(const m of S.models)if(!S.models.some(c=>c.alive&&c.fortifyOwner===c&&c.will>0&&c.side===m.side&&dist(c.pos,m.pos)<=12))m.fortify=!!m.blessingGaladriel}
-  return {POW,castPhase,cast,castOptions,resist,endPhase,effect}}
+  // [01-p96] «Los efectos de un Poder Mágico terminan automáticamente si el lanzador muere o abandona el campo de batalla»: se deshacen los efectos Temporales que sigan en juego
+  const TMP_CLEAR={'Immobilise/Transfix':x=>{x.transfixed=false;x.transfixHalf=false},'Command/Compel':x=>{x.transfixed=false;x.transfixHalf=false;x.compelled=false},'Bladewrath':x=>{x.bladewrath=0},'Enchanted Blades':x=>{x.rrWound=false;x.ebPlus=false},'Shroud of Shadows':x=>{x.invisible=false;x.shroudCh=false},'Protection of the Valar':x=>{x.noMagic=false}};
+  function casterGone(S,c){const fx=c.tmpFx;if(!fx||!fx.length)return;c.tmpFx=[];
+    for(const f of fx){const clr=TMP_CLEAR[f.name];if(!clr)continue;
+      for(const x of f.tg){if(!x||typeof x!=='object')continue;if(S.models.some(o=>o!==c&&o.alive&&o.tmpFx&&o.tmpFx.some(g=>g.name===f.name&&g.tg.includes(x))))continue;clr(x);S.emit({e:'magicEnds',id:x.id,power:f.name,caster:c.id},'01-p96')}}}
+  return {POW,castPhase,cast,castOptions,resist,endPhase,effect,casterGone}}
 module.exports={install};
