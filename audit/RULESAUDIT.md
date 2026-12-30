@@ -1264,3 +1264,10 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: Inmovilizar/Compeler, Enchanted Blades, Shroud of Shadows y Protection of the Valar persistían tras morir o salir el lanzador. Nuevo `casterGone` (magic.js, registra `tmpFx` en cada lanzamiento Temporal) con gancho en `removeModel` (game.js); no deshace si otro lanzador vivo mantiene el mismo efecto.
 - Sondeo `castergone` (16 casos, KEEP/END); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límites (en el oráculo): Bladewrath y Enrage Beast no se deshacen; los de Agotamiento sobre otros (Fury, Auras) conformes por lectura.
+
+## Fase 178 — Oráculo 72: pruebas múltiples de Valor [Libro p.55]
+- Fallo real: si un modelo pasaba una prueba de Valor por una regla (Terror, A Fell Light is in Them), el motor le hacía repetirla en cada carga/uso posterior del mismo turno. El libro: pasa automáticamente las siguientes por la misma regla ese turno (ej. Aragorn y los dos Nazgûl).
+- Corrección (`engine/game.js`): marcas `terrPassT`/`auraPassT`/`fellPassT` = turno; la carga contra Terror y Fell Light las respetan.
+- Sondeo `multicourage` (8 casos, con control sin marca); mutación detectada. Regresión completa 0 violaciones, 0 TESTFAIL. Sonda sr-terror del oráculo 23 reinicia la marca (objetos reutilizados del pool).
+- Conforme por lectura: Ruptura (Punto de Ruptura, Valor al inicio del movimiento, ¡Mantened firmes! solo Héroes que ya pasaron y movieron, Héroes trabados no prueban), Desafío Heroico (D3 Poder al matar, rango, rechazo).
+- LÍMITE: solo Terror y Fell Light auditados para «pasa una, pasa todas»; otras reglas que provocan Valor sin sondeo.

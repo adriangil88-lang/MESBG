@@ -171,7 +171,7 @@ function probeEQ(id,seed){
       chk(r===alive,'SR-SWORN','Protector Jurado con el protegido '+(alive?'vivo':'muerto')+': '+(r?'pasa':'falla')+' [01-p108]',id)}});
   // ---- SR8: Terror (X): prueba de Valor antes de Cargar; si falla no se mueve [01-p108] ----
   T('sr-terror',()=>{for(let it=0;it<200;it++){hide(S);S.terrain=[];const kind=it%4;const v=ri(1,6),C=ri(3,8);
-      const m=sMake(norm(B0[0],'good',20,20,{}),{C,kw:['Man','Infantry']});m.P.C=C;m.moved=0;m.moveAllow=m.P0.Mv;
+      const m=sMake(norm(B0[0],'good',20,20,{}),{C,kw:['Man','Infantry']});m.P.C=C;m.moved=0;m.moveAllow=m.P0.Mv;m.terrPassT=undefined;m.auraPassT=undefined;m.fellPassT=undefined;/* modelos del pool: borrar la marca de «pasó Terror este turno» [p.55] */
       const t=sMake(norm(A0[0],'evil',20,20+m.r+0.49+3,{}),{kw:['Orc','Infantry'],sr:kind===0?{Terror:true}:kind===1?{Terror:['Man']}:kind===2?{Terror:['Elf']}:{}});
       const affected=kind===0||kind===1;S.events.length=0;const dr=dice(S,v);let rr;try{rr=E2.applyMoveActionT(S,m,{kind:'charge',target:t,dest:{x:20,y:t.pos.y-t.r-m.r-0.01}})}finally{dr()}
       const moved=Math.hypot(m.pos.x-20,m.pos.y-20)>1e-6,pass=!affected||(2*v+C>=10);
