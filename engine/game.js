@@ -1422,7 +1422,7 @@ function duelRoll(S,fight){
   // [01-p44] un dado por Ataque; cada bando cuenta su mejor dado. [01-p44/p67] Poder: subasta, empieza quien pierde
   const per=[];for(const m of fight)for(let i=0;i<(m.hazed?Math.min(1,fx(m).A):fx(m).A*(m.shielding?2:1))&&(!m.inert||m.thrownInert)&&!m.paralysed;i++)per.push({m,v:S.rng.d6()}); // [01-p92] Escudo: Ataques x2 en el Duelo
   // Swift Parry (Rúmil) [02-p88]: obliga a repetir un dado del Duelo a un enemigo de la Lucha (antes de Might). Durin's Axe [02-p101]: el portador repite un dado propio
-  for(const m of fight){if(!(m.alive&&m.sr&&m.sr['Swift Parry']&&!m.inert&&!m.paralysed))continue;const foe=per.filter(d=>d.m.side!==m.side);if(!foe.length)continue;
+  for(const m of fight){if(!(m.alive&&m.sr&&m.sr['Swift Parry']&&!m.inert&&!m.paralysed&&!m.transfixed))continue;const foe=per.filter(d=>d.m.side!==m.side);if(!foe.length)continue;
     if(S.decide('swiftParry',{model:m,S},[true,false])){const hi=foe.reduce((x,y)=>(y.v>x.v?y:x),foe[0]);const o=hi.v;hi.v=S.rng.d6();S.emit({e:'swiftParry',id:m.id,target:hi.m.id,from:o,to:hi.v},'02-p88')}}
   for(const m of fight){if(!(m.alive&&m.sr&&m.sr["Durin's Axe"]))continue;const mine=per.filter(d=>d.m===m);if(!mine.length)continue;
     const lo=mine.reduce((x,y)=>(y.v<x.v?y:x),mine[0]);if(lo.v<6&&S.decide('durinAxe',{model:m,S},[true,false])){const o=lo.v;lo.v=S.rng.d6();S.emit({e:'durinAxe',id:m.id,from:o,to:lo.v},'02-p101')}}

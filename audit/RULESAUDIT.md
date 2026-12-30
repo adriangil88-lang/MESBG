@@ -1234,3 +1234,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: `transfixHalf` se fijaba pero nada lo consumía; `fx` ahora aplica ceil(F/2) y ceil(A/2) mientras el modelo está Inmovilizado y el poder se canalizó.
 - Sondeo `trfxh` (plain/half/end); mutación detectada (11 violaciones). Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límite restante (en el oráculo): el Inmovilizado no use habilidades Activas.
+
+## Fase 172 (oráculo 66) — Habilidades Activas bajo Inmovilizar/Paralizar [Libro p.103]
+- FALLO REAL corregido: Swift Parry (Rúmil, Activa) se usaba estando Inmovilizado; ahora se excluye (`!m.transfixed`, ya excluía Paralizado).
+- Sondeo `actv`; mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límite (en el oráculo): el resto de habilidades Activas bajo Inmovilizar no se audita; Ancient Enemies es irrelevante (el Inmovilizado no Golpea).
