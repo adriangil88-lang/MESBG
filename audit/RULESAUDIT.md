@@ -1287,3 +1287,11 @@ LÍMITE: «Heridas a mitad de Heridas para objetivo D10/W≥10» y «tripulació
 ## Fase 182 — Asalto a la fortaleza (lectura, sin cambios) [Libro p.122-123]
 Conformes: atacar puertas (solo F≥5 al disparar), escalas (objeto pesado, se alzan solas al tocar el muro, D8/2H, pierden Duelos), combate en escala como a través de Barrera, caída 1-3 y modelos de abajo 1-3, empujar escalas (4+, +1 ayudante, -1 por modelo en la escala, Monstruo ±3, gasta el movimiento), ariete (1 Ataque automático, F = mayor + 1 por portador adicional, máx 10, repite herir si >10).
 Con esto queda recorrido todo el reglamento (Fases 140-182). Pendiente solo lo listado como LÍMITE en el oráculo (reglas de escenario concretas, poderes no probados, acuerdos entre jugadores).
+
+## Fase 183 — Oráculo 73: Desafío Heroico, Shatter, Your Staff Is Broken [Libro p.73, p.102]
+- Sin cambios de motor: tres sondeos nuevos, todos conformes y con mutación detectada.
+  - `chalwin`: el Desafío solo contra Héroe del mismo Rango o superior (48 casos); D3 de Poder (puede superar el inicial) solo para quien da el golpe final al rival del Desafío; otro Héroe o sin Desafío no gana nada.
+  - `shatpick`: Shatter sobre escudo (-1 Defensa), arco y estandarte destruye solo ese objeto y el arma sigue.
+  - `ysib`: Your Staff Is Broken deja el bastón desarmado y sin reglas especiales; Guanteletes Metálicos lo protegen.
+- LÍMITE (en el oráculo): Shatter sobre armadura no se modela; Desafío «deben cargarse entre sí / otros no pueden cargarlos» sin sondeo en partida; Valor múltiple solo Terror y Fell Light.
+- Regresión completa 0 violaciones, 0 TESTFAIL.
