@@ -1244,3 +1244,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: Renew solo curaba al jinete; ahora el lanzador elige jinete o montura (`cavPart`), y si solo uno está herido, ese. Canalizado D3 sobre la parte elegida.
 - Sondeo `renewcav` (12 casos); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límites (en el oráculo): Refreshing Song vs Caballería (el libro no precisa), Panic Steed / Nature's Wrath conformes por lectura.
+
+## Fase 174 (oráculo 68) — Wither y Sap Will contra Caballería [Libro p.102]
+- FALLOS REALES corregidos: Wither (Fuerza) y Sap Will (Voluntad) solo afectaban al jinete; ahora el lanzador elige jinete o montura (`cavPart`).
+- Sondeo `cavpick` (16 casos); dos mutaciones detectadas. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límites (en el oráculo): Shatter, Terrifying Aura canalizado (3D6), Wrath of Bruinen en agua, Valar canalizado.

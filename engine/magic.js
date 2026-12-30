@@ -101,11 +101,15 @@ function install(H){
       case 'Banishment':{if(!(t.kw&&t.kw.includes('Spirit'))&&!(t.spiritTarget&&/^Galadriel/i.test(m.name)))break;   // [01-p96] 1 Herida (D3 Canalizada), como en combate; Galadriel puede apuntar al Guardián [doc10-p151]
         const n=ch?Math.ceil(S.rng.d6()/2):1;const part=t.cav?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';if(part==='mount'){for(let i=0;i<n;i++)hurt(S,t,'mount',name)}else wound(t,n);break}
       case 'Flameburst':if(ch)H.setAblaze(S,t);else if(rollToWound(S,6,t.P.D,{victim:t}))wound(t,1);break;
-      case 'Sap Will':{const n=ch?Math.ceil(S.rng.d6()):Math.ceil(S.rng.d6()/2);t.will=Math.max(0,t.will-n);break}
+      case 'Sap Will':{const n=ch?Math.ceil(S.rng.d6()):Math.ceil(S.rng.d6()/2);   // [01-p102] Caballería: el lanzador elige si pierde Voluntad el jinete o la montura
+        const u=t.cav&&t.mount?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount'){u.will=Math.max(0,(u.will||0)-n);break}
+        t.will=Math.max(0,t.will-n);break}
       case 'Curse':{const u=t.cav&&t.mount&&((t.mount.P.Fa||0)>0)?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.fate=ch?0:Math.max(0,u.fate-1);else t.fate=ch?0:Math.max(0,t.fate-1);break}   // [01-p97] jinete o montura a elección del lanzador
       case 'Drain Courage':{const d=ch?Math.ceil(S.rng.d6()/2):1,part=t.cav&&t.mount?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):'rider';   // [01-p98] contra Caballería el lanzador elige jinete o montura
         if(part==='mount'){t.mount.P=Object.assign({},t.mount.P,{C:Math.max(1,(t.mount.P.C||1)-d)})}else{t.P.C=Math.max(1,t.P.C-d);t.P0.C=t.P.C}break}
-      case 'Wither':{const d=ch?Math.ceil(S.rng.d6()/2):1;t.P.S=Math.max(1,t.P.S-d);t.P0.S=t.P.S;break}
+      case 'Wither':{const d=ch?Math.ceil(S.rng.d6()/2):1;   // [01-p102] Caballería: el lanzador elige si pierde Fuerza el jinete o la montura
+        if(t.cav&&t.mount&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount'){t.mount.P.S=Math.max(1,t.mount.P.S-d);break}
+        t.P.S=Math.max(1,t.P.S-d);t.P0.S=t.P.S;break}
       case 'Call Winds':{const d=ch?S.rng.d6()+S.rng.d6():S.rng.d6();blast(S,t,m,d,'callwinds');break}
       case 'Sorcerous Blast':{const d=S.rng.d6();if(AB.entBlastHitOnly(S,t,name)){S.emit({e:'entImmune',power:name,ids:[t.id],note:'solo sufre el impacto'},'02-Fangorn');if(rollToWound(S,ch?6:5,t.P.D,{victim:t,by:m}))wound(t,1);break}
         // [01-p101] empujado D" y Tumbado; el objetivo sufre un impacto F5 (F6 Canalizado); los demás derribados, un impacto F3 (F4 Canalizado)
