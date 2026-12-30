@@ -1271,3 +1271,7 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Sondeo `multicourage` (8 casos, con control sin marca); mutación detectada. Regresión completa 0 violaciones, 0 TESTFAIL. Sonda sr-terror del oráculo 23 reinicia la marca (objetos reutilizados del pool).
 - Conforme por lectura: Ruptura (Punto de Ruptura, Valor al inicio del movimiento, ¡Mantened firmes! solo Héroes que ya pasaron y movieron, Héroes trabados no prueban), Desafío Heroico (D3 Poder al matar, rango, rechazo).
 - LÍMITE: solo Terror y Fell Light auditados para «pasa una, pasa todas»; otras reglas que provocan Valor sin sondeo.
+
+## Fase 179 — Caballería (lectura, sin cambios de motor) [Libro p.56-64]
+Leído frase a frase y conforme con el motor: Monturas Separadas (Valor de la montura, A/C = 0 huye, sin remontar), desmontar (automático, sin entrar en combate, la montura no mueve más), disparos (D6 1-3 montura), Carga de Caballería (Ataque extra/Derribar solo contra Infantería, no vs Barrera), Magia sobre Caballería, Puntos de Ruptura (jinete + montura = 1 baja), terreno difícil x4 sin bonos de carga, saltos/saltos largos (D6=1 jinete derribado), descenso (impactos F3 y Jinete Arrojado), Tabla de Jinete Arrojado, poni (Valor para cargar), Caballería derribada = Derribado. Sin discrepancias.
+LÍMITE: escaleras/puertas/agua para Caballería dependen de acuerdo entre jugadores (no modelado); Nadar de Caballería (p.109) no revisado aún.
