@@ -1254,3 +1254,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: el arma destruida conservaba `elven`/`lance`; ahora pierde todas sus reglas asociadas (élfica, lanza, forjada).
 - Sondeo `shatter` (4 casos efectivos de Shatter); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límite (en el oráculo): Your Staff Is Broken corregido igual pero sin sondeo (sin opciones de lanzamiento en el escenario de pruebas); Shatter sobre escudo/arco/estandarte.
+
+## Fase 176 (oráculo 70) — Enrage Beast temporal [Libro p.99]
+- FALLO REAL corregido: los bonificadores de Lucha/Ataques/Fuerza/Valor (+2, +3 canalizado) eran permanentes; ahora se retiran en la Fase Final (`enrageN`) antes del impacto F10.
+- Sondeo `enrage` (8 casos, ENRAGE-UP/END); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Pendiente (oráculo 71): comprobar que los demás efectos temporales de magia expiran (Blinding Light, Enchanted Blades, Shroud of Shadows, Fury).
