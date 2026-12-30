@@ -1279,3 +1279,7 @@ LÍMITE: escaleras/puertas/agua para Caballería dependen de acuerdo entre jugad
 ## Fase 180 — Nadar, Objetos, Pasajeros, Centinelas (lectura, sin cambios) [Libro p.109-112]
 Conformes con el motor: Tabla de Nadar y modificadores (montado +1, armadura pesada/enana -1, pesada enana -2, escudo -1, estandarte -1), agua somera/profunda, Tumbado en agua (somera: prueba al inicio del siguiente Movimiento; profunda: inmediata con -1), Objetos Ligeros/Pesados (Defensa ≤ ½ Fuerza del portador), Pesado = mitad de Movimiento salvo 2+ portadores, soltar antes de cargar, Caballería solo Jinete Experto recoge ligeros, Monstruos tratan Pesados como Ligeros, Pasajeros (Arrojado automático), Tabla de Centinelas y alarma.
 LÍMITE: Tumbado en agua somera de un Warg/Monstruo no tiene sondeo propio; Pasajeros y Centinelas con sondeos de oráculos anteriores.
+
+## Fase 181 — Máquinas de Asedio (lectura, sin cambios) [Libro p.113-116]
+Conformes: movimiento (3 modelos, 2 = mitad, Monstruo = 3), disparo (2 tripulantes sin trabar, pequeña 1), alcance 48", Fuego Indirecto (Volley), Tabla de Dispersión (1 Wide: modelos del propio tirador/Asedio a 6"; 2-5 Slight: elige el rival entre sus modelos a 6"; 6 exacto), En medio, herida de Campo (Tumbado + muerte directa, Destino único, D10/H10 mitad de Heridas), Veterano de Asedio (Poder en impactar/herir/dispersión), Tripulación sin entrenar (solo 6).
+LÍMITE: «Heridas a mitad de Heridas para objetivo D10/W≥10» y «tripulación sin entrenar» sin sondeo dedicado en este oráculo (probados en oráculos anteriores).
