@@ -155,11 +155,11 @@ function install(H){
       case 'Collapse Rocks':{hit(S,t,5);if(ch){for(const o of S.models.filter(o=>o.alive&&o!==t&&Math.hypot(o.pos.x-t.pos.x,o.pos.y-t.pos.y)-o.r-t.r<=2+1e-9))hit(S,o,5)}break}
       case 'Shatter':{const opts=[];if(t.weapon&&!t.weapon.unarmed&&!(t.sr&&t.sr['Metal Gauntlets']))opts.push('weapon');if(t.weapon&&t.weapon.shield)opts.push('shield');if(t.missile)opts.push('missile');if(t.banner)opts.push('banner');
         if(opts.length){const k=opts.length>1?S.decide('shatterPick',{model:m,target:t,S},opts):opts[0];
-          if(k==='weapon')t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false,shield:t.weapon.shield});
+          if(k==='weapon')t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false,elven:false,lance:false,shield:t.weapon.shield});   // [01-p102] «todas las reglas especiales asociadas al objeto se pierden»
           else if(k==='shield'){t.weapon=Object.assign({},t.weapon,{shield:false});t.P.D=Math.max(1,t.P.D-1);t.P0.D=Math.max(1,t.P0.D-1)}
           else if(k==='missile')t.missile=null;else if(k==='banner')t.banner=false}
         if(ch)hit3(S,t,6);break}
-      case 'Your Staff Is Broken':if(!(t.sr&&(t.sr['Metal Gauntlets']||t.sr['Strangler'])))t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false});if(ch)hit3(S,t,7);break
+      case 'Your Staff Is Broken':if(!(t.sr&&(t.sr['Metal Gauntlets']||t.sr['Strangler'])))t.weapon=Object.assign({},t.weapon,{kind:'unarmed',unarmed:true,grip:'1h',master:false,elven:false,lance:false});if(ch)hit3(S,t,7);break
       case 'Tremor':for(const x of tgts){if(!x.alive)continue;const wc=x.cav&&x.mount;KPm(S,x);if(wc);hit3(S,x,6)}break}
     S.emit({e:'powerEffect',id:m.id,power:name,target:t&&t.id},'01-p97')}
   function cast(S,m,ch,channelled){S.inCast=(S.inCast||0)+1;try{return cast0(S,m,ch,channelled)}finally{S.inCast--}}

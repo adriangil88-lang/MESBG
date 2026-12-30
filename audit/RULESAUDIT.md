@@ -1249,3 +1249,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLOS REALES corregidos: Wither (Fuerza) y Sap Will (Voluntad) solo afectaban al jinete; ahora el lanzador elige jinete o montura (`cavPart`).
 - Sondeo `cavpick` (16 casos); dos mutaciones detectadas. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límites (en el oráculo): Shatter, Terrifying Aura canalizado (3D6), Wrath of Bruinen en agua, Valar canalizado.
+
+## Fase 175 (oráculo 69) — Shatter / Your Staff Is Broken [Libro p.102]
+- FALLO REAL corregido: el arma destruida conservaba `elven`/`lance`; ahora pierde todas sus reglas asociadas (élfica, lanza, forjada).
+- Sondeo `shatter` (4 casos efectivos de Shatter); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límite (en el oráculo): Your Staff Is Broken corregido igual pero sin sondeo (sin opciones de lanzamiento en el escenario de pruebas); Shatter sobre escudo/arco/estandarte.
