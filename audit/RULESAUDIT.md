@@ -1283,3 +1283,7 @@ LÍMITE: Tumbado en agua somera de un Warg/Monstruo no tiene sondeo propio; Pasa
 ## Fase 181 — Máquinas de Asedio (lectura, sin cambios) [Libro p.113-116]
 Conformes: movimiento (3 modelos, 2 = mitad, Monstruo = 3), disparo (2 tripulantes sin trabar, pequeña 1), alcance 48", Fuego Indirecto (Volley), Tabla de Dispersión (1 Wide: modelos del propio tirador/Asedio a 6"; 2-5 Slight: elige el rival entre sus modelos a 6"; 6 exacto), En medio, herida de Campo (Tumbado + muerte directa, Destino único, D10/H10 mitad de Heridas), Veterano de Asedio (Poder en impactar/herir/dispersión), Tripulación sin entrenar (solo 6).
 LÍMITE: «Heridas a mitad de Heridas para objetivo D10/W≥10» y «tripulación sin entrenar» sin sondeo dedicado en este oráculo (probados en oráculos anteriores).
+
+## Fase 182 — Asalto a la fortaleza (lectura, sin cambios) [Libro p.122-123]
+Conformes: atacar puertas (solo F≥5 al disparar), escalas (objeto pesado, se alzan solas al tocar el muro, D8/2H, pierden Duelos), combate en escala como a través de Barrera, caída 1-3 y modelos de abajo 1-3, empujar escalas (4+, +1 ayudante, -1 por modelo en la escala, Monstruo ±3, gasta el movimiento), ariete (1 Ataque automático, F = mayor + 1 por portador adicional, máx 10, repite herir si >10).
+Con esto queda recorrido todo el reglamento (Fases 140-182). Pendiente solo lo listado como LÍMITE en el oráculo (reglas de escenario concretas, poderes no probados, acuerdos entre jugadores).
