@@ -1229,3 +1229,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: un modelo Inmovilizado/Paralizado podía disparar (`canShoot`), declarar Acciones Heroicas (`heroicOptions`), llamar ¡Mantened firmes! (`standFast`) y el Inmovilizado Golpeaba al ganar un Duelo.
 - Sondeo `trfx` (control + caso); 3 mutaciones detectadas. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límites (en el LÍMITES del oráculo): habilidades Activas del Inmovilizado, mitad de Lucha/Ataques al Canalizar (transfixHalf sin consumidor verificado), Compeler.
+
+## Fase 171 (oráculo 65) — Mitad de Lucha y Ataques bajo Inmovilizar canalizado [Libro p.98]
+- FALLO REAL corregido: `transfixHalf` se fijaba pero nada lo consumía; `fx` ahora aplica ceil(F/2) y ceil(A/2) mientras el modelo está Inmovilizado y el poder se canalizó.
+- Sondeo `trfxh` (plain/half/end); mutación detectada (11 violaciones). Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límite restante (en el oráculo): el Inmovilizado no use habilidades Activas.

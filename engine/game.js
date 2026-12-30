@@ -29,7 +29,8 @@ function createGame({seed=1,models=[],decider,log=null,turnLimit=12,goodFirst=fa
 // [01-p63] un modelo de Caballería usa la mejor Lucha, Fuerza y Ataques entre jinete y montura (puede mezclarlas)
 const cl10=(v,base)=>Math.min(10,base!==undefined&&base<1?v:Math.max(1,v));   // [01-p16] Lucha, Fuerza, Defensa y Valor: máximo 10 y mínimo 1
 const fx=m=>{let r=fx0(m);if(m.willMen){r.F=3;r.A=1}   // Théoden [02-p65]: Gríma a 6"
-  if(m.sr&&m.sr['Many Tentacles']&&m.wounds<=3)r.A=Math.min(r.A,3);r.F=cl10(r.F,m.P0&&m.P0.F);r.S=cl10(r.S,m.P0&&m.P0.S);return r};
+  if(m.sr&&m.sr['Many Tentacles']&&m.wounds<=3)r.A=Math.min(r.A,3);r.F=cl10(r.F,m.P0&&m.P0.F);r.S=cl10(r.S,m.P0&&m.P0.S);if(m.transfixed&&m.transfixHalf){r.F=Math.ceil(r.F/2);r.A=Math.ceil(r.A/2)}   // [01-p98] Inmovilizar canalizado: mitad de Lucha y Ataques (redondeando arriba)
+  return r};
 const fx0=m=>{let r;if(!m.cav||!m.mount)r={F:m.P.F,S:m.P.S,A:m.P.A+(m.extraA||0)+(m.kaA||0)+(m.knA||0)};else{const a=m.P,u=m.mount.P;
   r=m.mbActive?{F:Math.max(a.F,u.F),S:a.S,A:a.A+(m.extraA||0)+(m.knA||0)}:{F:Math.max(a.F,u.F),S:Math.max(a.S,u.S),A:Math.max(a.A,u.A)+(m.extraA||0)+(m.knA||0)}}   // Hoja Morgul [doc10-p113]: montado, usa el Ataque y la Fuerza del jinete
   if(m.auraA)r.A+=m.auraA;
