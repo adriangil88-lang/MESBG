@@ -1295,3 +1295,9 @@ Con esto queda recorrido todo el reglamento (Fases 140-182). Pendiente solo lo l
   - `ysib`: Your Staff Is Broken deja el bastón desarmado y sin reglas especiales; Guanteletes Metálicos lo protegen.
 - LÍMITE (en el oráculo): Shatter sobre armadura no se modela; Desafío «deben cargarse entre sí / otros no pueden cargarlos» sin sondeo en partida; Valor múltiple solo Terror y Fell Light.
 - Regresión completa 0 violaciones, 0 TESTFAIL.
+
+## Fase 184 — Oráculo 74: Valor múltiple generalizado y Desafío Heroico [Libro p.54, p.73]
+- Fallo real (generalización de la Fase 178): solo Terror y Fell Light respetaban «si pasa una prueba por una regla especial, pasa automáticamente las siguientes por la misma regla ese turno». Ahora `courageTest` lo aplica a Eldamar Madrigal, Maldito, Mindless Killers, cargar contra invisible, Broken Mind, Dragon-sickness, Always more where they came from, Horn of Gondor y poni; Instinto de Supervivencia (excepción expresa del libro) y la prueba de Ruptura quedan fuera.
+- Sondeos nuevos: `multicourage2` (11 reglas × control; mutaciones detectadas) y `chalcharge` (ningún otro modelo puede cargar a un Héroe del Desafío; control sin Desafío sí; mutación detectada).
+- LÍMITE (en el oráculo): Valor múltiple sin cubrir en quitarse el Anillo, asedio (detonar, cabezas cortadas) y estampida; «deben cargarse entre sí» sin sondeo en partida.
+- Regresión completa 0 violaciones, 0 TESTFAIL.
