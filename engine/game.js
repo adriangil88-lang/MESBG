@@ -354,7 +354,8 @@ function sbProt(S,h){S.sbProt=S.sbProt||{};let p=S.sbProt[h.id];if(p)return p;  
 function sbFree(S,h){if(!h.alive||!h.sr||!h.sr['In Defence of the King']||h.hero||!isEngaged(S,h))return false;const p=sbProt(S,h);
   return !!(p&&p.alive&&isEngaged(S,p)&&G.gap(h,p)<=3+1e-9)}
 function scFree(S,h){if(sbFree(S,h)){h.joinAlly=sbProt(S,h);return true}return !!(S.scenarioHooks&&S.scenarioHooks.freeHeroicCombat&&S.scenarioHooks.freeHeroicCombat(S,h))}
-function heroicOptions(S,h,ph){if(h.objectModel)return[];   // un Objeto (Faramir inconsciente [14-p36]) no actúa: tampoco declara Acciones Heroicas
+function heroicOptions(S,h,ph){if(h.objectModel||h.transfixed||h.paralysed)return[];   // [01-p98] Inmovilizado/Paralizado: no declara Acciones Heroicas
+    // un Objeto (Faramir inconsciente [14-p36]) no actúa: tampoco declara Acciones Heroicas
   willMen(S);if(h.willMen)return[];if(S.scenarioHooks&&S.scenarioHooks.noHeroic&&S.scenarioHooks.noHeroic(S,h,ph))return[];   // escenario: sin Acciones Heroicas (p. ej. Ataque de Wargos, turno 1) [15-p22]
   const o=[];if(!h.hero){if(ph==='fight'&&isEngaged(S,h))o.push({hero:h,act:'combat'});return o}   // Guerrero con Combate Heroico gratis (Pelennor)
   const inv=!!h.invisible;   // [06-p41] un Héroe invisible no puede llamar acciones que arrastren a aliados
@@ -1204,7 +1205,8 @@ function setAblaze(S,m){if(m.ablaze||(m.sr&&m.sr['Flame of Udûn']))return;   //
     // [06-p42] ya ardiendo no se vuelve a prender
   if(rollToWound(S,9,m.P.D,{victim:m}))inflictWound(S,m,'fuego');if(m.alive){m.ablaze=true;S.emit({e:'ablaze',id:m.id},'01-p107')}}
 // ---- Disparo ---- [01-p36..p42]
-function canShoot(S,m){if(m.sentry&&!S.alarm)return false;if(S.scenarioHooks&&S.scenarioHooks.noShoot&&S.scenarioHooks.noShoot(S,m))return false;if(m.noShootTurn===S.turn)return false;if(TR.inDeep(S,m))return false;   // [01-p110] en agua profunda no se dispara
+function canShoot(S,m){if(m.transfixed||m.paralysed)return false;   // [01-p98] Inmovilizar/Transfixiar y Paralizar: no disparan
+  if(m.sentry&&!S.alarm)return false;if(S.scenarioHooks&&S.scenarioHooks.noShoot&&S.scenarioHooks.noShoot(S,m))return false;if(m.noShootTurn===S.turn)return false;if(TR.inDeep(S,m))return false;   // [01-p110] en agua profunda no se dispara
     // [01-p112] el Centinela no ve al enemigo hasta que salta la alarma
   if(m.inHowdah&&S.models.some(b=>b.alive&&b.warBeast&&b.stampedeTurn===S.turn&&(b.warBeast.crew||[]).includes(m)))return false;
   if(m.inHowdah&&S.models.some(b=>b.alive&&b.warBeast&&!b.warBeast.chariot&&WB.crewOf(b)[0]===m))return false;   // [01-p81] el modelo que conduce una Bestia de guerra no dispara   // [01-p82] en un turno de estampida el Howdah no dispara
@@ -1717,7 +1719,7 @@ function resolveFightX(S,fight){for(const f of fight)f.fightTurn=S.turn;for(cons
       if(live.length&&S.decide('flamesOfEvil',{model:wm,S},[true,false])){const tg=S.decide('strikeTarget',{model:wm,S},live);S.emit({e:'flamesOfEvil',id:wm.id,target:tg.id},'02-p117');hit3(S,tg,wm.P.S);if(tg.alive)setAblaze(S,tg);wm.brutalDone=true}}
     if(wm.alive&&!wm.inert&&wm.sr&&wm.sr['Caught in a Web']&&!wm.brutalDone){const live=losers.filter(x=>x.alive&&!isMonster(x));   // Shelob: un solo Golpe F7; si hiere y no hay Destino, Paralizado
       if(live.length&&S.decide('caughtInWeb',{model:wm,S},[true,false])){const tg=S.decide('strikeTarget',{model:wm,S},live),w0=tg.wounds,f0=tg.fate;hit3(S,tg,7);if(tg.alive&&tg.wounds<w0&&tg.fate===f0)tg.paralysed=true;if(!tg.alive)tg.paralysed=false;S.emit({e:'caughtInWeb',id:wm.id,target:tg.id,paralysed:!!tg.paralysed},'02-habilidad');wm.brutalDone=true}}}
-  for(const wm of winners){if(!wm.alive||wm.inert||wm.brutalDone||(wm.sr&&wm.sr['It will never really Heal'])||(wm.shielding&&!(wm.sr&&wm.sr['The Oakenshield']))||(replaced&&replaced.has(wm)))continue; // [01-p92] el que se cubre y gana no golpea
+  for(const wm of winners){if(!wm.alive||wm.inert||wm.transfixed||wm.brutalDone||(wm.sr&&wm.sr['It will never really Heal'])||(wm.shielding&&!(wm.sr&&wm.sr['The Oakenshield']))||(replaced&&replaced.has(wm)))continue; // [01-p92] el que se cubre y gana no golpea
     if(wm.shielding){const live=losers.filter(l=>l.alive);if(!live.length)continue;   // The Oakenshield [doc10-p21]: si se cubre con él y gana, un solo Golpe a su Fuerza sin bonos de armas
       const tg=S.decide('strikeTarget',{model:wm,S},live),w0=wm.weapon;wm.weapon=Object.assign({},w0,{kind:'sword',grip:'single',elven:false,master:false,lance:false});S.emit({e:'oakenshield',id:wm.id,target:tg.id},'doc10-p21');strikeAttack(S,wm,tg,(trapped.has(tg)||tg.prone)?2:1,0);wm.weapon=w0;continue}
     if(wm.prone){if(S.scenarioHooks&&S.scenarioHooks.cannotStand&&S.scenarioHooks.cannotStand(S,wm))continue;if(S.decide('standOnWin',{model:wm,S},[true,false])){wm.prone=false;S.emit({e:'standUp',id:wm.id},'01-p46')}continue} // el caído que gana solo se levanta

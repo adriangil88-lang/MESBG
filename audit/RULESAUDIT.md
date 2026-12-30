@@ -1224,3 +1224,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - Libro p.99: Protección de los Valar impide ser objetivo de Poderes Y reglas especiales enemigas (A Fell Light is in Them, Riches Beyond Renown). `engine/game.js`: Luz Funesta no se ofrece sobre un modelo con Valar; Riquezas Más Allá de la Fama no actúa sobre él. Sondeo `valarsr` (VALAR-SR, con control), mutación detectada.
 - FAQ p.99 conformes: auras que no apuntan directamente afectan como siempre.
 - Regresión completa: 0 violaciones, 0 TESTFAIL (tr63b repetida tras robustecer el sondeo).
+
+## Fase 170 (oráculo 64) — Inmovilizar/Transfixiar y Paralizar [Libro p.98, FAQ p.99]
+- FALLO REAL corregido: un modelo Inmovilizado/Paralizado podía disparar (`canShoot`), declarar Acciones Heroicas (`heroicOptions`), llamar ¡Mantened firmes! (`standFast`) y el Inmovilizado Golpeaba al ganar un Duelo.
+- Sondeo `trfx` (control + caso); 3 mutaciones detectadas. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límites (en el LÍMITES del oráculo): habilidades Activas del Inmovilizado, mitad de Lucha/Ataques al Canalizar (transfixHalf sin consumidor verificado), Compeler.
