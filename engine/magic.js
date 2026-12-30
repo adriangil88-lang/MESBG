@@ -129,7 +129,9 @@ function install(H){
      const grp=[x];if(cavx){const sm=S.models.slice(nb).find(q=>q.sepMount&&q.alive);if(sm){sm.prone=true;grp.push(sm)}}
      if(ch)for(const q of grp)if(q.alive)hit3(S,q,2)}break;   // [01-p100] Canalizado: un impacto F2 a todos tras caer Tumbados (también Caballería, ya desmontada)
       case 'Strengthen Will':if(t.sr&&t.sr['Consuming Rivalry']&&/^Gandalf the Grey/i.test(m.name))break;{const n=ch?Math.ceil(S.rng.d6()/2):1,u=t.cav&&t.mount?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.will+=n;else t.will+=n}break;
-      case 'Renew':{t.wounds=Math.min(t.P0.W,t.wounds+(ch?Math.ceil(S.rng.d6()/2):1));break}
+      case 'Renew':{const n=ch?Math.ceil(S.rng.d6()/2):1;const rl=t.wounds<t.P0.W,ml=!!(t.cav&&t.mount&&t.mount.wounds>0&&t.mount.wounds<t.mount.P.W);   // [01-p101] Caballería: el lanzador elige si recupera la Herida el jinete o la montura
+        const part=rl&&ml?S.decide('cavPart',{model:m,target:t,S},['rider','mount']):(ml&&!rl?'mount':'rider');
+        if(part==='mount')t.mount.wounds=Math.min(t.mount.P.W,t.mount.wounds+n);else t.wounds=Math.min(t.P0.W,t.wounds+n);break}
       case 'Refreshing Song':{t.wounds=ch?t.P0.W:Math.min(t.P0.W,t.wounds+1);t.might=Math.min(t.P0.M||0,t.might+1);t.will=Math.min(t.P0.Wi||0,t.will+1);t.fate=Math.min(t.P0.Fa||0,t.fate+1);
         t.transfixed=false;t.paralysed=false;break}
       case 'Blessing of the Valar':{const n=ch?Math.ceil(S.rng.d6()/2):1,u=t.cav&&t.mount&&((t.mount.P.Fa||0)>0)?H.mountInit(t.mount):null;if(u&&S.decide('cavPart',{model:m,target:t,S},['rider','mount'])==='mount')u.fate=Math.min(u.P.Fa||0,u.fate+n);else t.fate=Math.min(t.P0.Fa||0,t.fate+n);break}   // [01-p96] contra Caballería el lanzador elige jinete o montura

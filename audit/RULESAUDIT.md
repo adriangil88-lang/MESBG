@@ -1239,3 +1239,8 @@ Mutaciones detectadas: 16/16; archivos restaurados con `cmp`. Límites impresos 
 - FALLO REAL corregido: Swift Parry (Rúmil, Activa) se usaba estando Inmovilizado; ahora se excluye (`!m.transfixed`, ya excluía Paralizado).
 - Sondeo `actv`; mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
 - Límite (en el oráculo): el resto de habilidades Activas bajo Inmovilizar no se audita; Ancient Enemies es irrelevante (el Inmovilizado no Golpea).
+
+## Fase 173 (oráculo 67) — Renew contra Caballería [Libro p.101]
+- FALLO REAL corregido: Renew solo curaba al jinete; ahora el lanzador elige jinete o montura (`cavPart`), y si solo uno está herido, ese. Canalizado D3 sobre la parte elegida.
+- Sondeo `renewcav` (12 casos); mutación detectada. Regresión completa: 0 violaciones, 0 TESTFAIL.
+- Límites (en el oráculo): Refreshing Song vs Caballería (el libro no precisa), Panic Steed / Nature's Wrath conformes por lectura.
