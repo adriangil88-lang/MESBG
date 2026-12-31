@@ -1301,3 +1301,9 @@ Con esto queda recorrido todo el reglamento (Fases 140-182). Pendiente solo lo l
 - Sondeos nuevos: `multicourage2` (11 reglas × control; mutaciones detectadas) y `chalcharge` (ningún otro modelo puede cargar a un Héroe del Desafío; control sin Desafío sí; mutación detectada).
 - LÍMITE (en el oráculo): Valor múltiple sin cubrir en quitarse el Anillo, asedio (detonar, cabezas cortadas) y estampida; «deben cargarse entre sí» sin sondeo en partida.
 - Regresión completa 0 violaciones, 0 TESTFAIL.
+
+## Fase 185 — Oráculo 75: Valor múltiple en Anillo/asedio/estampida y Desafío «deben cargarse» [Libro p.54, p.73, p.82]
+- Corrección: `MULTI_COURAGE` ampliada a estampida (con y sin tripulación), quitarse el Anillo, detonar carga y detonación desesperada (el libro no declara excepción; la de Instinto de Supervivencia sigue fuera).
+- Sondeos: `multicourage2` pasa a 16 reglas (32 casos con control; mutación detectada) y `chalmust` nuevo (con Desafío y rival al alcance solo cargar al rival; sin Desafío o fuera de alcance, otras acciones; mutación detectada).
+- LÍMITE (en el oráculo): Valor múltiple de «cabezas cortadas» (asedio) sin sondeo; Shatter sobre armadura no se modela.
+- Regresión completa 0 violaciones, 0 TESTFAIL.

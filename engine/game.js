@@ -1024,7 +1024,7 @@ function borrowedC(S,m){let c=m.P.C;
 // Penalizaciones de Valor «similares» (Mal Antiguo, Heraldo del Mal, Tambores de Trasgos, Gorgoroth…): no acumulables, se aplica la mayor [01-p103,p106]
 function courageSimilar(S,m){return Math.max(SP.simPen(S,m),DR.courageParts(S,m).pen,TW.hornPenalty(S,m))}
 // [01-p54] Pruebas múltiples de Valor: si un modelo pasa una prueba causada por una regla especial, pasa automáticamente las siguientes por la misma regla el resto del turno (salvo que la regla diga lo contrario, p. ej. Instinto de Supervivencia)
-const MULTI_COURAGE=new Set(['Eldamar Madrigal','maldito','Mindless Killers','cargar contra invisible','Broken Mind','Dragon-sickness','Always more where they came from','Horn of Gondor','poni cargar']);
+const MULTI_COURAGE=new Set(['Eldamar Madrigal','maldito','Mindless Killers','cargar contra invisible','Broken Mind','Dragon-sickness','Always more where they came from','Horn of Gondor','poni cargar','estampida','estampida (sin tripulación)','quitarse el Anillo','detonar carga','detonación desesperada']);
 function courageTest(S,m,why,extra,noAuto){const k=MULTI_COURAGE.has(why)?why:null;
   if(k&&m._cpT===S.turn&&m._cpK&&m._cpK[k]){S.emit({e:'courage',id:m.id,auto:true,pass:true,why,multi:true},'01-p54');return true}
   const r=courageTest0(S,m,why,extra,noAuto);if(k&&r){if(m._cpT!==S.turn){m._cpT=S.turn;m._cpK={}}m._cpK[k]=true}return r}
